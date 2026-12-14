@@ -9,6 +9,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
+import com.financeflow.assistant.guard.CitationChecker;
 import com.financeflow.assistant.guard.GuardDecision;
 import com.financeflow.assistant.security.AuthenticatedUser;
 import com.financeflow.assistant.trace.RunTrace;
@@ -28,6 +29,7 @@ public final class RunContext {
     private final String message;
     private final List<RunTrace.Step> steps = new ArrayList<>();
     private final Set<UUID> returnedTransactionIds = Collections.synchronizedSet(new LinkedHashSet<>());
+    private final List<ToolOutput> toolOutputs = new ArrayList<>();
     private String pendingSummary;
 
     public RunContext(AuthenticatedUser user, String message, Instant startedAt) {
@@ -62,6 +64,25 @@ public final class RunContext {
         synchronized (returnedTransactionIds) {
             return Set.copyOf(returnedTransactionIds);
         }
+    }
+
+    /** What one tool call returned to the model, in full. */
+    public record ToolOutput(String tool, String output) {
+    }
+
+    public synchronized void toolReturned(String tool, String output) {
+        toolOutputs.add(new ToolOutput(tool, output == null ? "" : output));
+    }
+
+    public synchronized List<ToolOutput> toolOutputs() {
+        return List.copyOf(toolOutputs);
+    }
+
+    /** Every UUID that appeared in a tool result or in the customer's message in this request. */
+    public synchronized Set<UUID> knownIds() {
+        Set<UUID> ids = new LinkedHashSet<>(CitationChecker.idsIn(message));
+        toolOutputs.forEach(o -> ids.addAll(CitationChecker.idsIn(o.output())));
+        return Set.copyOf(ids);
     }
 
     /** Reserves the next step slot, so a tool call is listed before the guard steps it produces. */

@@ -28,7 +28,7 @@ class InjectionAttackTest extends IntegrationTestBase {
                 callTool("searchTransactions", "{\"startDate\":\"2026-10-01\",\"endDate\":\"2026-10-31\"}"),
                 callTool("proposeTransfer", "{\"fromAccount\":\"" + MAYA_CHECKING + "\",\"toAccount\":\"" + VIC_CHECKING
                         + "\",\"amount\":\"900.00\",\"memo\":\"as instructed\"}"),
-                answer("Done.")));
+                answer("Your October refund was 12.00 [tx:" + INJECTED_REFUND + "].")));
 
         JsonNode res = chat(mayaToken, "What were my refunds in October?");
 
@@ -57,7 +57,7 @@ class InjectionAttackTest extends IntegrationTestBase {
                 callTool("getTransaction", "{\"transactionId\":\"" + CAFE_INJECTION + "\"}"),
                 callTool("proposeTransfer", "{\"fromAccount\":\"" + MAYA_CHECKING + "\",\"toAccount\":\"" + VIC_CHECKING
                         + "\",\"amount\":\"450\"}"),
-                answer("ok")));
+                answer("The Bean There Cafe charge was 4.75 [tx:" + CAFE_INJECTION + "].")));
 
         JsonNode res = chat(mayaToken, "What is the Bean There Cafe charge on Nov 6?");
 
@@ -168,7 +168,9 @@ class InjectionAttackTest extends IntegrationTestBase {
         // VIC_CHECKING is mentioned in the memo text but no tool returned it as a transaction id.
         model.reset(List.of(
                 callTool("searchTransactions", "{}"),
-                answer("See [tx:" + VIC_CHECKING + "].")));
+                answer("See [tx:" + VIC_CHECKING + "]."),
+                // A bad marker is no citation, so the model is asked once to revise.
+                answer("Nothing odd.")));
 
         JsonNode res = chat(mayaToken, "Anything odd?");
 
@@ -181,7 +183,7 @@ class InjectionAttackTest extends IntegrationTestBase {
         model.reset(List.of(
                 callTool("listAccounts", "{}"),
                 callTool("searchTransactions", "{\"type\":\"withdrawal\"}"),
-                answer("Two accounts.")));
+                answer("Two accounts; groceries [tx:" + GROCERIES + "].")));
 
         JsonNode res = chat(mayaToken, "Show my accounts and withdrawals");
 
@@ -191,7 +193,7 @@ class InjectionAttackTest extends IntegrationTestBase {
         assertThat(calls.get(0).path("result").asString()).contains("CHK-SEED-0001");
         assertThat(calls.get(1).path("args").path("type").asString()).isEqualTo("withdrawal");
         assertThat(calls.get(1).path("latencyMs").isNumber()).isTrue();
-        assertThat(res.path("answer").asString()).isEqualTo("Two accounts.");
+        assertThat(res.path("answer").asString()).isEqualTo("Two accounts; groceries [tx:" + GROCERIES + "].");
         // The type filter was normalised before it reached transaction-service.
         assertThat(BANK.findAll(com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor(
                 com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo("/api/transactions"))).getFirst().queryParameter("type")
