@@ -2,7 +2,8 @@
 export const OPENING = 50000
 export const MAX_TRIES = 10
 export const DEFAULT = { amount: 6000, count: 6, reuse: true }
-export const labels = { paid: 'Paid', repeat: 'Copy', conflict: 'Conflict', short: 'Low funds' }
+export const labels = { paid: 'Paid', repeat: 'Copy', conflict: 'Conflict', short: 'Low funds',
+  blocked: 'Blocked', hold: 'Review', declined: 'Declined' }
 
 export function dollars(cents) {
   const n = cents / 100
