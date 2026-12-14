@@ -1,0 +1,59 @@
+body[data-mode=race] { --sun: #88e3bc; background: var(--sun); box-shadow: 0 0 0 100vmax var(--sun) }
+#race-stage { display:grid; grid-template-columns: minmax(0,1fr) clamp(342px,30vw,420px); gap:4vw; align-items:center; padding: 34px 0; min-height:86svh }
+#race-stage .paper-shadow { filter:drop-shadow(0 20px 20px #13423632) }
+.finish { min-width:0 }
+.race-tip { font-size:18px; font-weight:500; letter-spacing:-.03em }
+.track { color:#fff6d6; background:#183c36; border-radius:16px; padding:12px 22px; margin-top:24px; box-shadow:0 6px 0 #0e2924 }
+.clock { padding:6px 0 14px; border-bottom:1px dashed #6b8d7e }
+.clock span+span, .race-controls, .runner { font:500 14px var(--mono); font-variant-numeric:tabular-nums }
+.runner { display:grid; gap:14px; grid-template-columns:24px 54px 1fr 30px; align-items:center; color:inherit; text-align:center; width:100%; min-height:39px; border-bottom:1px solid #31554c }
+.runner:hover, .runner[aria-pressed=true] { background:#265448 }
+.runner b { border-radius:5px; background:#f5f3c7; color:#112e26; padding:3px }
+.runner[aria-pressed=true] b { background:#ffb240 }
+.runner .bib { color:#fff4c6; opacity:.38 }
+.runner.back .bib { color:#96ffd0; opacity:1 }
+.strip { border-radius:8px; display:block; position:relative; height:14px; background:repeating-linear-gradient(to right,#92a49b59 0 1px,transparent 1px 10%) }
+.interval { position:absolute; top:2px; height:10px; background:#49685a; border-radius:4px }
+.interval::before { content:''; position:absolute; inset:0; border-radius:4px; background:var(--sun); transform:scaleX(var(--run)); transform-origin:left }
+.interval::after { content:''; position:absolute; left:calc(var(--run) * 100% - 6px); top:-3px; height:16px; width:12px; border:2px solid #192c27; border-radius:4px; background:#ffb240 }
+.race-controls { padding-top:9px; gap:14px }
+#race-play { font-size:14px; padding:8px 0; width:58px; text-align:left }
+#race-time { flex:1; min-width:50px; accent-color:#ffb240 }
+.race-caption { font-size:14px; margin-top:20px }
+.race-stats { border-block:1px dashed #b9b6a9; padding:12px 0 }
+.race-stats .line { padding:9px 0; font-size:16px }
+.race-stats b, #lane-detail strong { font:500 15px var(--mono); letter-spacing:-.055em }
+#lane-detail { padding:20px 0 }
+#lane-detail p { margin:10px 0 4px; font-size:15px }
+#lane-detail code { font-size:12px; overflow-wrap:anywhere }
+.returns { width:100%; border-collapse:collapse; font:500 13px var(--mono) }
+.returns td, .returns th { text-align:right; padding:7px 0; border-bottom:1px solid #dfdacb }
+.returns :is(td,th):first-child { text-align:left }
+@media(max-width:1180px) {
+  nav a { padding-inline:11px }
+  .long { display:none }
+}
+@media(max-width:960px) {
+  nav a { padding-inline:8px }
+  nav .star { display:none }
+}
+@media(max-width:850px) {
+  nav a { font-size:13px; padding-inline:6px }
+  nav { gap:1px }
+}
+@media(max-width:780px) {
+  #race-stage { display:block; padding:24px 0 }
+  .track { padding:10px 12px; margin-top:14px }
+  .runner { grid-template-columns:23px 45px 1fr 22px; gap:6px; font-size:13px; min-height:36px }
+  .race-tip { font-size:15px }
+  .race-caption { font-size:13px }
+  .clock { font-size:15px }
+  .returns { font-size:11px }
+  #race-stage h1 { font-size: min(9.2vw,52px) }
+}
+@media(max-width:400px) {
+  nav a { padding:0 4px; font-size:12px }
+}
+@media(max-width:345px) {
+  nav a { font-size:11.5px; padding:0 3px }
+}

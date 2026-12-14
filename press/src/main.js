@@ -5,6 +5,8 @@ import { transport } from './transport.js'
 import { junit } from './export.js'
 import source from '../engine/target/source.json'
 import { settle } from '../engine/target/machine.js'
+import { agentDesk } from './desk.js'
+import { raceTrack } from './race.js'
 
 const $ = selector => document.querySelector(selector)
 const dialog = $('#details')
@@ -162,15 +164,34 @@ function renderEditor() {
   recompute()
 }
 
+let leaveRace
 function route() {
   dialog.close()
+  leaveRace?.()
+  leaveRace = undefined
   const [view, a, b] = location.hash.slice(1).split('/')
+  $('main').hidden = view === 'race'
+  $('#race-stage').hidden = view !== 'race'
+  if (view === 'race') {
+    document.body.dataset.mode = mode = 'race'
+    highlightMode()
+    player.sync()
+    $('#share').disabled = false
+    leaveRace = raceTrack(a,showShare,show)
+    return
+  }
+  $('#decision').hidden = view !== 'agent'
+  $('.paper').hidden = view === 'agent'
+  $('#share').disabled = false
+  $('#share').onclick = () => showShare()
+  if (view === 'agent') {
+    document.body.dataset.mode = mode = 'agent'
+    highlightMode()
+    return agentDesk({ key:a, show, player, share:showShare })
+  }
   goal = view === 'puzzle' ? challenge(settle, a) : null
   mode = goal ? 'puzzle' : ['compose','daily'].includes(view) ? view : 'machine'
-  for (const a of document.querySelectorAll('nav a')) {
-    if (a.hash === '#'+mode) a.setAttribute('aria-current','page')
-    else a.removeAttribute('aria-current')
-  }
+  highlightMode()
   if (mode === 'daily' || goal) {
     if (!goal) {
       dayCode = validDay(a) ? a : day()
@@ -191,6 +212,13 @@ function route() {
   $('#ticket').textContent = goal ? 'Set the keys' : mode === 'compose' ? 'Your requests' : 'Transfer slip'
   if (mode === 'machine') renderMachine()
   else renderEditor()
+}
+
+function highlightMode() {
+  for (const a of document.querySelectorAll('nav a')) {
+    if (a.hash === '#'+mode) a.setAttribute('aria-current','page')
+    else a.removeAttribute('aria-current')
+  }
 }
 
 function show(title, body) {
@@ -236,8 +264,9 @@ function showShare(solution = false, custom = '') {
   const path = custom || (goal ? puzzlePath(solution) : mode+'/'+encode(tape))
   const url = base + path
   const unsolved = (goal || custom) && !solution
-  show(solution ? 'Share solution' : unsolved ? 'Share puzzle' : 'Share this run', `
-    <p class="description">${unsolved ? 'This link contains the puzzle without a solution.' : 'The link includes your amounts and keys. Anyone with it can rerun the transfers.'}</p>
+  const original = mode === 'agent' || mode === 'race'
+  show(original ? 'Share recording' : solution ? 'Share solution' : unsolved ? 'Share puzzle' : 'Share this run', `
+    <p class="description">${mode === 'race' ? 'This opens the same scenario. Save the trace for the exact times and receipt IDs from this build.' : original ? 'This opens the original proposal. Your edits and confirmation stay here.' : unsolved ? 'This link contains the puzzle without a solution.' : 'The link includes your amounts and keys. Anyone with it can rerun the transfers.'}</p>
     <input id="url" aria-label="Share link" readonly>
     <button class="primary" id="copy">Copy link <span>↗</span></button>
     ${goal && solution ? '<button id="challenge">Share without my solution</button>' : ''}
@@ -269,7 +298,6 @@ try {
   $('.java').href = java
   player = transport()
   route()
-  $('#share').onclick = () => showShare()
   addEventListener('hashchange',route)
 } catch (error) {
   console.error(error)

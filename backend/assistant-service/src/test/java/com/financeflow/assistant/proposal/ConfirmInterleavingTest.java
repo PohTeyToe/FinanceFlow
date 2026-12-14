@@ -212,10 +212,10 @@ class ConfirmInterleavingTest extends IntegrationTestBase {
     }
 
     @Test
-    void successfulReSendReplacesARefusalAnotherCallGot() throws Exception {
+    void refusalDoesNotSettleItWhileAConcurrentReSendCommits() throws Exception {
         UUID id = propose();
         // The first call is refused as insufficient funds; a concurrent re-send under the same key then commits
-        // (money arrived in between). The 2xx is proof the transfer exists, so it wins.
+        // (money arrived in between). The refusal leaves the proposal SENT and the 2xx confirms it.
         BANK.stubFor(post(urlPathEqualTo("/api/transactions/transfer")).inScenario("funds")
                 .whenScenarioStateIs(Scenario.STARTED).willSetStateTo("second")
                 .willReturn(aResponse().withStatus(400).withBody("{\"message\":\"Insufficient funds\"}")
@@ -227,7 +227,9 @@ class ConfirmInterleavingTest extends IntegrationTestBase {
         await(() -> transferCalls() == 1);
         Future<Reply> b = async("confirm", id);
 
-        assertThat(a.get().status()).isEqualTo(422);
+        Reply refused = a.get();
+        assertThat(refused.status()).isEqualTo(422);
+        assertThat(refused.body().path("proposalStatus").asString()).isEqualTo("SENT");
         assertThat(b.get().status()).isEqualTo(200);
         assertThat(status(id)).isEqualTo("CONFIRMED");
         assertThat(jdbc.sql("SELECT transaction_id FROM transfer_proposals WHERE id = ?").param(id).query(UUID.class)
@@ -244,8 +246,7 @@ class ConfirmInterleavingTest extends IntegrationTestBase {
     void randomInterleavingsNeverHideASentTransfer() throws Exception {
         long seed = System.nanoTime();
         Random random = new Random(seed);
-        Set<String> settledWithoutMoney = Set.of("AWAITING_CONFIRMATION", "CHECKING", "REJECTED", "EXPIRED", "BLOCKED",
-                "FAILED");
+        Set<String> settledWithoutMoney = Set.of("AWAITING_CONFIRMATION", "CHECKING", "REJECTED", "EXPIRED", "BLOCKED");
         for (int round = 0; round < 12; round++) {
             clock.set(NOW);
             BANK.resetScenarios();

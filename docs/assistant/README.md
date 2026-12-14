@@ -62,8 +62,8 @@ checks this.
 transaction-service makes at most one transfer per idempotency key (scoped to the
 user), so the only dangerous state is "a transfer call may have been made". That
 state is `SENT`, and the store writes it before the call. From `SENT` a proposal
-can only become `CONFIRMED` or `FAILED`: reject, expiry and the policy no longer
-apply, and confirm re-sends the same transfer with the same key at any age. Every
+can only become `CONFIRMED`: reject, expiry and the policy no longer apply, and
+confirm re-sends the same transfer with the same key at any age. Every
 status change is a conditional UPDATE on the status it expects, and while a
 confirm holds a claim, on that confirm's claim id too, so a request that lost its
 claim cannot release, block or send.
@@ -74,7 +74,6 @@ claim cannot release, block or send.
 | `CHECKING` | A confirm has claimed it and is re-running the policy; nothing sent | Wait (409). A claim older than the HTTP connect and read timeouts plus 30 seconds belongs to a confirm that died, and counts as `AWAITING_CONFIRMATION` again, expiry included |
 | `SENT` | The policy passed and the transfer call may have been made | Confirm again (no expiry, no policy re-check): it re-sends under the same key. Reject gets 409 |
 | `CONFIRMED` | transaction-service returned the transfer | Nothing; it is final |
-| `FAILED` | transaction-service refused the transfer (400, 409 or 422), so nothing moved | Nothing |
 | `REJECTED` / `EXPIRED` | No transfer was ever sent | Nothing |
 | `BLOCKED` | The policy blocked it at confirm time; nothing was sent | Nothing |
 
@@ -84,13 +83,15 @@ and gets 409. If the confirm-time policy check fails (account-service or the
 database is down), nothing was sent, so the claim goes back to
 `AWAITING_CONFIRMATION` and the caller gets 503.
 
-A timeout, connection reset or 5xx leaves the proposal `SENT` (502), and so does a
-4xx other than 400, 409 and 422, such as 401 for an expired token: it says nothing
-about whether another call under the same key committed. transaction-service
-decides 400, 409 and 422 from the request itself or after looking up the key, so
-the same transfer gets the same answer, and they make it `FAILED`. A 2xx is proof
-the transfer exists, so it turns a `FAILED` row into `CONFIRMED` too: two confirms
-can race, one refused for funds and the other committing after money arrived.
+A timeout, connection reset or 5xx leaves the proposal `SENT` (502): the call may
+have committed. A refusal (any 4xx, such as 400 for insufficient funds, 403 or
+404) also leaves it `SENT` (422). The reply gives transaction-service's reason and
+says this attempt moved no money, that an earlier confirm may still complete, and
+that confirming again retries with the same key. A refusal cannot settle the
+proposal because transaction-service does not store it under the key: a first
+call can sit queued at transaction-service past our timeout, a second confirm can
+be refused for funds, a deposit can land, and then the first call commits. Only a
+2xx settles a `SENT` proposal, as `CONFIRMED`.
 
 **Citations are checked in code.** The model cites a transaction as
 `[tx:<id>]`. `CitationChecker` keeps a citation only if a tool call in the same

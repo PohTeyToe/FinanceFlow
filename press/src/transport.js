@@ -10,7 +10,7 @@ function tick(status) {
   const gain = audio.createGain()
   const time = audio.currentTime
   osc.type = 'sine'
-  osc.frequency.value = { paid: 880, repeat: 440, conflict: 160, short: 110 }[status]
+  osc.frequency.value = { paid: 880, repeat: 440, conflict: 160, short: 110, hold:550 }[status] ?? 180
   gain.gain.setValueAtTime(.085, time)
   gain.gain.exponentialRampToValueAtTime(.0001, time+.18)
   osc.connect(gain).connect(audio.destination)
@@ -70,6 +70,7 @@ export function transport() {
     play.ariaLabel = play.title = paused ? 'Play' : 'Pause'
     play.innerHTML = icon(paused ? 'M4 2 22 12 4 22Z' : 'M3 2H10V22H3ZM14 2H21V22H14Z')
     lastTime = 0
+    if ($('main').hidden || !result) return
     if (!paused && paint && !document.hidden && !$('#details').open) frame = requestAnimationFrame(advance)
     draw()
   }

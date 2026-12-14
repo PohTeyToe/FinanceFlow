@@ -8,7 +8,7 @@ Spring Boot banking backend (five services behind a gateway, PostgreSQL, Redis) 
 - account-service (8082): accounts; never writes the balance column after insert (transaction-service owns balances)
 - transaction-service (8083): deposits, withdrawals, transfers. Transfers lock both account rows in id order; idempotency keys are scoped per user
 - analytics-service (8084): spending analytics, Redis cache
-- assistant-service (8085): Spring AI assistant. Read-only tools; transfers only as proposals a person confirms (Java 25, own parent POM; see docs/assistant/README.md)
+- assistant-service (8085): Spring AI assistant. Read-only tools; transfers only as proposals a person confirms (see docs/assistant/README.md)
 - `press/`: The Retry Machine, a separate front end maintained by its own scheduled agent. Leave it, its workflow and its worktree alone.
 
 ## Run and test

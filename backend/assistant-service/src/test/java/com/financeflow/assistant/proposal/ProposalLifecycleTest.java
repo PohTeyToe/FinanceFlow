@@ -19,6 +19,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.financeflow.assistant.support.IntegrationTestBase;
 import com.github.tomakehurst.wiremock.stubbing.Scenario;
@@ -297,7 +299,7 @@ class ProposalLifecycleTest extends IntegrationTestBase {
 
         // A 401 for this call says nothing about a concurrent re-send under the same key, so it does not settle it.
         Reply first = decide(mayaToken, id, "confirm");
-        assertThat(first.status()).isEqualTo(502);
+        assertThat(first.status()).isEqualTo(422);
         assertThat(status(id)).isEqualTo("SENT");
 
         assertThat(decide(mayaToken, id, "confirm").status()).isEqualTo(200);
@@ -305,21 +307,42 @@ class ProposalLifecycleTest extends IntegrationTestBase {
         verifyEveryTransferCallWasTheSameTransfer(id, 2);
     }
 
+    /**
+     * transaction-service does not store a refusal under the Idempotency-Key, so a refusal says nothing about an
+     * earlier call under the same key. Here the first call is still queued at the bank when our read timeout fires;
+     * the person confirms again and the bank, handling that call first, refuses it for insufficient funds; then a
+     * deposit lands and the queued first call commits. The proposal must not be settled by the refusal.
+     */
     @Test
-    void retryThatIsRefusedAfterTheIdempotencyCheckIsFailed() throws Exception {
+    void refusalWhileAnEarlierSendIsQueuedLeavesItSentAndTheCommitLaterConfirmsIt() throws Exception {
         UUID id = propose("250.00");
-        BANK.stubFor(post(urlPathEqualTo("/api/transactions/transfer")).inScenario("funds")
-                .whenScenarioStateIs(Scenario.STARTED).willReturn(aResponse().withStatus(503)).willSetStateTo("broke"));
-        BANK.stubFor(post(urlPathEqualTo("/api/transactions/transfer")).inScenario("funds")
-                .whenScenarioStateIs("broke").willReturn(aResponse().withStatus(400)
-                        .withBody("{\"message\":\"Insufficient funds\"}")));
-        decide(mayaToken, id, "confirm");
+        String transfer = "/api/transactions/transfer";
+        BANK.stubFor(post(urlPathEqualTo(transfer)).inScenario("bank").whenScenarioStateIs(Scenario.STARTED)
+                .willReturn(committed().withFixedDelay(3000)).willSetStateTo("first call queued"));
+        BANK.stubFor(post(urlPathEqualTo(transfer)).inScenario("bank").whenScenarioStateIs("first call queued")
+                .willReturn(aResponse().withStatus(400).withBody("{\"message\":\"Insufficient funds\"}"))
+                .willSetStateTo("first call committed"));
+        BANK.stubFor(post(urlPathEqualTo(transfer)).inScenario("bank").whenScenarioStateIs("first call committed")
+                .willReturn(committed()));
 
-        // transaction-service checks funds after looking up the key, so this means the first call did not commit.
-        Reply r = decide(mayaToken, id, "confirm");
+        Reply a = decide(mayaToken, id, "confirm");
+        assertThat(a.status()).isEqualTo(502);
+        assertThat(status(id)).isEqualTo("SENT");
 
-        assertThat(r.status()).isEqualTo(422);
-        assertThat(status(id)).isEqualTo("FAILED");
+        Reply b = decide(mayaToken, id, "confirm");
+        assertThat(b.status()).isEqualTo(422);
+        assertThat(b.body().path("proposalStatus").asString()).isEqualTo("SENT");
+        assertThat(b.body().path("message").asString()).contains("Insufficient funds").contains("moved no money")
+                .contains("may still complete").contains("same Idempotency-Key");
+        assertThat(status(id)).isEqualTo("SENT");
+
+        Reply c = decide(mayaToken, id, "confirm");
+        assertThat(c.status()).isEqualTo(200);
+        assertThat(c.body().path("transaction").path("id").asString()).isEqualTo(COMMITTED_TX.toString());
+        assertThat(status(id)).isEqualTo("CONFIRMED");
+        assertThat(jdbc.sql("SELECT transaction_id FROM transfer_proposals WHERE id = ?").param(id)
+                .query(UUID.class).single()).isEqualTo(COMMITTED_TX);
+        verifyEveryTransferCallWasTheSameTransfer(id, 3);
     }
 
     @Test
@@ -424,17 +447,25 @@ class ProposalLifecycleTest extends IntegrationTestBase {
                 urlPathEqualTo("/api/accounts")))).isEmpty();
     }
 
-    @Test
-    void transferServiceRefusalMarksProposalFailed() throws Exception {
+    @ParameterizedTest
+    @ValueSource(ints = {400, 403, 404})
+    void refusalLeavesItSentWithTheReasonAndConfirmRetriesWithTheSameKey(int code) throws Exception {
         UUID id = propose("250.00");
         BANK.stubFor(post(urlPathEqualTo("/api/transactions/transfer"))
-                .willReturn(aResponse().withStatus(400).withBody("{\"message\":\"Insufficient funds\"}")));
+                .willReturn(aResponse().withStatus(code).withBody("{\"message\":\"refused " + code + "\"}")));
 
         Reply r = decide(mayaToken, id, "confirm");
 
         assertThat(r.status()).isEqualTo(422);
-        assertThat(status(id)).isEqualTo("FAILED");
-        assertThat(decide(mayaToken, id, "confirm").status()).isEqualTo(409);
+        assertThat(r.body().path("proposalStatus").asString()).isEqualTo("SENT");
+        assertThat(r.body().path("message").asString()).contains(code + " {\"message\":\"refused " + code + "\"}")
+                .contains("this attempt moved no money").contains("may still complete")
+                .contains("Confirming again retries with the same Idempotency-Key");
+        assertThat(status(id)).isEqualTo("SENT");
+
+        assertThat(decide(mayaToken, id, "confirm").status()).isEqualTo(422);
+        assertThat(status(id)).isEqualTo("SENT");
+        verifyEveryTransferCallWasTheSameTransfer(id, 2);
     }
 
     private String status(UUID id) {

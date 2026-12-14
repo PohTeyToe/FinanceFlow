@@ -2,13 +2,15 @@
 
 A Spring Boot banking backend I'm turning into a place where an AI assistant can read everything about your money and still can't move a dollar on its own.
 
-**Live:** [The Retry Machine](https://financeflow-press.vercel.app/) runs this repo's real transfer and idempotency code in your browser. Retry a $60 payment six times with and without an idempotency key and watch where the money goes.
+**Live:**
+- [FinanceFlow guard demo](https://financeflow-guard.vercel.app/): watch Claude try to send $900 that a scam note asked for, and the bank's Java check refuse. Then change the amount, the recipient or your own message, and the real `TransferPolicy` code reruns in your browser. The Claude conversations are replays of real recorded runs. ([PR #34](https://github.com/PohTeyToe/FinanceFlow/pull/34), in review)
+- [The Retry Machine](https://financeflow-press.vercel.app/) runs this repo's real transfer and idempotency code in your browser. Retry a $60 payment six times with and without an idempotency key and watch where the money goes.
 
 <sub>The original React app is at [financeflow-landing.vercel.app](https://financeflow-landing.vercel.app). Its backend sits on Render's free tier and is asleep most of the time, so log in only if you're patient. Run it locally instead (below).</sub>
 
 ## What it is
 
-Five Java services behind a gateway, on PostgreSQL and Redis:
+Five services on Java 25, Spring Boot 4.2 and Spring Cloud 2026.0, behind a gateway, on PostgreSQL and Redis:
 
 | Service | Port | Does |
 |---|---|---|
@@ -42,7 +44,7 @@ Each fix landed with a test that fails on the old code. The test output is in th
 
 All on made-up data. Each number comes from the command or file next to it.
 
-**Transfers under load** ([docs/perf/transfer-load.md](docs/perf/transfer-load.md)): 2,000 transfers of $1.00 across 4 accounts in random directions, 16 threads, Postgres 15 in Testcontainers, on a Ryzen 7 5700X3D that other jobs were also using. Three runs each:
+**Transfers under load** ([docs/perf/transfer-load.md](docs/perf/transfer-load.md)): 2,000 transfers of $1.00 across 4 accounts in random directions, 16 threads, Postgres 15 in Testcontainers (measured before the Postgres 19 upgrade), on a Ryzen 7 5700X3D that other jobs were also using. Three runs each:
 
 | Code | Succeeded | Deadlock aborts | Succeeded per second | p95 latency |
 |---|---|---|---|---|
@@ -55,14 +57,13 @@ mvn -B -q -pl transaction-service test -Dtest=TransferLoadHarness \
     -Dload.transfers=2000 -Dload.threads=16 -Dload.accounts=4 -Dload.seed=42
 ```
 
-**Tests:** 127 JUnit tests in the five services (`grep -rwo "@Test" backend --include=*.java | wc -l` on main, Dec 14 2026). The Postgres ones need Docker.
+**Tests:** 128 JUnit tests in the five services (`grep -rwo "@Test" backend --include=*.java | wc -l` on main, Dec 14 2026). The Postgres ones need Docker.
 
 ## In progress
 
 Each piece is its own PR. This README changes when they merge.
 
 - [#26](https://github.com/PohTeyToe/FinanceFlow/pull/26) The assistant service: Spring AI with Claude, read-only tools that call the other services with your own token, answers that cite transaction ids, and the transfer guard. In a recorded run, the user insisted on paying a scam memo's $900, Claude proposed the transfer, and the guard blocked it. In review.
-- [#29](https://github.com/PohTeyToe/FinanceFlow/pull/29) Java 25, Spring Boot 4.2, Spring Cloud 2026.0.
 - [#31](https://github.com/PohTeyToe/FinanceFlow/pull/31) The same guard compiled to JavaScript with TeaVM, so a web page can run the real Java rules on what a visitor types.
 - An eval suite with its answer key committed before the first scored run.
 
