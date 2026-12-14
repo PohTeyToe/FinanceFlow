@@ -11,7 +11,6 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicLong;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
@@ -49,9 +48,6 @@ public class TransactionService {
 
     private final TransactionRepository transactionRepository;
     private final AccountRepository accountRepository;
-
-    // Counter for generating unique reference numbers
-    private final AtomicLong referenceCounter = new AtomicLong(System.currentTimeMillis());
 
     @Transactional(readOnly = true)
     public PagedResponse<TransactionDto> listTransactions(
@@ -284,10 +280,13 @@ public class TransactionService {
             // accounts shows up here as a unique-key violation rather than at commit
             savedOutTransaction = transactionRepository.saveAndFlush(outTransaction);
         } catch (DataIntegrityViolationException e) {
+            // With random reference numbers (#24) the only unique column this insert can
+            // collide on is idempotency_key, so a violation here means a same-key race.
             if (scopedKey == null) {
                 throw e;
             }
-            throw new IdempotencyKeyConflictException("Idempotency key is already used by another transfer");
+            log.warn("Unique-key violation on transfer with an idempotency key", e);
+            throw new IdempotencyKeyConflictException("Idempotency key is already used by another transfer", e);
         }
 
         // Create TRANSFER_IN transaction for destination account
@@ -347,9 +346,11 @@ public class TransactionService {
                 .orElseThrow(() -> new AccountNotFoundException(accountId));
     }
 
+    // Random rather than a per-process counter: a counter restarts with the process and is
+    // shared by nothing across replicas, so two instances could hand out the same number to
+    // a UNIQUE column (#24). 26 hex chars plus "TXN-" and "-OUT" fits the 50-char column.
     private String generateReferenceNumber() {
-        int year = LocalDate.now().getYear();
-        long counter = referenceCounter.incrementAndGet();
-        return String.format("TXN-%d-%06d", year, counter % 1000000);
+        String hex = UUID.randomUUID().toString().replace("-", "").toUpperCase();
+        return "TXN-" + hex.substring(0, 26);
     }
 }
