@@ -141,6 +141,39 @@ services:
       - financeflow-network
     restart: unless-stopped
 
+  assistant-service:
+    build:
+      context: ./backend
+      dockerfile: assistant-service/Dockerfile
+    container_name: financeflow-assistant
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/financeflow
+      SPRING_DATASOURCE_USERNAME: financeflow
+      SPRING_DATASOURCE_PASSWORD: financeflow_secret
+      ACCOUNT_SERVICE_URL: http://account-service:8082
+      TRANSACTION_SERVICE_URL: http://transaction-service:8083
+      ANALYTICS_SERVICE_URL: http://analytics-service:8084
+      JWT_SECRET: ${JWT_SECRET:-eW91ci1zdXBlci1zZWNyZXQtand0LWtleS10aGF0LWlzLWF0LWxlYXN0LTI1Ni1iaXRzLWxvbmc=}
+      # The container runs the Anthropic API back end and will not start without a key.
+      # For the claude-cli back end, run the service on the host instead (see docs/assistant/README.md).
+      ASSISTANT_BACKEND: anthropic
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    ports:
+      - "8085:8085"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      account-service:
+        condition: service_started
+      transaction-service:
+        condition: service_started
+      analytics-service:
+        condition: service_started
+    networks:
+      - financeflow-network
+    # Gives up after a few tries so a missing ANTHROPIC_API_KEY does not crash-loop forever.
+    restart: on-failure:3
+
   api-gateway:
     build:
       context: ./backend
@@ -152,6 +185,7 @@ services:
       ACCOUNT_SERVICE_URL: http://account-service:8082
       TRANSACTION_SERVICE_URL: http://transaction-service:8083
       ANALYTICS_SERVICE_URL: http://analytics-service:8084
+      ASSISTANT_SERVICE_URL: http://assistant-service:8085
       JWT_SECRET: ${JWT_SECRET:-eW91ci1zdXBlci1zZWNyZXQtand0LWtleS10aGF0LWlzLWF0LWxlYXN0LTI1Ni1iaXRzLWxvbmc=}
       SPRING_DATA_REDIS_HOST: redis
       SPRING_DATA_REDIS_PORT: 6379

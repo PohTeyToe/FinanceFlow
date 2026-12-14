@@ -191,6 +191,14 @@ jobs:
           push: false
           tags: financeflow-gateway:latest
 
+      - name: Build Assistant Service
+        uses: docker/build-push-action@v7
+        with:
+          context: ./backend
+          file: ./backend/assistant-service/Dockerfile
+          push: false
+          tags: financeflow-assistant:latest
+
       - name: Build Frontend
         uses: docker/build-push-action@v7
         with:

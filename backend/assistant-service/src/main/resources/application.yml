@@ -1,0 +1,58 @@
+server:
+  port: 8085
+
+spring:
+  application:
+    name: assistant-service
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/financeflow}
+    username: ${SPRING_DATASOURCE_USERNAME:financeflow}
+    password: ${SPRING_DATASOURCE_PASSWORD:financeflow_secret}
+  sql:
+    init:
+      mode: always
+  ai:
+    model:
+      # anthropic (default, needs ANTHROPIC_API_KEY) or claude-cli (Claude Code CLI on the owner's subscription)
+      chat: ${ASSISTANT_BACKEND:anthropic}
+    anthropic:
+      api-key: ${ANTHROPIC_API_KEY:}
+      chat:
+        options:
+          model: ${ASSISTANT_ANTHROPIC_MODEL:claude-sonnet-5-5}
+          max-tokens: 2048
+
+jwt:
+  # Base64 secret shared with auth-service; must match the other services.
+  secret: ${JWT_SECRET:eW91ci0yNTYtYml0LXNlY3JldC1rZXktZm9yLWRldmVsb3BtZW50LW9ubHktY2hhbmdlLWluLXByb2R1Y3Rpb24=}
+
+assistant:
+  services:
+    account-url: ${ACCOUNT_SERVICE_URL:http://localhost:8082}
+    transaction-url: ${TRANSACTION_SERVICE_URL:http://localhost:8083}
+    analytics-url: ${ANALYTICS_SERVICE_URL:http://localhost:8084}
+  transfer:
+    per-transfer-limit: ${ASSISTANT_TRANSFER_LIMIT:1000.00}
+    proposal-ttl: 5m
+  max-tool-calls: 10
+  # One deadline for a whole chat request, across every model round.
+  request-timeout: 300s
+  trace:
+    # Directory for recorded runs. Empty means do not record.
+    dir: ${ASSISTANT_TRACE_DIR:}
+    dataset: ${ASSISTANT_TRACE_DATASET:seed-v1, made-up}
+  cli:
+    command: ${ASSISTANT_CLI_COMMAND:claude}
+    model: ${ASSISTANT_CLI_MODEL:claude-sonnet-5-5}
+    timeout: 180s
+    max-concurrent: ${ASSISTANT_CLI_MAX_CONCURRENT:2}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+logging:
+  level:
+    com.financeflow: INFO

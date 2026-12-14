@@ -66,6 +66,13 @@ spring:
                     name: analyticsServiceCircuitBreaker
                     fallbackUri: forward:/fallback/analytics
 
+            # Assistant Service Routes. No circuit breaker: its 10s time limit is shorter
+            # than one model round, and the assistant reports its own back-end errors.
+            - id: assistant-service
+              uri: http://localhost:8085
+              predicates:
+                - Path=/api/assistant/**
+
           # Global CORS Configuration
           globalcors:
             cors-configurations:
