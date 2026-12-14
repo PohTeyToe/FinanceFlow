@@ -30,6 +30,7 @@
 - Assistant: the claude CLI back end has one deadline per run (a CLI that never reads stdin no longer hangs), a per-request deadline across tool rounds, a cap on concurrent CLI processes, treats any nonzero exit as an error, and encodes tool output so it cannot fake prompt structure
 - Assistant: model back end errors return a generic message and request id instead of CLI output
 - Assistant: a `<uuid>` glued to more text (`<uuid>-OUT`, `<uuid>f`) is checked against the request's tool results like any other id
+- Assistant: the claude CLI back end passes the prompt and output through files, so a child process holding stdout after the CLI exits no longer holds the answer until the timeout or leaks a reader thread
 
 ## [Unreleased] - 2026-03
 

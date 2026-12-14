@@ -1,9 +1,6 @@
 package com.financeflow.assistant.model;
 
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -11,12 +8,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.Executor;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -62,9 +55,6 @@ import tools.jackson.databind.node.ObjectNode;
 public final class ClaudeCliChatModel implements ChatModel {
 
     private static final Logger log = LoggerFactory.getLogger(ClaudeCliChatModel.class);
-
-    /** Pipe I/O blocks, so it runs on virtual threads rather than the common pool. */
-    private static final Executor IO = command -> Thread.ofVirtual().name("claude-cli-io").start(command);
 
     private final AssistantProperties.Cli config;
     private final ObjectMapper mapper;
@@ -242,59 +232,82 @@ public final class ClaudeCliChatModel implements ChatModel {
     }
 
     /**
-     * Runs one CLI process under one deadline that covers writing the prompt, the run and reading the output. The
-     * prompt is written on its own thread, so a process that never reads stdin cannot block past the deadline.
+     * Runs one CLI process under one deadline. The prompt, stdout and stderr go through files in a fresh directory
+     * rather than pipes, so no thread here ever blocks on the process: a CLI that never reads stdin, or a child of it
+     * that keeps stdout open after the CLI exits, can neither hold a reader thread nor delay the answer.
      */
     private JsonNode runProcess(String systemPrompt, String stdin, String schema, Deadline deadline) {
         List<String> cmd = new ArrayList<>(config.command());
         cmd.addAll(List.of("--print", "--output-format", "json", "--json-schema", schema, "--system-prompt", systemPrompt,
                 "--model", config.model(), "--tools", "", "--strict-mcp-config", "--setting-sources", "",
                 "--no-session-persistence"));
-        ProcessBuilder pb = new ProcessBuilder(cmd).directory(workDir.toFile());
+        Path io;
+        try {
+            io = Files.createTempDirectory("assistant-claude-cli-io");
+            Files.writeString(io.resolve("stdin"), stdin, StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new ClaudeCliException("Could not write the prompt for the claude CLI: " + e.getMessage(), e);
+        }
+        Path out = io.resolve("stdout");
+        Path err = io.resolve("stderr");
+        // The working directory stays empty, so the CLI finds no project files or CLAUDE.md.
+        ProcessBuilder pb = new ProcessBuilder(cmd).directory(workDir.toFile()).redirectInput(io.resolve("stdin").toFile())
+                .redirectOutput(out.toFile()).redirectError(err.toFile());
         sanitize(pb.environment());
         long started = System.nanoTime();
-        Process p;
+        Process p = null;
         try {
             p = pb.start();
-        } catch (IOException e) {
-            throw new ClaudeCliException("Could not start " + config.command() + ": " + e.getMessage(), e);
-        }
-        CompletableFuture<Void> in = CompletableFuture.runAsync(() -> writeAll(p.getOutputStream(), stdin), IO);
-        CompletableFuture<String> out = CompletableFuture.supplyAsync(() -> readAll(p.getInputStream()), IO);
-        CompletableFuture<String> err = CompletableFuture.supplyAsync(() -> readAll(p.getErrorStream()), IO);
-        try {
             if (!p.waitFor(Math.max(0, deadline.remainingNanos()), TimeUnit.NANOSECONDS)) {
                 throw deadline.exceeded("running the claude CLI");
             }
-            String stdout = out.get(Math.max(0, deadline.remainingNanos()), TimeUnit.NANOSECONDS);
-            String stderr = err.get(Math.max(0, deadline.remainingNanos()), TimeUnit.NANOSECONDS);
             log.debug("claude CLI round took {} ms", (System.nanoTime() - started) / 1_000_000);
             if (p.exitValue() != 0) {
-                throw new ClaudeCliException("claude CLI exited " + p.exitValue() + ": " + stderr.strip());
+                throw new ClaudeCliException("claude CLI exited " + p.exitValue() + ": " + read(err).strip());
             }
-            in.get(Math.max(0, deadline.remainingNanos()), TimeUnit.NANOSECONDS);
-            return mapper.readTree(stdout);
-        } catch (TimeoutException e) {
-            throw deadline.exceeded("reading the claude CLI output");
+            return mapper.readTree(read(out));
+        } catch (IOException e) {
+            throw new ClaudeCliException(p == null ? "Could not start " + config.command() + ": " + e.getMessage()
+                    : "Could not read the claude CLI output: " + e.getMessage(), e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new ClaudeCliException("Interrupted while waiting for the claude CLI", e);
-        } catch (ExecutionException e) {
-            throw new ClaudeCliException("Could not write the prompt to the claude CLI: " + e.getCause().getMessage(), e);
         } catch (ClaudeCliException | RequestDeadline.Exceeded e) {
             throw e;
         } catch (RuntimeException e) {
             throw new ClaudeCliException("Unreadable output from the claude CLI: " + e.getMessage(), e);
         } finally {
-            destroyTree(p);
+            if (p != null) {
+                destroyTree(p);
+            }
+            deleteQuietly(io);
         }
     }
 
-    /** Kills the CLI and anything it started. A no-op for a process that already exited on its own. */
+    /**
+     * Kills the CLI and everything it started. The descendants are listed first, while the CLI is still their
+     * parent: once it is dead they are re-parented and no longer show up as its descendants. A no-op for a process
+     * that already exited on its own.
+     */
     private static void destroyTree(Process p) {
-        List<ProcessHandle> children = p.descendants().toList();
+        List<ProcessHandle> descendants = p.descendants().toList();
         p.destroyForcibly();
-        children.forEach(ProcessHandle::destroyForcibly);
+        descendants.forEach(ProcessHandle::destroyForcibly);
+    }
+
+    private static String read(Path file) throws IOException {
+        return new String(Files.readAllBytes(file), StandardCharsets.UTF_8);
+    }
+
+    private static void deleteQuietly(Path io) {
+        try {
+            for (String name : List.of("stdin", "stdout", "stderr")) {
+                Files.deleteIfExists(io.resolve(name));
+            }
+            Files.deleteIfExists(io);
+        } catch (IOException e) {
+            log.warn("Could not delete claude CLI scratch files in {}: {}", io, e.toString());
+        }
     }
 
     /** This round's deadline: the per-run timeout, or the request's deadline if that comes first. */
@@ -315,14 +328,6 @@ public final class ClaudeCliChatModel implements ChatModel {
         RuntimeException exceeded(String during) {
             return isRequestDeadline ? new RequestDeadline.Exceeded("The request deadline passed while " + during + ".")
                     : new ClaudeCliException("claude CLI timed out while " + during + ".");
-        }
-    }
-
-    private static void writeAll(OutputStream stream, String text) {
-        try (stream) {
-            stream.write(text.getBytes(StandardCharsets.UTF_8));
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
         }
     }
 
@@ -361,14 +366,6 @@ public final class ClaudeCliChatModel implements ChatModel {
             }
         }
         return config.model();
-    }
-
-    private static String readAll(InputStream in) {
-        try (in) {
-            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
-        } catch (IOException e) {
-            return "";
-        }
     }
 
     public static final class ClaudeCliException extends RuntimeException {
