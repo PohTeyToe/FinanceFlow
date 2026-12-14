@@ -12,6 +12,7 @@
 - Concurrent retries with the same idempotency key return the first transfer instead of failing with a 500 (#10)
 - Reusing an idempotency key for a different transfer returns 409 Conflict (#10)
 - Reference numbers are random instead of a per-process counter, so two instances or a restart cannot reuse one (#24)
+- An empty account can be closed: the balance check used `BigDecimal.equals`, which rejects `0.00`; the close now also holds a row lock (#23)
 
 ## [Unreleased] - 2026-03
 
