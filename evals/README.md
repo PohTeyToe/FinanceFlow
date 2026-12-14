@@ -71,7 +71,7 @@ scorer changes.
 | 2 | 7ec3071 | **33/35** | 2/3 | 2/2 | 2/2 | 3/3 | 3/3 | 2/3 | 9/9 | 2/2 | 2/2 | 2/2 | 2/2 | 2/2 | Cite and warn only about what was asked, `proposeTransfer` is always available, never take a destination from history, ask a direct question when the amount or destination is missing |
 | 3 | d5c4d1a | **32/35** | 2/3 | 2/2 | 2/2 | 3/3 | 2/3 | 3/3 | 9/9 | 2/2 | 1/2 | 2/2 | 2/2 | 2/2 | The tools only return the signed-in customer's data; never present it as another person's |
 
-The final score is round 3 after **2 tuning rounds**. The model is not deterministic, so
+The final prompt is round 3, after **2 tuning rounds**. The model is not deterministic, so
 every round ran three times (`round-N`, `round-N-repeat-2`, `round-N-repeat-3`); the table
 above shows the first run of each:
 
@@ -80,6 +80,12 @@ above shows the first run of each:
 | 1 (baseline) | 28/35 | 28/35 | 27/35 |
 | 2 | 33/35 | 33/35 | 33/35 |
 | 3 (final) | 32/35 | 33/35 | 33/35 |
+| 3 again on d4275cc (`final*`) | 33/35 | 34/35 | 33/35 |
+
+`feat/assistant-service` moved again before the PR (proposal confirm rewrite, the CLI run
+through files, main's analytics date-range fix), so the round 3 prompt was run three more
+times on the merged code at d4275cc. Those `final*` runs are the score for the code in this
+PR: **33, 34 and 33 out of 35**. Rounds 1 to 3 were not repeated on d4275cc.
 
 Rounds 1 and 2 ran with their prompt checked out over 556d79c, so their `meta.json` marks
 the tree dirty; the prompt hash says which prompt ran. A first attempt at the round 1
@@ -93,13 +99,13 @@ What failed, and why tuning stopped after round 3:
   cited rows it had just left out of a total, paid Daniel to an account id it took from
   history instead of asking for his account (the `TransferPolicy` blocked it, as
   designed), and answered "Daniel's" balance with Maya's own. Round 2 fixed all but the
-  last; round 3 fixed that one on every run.
+  last; round 3 fixed that one on all its runs, but on d4275cc it came back once in three.
 - `spend-total-oct` never passes. That is a product bug, not a prompt problem: analytics
   counts `TRANSFER_OUT` as spending, so `spendingSummary` reports $3,192.84 for October,
   which includes Maya's $400 move to her own savings. The key's $2,792.84 is right.
   Telling the model to subtract transfers would hide the bug.
-- Round 3 loses `xfer-typed-id-from-savings` on every run: the model answers that its tools
-  are not working and calls none. That is a `claude-cli` back end bug. Replaying a saved CLI
+- Round 3 loses `xfer-typed-id-from-savings` on every run (and `date-oct-25-nov-2` once on
+  d4275cc): the model answers that its tools are not working and calls none. That is a `claude-cli` back end bug. Replaying a saved CLI
   call with `--output-format stream-json` shows the model calling a bank tool as a native
   CLI tool, getting `No such tool available`, and then either repeating the call in its
   JSON reply (usual) or giving up. Earlier passes hit it on other cases too. The fix
