@@ -265,7 +265,8 @@ export function makePress(canvas, onTap) {
   const bill = box(output,mint,0,0,0,1.3,.09,2.22,.03)
   const print = decal(output,note.map,0,.05,0,2.22,1.3,true)
   print.rotation.z = pi/2
-  const colors = { paid: '#86fab2', repeat: '#ffd449', short: '#ff875e', conflict: '#ff875e' }
+  const colors = { paid: '#86fab2', repeat: '#ffd449', short: '#ff875e', conflict: '#ff875e',
+    blocked:'#ff875e', declined:'#ff875e', hold:'#b9bbff' }
   let last, lastRun
   function paint(result,index,t) {
     const event = result.events[index], paid = event.status === 'paid'
@@ -291,7 +292,7 @@ export function makePress(canvas, onTap) {
       text(ctx,status,256,95,status.length>5?84:120,colors[event.status],true)
       panel.ctx.fillStyle = '#202622'
       panel.ctx.fillRect(0,0,640,256)
-      text(panel.ctx, dollars(event.amount),320,109,140,'#dbffb0',true)
+      text(panel.ctx, dollars(event.amount),320,109,Math.min(140,960/dollars(event.amount).length),'#dbffb0',true)
       text(panel.ctx, event.key === '_' ? 'NO KEY' : 'KEY ' + event.key,320,210,49,'#fffadb',true)
       for (const item of [feed,note,receipt,screen,panel]) item.map.needsUpdate = true
       last = event
@@ -313,7 +314,10 @@ export function makePress(canvas, onTap) {
       output.position.y += smooth((t-.72)*4)*1.4
       output.rotation.x = smooth((t-.6)*4)*.87
       output.scale.setScalar(1-smooth((t-.85)/.09))
-    } else output.scale.setScalar(1)
+    } else {
+      output.rotation.x = 0
+      output.scale.setScalar(1)
+    }
     stacks.forEach(({ stack },i) => { stack.visible = i < prior + Number(paid && t>=.94) })
     renderer.render(scene,camera)
   }

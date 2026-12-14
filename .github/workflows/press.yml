@@ -2,6 +2,8 @@ name: Retry Machine
 on:
   pull_request:
     paths:
+      - 'backend/assistant-guard-web/**'
+      - 'docs/assistant/runs/**'
       - 'press/**'
       - '.github/workflows/press.yml'
       - 'backend/transaction-service/**'
@@ -9,6 +11,8 @@ on:
   push:
     branches: [main]
     paths:
+      - 'backend/assistant-guard-web/**'
+      - 'docs/assistant/runs/**'
       - 'press/**'
       - '.github/workflows/press.yml'
       - 'backend/transaction-service/**'

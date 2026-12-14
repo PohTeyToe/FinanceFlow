@@ -10,7 +10,7 @@ function tick(status) {
   const gain = audio.createGain()
   const time = audio.currentTime
   osc.type = 'sine'
-  osc.frequency.value = { paid: 880, repeat: 440, conflict: 160, short: 110 }[status]
+  osc.frequency.value = { paid: 880, repeat: 440, conflict: 160, short: 110, hold:550 }[status] ?? 180
   gain.gain.setValueAtTime(.085, time)
   gain.gain.exponentialRampToValueAtTime(.0001, time+.18)
   osc.connect(gain).connect(audio.destination)
