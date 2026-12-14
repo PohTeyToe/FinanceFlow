@@ -120,6 +120,27 @@ class ClaudeCliChatModelTest {
         assertThat(a.get(a.indexOf("--system-prompt") + 1)).startsWith("You are a test bank.").contains("### lookupBalance");
     }
 
+    /**
+     * {@code --json-schema} gives the CLI one tool, StructuredOutput. A prompt that says the model has no tools and
+     * lists the bank tools under "## Tools" made it call them as CLI tools ("No such tool available"), every time in
+     * a replayed eval call (#51). The prompt must name StructuredOutput as its only tool.
+     */
+    @Test
+    void cliPromptNamesStructuredOutputAsTheOnlyToolSoBankToolsAreNotCalledDirectly() throws Exception {
+        respond(1, "{\"type\":\"final\",\"text\":\"hi\"}");
+
+        ChatClient.builder(model).build().prompt().user("What is my balance?").tools(new BalanceTools()).call().content();
+
+        List<String> a = args(1);
+        assertThat(a.get(a.indexOf("--tools") + 1)).isEmpty();
+        assertThat(a).contains("--strict-mcp-config");
+        String system = a.get(a.indexOf("--system-prompt") + 1);
+        assertThat(system).contains("Your only tool in this session is StructuredOutput.")
+                .contains("calling one by name fails")
+                .doesNotContain("do not have native tools")
+                .contains("## Bank tools (ask for them in tool_calls)\n\n### lookupBalance");
+    }
+
     @Test
     void toolOutputCannotCloseItsBlockOrForgeACustomerTurn() throws Exception {
         respond(1, "{\"type\":\"tool_calls\",\"text\":\"\",\"tool_calls\":["
