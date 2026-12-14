@@ -1,5 +1,17 @@
 # Changelog
 
+## [Unreleased] - 2026-12
+
+### Added
+- PostgreSQL (Testcontainers) tests for concurrent transfers and idempotency keys; they run in `mvn test` and need Docker
+
+### Fixed
+- Transfers in opposite directions between the same two accounts no longer deadlock; account rows are locked in ascending id order (#9)
+- Idempotency keys are scoped to the user, so one user's key never returns another user's transaction (#10)
+- Concurrent retries with the same idempotency key return the first transfer instead of failing with a 500 (#10)
+- Reusing an idempotency key for a different transfer returns 409 Conflict (#10)
+- Reference numbers are random instead of a per-process counter, so two instances or a restart cannot reuse one (#24)
+
 ## [Unreleased] - 2026-03
 
 ### Added

@@ -3,6 +3,7 @@ package com.financeflow.transaction.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -20,9 +21,11 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -34,6 +37,7 @@ import com.financeflow.transaction.dto.TransactionDto;
 import com.financeflow.transaction.dto.TransferRequest;
 import com.financeflow.transaction.dto.WithdrawRequest;
 import com.financeflow.transaction.exception.AccountNotFoundException;
+import com.financeflow.transaction.exception.IdempotencyKeyConflictException;
 import com.financeflow.transaction.exception.InsufficientFundsException;
 import com.financeflow.transaction.exception.TransactionNotFoundException;
 import com.financeflow.transaction.model.Account;
@@ -132,6 +136,32 @@ class TransactionServiceTest {
             ArgumentCaptor<Account> accountCaptor = ArgumentCaptor.forClass(Account.class);
             verify(accountRepository).save(accountCaptor.capture());
             assertThat(accountCaptor.getValue().getBalance()).isEqualByComparingTo("1500.00");
+        }
+
+        @Test
+        @DisplayName("Two service instances started together never reuse a reference number")
+        void shouldNotReuseReferenceNumbersAcrossInstances() {
+            // Two replicas (or a restart) used to seed the same millisecond counter and
+            // hand out the same number to a UNIQUE column (#24)
+            TransactionService replicaA = new TransactionService(transactionRepository, accountRepository);
+            TransactionService replicaB = new TransactionService(transactionRepository, accountRepository);
+            DepositRequest request = DepositRequest.builder()
+                    .accountId(accountId)
+                    .amount(new BigDecimal("1.00"))
+                    .build();
+
+            when(accountRepository.findByIdAndUserIdWithLock(accountId, userId))
+                    .thenReturn(Optional.of(testAccount));
+            when(accountRepository.save(any(Account.class)))
+                    .thenAnswer(inv -> inv.getArgument(0));
+            when(transactionRepository.save(any(Transaction.class)))
+                    .thenAnswer(inv -> inv.getArgument(0));
+
+            java.util.Set<String> seen = new java.util.HashSet<>();
+            for (int i = 0; i < 500; i++) {
+                assertThat(seen.add(replicaA.deposit(request, userId).getReferenceNumber())).isTrue();
+                assertThat(seen.add(replicaB.deposit(request, userId).getReferenceNumber())).isTrue();
+            }
         }
 
         @Test
@@ -272,13 +302,13 @@ class TransactionServiceTest {
                     .description("Transfer to savings")
                     .build();
 
-            when(accountRepository.findByIdAndUserIdWithLock(accountId, userId))
+            when(accountRepository.findByIdWithLock(accountId))
                     .thenReturn(Optional.of(testAccount));
             when(accountRepository.findByIdWithLock(destAccountId))
                     .thenReturn(Optional.of(destAccount));
             when(accountRepository.save(any(Account.class)))
                     .thenAnswer(inv -> inv.getArgument(0));
-            when(transactionRepository.save(any(Transaction.class)))
+            when(transactionRepository.saveAndFlush(any(Transaction.class)))
                     .thenAnswer(inv -> {
                         Transaction t = inv.getArgument(0);
                         t.setId(UUID.randomUUID());
@@ -296,7 +326,8 @@ class TransactionServiceTest {
             // Verify both accounts were saved
             verify(accountRepository, times(2)).save(any(Account.class));
             // Verify both transactions were created
-            verify(transactionRepository, times(2)).save(any(Transaction.class));
+            verify(transactionRepository).saveAndFlush(any(Transaction.class));
+            verify(transactionRepository).save(any(Transaction.class));
         }
 
         @Test
@@ -322,7 +353,7 @@ class TransactionServiceTest {
                     .amount(new BigDecimal("2000.00"))
                     .build();
 
-            when(accountRepository.findByIdAndUserIdWithLock(accountId, userId))
+            when(accountRepository.findByIdWithLock(accountId))
                     .thenReturn(Optional.of(testAccount));
             when(accountRepository.findByIdWithLock(destAccountId))
                     .thenReturn(Optional.of(destAccount));
@@ -334,6 +365,99 @@ class TransactionServiceTest {
         }
 
         @Test
+        @DisplayName("Should lock accounts in ascending id order in both directions")
+        void shouldLockAccountsInIdOrder() {
+            UUID lower = accountId.compareTo(destAccountId) < 0 ? accountId : destAccountId;
+            UUID higher = lower.equals(accountId) ? destAccountId : accountId;
+            destAccount.setUserId(userId);
+            when(accountRepository.findByIdWithLock(accountId)).thenReturn(Optional.of(testAccount));
+            when(accountRepository.findByIdWithLock(destAccountId)).thenReturn(Optional.of(destAccount));
+            when(transactionRepository.saveAndFlush(any(Transaction.class))).thenAnswer(inv -> inv.getArgument(0));
+
+            transactionService.transfer(TransferRequest.builder()
+                    .fromAccountId(accountId).toAccountId(destAccountId)
+                    .amount(new BigDecimal("1.00")).build(), userId, null);
+            transactionService.transfer(TransferRequest.builder()
+                    .fromAccountId(destAccountId).toAccountId(accountId)
+                    .amount(new BigDecimal("1.00")).build(), userId, null);
+
+            InOrder inOrder = inOrder(accountRepository);
+            for (int i = 0; i < 2; i++) {
+                inOrder.verify(accountRepository).findByIdWithLock(lower);
+                inOrder.verify(accountRepository).findByIdWithLock(higher);
+            }
+        }
+
+        @Test
+        @DisplayName("Should reject transfer from an account the user does not own")
+        void shouldRejectSourceNotOwnedByUser() {
+            TransferRequest request = TransferRequest.builder()
+                    .fromAccountId(destAccountId)
+                    .toAccountId(accountId)
+                    .amount(new BigDecimal("100.00"))
+                    .build();
+            destAccount.setUserId(UUID.randomUUID());
+
+            when(accountRepository.findByIdWithLock(accountId)).thenReturn(Optional.of(testAccount));
+            when(accountRepository.findByIdWithLock(destAccountId)).thenReturn(Optional.of(destAccount));
+
+            assertThatThrownBy(() -> transactionService.transfer(request, userId, null))
+                    .isInstanceOf(AccountNotFoundException.class);
+
+            verify(accountRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("Should map a same-key unique-constraint race to a conflict")
+        void shouldMapIdempotencyKeyRaceToConflict() {
+            TransferRequest request = TransferRequest.builder()
+                    .fromAccountId(accountId)
+                    .toAccountId(destAccountId)
+                    .amount(new BigDecimal("100.00"))
+                    .build();
+
+            when(accountRepository.findByIdWithLock(accountId)).thenReturn(Optional.of(testAccount));
+            when(accountRepository.findByIdWithLock(destAccountId)).thenReturn(Optional.of(destAccount));
+            when(transactionRepository.findByIdempotencyKey(any())).thenReturn(Optional.empty());
+            when(transactionRepository.saveAndFlush(any(Transaction.class)))
+                    .thenThrow(new DataIntegrityViolationException("duplicate key"));
+
+            assertThatThrownBy(() -> transactionService.transfer(request, userId, "client-key"))
+                    .isInstanceOf(IdempotencyKeyConflictException.class);
+        }
+
+        @Test
+        @DisplayName("Should rethrow constraint violations when no idempotency key was sent")
+        void shouldRethrowConstraintViolationWithoutKey() {
+            TransferRequest request = TransferRequest.builder()
+                    .fromAccountId(accountId)
+                    .toAccountId(destAccountId)
+                    .amount(new BigDecimal("100.00"))
+                    .build();
+
+            when(accountRepository.findByIdWithLock(accountId)).thenReturn(Optional.of(testAccount));
+            when(accountRepository.findByIdWithLock(destAccountId)).thenReturn(Optional.of(destAccount));
+            when(transactionRepository.saveAndFlush(any(Transaction.class)))
+                    .thenThrow(new DataIntegrityViolationException("duplicate key"));
+
+            assertThatThrownBy(() -> transactionService.transfer(request, userId, null))
+                    .isInstanceOf(DataIntegrityViolationException.class);
+        }
+
+        @Test
+        @DisplayName("Should scope idempotency keys to the user as 64 hex characters")
+        void shouldScopeIdempotencyKeyToUser() {
+            String forUser = TransactionService.scopeIdempotencyKey(userId, "client-key");
+
+            assertThat(forUser).matches("[0-9a-f]{64}");
+            assertThat(TransactionService.scopeIdempotencyKey(userId, "client-key")).isEqualTo(forUser);
+            assertThat(TransactionService.scopeIdempotencyKey(UUID.randomUUID(), "client-key")).isNotEqualTo(forUser);
+            assertThat(TransactionService.scopeIdempotencyKey(userId, "x".repeat(500))).hasSize(64);
+            assertThat(TransactionService.scopeIdempotencyKey(userId, " ")).isNull();
+            assertThat(TransactionService.scopeIdempotencyKey(userId, null)).isNull();
+        }
+
+        @Test
         @DisplayName("Should throw exception for non-existent destination account")
         void shouldThrowForNonExistentDestAccount() {
             TransferRequest request = TransferRequest.builder()
@@ -342,7 +466,7 @@ class TransactionServiceTest {
                     .amount(new BigDecimal("100.00"))
                     .build();
 
-            when(accountRepository.findByIdAndUserIdWithLock(accountId, userId))
+            when(accountRepository.findByIdWithLock(accountId))
                     .thenReturn(Optional.of(testAccount));
             when(accountRepository.findByIdWithLock(destAccountId))
                     .thenReturn(Optional.empty());
