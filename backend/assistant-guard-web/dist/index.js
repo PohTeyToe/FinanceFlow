@@ -19,7 +19,20 @@ function id(value, field) {
   if (typeof value !== 'string' || !UUID.test(value.trim())) {
     throw new TypeError(`${field} must be an account id (UUID), got ${JSON.stringify(value)}`);
   }
-  return value.trim();
+  // Java's UUID.fromString ignores case; TeaVM's does not, so the same id in two
+  // cases would count as two accounts. Lowercase here so both runtimes agree.
+  return value.trim().toLowerCase();
+}
+
+function destinationOf(destination) {
+  if (destination == null) return null;
+  if (typeof destination.accountNumber !== 'string' || destination.accountNumber.trim() === '') {
+    throw new TypeError(`destination.accountNumber must be a non-empty string, got ${JSON.stringify(destination.accountNumber)}`);
+  }
+  if (typeof destination.active !== 'boolean') {
+    throw new TypeError(`destination.active must be a boolean, got ${JSON.stringify(destination.active)}`);
+  }
+  return destination;
 }
 
 function decimal(value, field, optional) {
@@ -32,14 +45,15 @@ function decimal(value, field, optional) {
 export function evaluate(inputs) {
   const { request, callerAccountIds, destination, userMessage, perTransferLimit } = inputs;
   const to = id(request.toAccountId, 'request.toAccountId');
+  const dest = to ? destinationOf(destination) : null;
   const json = evaluateCompiled(
     id(request.fromAccountId, 'request.fromAccountId'),
     to,
     decimal(request.amount, 'request.amount', true),
     request.memo ?? null,
     callerAccountIds.map((a, i) => id(a, `callerAccountIds[${i}]`)).filter(Boolean).join(','),
-    to && destination ? String(destination.accountNumber) : null,
-    Boolean(to && destination && destination.active),
+    dest ? dest.accountNumber : null,
+    dest ? dest.active : false,
     String(userMessage ?? ''),
     decimal(perTransferLimit, 'perTransferLimit', false),
   );
