@@ -1,0 +1,278 @@
+import './style.css'
+import './tools.css'
+import { dollars, parseAmount, burst, run, day, puzzle, challenge, solved, encode, decode, labels, DEFAULT, OPENING, MAX_TRIES } from './tape.js'
+import { transport } from './transport.js'
+import { junit } from './export.js'
+import source from '../engine/target/source.json'
+import { settle } from '../engine/target/machine.js'
+
+const $ = selector => document.querySelector(selector)
+const dialog = $('#details')
+const inputs = $('#inputs')
+const machine = { ...DEFAULT }
+let mode, goal, tape, result, player, composed, dayCode
+const baseRepo = 'https://github.com/PohTeyToe/FinanceFlow/'
+const java = baseRepo+'blob/'+source.revision+
+  '/backend/transaction-service/src/main/java/com/financeflow/transaction/service/TransactionService.java#L'+source.startLine+'-L'+source.endLine
+const testFolder = baseRepo+'tree/'+source.revision+
+  '/backend/transaction-service/src/test/java/com/financeflow/transaction/service'
+const count = (n, one, many = one+'s') => n + ' ' + (n === 1 ? one : many)
+const amountBox = (cents, id, label) => `<span class="money">$<input id="${id}" inputmode="decimal" autocomplete="off" aria-label="${label}" value="${dollars(cents).slice(1)}"></span>`
+const validDay = value => /^\d{4}-\d{2}-\d{2}$/.test(value)
+  && Number.isFinite(Date.parse(value)) && day(0,new Date(value)) === value && value <= day() && value >= '2000-01-01'
+
+function puzzlePath(withKeys) {
+  const path = goal.date ? 'daily/'+goal.date : 'puzzle/'+goal.code
+  return withKeys ? path+'/'+tape.map(e => e.key).join('') : path
+}
+
+function recompute(focus) {
+  const invalid = [...inputs.querySelectorAll('input[inputmode]')].some(field => {
+    const bad = parseAmount(field.value) === null
+    field.setAttribute('aria-invalid',String(bad))
+    return bad
+  })
+  if ($('#notice')) $('#notice').hidden = !invalid
+  $('#ledger').disabled = $('#share').disabled = invalid
+  if (invalid) {
+    $('#total').textContent = '—'
+    $('#subtotals').textContent = 'Showing the last valid run.'
+    return
+  }
+  if (mode === 'machine') {
+    machine.amount = parseAmount($('#amount').value)
+    tape = burst(machine)
+  } else if (mode === 'compose') {
+    tape.forEach((entry,i) => { entry.amount = parseAmount($('#amount'+i).value) })
+    composed = tape
+  }
+  result = run(settle,tape)
+  // Keep an opened run link reproducible after edits, just like puzzle links.
+  if (!goal && location.hash.startsWith('#'+mode+'/')) {
+    const hash = '#'+mode+'/'+encode(tape)
+    if (hash !== location.hash) history.replaceState(null, '', hash)
+  }
+  const { paid, copies, total, short } = result
+  const tries = count(tape.length, 'try', 'tries')
+  const payments = count(paid,'payment')
+  const won = goal && solved(goal, result)
+  const heading = goal ? (won ? 'Ledger balanced!' : 'Pay exactly '+dollars(goal.total)+'.') : tries + '. ' + payments + '.'
+  $('#headline').textContent = heading
+  $('#headline').classList.toggle('compact', heading.length > 20)
+  $('#edition').textContent = goal ? (goal.date ? 'Daily puzzle · '+goal.date : 'Custom puzzle') : mode === 'compose' ? 'Transfer composer' : 'The retry machine'
+  $('#total').textContent = dollars(total)
+  $('#subtotals').innerHTML = goal ? `<span>${count(copies,'copy','copies')} of ${goal.copies} needed</span><strong class="match">${won ? 'Solved' : dollars(goal.total)+' target'}</strong>` :
+    `<span>Wallet · ${dollars(OPENING)} start</span><span>${dollars(result.balance)} left</span>`
+  $('#hint').textContent = goal ? (won ? 'Solved. Share your solution or edit the requests.' :
+      'Get ' + count(goal.copies,'copy','copies') + ' too. Match the key and amount for a copy. Change only the amount for a conflict.')
+    : mode === 'compose' ? 'Same key and amount? Get a copy. Change the amount and the key blocks it.'
+    : short && !paid ? 'That costs more than the wallet holds. Try '+dollars(OPENING)+' or less.'
+    : tape.length === 1 ? 'Slide to add a retry. Does it charge you twice?'
+    : copies ? 'The reply got lost. Try switching off the retry key.'
+    : short ? count(short,'attempt')+' failed. The wallet ran low.'
+    : 'Each try moves money. Turn the retry key back on.'
+  $('#total-label').textContent = 'Total paid'
+  $('#ledger').innerHTML = (won ? 'Share solution' : 'Open ledger')+' <span>↗</span>'
+  $('#ledger').onclick = won ? () => showShare(true) : showLedger
+  if (goal) {
+    $('#inspect').onclick = showLedger
+    $('#inspect').hidden = !won
+    $('#guide').hidden = !!won
+  }
+  for (const [i, event] of result.events.entries()) {
+    const status = $('#status'+i)
+    if (status) {
+      status.dataset.kind = event.status
+      status.textContent = labels[event.status]
+    }
+  }
+  player.update(result, focus)
+}
+
+function renderMachine() {
+  inputs.innerHTML = `<div class="field">
+      <div class="line"><label for="amount">Amount</label>${amountBox(machine.amount, 'amount','Amount')}</div>
+      <p id="notice" hidden>Enter $0.01 to $999.99, with up to two decimal places.</p>
+    </div>
+    <div class="field">
+      <div class="line"><label for="tries">Attempts</label><output for="tries"></output></div>
+      <input class="range" id="tries" type="range" min="1" max="${MAX_TRIES}" value="${machine.count}">
+    </div>
+    <div class="line retry">
+      <label for="retry">Reuse retry key</label>
+      <button class="switch" role="switch" id="retry" aria-checked="${machine.reuse}" aria-label="Reuse retry key"></button>
+    </div>`
+  $('#retry').onclick = e => {
+    machine.reuse = !machine.reuse
+    e.currentTarget.setAttribute('aria-checked',String(machine.reuse))
+    recompute(1)
+  }
+  $('#amount').oninput = () => recompute()
+  function updateTries(focus) {
+    machine.count = Number($('#tries').value)
+    $('#tries').style.setProperty('--used', ((machine.count-1)/(MAX_TRIES-1)*100)+'%')
+    $('output').textContent = machine.count
+    recompute(focus)
+  }
+  $('#tries').oninput = () => updateTries(+$('#tries').value - 1)
+  updateTries()
+}
+
+function renderEditor() {
+  inputs.innerHTML = (goal?.date ? `<div class="date">
+    <button id="previous" aria-label="Previous puzzle" ${dayCode === '2000-01-01' ? 'disabled':''}>←</button>
+    <span class="day">${dayCode}</span>
+    <button id="next" aria-label="Next puzzle" ${dayCode === day() ? 'disabled':''}>→</button></div>` : '') +
+    tape.map(({ amount, key },i) => `<div class="row">
+      ${goal ? '<b>'+dollars(amount)+'</b>' : amountBox(amount,'amount'+i,'Amount '+(i+1))}
+      <div role="group" aria-label="Key for attempt ${i+1}" class="keys">
+      ${(goal ? ['A','B','C'] : ['A','B','C','_']).map(k =>
+        `<button class="kbtn" data-index="${i}" data-key="${k}" aria-label="Attempt ${i+1}, ${k === '_' ? 'no key' : 'key '+k}" aria-pressed="${k===key}">${k==='_'?'–':k}</button>`).join('')}</div>
+      <span class="status" id="status${i}"></span>
+    </div>`).join('') +
+    (goal ? `<button id="guide" class="micro">Give me a hint</button><button id="inspect" class="micro">Open ledger</button>` :
+      `<p id="notice" hidden>Use $0.01 to $999.99 and up to two decimal places.</p>
+      <div class="buttons"><button id="remove" ${tape.length===1?'disabled':''}>− Last</button>
+        <span class="micro">– No key</span><button id="add" ${tape.length===MAX_TRIES?'disabled':''}>+ Attempt</button></div>`)
+  for (const field of inputs.querySelectorAll('input')) field.oninput = () => {
+    recompute(Number(field.id.slice('amount'.length)))
+    $('#add').disabled = $('#ledger').disabled || tape.length === MAX_TRIES
+    $('#remove').disabled = $('#ledger').disabled || tape.length === 1
+  }
+  for (const btn of inputs.querySelectorAll('.kbtn')) btn.onclick = () => {
+    tape[+btn.dataset.index].key = btn.dataset.key
+    for (const peer of btn.parentElement.children) peer.ariaPressed = String(peer === btn)
+    recompute(+btn.dataset.index)
+    // Reopening the original challenge in this tab must clear a previous solution.
+    if (goal) history.replaceState(null, '', '#'+puzzlePath(true))
+  }
+  if (goal) {
+    if (goal.date) {
+      $('#previous').onclick = () => { location.hash = 'daily/'+day(-1,new Date(dayCode)) }
+      $('#next').onclick = () => { location.hash = 'daily/'+day(1,new Date(dayCode)) }
+    }
+    $('#guide').onclick = () => {
+      const i = goal.answer.findIndex((entry,i) => entry.key !== tape[i].key)
+      if (i >= 0) inputs.querySelector(`[data-index="${i}"][data-key="${goal.answer[i].key}"]`).click()
+    }
+  } else {
+    $('#add').onclick = () => { tape.push({ ...tape.at(-1) }); renderEditor(); $('#amount'+(tape.length-1)).focus() }
+    $('#remove').onclick = () => { tape.pop(); renderEditor(); $('#remove').focus() }
+  }
+  recompute()
+}
+
+function route() {
+  dialog.close()
+  const [view, a, b] = location.hash.slice(1).split('/')
+  goal = view === 'puzzle' ? challenge(settle, a) : null
+  mode = goal ? 'puzzle' : ['compose','daily'].includes(view) ? view : 'machine'
+  for (const a of document.querySelectorAll('nav a')) {
+    if (a.hash === '#'+mode) a.setAttribute('aria-current','page')
+    else a.removeAttribute('aria-current')
+  }
+  if (mode === 'daily' || goal) {
+    if (!goal) {
+      dayCode = validDay(a) ? a : day()
+      goal = puzzle(settle, dayCode)
+    }
+    tape = goal.initial
+    if (/^[ABC]+$/.test(b) && b.length === tape.length) tape.forEach((entry,i) => { entry.key = b[i] })
+  } else if (mode === 'compose') {
+    tape = decode(a || '') || composed || decode('A6000,A6000,A8000,B8000,C2000')
+  } else if (a) {
+    const parsed = decode(a)
+    if (parsed && parsed.every(e => e.amount === parsed[0].amount && e.key === parsed[0].key)
+      && ['A','_'].includes(parsed[0].key)) {
+      Object.assign(machine,{ amount:parsed[0].amount, count:parsed.length, reuse:parsed[0].key === 'A' })
+    }
+  }
+  document.body.dataset.mode = mode
+  $('#ticket').textContent = goal ? 'Set the keys' : mode === 'compose' ? 'Your requests' : 'Transfer slip'
+  if (mode === 'machine') renderMachine()
+  else renderEditor()
+}
+
+function show(title, body) {
+  $('#dialog-title').textContent = title
+  $('#detail-body').innerHTML = body
+  dialog.showModal()
+  dialog.scrollTop = 0
+  player.sync()
+}
+
+function showLedger() {
+  const details = {
+    paid: 'A new debit and credit.',
+    repeat: 'Same key and amount. The first receipt comes back.',
+    conflict: 'That key already paid a different amount.',
+    short: 'Too little money left. The key stays free.'
+  }
+  show('Transfer ledger', `<p class="description">Wallet starts at ${dollars(OPENING)}. Till starts at $0. Tap a row to stop the press there.</p>
+    <div class="ledger grid micro"><span>Key</span><span>Ask</span><span>Result</span><span>Wallet</span><span>Till</span></div>
+    ${result.events.map(({amount,key,status,ref,wallet,till},i) => `
+      <button class="grid ledger-entry" data-step="${i}" title="${details[status]}">
+        <span>${key==='_'?'–':key}</span><span>${dollars(amount)}</span>
+        <span data-kind="${status}">${labels[status]}${ref ? ' #'+ref : ''}</span>
+        <span>${dollars(wallet)}</span><span>${dollars(till)}</span>
+      </button>`).join('')}
+    <div class="legend">${[...new Set(result.events.map(e=>e.status))].map(status=>`<p><b>${labels[status]}.</b> ${details[status]}</p>`).join('')}</div>
+    <div class="buttons"><button id="edit">Edit requests ↗</button><button id="test">Save JUnit test ↓</button></div>
+    <p class="description">Your browser runs the <a target="_blank" rel="noopener" href="${java}">Java transfer methods</a> one request at a time with fictional accounts in memory. Receipt numbers are local. The test checks this run against Spring and PostgreSQL.</p>
+    <details><summary>Run the test</summary><p>In a clean FinanceFlow clone, run <code>git switch --detach ${source.revision}</code>. Put PressPostgresTest.java in the <a href="${testFolder}" target="_blank" rel="noopener">service test folder</a>. With Docker and Java 17, run <code>mvn -Dtest=PressPostgresTest test</code> in backend/transaction-service.</p></details>`)
+  for (const row of dialog.querySelectorAll('[data-step]')) row.onclick = () => { player.seek(+row.dataset.step); dialog.close() }
+  $('#edit').onclick = () => { dialog.close(); location.hash = 'compose/'+encode(tape) }
+  $('#test').onclick = () => {
+    const link = document.createElement('a')
+    link.download = 'PressPostgresTest.java'
+    link.href = URL.createObjectURL(new Blob([junit([result],source.revision)], { type:'text/plain;charset=utf-8' }))
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(link.href), 5000)
+  }
+}
+
+function showShare(solution = false, custom = '') {
+  const base = location.origin + location.pathname + '#'
+  const path = custom || (goal ? puzzlePath(solution) : mode+'/'+encode(tape))
+  const url = base + path
+  const unsolved = (goal || custom) && !solution
+  show(solution ? 'Share solution' : unsolved ? 'Share puzzle' : 'Share this run', `
+    <p class="description">${unsolved ? 'This link contains the puzzle without a solution.' : 'The link includes your amounts and keys. Anyone with it can rerun the transfers.'}</p>
+    <input id="url" aria-label="Share link" readonly>
+    <button class="primary" id="copy">Copy link <span>↗</span></button>
+    ${goal && solution ? '<button id="challenge">Share without my solution</button>' : ''}
+    ${mode === 'compose' && !custom ? '<button id="challenge">Turn this run into a puzzle</button><p id="reason" aria-live="polite"></p>' : ''}
+    <details><summary>Embed this on a site</summary><p>Copy the interactive version for a lesson or post.</p>
+      <textarea id="embed" aria-label="Embed code" rows="4" readonly></textarea></details>`)
+  $('#url').value = url
+  $('#url').onclick = () => $('#url').select()
+  $('#embed').value = '<iframe title="FinanceFlow retry machine" width="100%" height="820" loading="lazy" src="'+url+'"></iframe>'
+  $('#embed').onclick = () => $('#embed').select()
+  $('#copy').onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(url)
+      $('#copy').textContent = 'Copied!'
+    } catch {
+      $('#url').select()
+      $('#copy').textContent = 'Link selected. Copy to share.'
+    }
+  }
+  if ($('#challenge')) $('#challenge').onclick = () => {
+    if (goal) return showShare()
+    const code = [tape.map(item=>item.amount).join(','),result.total,result.copies].join('-')
+    if (challenge(settle,code)) return showShare(false,'puzzle/'+code)
+    $('#reason').textContent = 'Use 2 to 7 requests with A, B or C. The total or copy count must change if all keys are A.'
+  }
+}
+
+try {
+  $('.java').href = java
+  player = transport()
+  route()
+  $('#share').onclick = () => showShare()
+  addEventListener('hashchange',route)
+} catch (error) {
+  console.error(error)
+  $('#headline').textContent = 'The press stopped.'
+  $('#hint').textContent = 'Reload to try the transfer code again.'
+}
