@@ -4,6 +4,7 @@
 
 ### Added
 - PostgreSQL (Testcontainers) tests for concurrent transfers and idempotency keys; they run in `mvn test` and need Docker
+- Transfer load harness (`TransferLoadHarness`, run on demand) and measured before/after results in `docs/perf/transfer-load.md` (#15)
 
 ### Fixed
 - Transfers in opposite directions between the same two accounts no longer deadlock; account rows are locked in ascending id order (#9)
