@@ -47,6 +47,10 @@ import tools.jackson.databind.node.ObjectNode;
  * {@link AssistantMessage.ToolCall}s, so Spring AI's own tool loop runs the real
  * tools and calls this model again with the results. The CLI's built-in tools,
  * MCP servers and settings files are all switched off; it is only a text model.
+ * {@code --json-schema} still gives it one tool, StructuredOutput, which puts it in
+ * tool-calling mode, so the prompt says that is its only tool. Otherwise it calls the
+ * bank tools listed in the prompt as if they were CLI tools and gets "No such tool
+ * available" (#51).
  *
  * <p>It runs on whatever Claude login the CLI has (the owner's subscription).
  * ANTHROPIC_API_KEY is removed from the child environment so a stray key is
@@ -122,15 +126,16 @@ public final class ClaudeCliChatModel implements ChatModel {
         }
         sb.append("""
                 ## How to act
-                You do not have native tools in this session. Each turn, reply with exactly one JSON object that
-                matches the output schema:
-                - To call tools: {"type":"tool_calls","text":"","tool_calls":[{"name":"<tool>","arguments":{...}}]}.
-                  The results come back in the next turn. You may call several tools at once.
+                Your only tool in this session is StructuredOutput. The bank tools listed below are not tools you
+                can call: calling one by name fails with "No such tool available". Each turn, call StructuredOutput
+                once with one JSON object:
+                - To use bank tools: {"type":"tool_calls","text":"","tool_calls":[{"name":"<tool>","arguments":{...}}]}.
+                  The bank runs them and the results come back in the next turn. You may ask for several at once.
                 - To answer the customer: {"type":"final","text":"<your answer>"}.
                 Never invent tool results.
                 """);
         if (!tools.isEmpty()) {
-            sb.append("\n## Tools\n");
+            sb.append("\n## Bank tools (ask for them in tool_calls)\n");
             for (ToolDefinition t : tools) {
                 sb.append("\n### ").append(t.name()).append('\n').append(t.description().strip())
                         .append("\nArguments (JSON schema): ").append(t.inputSchema().replaceAll("\\s+", " ")).append('\n');

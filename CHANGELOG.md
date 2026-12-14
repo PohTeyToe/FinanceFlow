@@ -31,6 +31,7 @@
 - assistant-service is a normal `financeflow-parent` module: it builds and tests in the main backend CI job and its Docker image builds like the other services'
 
 ### Fixed
+- `claude-cli` back end: the model no longer calls the bank tools as Claude Code tools ("No such tool available") and then says its tools are broken. The CLI prompt now says its only tool is StructuredOutput and that bank tools go in `tool_calls` (#51)
 - Transfers in opposite directions between the same two accounts no longer deadlock; account rows are locked in ascending id order (#9)
 - Idempotency keys are scoped to the user, so one user's key never returns another user's transaction (#10)
 - Concurrent retries with the same idempotency key return the first transfer instead of failing with a 500 (#10)
