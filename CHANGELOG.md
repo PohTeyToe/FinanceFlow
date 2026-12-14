@@ -18,6 +18,18 @@
 - Concurrent retries with the same idempotency key return the first transfer instead of failing with a 500 (#10)
 - Reusing an idempotency key for a different transfer returns 409 Conflict (#10)
 - Reference numbers are random instead of a per-process counter, so two instances or a restart cannot reuse one (#24)
+- An empty account can be closed: the balance check used `BigDecimal.equals`, which rejects `0.00`; the close now also holds a row lock (#23)
+- Renaming or closing an account no longer writes back a stale balance over a transfer that committed in between; account-service leaves the balance column out of its updates (#23)
+- A user with no active accounts no longer sees every user's transactions from `GET /api/transactions`; the listing query now matches nothing when it has no account scope (#21)
+- A transaction at exactly midnight after the end date is no longer included in a date-range listing, and analytics no longer counts it in two adjacent ranges or both months of the month-over-month comparison
+- Assistant: a transfer call that times out, is reset or gets a 5xx now leaves the proposal `OUTCOME_UNKNOWN` instead of re-confirmable from scratch; only a confirm retry with the same idempotency key is allowed, so a committed transfer is never reported as rejected, expired or blocked, and cannot be paid twice
+- Assistant: a confirm whose policy re-check fails is released (503) instead of stuck in `CONFIRMING`; an abandoned `CONFIRMING` claim becomes `OUTCOME_UNKNOWN`
+- Assistant: transfer provenance matches account ids as whole tokens, so naming a longer id no longer allows the shorter one
+- Assistant: refresh tokens are refused (other services: #28)
+- Assistant: closed and missing accounts get the same transfer reply, so replies cannot be used to find which account numbers exist
+- Assistant: answers that cite no transactions are sent back once for citations, and made-up ids in plain text are removed
+- Assistant: the claude CLI back end has one deadline per run (a CLI that never reads stdin no longer hangs), a per-request deadline across tool rounds, a cap on concurrent CLI processes, treats any nonzero exit as an error, and encodes tool output so it cannot fake prompt structure
+- Assistant: model back end errors return a generic message and request id instead of CLI output
 
 ## [Unreleased] - 2026-03
 

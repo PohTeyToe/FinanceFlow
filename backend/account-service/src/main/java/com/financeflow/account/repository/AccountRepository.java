@@ -5,12 +5,15 @@ import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import com.financeflow.account.model.Account;
 import com.financeflow.account.model.AccountType;
+
+import jakarta.persistence.LockModeType;
 
 @Repository
 public interface AccountRepository extends JpaRepository<Account, UUID> {
@@ -29,6 +32,14 @@ public interface AccountRepository extends JpaRepository<Account, UUID> {
      * Find account by ID if it belongs to the specified user
      */
     Optional<Account> findByIdAndUserId(UUID id, UUID userId);
+
+    /**
+     * Same lookup with a row lock, so a transfer cannot change the balance between
+     * a check and the write that depends on it
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT a FROM Account a WHERE a.id = :id AND a.userId = :userId")
+    Optional<Account> findByIdAndUserIdForUpdate(@Param("id") UUID id, @Param("userId") UUID userId);
 
     /**
      * Find account by account number

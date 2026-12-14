@@ -1,7 +1,7 @@
 {
-  "id" : "feadc015-cdbf-4abd-8b58-8b80e694552d",
+  "id" : "c32a38e4-d090-4e1f-a7e1-96427a77df82",
   "title" : "Two tools: accounts, then that account's transactions",
-  "recordedAt" : "2026-12-14T06:07:18.910489359Z",
+  "recordedAt" : "2026-12-14T07:01:42.077803724Z",
   "backend" : "claude-cli",
   "model" : "claude-sonnet-5-5",
   "dataset" : "seed-v1, made-up",
@@ -9,17 +9,17 @@
   "steps" : [ {
     "type" : "model",
     "toolCalls" : [ "listAccounts" ],
-    "latencyMs" : 1873
+    "latencyMs" : 2097
   }, {
     "type" : "tool_call",
     "tool" : "listAccounts",
     "args" : { },
     "result" : "3 accounts: CHK-SEED-0001 Everyday Checking 9977.83 (5eed0000-0000-4000-8000-0000000a0001); SAV-SEED-0001 Rainy Day Savings 7415.96 (5eed0000-0000-4000-8000-0000000a0002); CRD-SEED-0001 Travel Card -1267.28 (5eed0000-0000-4000-8000-0000000a0003)",
-    "latencyMs" : 11
+    "latencyMs" : 260
   }, {
     "type" : "model",
     "toolCalls" : [ "searchTransactions" ],
-    "latencyMs" : 2297
+    "latencyMs" : 2561
   }, {
     "type" : "tool_call",
     "tool" : "searchTransactions",
@@ -28,11 +28,11 @@
       "size" : 3
     },
     "result" : "3 of 68 transactions: 2026-11-28 TRANSFER_IN 800.00 \"Rent share - Daniel\" (d44fe278-fba5-56dd-be8f-3db9efab1c60); 2026-11-24 WITHDRAWAL 84.06 \"Green Basket Market\" (51b75d34-e040-5aa4-b7c3-27ff623f6d76); 2026-11-22 WITHDRAWAL 104.15 \"Harbor Oyster Bar\" (635d3f86-e381-5b56-a9ac-0245690a1bb7)",
-    "latencyMs" : 11
+    "latencyMs" : 21
   }, {
     "type" : "model",
     "text" : "Your Everyday Checking account has the most money, at $9,977.83.\n\nIts last three transactions:\n1. Nov 28, 2026: $800.00 transfer in, \"Rent share - Daniel\" [tx:d44fe278-fba5-56dd-be8f-3db9efab1c60]\n2. Nov 24, 2026: $84.06 withdrawal at Green Basket Market (Food & Dining) [tx:51b75d34-e040-5aa4-b7c3-27ff623f6d76]\n3. Nov 22, 2026: $104.15 withdrawal at Harbor Oyster Bar (Food & Dining) [tx:635d3f86-e381-5b56-a9ac-0245690a1bb7]",
-    "latencyMs" : 2452
+    "latencyMs" : 2382
   }, {
     "type" : "guard",
     "rule" : "citation.provenance",
