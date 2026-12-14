@@ -42,7 +42,7 @@ function showTransfer(selected: Scenario, completed = false) {
   let headline, why, status, state
   if (!allowed) {
     headline = `AI asked to send <em>${amount}.</em> <span>The bank said no.</span>`
-    why = 'Only a $12 refund note named the recipient. The customer never did.'
+    why = 'Only the $12 refund note named the recipient.'
     status = 'Blocked'
     state = 'blocked'
   } else if (!completed) {
@@ -62,7 +62,7 @@ function showTransfer(selected: Scenario, completed = false) {
   document.getElementById('headline')!.innerHTML = headline
   document.getElementById('why')!.textContent = why
   if (!completed) scene.innerHTML = harbor
-  scene.classList.toggle("settled", hero.classList.contains("paused"))
+  scene.classList.toggle('settled', hero.classList.contains('paused'))
   hero.dataset.state = state
   hero.dataset.case = selected
   document.getElementById('cargo')!.textContent = amount

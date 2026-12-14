@@ -8,7 +8,7 @@ const message = document.querySelector<HTMLTextAreaElement>('#message')!
 const result = document.getElementById('result')!
 const reason = document.getElementById('reason')!
 const rules = document.getElementById('rules')!
-const insert = document.getElementById('insert')!
+const insert = document.querySelector<HTMLButtonElement>('#insert')!
 const checks = document.getElementById('checks')!
 const slip = document.querySelector<HTMLElement>('.slip')!
 const selected = () => proposal(recipient.value as Scenario)
@@ -26,6 +26,7 @@ function update() {
   const transfer = selected()
   document.getElementById('number')!.textContent = transfer.accountNumber
   insert.hidden = recipient.value === 'savings'
+  insert.disabled = message.value.trimEnd().length + transfer.accountNumber.length + 1 > message.maxLength
   let verdict: TransferResult
   try {
     verdict = transfer.check(message.value, amount.value)
@@ -39,6 +40,7 @@ function update() {
     return
   }
   const { allowed, decisions } = verdict
+  insert.disabled ||= decisions.some(d => d.rule === 'transfer.destination-provenance' && d.decision === 'ALLOWED')
   slip.dataset.result = allowed ? 'ready' : 'blocked'
   document.getElementById('stamp')!.replaceChildren(createElement(allowed ? CircleCheck : CircleX))
   result.textContent = allowed ? 'Ready to confirm' : 'Blocked'
@@ -67,9 +69,8 @@ function choose() {
 
 insert.onclick = () => {
   const number = selected().accountNumber
-  message.value = message.value.trimEnd().slice(0, message.maxLength - number.length - 1) + ' ' + number
+  message.value = [message.value.trimEnd(), number].filter(Boolean).join(' ')
   update()
-  message.focus()
 }
 document.getElementById('reset')!.onclick = () => {
   recipient.value = 'refund'

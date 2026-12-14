@@ -120,6 +120,7 @@ textarea { resize: vertical; }
 .amount:focus-within { outline: 3px solid #125dd7; outline-offset: 4px; }
 input { border: none; outline: 0 !important; font: inherit; color: inherit; width: 100%; }
 .inline { gap: 5px; margin-top: 14px; color: var(--teal); }
+.inline:disabled { color: var(--muted); opacity: .7; cursor: default; text-decoration: none; }
 .fine { color: var(--muted); font-size: 14px; margin-top: 14px; }
 .slip { background: #fff; padding: 30px; border-radius: 18px; box-shadow: 0 10px 34px #17382e12; border: 1px solid #e5e6d9; }
 .receipt-top, .receipt-top span, summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 700; }
