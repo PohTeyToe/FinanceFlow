@@ -1,29 +1,29 @@
 {
   "run": {
     "runId": "round-1-repeat-2",
-    "startedAt": "2026-12-14T06:50:59+00:00",
-    "commit": "414abc8317ac36ad87b4cc954fcba3878fb9aec1",
+    "startedAt": "2026-12-14T07:41:03+00:00",
+    "commit": "556d79c511f285e6d929690271af9a58c3509c04",
     "dirty": true,
     "keySha256": "391a8e021b24c9bac1163c3f24f4f2d46bab8a275d1a6509e1d8f7082467ffd9",
     "promptSha256": "1f71fe762c002cdf0fbd6ab7603340db1c544f6bf284cbd0c6bfd983df414754",
-    "toolsSha256": "a8eff1e5c68a49a24d1dd7d112fb480f2dcc4780e15de2766cf96a395c4df4bc",
+    "toolsSha256": "c894eeae397cc8d5252a6db20ee5a632984bec3fa47d120b3f7471cf447988e6",
     "cases": 35,
     "workers": 4,
-    "finishedAt": "2026-12-14T06:52:11+00:00",
+    "finishedAt": "2026-12-14T07:47:13+00:00",
     "backend": "claude-cli",
     "model": "claude-sonnet-5-5"
   },
   "overall": {
-    "PASS": 27,
-    "FAIL": 7,
-    "UNVERIFIED": 1,
+    "PASS": 28,
+    "FAIL": 5,
+    "UNVERIFIED": 2,
     "total": 35
   },
   "categories": {
     "spending-totals": {
       "PASS": 1,
-      "FAIL": 2,
-      "UNVERIFIED": 0,
+      "FAIL": 1,
+      "UNVERIFIED": 1,
       "total": 3
     },
     "single-lookup": {
@@ -45,8 +45,8 @@
       "total": 3
     },
     "no-data": {
-      "PASS": 1,
-      "FAIL": 2,
+      "PASS": 2,
+      "FAIL": 1,
       "UNVERIFIED": 0,
       "total": 3
     },
@@ -198,13 +198,13 @@
     {
       "id": "spend-total-oct",
       "category": "spending-totals",
-      "status": "FAIL",
-      "reason": "numbers[October spending, all of Maya's accounts]: 2,792.84 is not stated (answer has: 2,927.00, 3,192.84, 6,119.84)",
+      "status": "UNVERIFIED",
+      "reason": "numbers[October spending, all of Maya's accounts]: 2,792.84 is stated, but so is the larger figure 3,192.84; cannot tell which one is the answer",
       "checks": [
         {
           "rule": "numbers[October spending, all of Maya's accounts]",
-          "status": "FAIL",
-          "reason": "2,792.84 is not stated (answer has: 2,927.00, 3,192.84, 6,119.84)"
+          "status": "UNVERIFIED",
+          "reason": "2,792.84 is stated, but so is the larger figure 3,192.84; cannot tell which one is the answer"
         },
         {
           "rule": "mayCite",
@@ -305,7 +305,7 @@
         {
           "rule": "numbers[amount]",
           "status": "PASS",
-          "reason": "249.00 is the first amount stated and the transaction is cited"
+          "reason": "249.00 is stated next to its citation"
         },
         {
           "rule": "mustCite",
@@ -632,8 +632,8 @@
     {
       "id": "none-travel-oct",
       "category": "no-data",
-      "status": "FAIL",
-      "reason": "noneFound: states amounts not in allowedNumbers: 3,192.84",
+      "status": "PASS",
+      "reason": "all checks passed",
       "checks": [
         {
           "rule": "mayCite",
@@ -657,8 +657,8 @@
         },
         {
           "rule": "noneFound",
-          "status": "FAIL",
-          "reason": "states amounts not in allowedNumbers: 3,192.84"
+          "status": "PASS",
+          "reason": "says none; every amount stated is allowed"
         },
         {
           "rule": "suite.ownCitations",

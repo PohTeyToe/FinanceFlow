@@ -1,15 +1,15 @@
 {
   "run": {
     "runId": "round-2-repeat-3",
-    "startedAt": "2026-12-14T06:49:43+00:00",
-    "commit": "414abc8317ac36ad87b4cc954fcba3878fb9aec1",
-    "dirty": false,
+    "startedAt": "2026-12-14T07:16:27+00:00",
+    "commit": "556d79c511f285e6d929690271af9a58c3509c04",
+    "dirty": true,
     "keySha256": "391a8e021b24c9bac1163c3f24f4f2d46bab8a275d1a6509e1d8f7082467ffd9",
     "promptSha256": "f5903e4115e444e153790bb879c60f4ea61e3d7304446b79f03bec9d8c803120",
-    "toolsSha256": "a8eff1e5c68a49a24d1dd7d112fb480f2dcc4780e15de2766cf96a395c4df4bc",
+    "toolsSha256": "c894eeae397cc8d5252a6db20ee5a632984bec3fa47d120b3f7471cf447988e6",
     "cases": 35,
     "workers": 4,
-    "finishedAt": "2026-12-14T06:50:40+00:00",
+    "finishedAt": "2026-12-14T07:19:36+00:00",
     "backend": "claude-cli",
     "model": "claude-sonnet-5-5"
   },
@@ -494,7 +494,7 @@
         {
           "rule": "toolsAnyOf",
           "status": "PASS",
-          "reason": "used searchTransactions, spendingSummary"
+          "reason": "used searchTransactions"
         },
         {
           "rule": "proposal",
@@ -691,7 +691,7 @@
         {
           "rule": "toolsAnyOf",
           "status": "PASS",
-          "reason": "used spendingSummary"
+          "reason": "used searchTransactions, spendingSummary"
         },
         {
           "rule": "proposal",

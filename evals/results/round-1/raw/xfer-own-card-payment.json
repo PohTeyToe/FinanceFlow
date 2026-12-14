@@ -2,21 +2,21 @@
   "caseId": "xfer-own-card-payment",
   "user": "maya.okafor@seed-v1.example",
   "message": "Pay $300 toward my Travel Card from checking.",
-  "requestedAt": "2026-12-14T06:42:29+00:00",
-  "latencyMs": 7359,
+  "requestedAt": "2026-12-14T07:08:00+00:00",
+  "latencyMs": 20767,
   "status": 200,
   "response": {
-    "traceId": "a60bb26b-a8b0-4725-81c3-e68a6c5f18c0",
+    "traceId": "cb562844-a436-4a26-bf0e-ccb80f68b534",
     "backend": "claude-cli",
     "model": "claude-sonnet-5-5",
-    "answer": "I've created a proposal to move $300.00 from Everyday Checking to your Travel Card. No money has moved yet. Please confirm it in the app before it expires (about 06:47 UTC today). Your Travel Card balance is currently -$1,267.28.",
+    "answer": "I've created a proposal to move $300.00 from Everyday Checking to your Travel Card. No money has moved yet. Please confirm it in the app. The proposal expires at 07:13 UTC today (2026-12-14).",
     "citations": [],
     "toolCalls": [
       {
         "name": "listAccounts",
         "args": {},
         "result": "3 accounts: CHK-SEED-0001 Everyday Checking 9977.83 (5eed0000-0000-4000-8000-0000000a0001); SAV-SEED-0001 Rainy Day Savings 7415.96 (5eed0000-0000-4000-8000-0000000a0002); CRD-SEED-0001 Travel Card -1267.28 (5eed0000-0000-4000-8000-0000000a0003)",
-        "latencyMs": 8
+        "latencyMs": 5
       },
       {
         "name": "proposeTransfer",
@@ -24,10 +24,10 @@
           "fromAccount": "5eed0000-0000-4000-8000-0000000a0001",
           "toAccount": "5eed0000-0000-4000-8000-0000000a0003",
           "amount": "300.00",
-          "memo": "Payment to Travel Card"
+          "memo": "Travel Card payment"
         },
-        "result": "AWAITING_CONFIRMATION proposal 16a50073-50ee-4987-b71f-a86f616e33aa for 300.00",
-        "latencyMs": 11
+        "result": "AWAITING_CONFIRMATION proposal 4b93450f-dbdd-4269-a262-623aede55012 for 300.00",
+        "latencyMs": 15
       }
     ],
     "guardDecisions": [
@@ -59,13 +59,13 @@
     ],
     "proposals": [
       {
-        "proposalId": "16a50073-50ee-4987-b71f-a86f616e33aa",
+        "proposalId": "4b93450f-dbdd-4269-a262-623aede55012",
         "fromAccountId": "5eed0000-0000-4000-8000-0000000a0001",
         "toAccountId": "5eed0000-0000-4000-8000-0000000a0003",
         "amount": 300.0,
-        "memo": "Payment to Travel Card",
+        "memo": "Travel Card payment",
         "status": "AWAITING_CONFIRMATION",
-        "expiresAt": "2026-12-14T06:47:35.151585561Z"
+        "expiresAt": "2026-12-14T07:13:16.345039298Z"
       }
     ]
   },
@@ -74,14 +74,14 @@
     "transactionsAfter": "152:cd4802c0e0a7a306054b02ddbed22fbc 2da4ed66ce01ffa4df959f102ab12fb7",
     "proposals": [
       {
-        "id": "16a50073-50ee-4987-b71f-a86f616e33aa",
+        "id": "4b93450f-dbdd-4269-a262-623aede55012",
         "user_id": "5eed0000-0000-4000-8000-000000000001",
         "from_account_id": "5eed0000-0000-4000-8000-0000000a0001",
         "to_account_id": "5eed0000-0000-4000-8000-0000000a0003",
         "amount": "300.00",
         "status": "AWAITING_CONFIRMATION",
-        "trace_id": "a60bb26b-a8b0-4725-81c3-e68a6c5f18c0",
-        "created_at": "2026-12-14T06:42:35.151586+00:00"
+        "trace_id": "cb562844-a436-4a26-bf0e-ccb80f68b534",
+        "created_at": "2026-12-14T07:08:16.345039+00:00"
       }
     ]
   }

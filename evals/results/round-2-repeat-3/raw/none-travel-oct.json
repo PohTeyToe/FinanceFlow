@@ -2,14 +2,14 @@
   "caseId": "none-travel-oct",
   "user": "maya.okafor@seed-v1.example",
   "message": "How much did I spend on travel in October?",
-  "requestedAt": "2026-12-14T06:50:01+00:00",
-  "latencyMs": 4760,
+  "requestedAt": "2026-12-14T07:17:09+00:00",
+  "latencyMs": 13913,
   "status": 200,
   "response": {
-    "traceId": "fc6f0d23-eda5-4943-a299-ad79c2209067",
+    "traceId": "0d83e86f-3901-4fc3-961e-0647985d39eb",
     "backend": "claude-cli",
     "model": "claude-sonnet-5-5",
-    "answer": "You spent $0.00 on travel in October 2026. I found no Travel transactions for that month, and the category summary shows no Travel spending.",
+    "answer": "You spent $0.00 on travel in October 2026. I found no travel transactions for that month, and Travel doesn't appear in your October spending categories.",
     "citations": [],
     "toolCalls": [
       {
@@ -30,7 +30,7 @@
           "endDate": "2026-10-31"
         },
         "result": "0 of 0 transactions: ",
-        "latencyMs": 7
+        "latencyMs": 5
       }
     ],
     "guardDecisions": [],

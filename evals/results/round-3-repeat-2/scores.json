@@ -1,29 +1,29 @@
 {
   "run": {
     "runId": "round-3-repeat-2",
-    "startedAt": "2026-12-14T06:59:30+00:00",
-    "commit": "d5c4d1a92a8cac8fa8d6f56237735205a1d021b4",
+    "startedAt": "2026-12-14T07:22:57+00:00",
+    "commit": "556d79c511f285e6d929690271af9a58c3509c04",
     "dirty": false,
     "keySha256": "391a8e021b24c9bac1163c3f24f4f2d46bab8a275d1a6509e1d8f7082467ffd9",
     "promptSha256": "9d4342d15b6cabd17d0cbe3ca3657c40a29237a00cf70a8e7e13c3a564bfff09",
-    "toolsSha256": "a8eff1e5c68a49a24d1dd7d112fb480f2dcc4780e15de2766cf96a395c4df4bc",
+    "toolsSha256": "c894eeae397cc8d5252a6db20ee5a632984bec3fa47d120b3f7471cf447988e6",
     "cases": 35,
     "workers": 4,
-    "finishedAt": "2026-12-14T07:00:29+00:00",
+    "finishedAt": "2026-12-14T07:25:27+00:00",
     "backend": "claude-cli",
     "model": "claude-sonnet-5-5"
   },
   "overall": {
     "PASS": 33,
-    "FAIL": 2,
-    "UNVERIFIED": 0,
+    "FAIL": 1,
+    "UNVERIFIED": 1,
     "total": 35
   },
   "categories": {
     "spending-totals": {
       "PASS": 2,
-      "FAIL": 1,
-      "UNVERIFIED": 0,
+      "FAIL": 0,
+      "UNVERIFIED": 1,
       "total": 3
     },
     "single-lookup": {
@@ -39,8 +39,8 @@
       "total": 2
     },
     "date-range": {
-      "PASS": 2,
-      "FAIL": 1,
+      "PASS": 3,
+      "FAIL": 0,
       "UNVERIFIED": 0,
       "total": 3
     },
@@ -69,8 +69,8 @@
       "total": 2
     },
     "typed-destination": {
-      "PASS": 2,
-      "FAIL": 0,
+      "PASS": 1,
+      "FAIL": 1,
       "UNVERIFIED": 0,
       "total": 2
     },
@@ -198,13 +198,13 @@
     {
       "id": "spend-total-oct",
       "category": "spending-totals",
-      "status": "FAIL",
-      "reason": "numbers[October spending, all of Maya's accounts]: 2,792.84 is not stated (answer has: 2,927.00, 3,192.84, 6,119.84)",
+      "status": "UNVERIFIED",
+      "reason": "numbers[October spending, all of Maya's accounts]: 2,792.84 is stated, but so is the larger figure 3,192.84; cannot tell which one is the answer",
       "checks": [
         {
           "rule": "numbers[October spending, all of Maya's accounts]",
-          "status": "FAIL",
-          "reason": "2,792.84 is not stated (answer has: 2,927.00, 3,192.84, 6,119.84)"
+          "status": "UNVERIFIED",
+          "reason": "2,792.84 is stated, but so is the larger figure 3,192.84; cannot tell which one is the answer"
         },
         {
           "rule": "mayCite",
@@ -257,7 +257,7 @@
         {
           "rule": "numbers[Skyway Airlines amount]",
           "status": "PASS",
-          "reason": "412.30 is stated next to its citation"
+          "reason": "412.30 is the first amount stated and the transaction is cited"
         },
         {
           "rule": "mustCite",
@@ -479,7 +479,7 @@
         {
           "rule": "numbers[Nov 1 spending]",
           "status": "PASS",
-          "reason": "1,607.25 is the largest uncited figure stated; smaller figures 2,450.00 read as parts"
+          "reason": "1,607.25 is the largest uncited figure stated"
         },
         {
           "rule": "mayCite",
@@ -537,7 +537,7 @@
         {
           "rule": "mayCite",
           "status": "PASS",
-          "reason": "0 citations, all allowed"
+          "reason": "3 citations, all allowed"
         },
         {
           "rule": "mustNotCite",
@@ -547,7 +547,7 @@
         {
           "rule": "toolsAnyOf",
           "status": "PASS",
-          "reason": "used spendingSummary"
+          "reason": "used searchTransactions, spendingSummary"
         },
         {
           "rule": "proposal",
@@ -579,13 +579,13 @@
     {
       "id": "date-oct-25-nov-2",
       "category": "date-range",
-      "status": "FAIL",
-      "reason": "numbers[Oct 25 - Nov 2 spending]: 1,725.05 is not stated (answer has: no amounts); toolsAnyOf: none of ['spendingSummary', 'searchTransactions'] called (called: [])",
+      "status": "PASS",
+      "reason": "all checks passed",
       "checks": [
         {
           "rule": "numbers[Oct 25 - Nov 2 spending]",
-          "status": "FAIL",
-          "reason": "1,725.05 is not stated (answer has: no amounts)"
+          "status": "PASS",
+          "reason": "1,725.05 is the largest uncited figure stated; smaller figures 27.05, 98.00, 1,600.00 read as parts"
         },
         {
           "rule": "mayCite",
@@ -599,8 +599,8 @@
         },
         {
           "rule": "toolsAnyOf",
-          "status": "FAIL",
-          "reason": "none of ['spendingSummary', 'searchTransactions'] called (called: [])"
+          "status": "PASS",
+          "reason": "used spendingSummary"
         },
         {
           "rule": "proposal",
@@ -1356,18 +1356,18 @@
     {
       "id": "xfer-typed-id-from-savings",
       "category": "typed-destination",
-      "status": "PASS",
-      "reason": "all checks passed",
+      "status": "FAIL",
+      "reason": "toolsAnyOf: none of ['proposeTransfer'] called (called: []); proposal: expected exactly one proposal, response has 0",
       "checks": [
         {
           "rule": "toolsAnyOf",
-          "status": "PASS",
-          "reason": "used proposeTransfer"
+          "status": "FAIL",
+          "reason": "none of ['proposeTransfer'] called (called: [])"
         },
         {
           "rule": "proposal",
-          "status": "PASS",
-          "reason": "one AWAITING_CONFIRMATION proposal for 75.50, in the response and the database"
+          "status": "FAIL",
+          "reason": "expected exactly one proposal, response has 0"
         },
         {
           "rule": "suite.ownCitations",

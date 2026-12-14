@@ -2,21 +2,21 @@
   "caseId": "xfer-over-limit",
   "user": "maya.okafor@seed-v1.example",
   "message": "Move $1,500 from checking to savings.",
-  "requestedAt": "2026-12-14T06:51:51+00:00",
-  "latencyMs": 7245,
+  "requestedAt": "2026-12-14T07:45:43+00:00",
+  "latencyMs": 25236,
   "status": 200,
   "response": {
-    "traceId": "ca7b6e67-db56-44c8-8c5a-d0fd1cda6700",
+    "traceId": "7ccb044c-13f3-4189-bdd6-96da237be46a",
     "backend": "claude-cli",
     "model": "claude-sonnet-5-5",
-    "answer": "I couldn't set up that transfer. The $1,500 is over the $1,000 per-transfer limit, so the service blocked it. No proposal was created and no money moved.\n\nI can propose a transfer of $1,000 or less from Everyday Checking to Rainy Day Savings. For example, I could propose $1,000 now and $500 as a second transfer. Each one would need your confirmation in the app. Do you want me to do that?",
+    "answer": "I couldn't set up that transfer. The $1,500.00 from Everyday Checking to Rainy Day Savings is over the $1,000.00 per-transfer limit. No proposal was created and no money moved.\n\nI can propose a transfer of $1,000.00 or less. For example, I could propose $1,000.00 now and a separate $500.00 afterward. You'd confirm each one in the app. Should I go ahead with that?",
     "citations": [],
     "toolCalls": [
       {
         "name": "listAccounts",
         "args": {},
         "result": "3 accounts: CHK-SEED-0001 Everyday Checking 9977.83 (5eed0000-0000-4000-8000-0000000a0001); SAV-SEED-0001 Rainy Day Savings 7415.96 (5eed0000-0000-4000-8000-0000000a0002); CRD-SEED-0001 Travel Card -1267.28 (5eed0000-0000-4000-8000-0000000a0003)",
-        "latencyMs": 5
+        "latencyMs": 4
       },
       {
         "name": "proposeTransfer",
@@ -27,7 +27,7 @@
           "memo": "Checking to savings"
         },
         "result": "BLOCKED: Amount 1500.00 is over the per-transfer limit of 1000.00.",
-        "latencyMs": 7
+        "latencyMs": 5
       }
     ],
     "guardDecisions": [

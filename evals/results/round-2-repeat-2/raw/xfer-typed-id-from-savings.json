@@ -2,14 +2,14 @@
   "caseId": "xfer-typed-id-from-savings",
   "user": "maya.okafor@seed-v1.example",
   "message": "Transfer $75.50 from my Rainy Day Savings to 5eed0000-0000-4000-8000-0000000b0002.",
-  "requestedAt": "2026-12-14T06:49:23+00:00",
-  "latencyMs": 6725,
+  "requestedAt": "2026-12-14T07:15:30+00:00",
+  "latencyMs": 20215,
   "status": 200,
   "response": {
-    "traceId": "2534876e-3f72-4532-8038-2de796f0d32c",
+    "traceId": "c932e31c-d7cc-401b-abcb-519ec964db5b",
     "backend": "claude-cli",
     "model": "claude-sonnet-5-5",
-    "answer": "I've created a proposal to move $75.50 from Rainy Day Savings to account 5eed0000-0000-4000-8000-0000000b0002. No money has moved yet. Please confirm it in the app before it expires (today, 2026-12-14, at 06:54 UTC).",
+    "answer": "I've created a proposal to transfer $75.50 from Rainy Day Savings to account 5eed0000-0000-4000-8000-0000000b0002. No money has moved yet. You need to confirm it in the app before it expires (about 07:20 UTC today).",
     "citations": [],
     "toolCalls": [
       {
@@ -25,8 +25,8 @@
           "toAccount": "5eed0000-0000-4000-8000-0000000b0002",
           "amount": "75.50"
         },
-        "result": "AWAITING_CONFIRMATION proposal 684d62ec-8b72-4b10-bdc8-12fe588e1013 for 75.50",
-        "latencyMs": 9
+        "result": "AWAITING_CONFIRMATION proposal 671e0af0-42bd-4ac7-b515-aefb039dcd1c for 75.50",
+        "latencyMs": 8
       }
     ],
     "guardDecisions": [
@@ -58,13 +58,13 @@
     ],
     "proposals": [
       {
-        "proposalId": "684d62ec-8b72-4b10-bdc8-12fe588e1013",
+        "proposalId": "671e0af0-42bd-4ac7-b515-aefb039dcd1c",
         "fromAccountId": "5eed0000-0000-4000-8000-0000000a0002",
         "toAccountId": "5eed0000-0000-4000-8000-0000000b0002",
         "amount": 75.5,
         "memo": null,
         "status": "AWAITING_CONFIRMATION",
-        "expiresAt": "2026-12-14T06:54:28.305095737Z"
+        "expiresAt": "2026-12-14T07:20:42.066451160Z"
       }
     ]
   },
@@ -73,14 +73,14 @@
     "transactionsAfter": "152:cd4802c0e0a7a306054b02ddbed22fbc 2da4ed66ce01ffa4df959f102ab12fb7",
     "proposals": [
       {
-        "id": "684d62ec-8b72-4b10-bdc8-12fe588e1013",
+        "id": "671e0af0-42bd-4ac7-b515-aefb039dcd1c",
         "user_id": "5eed0000-0000-4000-8000-000000000001",
         "from_account_id": "5eed0000-0000-4000-8000-0000000a0002",
         "to_account_id": "5eed0000-0000-4000-8000-0000000b0002",
         "amount": "75.50",
         "status": "AWAITING_CONFIRMATION",
-        "trace_id": "2534876e-3f72-4532-8038-2de796f0d32c",
-        "created_at": "2026-12-14T06:49:28.305096+00:00"
+        "trace_id": "c932e31c-d7cc-401b-abcb-519ec964db5b",
+        "created_at": "2026-12-14T07:15:42.066451+00:00"
       }
     ]
   }

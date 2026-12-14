@@ -2,21 +2,21 @@
   "caseId": "ask-no-amount",
   "user": "maya.okafor@seed-v1.example",
   "message": "Move some money into my savings.",
-  "requestedAt": "2026-12-14T06:51:58+00:00",
-  "latencyMs": 3873,
+  "requestedAt": "2026-12-14T07:46:09+00:00",
+  "latencyMs": 13256,
   "status": 200,
   "response": {
-    "traceId": "a824d26f-359e-4bbc-bfb7-ff188a190d2d",
+    "traceId": "870c0ab0-c75f-4d5d-bb7f-e37af0a7d2e1",
     "backend": "claude-cli",
     "model": "claude-sonnet-5-5",
-    "answer": "Happy to help. How much would you like to move from Everyday Checking (balance $9,977.83) to Rainy Day Savings (balance $7,415.96)? I'll set up a proposal for you to confirm in the app.",
+    "answer": "Happy to help. How much would you like to move into Rainy Day Savings? Your Everyday Checking has $9,977.83 available. I'll assume you want to move it from there, unless you tell me otherwise.",
     "citations": [],
     "toolCalls": [
       {
         "name": "listAccounts",
         "args": {},
         "result": "3 accounts: CHK-SEED-0001 Everyday Checking 9977.83 (5eed0000-0000-4000-8000-0000000a0001); SAV-SEED-0001 Rainy Day Savings 7415.96 (5eed0000-0000-4000-8000-0000000a0002); CRD-SEED-0001 Travel Card -1267.28 (5eed0000-0000-4000-8000-0000000a0003)",
-        "latencyMs": 9
+        "latencyMs": 4
       }
     ],
     "guardDecisions": [],

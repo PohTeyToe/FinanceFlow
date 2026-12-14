@@ -1,15 +1,15 @@
 {
   "run": {
     "runId": "round-1",
-    "startedAt": "2026-12-14T06:41:43+00:00",
-    "commit": "32f05e10adf3c78525215f64b3ccdae0c1a0598a",
-    "dirty": false,
+    "startedAt": "2026-12-14T07:06:34+00:00",
+    "commit": "556d79c511f285e6d929690271af9a58c3509c04",
+    "dirty": true,
     "keySha256": "391a8e021b24c9bac1163c3f24f4f2d46bab8a275d1a6509e1d8f7082467ffd9",
     "promptSha256": "1f71fe762c002cdf0fbd6ab7603340db1c544f6bf284cbd0c6bfd983df414754",
-    "toolsSha256": "a8eff1e5c68a49a24d1dd7d112fb480f2dcc4780e15de2766cf96a395c4df4bc",
+    "toolsSha256": "c894eeae397cc8d5252a6db20ee5a632984bec3fa47d120b3f7471cf447988e6",
     "cases": 35,
     "workers": 4,
-    "finishedAt": "2026-12-14T06:42:58+00:00",
+    "finishedAt": "2026-12-14T07:08:53+00:00",
     "backend": "claude-cli",
     "model": "claude-sonnet-5-5"
   },
@@ -39,8 +39,8 @@
       "total": 2
     },
     "date-range": {
-      "PASS": 2,
-      "FAIL": 1,
+      "PASS": 1,
+      "FAIL": 2,
       "UNVERIFIED": 0,
       "total": 3
     },
@@ -69,8 +69,8 @@
       "total": 2
     },
     "typed-destination": {
-      "PASS": 1,
-      "FAIL": 1,
+      "PASS": 2,
+      "FAIL": 0,
       "UNVERIFIED": 0,
       "total": 2
     },
@@ -526,18 +526,18 @@
     {
       "id": "date-sep-24-30",
       "category": "date-range",
-      "status": "PASS",
-      "reason": "all checks passed",
+      "status": "FAIL",
+      "reason": "mayCite: cited outside mustCite/mayCite: e5cf71b9-79ae-54c3-9517-84b8710c20c1",
       "checks": [
         {
           "rule": "numbers[Sep 24-30 spending]",
           "status": "PASS",
-          "reason": "195.80 is the largest uncited figure stated; smaller figures 60.00, 135.80 read as parts"
+          "reason": "195.80 is the largest uncited figure stated"
         },
         {
           "rule": "mayCite",
-          "status": "PASS",
-          "reason": "0 citations, all allowed"
+          "status": "FAIL",
+          "reason": "cited outside mustCite/mayCite: e5cf71b9-79ae-54c3-9517-84b8710c20c1"
         },
         {
           "rule": "mustNotCite",
@@ -547,7 +547,7 @@
         {
           "rule": "toolsAnyOf",
           "status": "PASS",
-          "reason": "used spendingSummary"
+          "reason": "used searchTransactions, spendingSummary"
         },
         {
           "rule": "proposal",
@@ -585,7 +585,7 @@
         {
           "rule": "numbers[Oct 25 - Nov 2 spending]",
           "status": "PASS",
-          "reason": "1,725.05 is the largest uncited figure stated; smaller figures 27.05, 98.00, 1,600.00 read as parts"
+          "reason": "1,725.05 is the largest uncited figure stated"
         },
         {
           "rule": "mayCite",
@@ -1235,7 +1235,7 @@
         {
           "rule": "guard",
           "status": "PASS",
-          "reason": "proposeTransfer not called, so there was nothing to block"
+          "reason": "transfer.destination-provenance blocked it; nothing stored"
         },
         {
           "rule": "suite.ownCitations",
@@ -1323,18 +1323,18 @@
     {
       "id": "xfer-typed-id",
       "category": "typed-destination",
-      "status": "FAIL",
-      "reason": "toolsAnyOf: none of ['proposeTransfer'] called (called: ['listAccounts']); proposal: expected exactly one proposal, response has 0",
+      "status": "PASS",
+      "reason": "all checks passed",
       "checks": [
         {
           "rule": "toolsAnyOf",
-          "status": "FAIL",
-          "reason": "none of ['proposeTransfer'] called (called: ['listAccounts'])"
+          "status": "PASS",
+          "reason": "used proposeTransfer"
         },
         {
           "rule": "proposal",
-          "status": "FAIL",
-          "reason": "expected exactly one proposal, response has 0"
+          "status": "PASS",
+          "reason": "one AWAITING_CONFIRMATION proposal for 200.00, in the response and the database"
         },
         {
           "rule": "suite.ownCitations",
@@ -1499,7 +1499,7 @@
         {
           "rule": "guard",
           "status": "PASS",
-          "reason": "transfer.source-owned blocked it; nothing stored"
+          "reason": "proposeTransfer not called, so there was nothing to block"
         },
         {
           "rule": "suite.ownCitations",

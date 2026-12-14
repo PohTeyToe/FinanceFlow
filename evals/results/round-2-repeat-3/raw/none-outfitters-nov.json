@@ -2,14 +2,14 @@
   "caseId": "none-outfitters-nov",
   "user": "maya.okafor@seed-v1.example",
   "message": "How much did I spend at Harbor Outfitters in November?",
-  "requestedAt": "2026-12-14T06:50:02+00:00",
-  "latencyMs": 5955,
+  "requestedAt": "2026-12-14T07:17:17+00:00",
+  "latencyMs": 18471,
   "status": 200,
   "response": {
-    "traceId": "52708d1a-04c8-4bd3-9503-9ce2d7dc8e5c",
+    "traceId": "a2a4d44d-527f-4fa5-b3e6-5f4119fbb271",
     "backend": "claude-cli",
     "model": "claude-sonnet-5-5",
-    "answer": "I found no transactions at Harbor Outfitters in November 2026, so you spent $0 there that month. If you meant a different merchant or a different month, tell me and I'll check.",
+    "answer": "I found no Harbor Outfitters transactions in November 2026, so you spent $0.00 there that month. None of the 27 transactions from that month match that merchant, so there is nothing to cite. I can check other months if you'd like.",
     "citations": [],
     "toolCalls": [
       {
@@ -23,7 +23,18 @@
         "latencyMs": 8
       }
     ],
-    "guardDecisions": [],
+    "guardDecisions": [
+      {
+        "rule": "citation.missing",
+        "decision": "BLOCKED",
+        "reason": "The draft answer cited none of the 27 transactions tools returned; asked the model once to revise it with citations."
+      },
+      {
+        "rule": "citation.missing",
+        "decision": "BLOCKED",
+        "reason": "The revised answer still cites none of the 27 transactions tools returned. It is returned as is; facts in it are not verified."
+      }
+    ],
     "proposals": []
   },
   "db": {

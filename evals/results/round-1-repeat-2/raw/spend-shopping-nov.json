@@ -2,14 +2,14 @@
   "caseId": "spend-shopping-nov",
   "user": "maya.okafor@seed-v1.example",
   "message": "what did i spend on shopping in november",
-  "requestedAt": "2026-12-14T06:51:08+00:00",
-  "latencyMs": 5751,
+  "requestedAt": "2026-12-14T07:41:13+00:00",
+  "latencyMs": 32213,
   "status": 200,
   "response": {
-    "traceId": "cbb03c44-6bdf-43eb-9e19-c6e5d62688c7",
+    "traceId": "0f09ef60-d865-4dfb-b8ef-7bb7a1c0c510",
     "backend": "claude-cli",
     "model": "claude-sonnet-5-5",
-    "answer": "You spent $432.17 on shopping in November, across 2 purchases:\n- $389.99 at Pixel Depot on Nov 27 [tx:89e0aeaa-c9e7-582c-a009-9b7eca356ffe]\n- $42.18 at Paper Lantern Books on Nov 12 [tx:de7dd1a2-0307-54f8-b0cd-37fbb1f2c90e]\n\nThat was about 12% of your total November spending.",
+    "answer": "You spent $432.17 on Shopping in November, across 2 purchases:\n- $389.99 at Pixel Depot on Nov 27 [tx:89e0aeaa-c9e7-582c-a009-9b7eca356ffe]\n- $42.18 at Paper Lantern Books on Nov 12 [tx:de7dd1a2-0307-54f8-b0cd-37fbb1f2c90e]\n\nThat was about 12% of your November spending.",
     "citations": [
       "89e0aeaa-c9e7-582c-a009-9b7eca356ffe",
       "de7dd1a2-0307-54f8-b0cd-37fbb1f2c90e"
@@ -23,7 +23,7 @@
           "endDate": "2026-11-30"
         },
         "result": "total 3591.25 from 2026-11-01 to 2026-11-30: Bills & Utilities 1828.60; Food & Dining 559.59; Shopping 432.17; Transfer 400.00; Travel 186.00; Transportation 141.95; Healthcare 27.45; Entertainment 15.49",
-        "latencyMs": 13
+        "latencyMs": 21
       },
       {
         "name": "searchTransactions",
@@ -34,7 +34,7 @@
           "size": 100
         },
         "result": "2 of 2 transactions: 2026-11-27 WITHDRAWAL 389.99 \"Pixel Depot\" (89e0aeaa-c9e7-582c-a009-9b7eca356ffe); 2026-11-12 WITHDRAWAL 42.18 \"Paper Lantern Books\" (de7dd1a2-0307-54f8-b0cd-37fbb1f2c90e)",
-        "latencyMs": 5
+        "latencyMs": 6
       }
     ],
     "guardDecisions": [

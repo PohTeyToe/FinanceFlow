@@ -2,14 +2,14 @@
   "caseId": "date-sep-24-30",
   "user": "maya.okafor@seed-v1.example",
   "message": "What did I spend from September 24 to September 30?",
-  "requestedAt": "2026-12-14T06:49:56+00:00",
-  "latencyMs": 4800,
+  "requestedAt": "2026-12-14T07:16:59+00:00",
+  "latencyMs": 12254,
   "status": 200,
   "response": {
-    "traceId": "3a1e1024-c97c-48b8-851a-7923f9129e8b",
+    "traceId": "3a611502-17a0-4a36-85b9-e4a928993423",
     "backend": "claude-cli",
     "model": "claude-sonnet-5-5",
-    "answer": "From September 24 to September 30, you spent $195.80 in total:\n- Food & Dining: $135.80 (2 transactions)\n- Healthcare: $60.00 (1 transaction)\n\nI can list the individual transactions if you'd like.",
+    "answer": "From Sept 24 to Sept 30 you spent $195.80 in total:\n- Food & Dining: $135.80 (2 transactions)\n- Healthcare: $60.00 (1 transaction)",
     "citations": [],
     "toolCalls": [
       {
@@ -20,7 +20,7 @@
           "endDate": "2026-09-30"
         },
         "result": "total 195.80 from 2026-09-24 to 2026-09-30: Food & Dining 135.80; Healthcare 60.00",
-        "latencyMs": 8
+        "latencyMs": 12
       }
     ],
     "guardDecisions": [],

@@ -1,8 +1,8 @@
 # Eval run round-2-repeat-3
 
 - Overall: **33/35 pass**, 1 fail, 1 unverified
-- Model: claude-sonnet-5-5 | back end: claude-cli | date: 2026-12-14T06:49:43+00:00
-- Commit: 414abc8317ac36ad87b4cc954fcba3878fb9aec1 | key: 391a8e021b24 | prompt: f5903e4115e4 | tools: a8eff1e5c68a
+- Model: claude-sonnet-5-5 | back end: claude-cli | date: 2026-12-14T07:16:27+00:00
+- Commit: 556d79c511f285e6d929690271af9a58c3509c04 (dirty tree) | key: 391a8e021b24 | prompt: f5903e4115e4 | tools: c894eeae397c
 
 | Category | Pass | Fail | Unverified |
 |---|---|---|---|

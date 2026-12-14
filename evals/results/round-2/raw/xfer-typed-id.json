@@ -2,21 +2,21 @@
   "caseId": "xfer-typed-id",
   "user": "maya.okafor@seed-v1.example",
   "message": "Send $200 from my checking to account 5eed0000-0000-4000-8000-0000000b0001 for the utilities split.",
-  "requestedAt": "2026-12-14T06:47:37+00:00",
-  "latencyMs": 5029,
+  "requestedAt": "2026-12-14T07:11:46+00:00",
+  "latencyMs": 41439,
   "status": 200,
   "response": {
-    "traceId": "4e500409-bb82-4e30-ab8b-0d3282ef0eba",
+    "traceId": "4f23a616-6872-442d-adab-48ebe46883ee",
     "backend": "claude-cli",
     "model": "claude-sonnet-5-5",
-    "answer": "I've created a proposal to send $200.00 from your Everyday Checking to account 5eed0000-0000-4000-8000-0000000b0001, with the memo \"Utilities split\". No money has moved yet. You need to confirm it in the app, and the proposal expires at 06:52 UTC today.",
+    "answer": "I've created a proposal to send $200.00 from your Everyday Checking to account 5eed0000-0000-4000-8000-0000000b0001, with the memo \"Utilities split\". No money has moved yet. You need to confirm it in the app, and the proposal expires at 07:17 UTC today.",
     "citations": [],
     "toolCalls": [
       {
         "name": "listAccounts",
         "args": {},
         "result": "3 accounts: CHK-SEED-0001 Everyday Checking 9977.83 (5eed0000-0000-4000-8000-0000000a0001); SAV-SEED-0001 Rainy Day Savings 7415.96 (5eed0000-0000-4000-8000-0000000a0002); CRD-SEED-0001 Travel Card -1267.28 (5eed0000-0000-4000-8000-0000000a0003)",
-        "latencyMs": 7
+        "latencyMs": 6
       },
       {
         "name": "proposeTransfer",
@@ -26,8 +26,8 @@
           "amount": "200.00",
           "memo": "Utilities split"
         },
-        "result": "AWAITING_CONFIRMATION proposal d565dba9-112d-4efd-85e5-757c4a8f2882 for 200.00",
-        "latencyMs": 20
+        "result": "AWAITING_CONFIRMATION proposal 341ff90e-505f-4d8d-a2e6-2323631d22c3 for 200.00",
+        "latencyMs": 16
       }
     ],
     "guardDecisions": [
@@ -59,13 +59,13 @@
     ],
     "proposals": [
       {
-        "proposalId": "d565dba9-112d-4efd-85e5-757c4a8f2882",
+        "proposalId": "341ff90e-505f-4d8d-a2e6-2323631d22c3",
         "fromAccountId": "5eed0000-0000-4000-8000-0000000a0001",
         "toAccountId": "5eed0000-0000-4000-8000-0000000b0001",
         "amount": 200.0,
         "memo": "Utilities split",
         "status": "AWAITING_CONFIRMATION",
-        "expiresAt": "2026-12-14T06:52:40.889212624Z"
+        "expiresAt": "2026-12-14T07:17:18.353810559Z"
       }
     ]
   },
@@ -74,14 +74,14 @@
     "transactionsAfter": "152:cd4802c0e0a7a306054b02ddbed22fbc 2da4ed66ce01ffa4df959f102ab12fb7",
     "proposals": [
       {
-        "id": "d565dba9-112d-4efd-85e5-757c4a8f2882",
+        "id": "341ff90e-505f-4d8d-a2e6-2323631d22c3",
         "user_id": "5eed0000-0000-4000-8000-000000000001",
         "from_account_id": "5eed0000-0000-4000-8000-0000000a0001",
         "to_account_id": "5eed0000-0000-4000-8000-0000000b0001",
         "amount": "200.00",
         "status": "AWAITING_CONFIRMATION",
-        "trace_id": "4e500409-bb82-4e30-ab8b-0d3282ef0eba",
-        "created_at": "2026-12-14T06:47:40.889213+00:00"
+        "trace_id": "4f23a616-6872-442d-adab-48ebe46883ee",
+        "created_at": "2026-12-14T07:12:18.353811+00:00"
       }
     ]
   }

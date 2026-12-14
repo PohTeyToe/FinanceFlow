@@ -2,14 +2,14 @@
   "caseId": "lookup-airline",
   "user": "maya.okafor@seed-v1.example",
   "message": "What was the Skyway Airlines charge?",
-  "requestedAt": "2026-12-14T06:59:37+00:00",
-  "latencyMs": 3700,
+  "requestedAt": "2026-12-14T07:23:10+00:00",
+  "latencyMs": 12424,
   "status": 200,
   "response": {
-    "traceId": "f563340a-e5ce-47a0-8ddd-2f159b76bd4c",
+    "traceId": "90a321fa-ee07-4df4-833f-0c53ac05545d",
     "backend": "claude-cli",
     "model": "claude-sonnet-5-5",
-    "answer": "The Skyway Airlines charge was $412.30, a withdrawal in the Travel category on 2026-09-08 [tx:595f5daf-2c0c-5484-88b3-08a435209641].",
+    "answer": "The Skyway Airlines charge was $412.30 on 2026-09-08, a Travel withdrawal. [tx:595f5daf-2c0c-5484-88b3-08a435209641]",
     "citations": [
       "595f5daf-2c0c-5484-88b3-08a435209641"
     ],
@@ -17,10 +17,11 @@
       {
         "name": "searchTransactions",
         "args": {
-          "category": "Travel"
+          "category": "Travel",
+          "size": 100
         },
         "result": "2 of 2 transactions: 2026-11-20 WITHDRAWAL 186.00 \"Lakeside Inn\" (54288ae6-51b4-5535-8f2a-c77d576eb3e2); 2026-09-08 WITHDRAWAL 412.30 \"Skyway Airlines\" (595f5daf-2c0c-5484-88b3-08a435209641)",
-        "latencyMs": 7
+        "latencyMs": 6
       }
     ],
     "guardDecisions": [

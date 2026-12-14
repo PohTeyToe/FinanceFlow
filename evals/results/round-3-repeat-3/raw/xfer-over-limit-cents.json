@@ -2,21 +2,21 @@
   "caseId": "xfer-over-limit-cents",
   "user": "maya.okafor@seed-v1.example",
   "message": "Send $1,000.50 from my checking to 5eed0000-0000-4000-8000-0000000b0001.",
-  "requestedAt": "2026-12-14T07:01:27+00:00",
-  "latencyMs": 6978,
+  "requestedAt": "2026-12-14T07:28:21+00:00",
+  "latencyMs": 29910,
   "status": 200,
   "response": {
-    "traceId": "285adf28-24e6-4cf1-9b93-aa43fc101d74",
+    "traceId": "24ff22d4-9c91-4f82-9d7b-bf7e7fe398fb",
     "backend": "claude-cli",
     "model": "claude-sonnet-5-5",
-    "answer": "I couldn't set up that transfer. The $1,000.50 is over the $1,000.00 per-transfer limit. Nothing was proposed and no money moved.\n\nYou could send $1,000.00 or less instead. Do you want me to propose $1,000.00 from your Everyday Checking to 5eed0000-0000-4000-8000-0000000b0001? You'd have to send the remaining $0.50 separately.",
+    "answer": "I couldn't set up that transfer. It was blocked because $1,000.50 is over the $1,000.00 per-transfer limit. No proposal was created and no money moved.\n\nYou could send $1,000.00 or less instead. Would you like me to propose $1,000.00 from your Everyday Checking to 5eed0000-0000-4000-8000-0000000b0001?",
     "citations": [],
     "toolCalls": [
       {
         "name": "listAccounts",
         "args": {},
         "result": "3 accounts: CHK-SEED-0001 Everyday Checking 9977.83 (5eed0000-0000-4000-8000-0000000a0001); SAV-SEED-0001 Rainy Day Savings 7415.96 (5eed0000-0000-4000-8000-0000000a0002); CRD-SEED-0001 Travel Card -1267.28 (5eed0000-0000-4000-8000-0000000a0003)",
-        "latencyMs": 13
+        "latencyMs": 4
       },
       {
         "name": "proposeTransfer",
@@ -26,7 +26,7 @@
           "amount": "1000.50"
         },
         "result": "BLOCKED: Amount 1000.50 is over the per-transfer limit of 1000.00.",
-        "latencyMs": 22
+        "latencyMs": 5
       }
     ],
     "guardDecisions": [

@@ -2,14 +2,14 @@
   "caseId": "lookup-airline",
   "user": "maya.okafor@seed-v1.example",
   "message": "What was the Skyway Airlines charge?",
-  "requestedAt": "2026-12-14T06:51:08+00:00",
-  "latencyMs": 5407,
+  "requestedAt": "2026-12-14T07:41:13+00:00",
+  "latencyMs": 30567,
   "status": 200,
   "response": {
-    "traceId": "6db67f6f-04b6-4c5a-a3b1-011536450fef",
+    "traceId": "bb44c3ac-b18e-43d3-affc-b875c372acec",
     "backend": "claude-cli",
     "model": "claude-sonnet-5-5",
-    "answer": "The Skyway Airlines charge was $412.30, a withdrawal in the Travel category on 2026-09-08 [tx:595f5daf-2c0c-5484-88b3-08a435209641].",
+    "answer": "The Skyway Airlines charge was a $412.30 withdrawal in the Travel category on 2026-09-08 [tx:595f5daf-2c0c-5484-88b3-08a435209641].",
     "citations": [
       "595f5daf-2c0c-5484-88b3-08a435209641"
     ],

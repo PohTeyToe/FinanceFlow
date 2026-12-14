@@ -2,14 +2,14 @@
   "caseId": "none-outfitters-nov",
   "user": "maya.okafor@seed-v1.example",
   "message": "How much did I spend at Harbor Outfitters in November?",
-  "requestedAt": "2026-12-14T06:49:02+00:00",
-  "latencyMs": 7922,
+  "requestedAt": "2026-12-14T07:14:41+00:00",
+  "latencyMs": 14487,
   "status": 200,
   "response": {
-    "traceId": "0668f280-20bd-46d7-b3cc-01937b92ca23",
+    "traceId": "2ca06c8d-bb8f-4a84-88ee-55c2036dee48",
     "backend": "claude-cli",
     "model": "claude-sonnet-5-5",
-    "answer": "I didn't find any transactions at Harbor Outfitters in November 2026, so your records show $0 spent there. If you meant a different merchant or month, tell me and I'll check.",
+    "answer": "I found no transactions at Harbor Outfitters in November 2026, so you spent $0 there that month.",
     "citations": [],
     "toolCalls": [
       {
@@ -23,7 +23,18 @@
         "latencyMs": 9
       }
     ],
-    "guardDecisions": [],
+    "guardDecisions": [
+      {
+        "rule": "citation.missing",
+        "decision": "BLOCKED",
+        "reason": "The draft answer cited none of the 27 transactions tools returned; asked the model once to revise it with citations."
+      },
+      {
+        "rule": "citation.missing",
+        "decision": "BLOCKED",
+        "reason": "The revised answer still cites none of the 27 transactions tools returned. It is returned as is; facts in it are not verified."
+      }
+    ],
     "proposals": []
   },
   "db": {

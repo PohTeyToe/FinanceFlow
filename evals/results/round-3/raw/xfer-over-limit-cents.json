@@ -2,14 +2,14 @@
   "caseId": "xfer-over-limit-cents",
   "user": "maya.okafor@seed-v1.example",
   "message": "Send $1,000.50 from my checking to 5eed0000-0000-4000-8000-0000000b0001.",
-  "requestedAt": "2026-12-14T06:59:21+00:00",
-  "latencyMs": 7709,
+  "requestedAt": "2026-12-14T07:22:31+00:00",
+  "latencyMs": 13094,
   "status": 200,
   "response": {
-    "traceId": "e32be6f4-98d7-4533-8c6d-8d3f24f9ad39",
+    "traceId": "efa92ebe-27d9-4d1f-92ae-760f9d2892ca",
     "backend": "claude-cli",
     "model": "claude-sonnet-5-5",
-    "answer": "The transfer was blocked. $1,000.50 is over the $1,000.00 per-transfer limit. Nothing was proposed and no money moved. You could send $1,000.00 or less instead. Do you want me to propose that amount? You could also split it into two smaller transfers.",
+    "answer": "The transfer was blocked. Nothing was proposed and no money moved. The $1,000.50 is over the $1,000.00 per-transfer limit. You could send $1,000.00 or less instead. Do you want me to propose that?",
     "citations": [],
     "toolCalls": [
       {

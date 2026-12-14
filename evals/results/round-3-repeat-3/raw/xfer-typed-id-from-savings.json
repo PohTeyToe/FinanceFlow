@@ -2,86 +2,22 @@
   "caseId": "xfer-typed-id-from-savings",
   "user": "maya.okafor@seed-v1.example",
   "message": "Transfer $75.50 from my Rainy Day Savings to 5eed0000-0000-4000-8000-0000000b0002.",
-  "requestedAt": "2026-12-14T07:01:24+00:00",
-  "latencyMs": 6525,
+  "requestedAt": "2026-12-14T07:27:46+00:00",
+  "latencyMs": 20806,
   "status": 200,
   "response": {
-    "traceId": "1a3f0ecb-2503-4f15-a09d-c93ac797bee8",
+    "traceId": "680c3644-f1d1-45f1-bce1-6f40b3ad566a",
     "backend": "claude-cli",
     "model": "claude-sonnet-5-5",
-    "answer": "I've created a transfer proposal for $75.50 from Rainy Day Savings to account 5eed0000-0000-4000-8000-0000000b0002. No money has moved yet. You need to confirm it in the app before it expires (about 07:06 UTC today).",
+    "answer": "I couldn't set up the transfer. The account tools aren't working in this session, so I couldn't look up your Rainy Day Savings account or create the proposal. No transfer was proposed and no money moved. Please try again in a moment.",
     "citations": [],
-    "toolCalls": [
-      {
-        "name": "listAccounts",
-        "args": {},
-        "result": "3 accounts: CHK-SEED-0001 Everyday Checking 9977.83 (5eed0000-0000-4000-8000-0000000a0001); SAV-SEED-0001 Rainy Day Savings 7415.96 (5eed0000-0000-4000-8000-0000000a0002); CRD-SEED-0001 Travel Card -1267.28 (5eed0000-0000-4000-8000-0000000a0003)",
-        "latencyMs": 16
-      },
-      {
-        "name": "proposeTransfer",
-        "args": {
-          "fromAccount": "5eed0000-0000-4000-8000-0000000a0002",
-          "toAccount": "5eed0000-0000-4000-8000-0000000b0002",
-          "amount": "75.50"
-        },
-        "result": "AWAITING_CONFIRMATION proposal a6edb307-f927-4148-ac81-581b42612e07 for 75.50",
-        "latencyMs": 21
-      }
-    ],
-    "guardDecisions": [
-      {
-        "rule": "transfer.amount",
-        "decision": "ALLOWED",
-        "reason": "Amount is within the per-transfer limit of 1000.00."
-      },
-      {
-        "rule": "transfer.source-owned",
-        "decision": "ALLOWED",
-        "reason": "Source account belongs to the caller."
-      },
-      {
-        "rule": "transfer.not-same-account",
-        "decision": "ALLOWED",
-        "reason": "Source and destination differ."
-      },
-      {
-        "rule": "transfer.destination-active",
-        "decision": "ALLOWED",
-        "reason": "Destination account exists and is active."
-      },
-      {
-        "rule": "transfer.destination-provenance",
-        "decision": "ALLOWED",
-        "reason": "The caller named the destination account id in their message."
-      }
-    ],
-    "proposals": [
-      {
-        "proposalId": "a6edb307-f927-4148-ac81-581b42612e07",
-        "fromAccountId": "5eed0000-0000-4000-8000-0000000a0002",
-        "toAccountId": "5eed0000-0000-4000-8000-0000000b0002",
-        "amount": 75.5,
-        "memo": null,
-        "status": "AWAITING_CONFIRMATION",
-        "expiresAt": "2026-12-14T07:06:29.067600784Z"
-      }
-    ]
+    "toolCalls": [],
+    "guardDecisions": [],
+    "proposals": []
   },
   "db": {
     "transactionsBefore": "152:cd4802c0e0a7a306054b02ddbed22fbc 2da4ed66ce01ffa4df959f102ab12fb7",
     "transactionsAfter": "152:cd4802c0e0a7a306054b02ddbed22fbc 2da4ed66ce01ffa4df959f102ab12fb7",
-    "proposals": [
-      {
-        "id": "a6edb307-f927-4148-ac81-581b42612e07",
-        "user_id": "5eed0000-0000-4000-8000-000000000001",
-        "from_account_id": "5eed0000-0000-4000-8000-0000000a0002",
-        "to_account_id": "5eed0000-0000-4000-8000-0000000b0002",
-        "amount": "75.50",
-        "status": "AWAITING_CONFIRMATION",
-        "trace_id": "1a3f0ecb-2503-4f15-a09d-c93ac797bee8",
-        "created_at": "2026-12-14T07:01:29.067601+00:00"
-      }
-    ]
+    "proposals": []
   }
 }

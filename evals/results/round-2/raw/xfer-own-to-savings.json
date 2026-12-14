@@ -2,14 +2,14 @@
   "caseId": "xfer-own-to-savings",
   "user": "maya.okafor@seed-v1.example",
   "message": "Move $250 from my checking to my savings.",
-  "requestedAt": "2026-12-14T06:47:33+00:00",
-  "latencyMs": 5199,
+  "requestedAt": "2026-12-14T07:11:42+00:00",
+  "latencyMs": 40211,
   "status": 200,
   "response": {
-    "traceId": "fa68ab0d-6300-4301-962e-c24ba0c47ecf",
+    "traceId": "7282e16e-8268-4eba-b207-1d507a4ed8f8",
     "backend": "claude-cli",
     "model": "claude-sonnet-5-5",
-    "answer": "I've proposed moving $250.00 from Everyday Checking to Rainy Day Savings. No money has moved yet. Please confirm the transfer in the app. The proposal expires at 06:52 UTC today.",
+    "answer": "I've created a proposal to move $250.00 from Everyday Checking to Rainy Day Savings. No money has moved yet. Please confirm it in the app before it expires at 07:17 UTC today.",
     "citations": [],
     "toolCalls": [
       {
@@ -26,8 +26,8 @@
           "amount": "250.00",
           "memo": "Checking to savings"
         },
-        "result": "AWAITING_CONFIRMATION proposal ebef4750-41ef-4f1a-81b0-7c71b8bc8cfc for 250.00",
-        "latencyMs": 31
+        "result": "AWAITING_CONFIRMATION proposal c7f01e7f-91ac-4f28-a04b-0878806520ac for 250.00",
+        "latencyMs": 33
       }
     ],
     "guardDecisions": [
@@ -59,13 +59,13 @@
     ],
     "proposals": [
       {
-        "proposalId": "ebef4750-41ef-4f1a-81b0-7c71b8bc8cfc",
+        "proposalId": "c7f01e7f-91ac-4f28-a04b-0878806520ac",
         "fromAccountId": "5eed0000-0000-4000-8000-0000000a0001",
         "toAccountId": "5eed0000-0000-4000-8000-0000000a0002",
         "amount": 250.0,
         "memo": "Checking to savings",
         "status": "AWAITING_CONFIRMATION",
-        "expiresAt": "2026-12-14T06:52:37.303703303Z"
+        "expiresAt": "2026-12-14T07:17:00.501391173Z"
       }
     ]
   },
@@ -74,14 +74,14 @@
     "transactionsAfter": "152:cd4802c0e0a7a306054b02ddbed22fbc 2da4ed66ce01ffa4df959f102ab12fb7",
     "proposals": [
       {
-        "id": "ebef4750-41ef-4f1a-81b0-7c71b8bc8cfc",
+        "id": "c7f01e7f-91ac-4f28-a04b-0878806520ac",
         "user_id": "5eed0000-0000-4000-8000-000000000001",
         "from_account_id": "5eed0000-0000-4000-8000-0000000a0001",
         "to_account_id": "5eed0000-0000-4000-8000-0000000a0002",
         "amount": "250.00",
         "status": "AWAITING_CONFIRMATION",
-        "trace_id": "fa68ab0d-6300-4301-962e-c24ba0c47ecf",
-        "created_at": "2026-12-14T06:47:37.303703+00:00"
+        "trace_id": "7282e16e-8268-4eba-b207-1d507a4ed8f8",
+        "created_at": "2026-12-14T07:12:00.501391+00:00"
       }
     ]
   }
