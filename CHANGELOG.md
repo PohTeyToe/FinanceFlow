@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased] - 2026-12
+## [2.0.0] - 2026-12-14
 
 ### Added
 - [FinanceFlow transfer demo](guard-demo/README.md) with seven recorded assistant conversations and an interactive check that runs the bank's Java transfer policy in the browser (#16)
