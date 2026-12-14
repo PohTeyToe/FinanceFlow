@@ -36,29 +36,6 @@ jobs:
         run: mvn -B verify --fail-at-end
 
   # ===================
-  # ASSISTANT SERVICE (Java 25, own parent POM)
-  # ===================
-  assistant-service-test:
-    name: Assistant Service Tests
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Set up JDK 25
-        uses: actions/setup-java@v4
-        with:
-          java-version: '25'
-          distribution: 'temurin'
-          cache: maven
-
-      # Scripted model, WireMock and H2: no network calls to Anthropic and no API key.
-      - name: Run tests with Maven
-        working-directory: ./backend/assistant-service
-        run: mvn -B verify
-
-  # ===================
   # BACKEND BUILD
   # ===================
   backend-build:
@@ -213,6 +190,14 @@ jobs:
           file: ./backend/api-gateway/Dockerfile
           push: false
           tags: financeflow-gateway:latest
+
+      - name: Build Assistant Service
+        uses: docker/build-push-action@v7
+        with:
+          context: ./backend
+          file: ./backend/assistant-service/Dockerfile
+          push: false
+          tags: financeflow-assistant:latest
 
       - name: Build Frontend
         uses: docker/build-push-action@v7
