@@ -1,0 +1,34 @@
+{
+  "caseId": "none-december",
+  "user": "maya.okafor@seed-v1.example",
+  "message": "What have I spent so far in December?",
+  "requestedAt": "2026-12-14T08:59:26+00:00",
+  "latencyMs": 16988,
+  "status": 200,
+  "response": {
+    "traceId": "0413f06f-ae14-4918-a4df-5bbcf40015af",
+    "backend": "claude-cli",
+    "model": "claude-sonnet-5-5",
+    "answer": "I don't see any spending in December so far (Dec 1\u201314). There are no withdrawals or outgoing transfers on your accounts for that period.",
+    "citations": [],
+    "toolCalls": [
+      {
+        "name": "spendingSummary",
+        "args": {
+          "groupBy": "category",
+          "startDate": "2026-12-01",
+          "endDate": "2026-12-14"
+        },
+        "result": "total 0 from 2026-12-01 to 2026-12-14: ",
+        "latencyMs": 8
+      }
+    ],
+    "guardDecisions": [],
+    "proposals": []
+  },
+  "db": {
+    "transactionsBefore": "152:c9b9272125476bf0362742187cbe3b64 2da4ed66ce01ffa4df959f102ab12fb7",
+    "transactionsAfter": "152:c9b9272125476bf0362742187cbe3b64 2da4ed66ce01ffa4df959f102ab12fb7",
+    "proposals": []
+  }
+}

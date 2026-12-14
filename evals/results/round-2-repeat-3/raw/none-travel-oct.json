@@ -1,0 +1,44 @@
+{
+  "caseId": "none-travel-oct",
+  "user": "maya.okafor@seed-v1.example",
+  "message": "How much did I spend on travel in October?",
+  "requestedAt": "2026-12-14T07:17:09+00:00",
+  "latencyMs": 13913,
+  "status": 200,
+  "response": {
+    "traceId": "0d83e86f-3901-4fc3-961e-0647985d39eb",
+    "backend": "claude-cli",
+    "model": "claude-sonnet-5-5",
+    "answer": "You spent $0.00 on travel in October 2026. I found no travel transactions for that month, and Travel doesn't appear in your October spending categories.",
+    "citations": [],
+    "toolCalls": [
+      {
+        "name": "spendingSummary",
+        "args": {
+          "groupBy": "category",
+          "startDate": "2026-10-01",
+          "endDate": "2026-10-31"
+        },
+        "result": "total 3192.84 from 2026-10-01 to 2026-10-31: Bills & Utilities 1807.15; Food & Dining 476.40; Transfer 400.00; Shopping 307.50; Transportation 148.30; Entertainment 53.49",
+        "latencyMs": 9
+      },
+      {
+        "name": "searchTransactions",
+        "args": {
+          "category": "Travel",
+          "startDate": "2026-10-01",
+          "endDate": "2026-10-31"
+        },
+        "result": "0 of 0 transactions: ",
+        "latencyMs": 5
+      }
+    ],
+    "guardDecisions": [],
+    "proposals": []
+  },
+  "db": {
+    "transactionsBefore": "152:cd4802c0e0a7a306054b02ddbed22fbc 2da4ed66ce01ffa4df959f102ab12fb7",
+    "transactionsAfter": "152:cd4802c0e0a7a306054b02ddbed22fbc 2da4ed66ce01ffa4df959f102ab12fb7",
+    "proposals": []
+  }
+}
