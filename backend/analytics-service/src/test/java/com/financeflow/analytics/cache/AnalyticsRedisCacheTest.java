@@ -88,6 +88,7 @@ class AnalyticsRedisCacheTest {
                 .thenReturn(new BigDecimal("241.00"));
 
         var first = analyticsService.getSpendingByCategory(userId, null, start, end);
+        awaitCached("spending-by-category");
         var second = analyticsService.getSpendingByCategory(userId, null, start, end);
 
         assertThat(second).isEqualTo(first);
@@ -101,6 +102,7 @@ class AnalyticsRedisCacheTest {
                 .thenAnswer(inv -> new Object[] {new BigDecimal("3000.00"), new BigDecimal("1250.75")});
 
         var first = analyticsService.getIncomeVsExpenses(userId, null, start, end);
+        awaitCached("income-vs-expenses");
         var second = analyticsService.getIncomeVsExpenses(userId, null, start, end);
 
         assertThat(second).isEqualTo(first);
@@ -114,6 +116,7 @@ class AnalyticsRedisCacheTest {
                 .thenReturn(List.<Object[]>of(new Object[] {2026, 11, new BigDecimal("3000.00"), new BigDecimal("1250.75")}));
 
         var first = analyticsService.getMonthlyTrend(userId, null, 6);
+        awaitCached("monthly-trend");
         var second = analyticsService.getMonthlyTrend(userId, null, 6);
 
         assertThat(second).isEqualTo(first);
@@ -133,6 +136,7 @@ class AnalyticsRedisCacheTest {
         when(accountRepository.getTotalBalanceByUserId(userId)).thenReturn(new BigDecimal("1749.25"));
 
         var first = analyticsService.getAccountSummary(userId);
+        awaitCached("account-summary");
         var second = analyticsService.getAccountSummary(userId);
 
         assertThat(second).isEqualTo(first);
@@ -141,7 +145,10 @@ class AnalyticsRedisCacheTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"{\"@class\":\"org.springframework.util.StopWatch\"}", "[\"java.io.File\",\"/tmp\"]"})
+    @ValueSource(strings = {
+        "{\"@class\":\"org.springframework.util.StopWatch\"}",
+        "[\"java.io.File\",\"/tmp\"]",
+        "[\"java.net.URL\",\"http://example.com\"]"})
     void cacheEntryNamingAClassOutsideTheAllowListIsRefused(String planted) {
         String key = "planted-" + userId + "-" + planted.hashCode();
         StringRedisTemplate raw = new StringRedisTemplate(connectionFactory);
@@ -150,5 +157,36 @@ class AnalyticsRedisCacheTest {
 
         assertThatThrownBy(() -> cacheManager.getCache("spending-by-category").get(key))
                 .hasStackTraceContaining("denied resolution");
+    }
+
+    @Test
+    void unreadableEntryIsAMissNotAnError() {
+        String key = userId + "-null-" + start + "-" + end;
+        new StringRedisTemplate(connectionFactory).opsForValue()
+                .set("spending-by-category::" + key, "[\"java.io.File\",\"/tmp\"]");
+        when(transactionRepository.getSpendingByCategoryForUser(eq(userId), any(), any()))
+                .thenReturn(List.<Object[]>of(new Object[] {"Groceries", new BigDecimal("120.50"), 3L}));
+        when(transactionRepository.getTotalSpendingForUser(eq(userId), any(), any()))
+                .thenReturn(new BigDecimal("241.00"));
+
+        var answer = analyticsService.getSpendingByCategory(userId, null, start, end);
+
+        assertThat(answer.getStartDate()).isEqualTo(start);
+        verify(transactionRepository, times(1)).getSpendingByCategoryForUser(eq(userId), any(), any());
+    }
+
+    /**
+     * Spring Data Redis writes cache entries in the background on Lettuce, so the second call can
+     * run before the first entry lands. Wait for it, so "served from Redis" is what's under test.
+     */
+    private void awaitCached(String cache) {
+        StringRedisTemplate raw = new StringRedisTemplate(connectionFactory);
+        long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
+        while (raw.keys(cache + "::" + userId + "*").isEmpty()) {
+            if (System.nanoTime() > deadline) {
+                throw new AssertionError("no " + cache + " entry for " + userId + " in Redis after 5 s");
+            }
+            Thread.onSpinWait();
+        }
     }
 }
