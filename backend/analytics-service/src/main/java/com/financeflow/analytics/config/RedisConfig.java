@@ -15,6 +15,8 @@ import org.springframework.data.redis.serializer.GenericJacksonJsonRedisSerializ
 import org.springframework.data.redis.serializer.RedisSerializationContext;
 import org.springframework.data.redis.serializer.StringRedisSerializer;
 
+import tools.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
+
 @Configuration
 @EnableCaching
 @ConditionalOnProperty(name = "spring.cache.type", havingValue = "redis", matchIfMissing = true)
@@ -22,11 +24,15 @@ public class RedisConfig {
 
     /**
      * JSON values with an "@class" type hint so cached DTOs read back as their own types.
-     * Same settings as the Jackson 2 serializer's no-arg constructor that this replaces.
+     * Whoever can write to Redis controls that hint, so it may only name our DTOs and JDK
+     * types (collections, BigDecimal, java.time); anything else fails to read.
      */
     private static final GenericJacksonJsonRedisSerializer JSON_SERIALIZER =
             GenericJacksonJsonRedisSerializer.builder()
-                    .enableUnsafeDefaultTyping()
+                    .enableDefaultTyping(BasicPolymorphicTypeValidator.builder()
+                            .allowIfSubType("com.financeflow.")
+                            .allowIfSubType("java.")
+                            .build())
                     .enableSpringCacheNullValueSupport()
                     .build();
 
