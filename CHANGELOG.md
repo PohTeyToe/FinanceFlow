@@ -9,7 +9,7 @@
 - `claude-cli` model back end that drives Spring AI's tool loop through the Claude Code CLI, alongside the Anthropic API back end
 - Recorded run traces with a JSON schema (`docs/assistant/`), and the made-up `seed-v1` dataset with prompt-injection transactions (`make seed-v1`)
 - PostgreSQL (Testcontainers) tests for concurrent transfers and idempotency keys; they run in `mvn test` and need Docker
-- Assistant eval suite (`evals/`): 35 seed-v1 cases with a blind answer key, a runner against the live stack, a scorer that reports PASS/FAIL/UNVERIFIED, and a CI job that re-scores committed runs. Final prompt scores 33/35 on three runs (baseline 27-28/35) (#14)
+- Assistant eval suite (`evals/`): 35 seed-v1 cases with a blind answer key, a runner against the live stack, a scorer that reports PASS/FAIL/UNVERIFIED, and a CI job that re-scores committed runs. The tuned prompt scores 32-33/35 over three runs (baseline 27-28/35) (#14)
 - Transfer load harness (`TransferLoadHarness`, run on demand) and measured before/after results in `docs/perf/transfer-load.md` (#15)
 
 ### Fixed
