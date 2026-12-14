@@ -68,7 +68,7 @@ mvn -B -q -pl transaction-service test -Dtest=TransferLoadHarness \
     -Dload.transfers=2000 -Dload.threads=16 -Dload.accounts=4 -Dload.seed=42
 ```
 
-**Tests:** 233 JUnit test methods across the six services (`grep -rwo "@Test" backend --include=*.java | wc -l` on main, Dec 14 2026). The Postgres ones need Docker.
+**Tests:** 248 JUnit test methods across the six services (`grep -rwo "@Test" backend --include=*.java | wc -l` on main, Dec 14 2026). The Postgres ones need Docker.
 
 ## In progress
 

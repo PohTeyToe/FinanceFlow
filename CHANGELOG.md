@@ -18,7 +18,7 @@
 - Transfer load harness (`TransferLoadHarness`, run on demand) and measured before/after results in `docs/perf/transfer-load.md` (#15)
 
 ### Changed
-- README covers the merged assistant service and TeaVM guard, counts 233 test methods, and links the Retry Machine's GitHub Pages build
+- README covers the merged assistant service and TeaVM guard, counts 248 test methods, and links the Retry Machine's GitHub Pages build
 - Java 17 → 25 (LTS) and Spring Boot 3.2 → 4.2 (Spring Framework 7.1, Spring Security 7.2, Hibernate 7.4, Jackson 3), Spring Cloud 2023.0 → 2026.0 (Gateway 5.1) (#11)
 - springdoc 2.3 → 3.3, jjwt 0.12.3 → 0.13.0, MapStruct 1.5.5 → 1.6.3, Lombok 1.18.30 → 1.18.48, JaCoCo 0.8.11 → 0.8.16
 - Gateway routes, CORS and default filters moved to `spring.cloud.gateway.server.webflux.*`
