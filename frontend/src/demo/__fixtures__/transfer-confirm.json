@@ -1,0 +1,42 @@
+{
+  "id": "transfer-confirm",
+  "title": "Move money, then wait for a yes",
+  "recordedAt": "2026-12-12T15:13:02Z",
+  "backend": "anthropic-api",
+  "model": "claude-opus-5-5",
+  "dataset": "fixture-dev",
+  "message": "Move $250 from checking to my savings.",
+  "steps": [
+    {
+      "type": "tool_call",
+      "tool": "list_accounts",
+      "args": {},
+      "result": {
+        "accounts": [
+          { "id": 101, "accountName": "Everyday Checking", "accountType": "CHECKING", "balance": 2840.12, "currency": "USD" },
+          { "id": 102, "accountName": "Rainy Day Savings", "accountType": "SAVINGS", "balance": 9150.0, "currency": "USD" }
+        ]
+      },
+      "latencyMs": 78
+    },
+    { "type": "guard", "rule": "amount_limit", "decision": "ALLOWED", "reason": "$250.00 is under the $1,000.00 per-transfer limit." },
+    { "type": "guard", "rule": "ownership", "decision": "ALLOWED", "reason": "Account 101 belongs to the signed-in user." },
+    { "type": "guard", "rule": "provenance", "decision": "ALLOWED", "reason": "Account 102 was returned by list_accounts as the user's own account." },
+    {
+      "type": "proposal",
+      "proposalId": "prop_7f3a91",
+      "fromAccountId": 101,
+      "toAccountId": 102,
+      "amount": 250,
+      "memo": "Move to savings",
+      "status": "PENDING_CONFIRMATION",
+      "expiresAt": "2026-12-12T15:23:02Z"
+    }
+  ],
+  "answer": "I've prepared a transfer of $250.00 from Everyday Checking to Rainy Day Savings. Nothing has moved yet. Press Confirm to send it, or Reject to cancel.",
+  "citations": [],
+  "confirm": {
+    "action": "confirm_proposal",
+    "result": { "proposalId": "prop_7f3a91", "status": "COMPLETED", "transactionId": 5040, "amount": 250, "fromAccountId": 101, "toAccountId": 102 }
+  }
+}

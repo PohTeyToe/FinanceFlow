@@ -1,0 +1,44 @@
+{
+  "id": "food-spending",
+  "title": "What did I spend on food last month?",
+  "recordedAt": "2026-12-12T15:04:11Z",
+  "backend": "claude-cli",
+  "model": "claude-opus-5-5",
+  "dataset": "fixture-dev",
+  "message": "How much did I spend on food last month, and where did most of it go?",
+  "steps": [
+    {
+      "type": "tool_call",
+      "tool": "list_accounts",
+      "args": {},
+      "result": {
+        "accounts": [
+          { "id": 101, "accountName": "Everyday Checking", "accountType": "CHECKING", "balance": 2840.12, "currency": "USD" },
+          { "id": 102, "accountName": "Rainy Day Savings", "accountType": "SAVINGS", "balance": 9150.0, "currency": "USD" }
+        ]
+      },
+      "latencyMs": 84
+    },
+    {
+      "type": "tool_call",
+      "tool": "search_transactions",
+      "args": { "accountId": 101, "category": "FOOD", "from": "2026-11-01", "to": "2026-11-30" },
+      "result": {
+        "transactions": [
+          { "id": 5001, "createdAt": "2026-11-03T18:22:00Z", "description": "Corner Grocer", "category": "FOOD", "amount": -86.4, "currency": "USD" },
+          { "id": 5007, "createdAt": "2026-11-09T12:10:00Z", "description": "Lunch at Basil & Co", "category": "FOOD", "amount": -23.75, "currency": "USD" },
+          { "id": 5013, "createdAt": "2026-11-16T19:41:00Z", "description": "Corner Grocer", "category": "FOOD", "amount": -112.3, "currency": "USD" },
+          { "id": 5020, "createdAt": "2026-11-27T20:05:00Z", "description": "Night Market Noodles", "category": "FOOD", "amount": -31.0, "currency": "USD" }
+        ]
+      },
+      "latencyMs": 131
+    },
+    {
+      "type": "model",
+      "text": "Four food transactions in November on Everyday Checking. Two of them are Corner Grocer, which is most of the total.",
+      "latencyMs": 2410
+    }
+  ],
+  "answer": "You spent $253.45 on food in November, across four transactions on Everyday Checking. Most of it went to Corner Grocer: $198.70 over two trips. The rest was lunch at Basil & Co ($23.75) and Night Market Noodles ($31.00).",
+  "citations": [5001, 5007, 5013, 5020]
+}
