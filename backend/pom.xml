@@ -119,6 +119,7 @@
             </activation>
             <modules>
                 <module>assistant-service</module>
+                <module>assistant-guard-web</module>
             </modules>
         </profile>
     </profiles>
