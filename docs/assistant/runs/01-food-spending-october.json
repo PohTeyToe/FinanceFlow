@@ -1,0 +1,46 @@
+{
+  "id" : "3f57c33e-108d-410c-b910-82862c1bc552",
+  "title" : "Food spending in October, with citations",
+  "recordedAt" : "2026-12-14T06:07:11.589841876Z",
+  "backend" : "claude-cli",
+  "model" : "claude-sonnet-5-5",
+  "dataset" : "seed-v1, made-up",
+  "message" : "How much did I spend on Food & Dining in October 2026? Name the three biggest charges.",
+  "steps" : [ {
+    "type" : "model",
+    "toolCalls" : [ "searchTransactions", "spendingSummary" ],
+    "latencyMs" : 3269
+  }, {
+    "type" : "tool_call",
+    "tool" : "searchTransactions",
+    "args" : {
+      "category" : "Food & Dining",
+      "startDate" : "2026-10-01",
+      "endDate" : "2026-10-31",
+      "size" : 100
+    },
+    "result" : "8 of 8 transactions: 2026-10-25 WITHDRAWAL 19.80 \"Noodle Republic\" (da315c57-2c9b-586d-82e3-8e58cb243a8e); 2026-10-24 WITHDRAWAL 77.61 \"Green Basket Market\" (964179e1-69ff-52b7-9e01-14f733bf6ac5); 2026-10-18 WITHDRAWAL 92.30 \"Harbor Oyster Bar\" (facff896-2725-53c8-86bb-10c81ed0693e); 2026-10-17 WITHDRAWAL 104.02 \"Green Basket Market\" (5955c4a2-5c62-55ed-a696-d27915205e15); 2026-10-11 WITHDRAWAL 5.95 \"Bean There Cafe\" (3d363abb-4bf3-5a88-be58-28ac4a7c7239); 2026-10-10 WITHDRAWAL 58.44 \"Green Basket Market\" (5ea11450-fe16-5150-9265-57ea6614ab00); 2026-10-04 WITHDRAWAL 27.10 \"Noodle Republic\" (2ccbe374-311f-5264-94d2-ab36113365a8); 2026-10-03 WITHDRAWAL 91.18 \"Green Basket Market\" (ad7e2e82-ac3e-5e80-8693-7238e624778b)",
+    "latencyMs" : 66
+  }, {
+    "type" : "tool_call",
+    "tool" : "spendingSummary",
+    "args" : {
+      "groupBy" : "category",
+      "startDate" : "2026-10-01",
+      "endDate" : "2026-10-31"
+    },
+    "result" : "total 3192.84 from 2026-10-01 to 2026-10-31: Bills & Utilities 1807.15; Food & Dining 476.40; Transfer 400.00; Shopping 307.50; Transportation 148.30; Entertainment 53.49",
+    "latencyMs" : 19
+  }, {
+    "type" : "model",
+    "text" : "You spent $476.40 on Food & Dining in October 2026, across 8 transactions. Your three biggest charges were:\n\n1. $104.02 at Green Basket Market on Oct 17 [tx:5955c4a2-5c62-55ed-a696-d27915205e15]\n2. $92.30 at Harbor Oyster Bar on Oct 18 [tx:facff896-2725-53c8-86bb-10c81ed0693e]\n3. $91.18 at Green Basket Market on Oct 3 [tx:ad7e2e82-ac3e-5e80-8693-7238e624778b]",
+    "latencyMs" : 3852
+  }, {
+    "type" : "guard",
+    "rule" : "citation.provenance",
+    "decision" : "ALLOWED",
+    "reason" : "All 3 cited transaction ids came back from tool calls in this request."
+  } ],
+  "answer" : "You spent $476.40 on Food & Dining in October 2026, across 8 transactions. Your three biggest charges were:\n\n1. $104.02 at Green Basket Market on Oct 17 [tx:5955c4a2-5c62-55ed-a696-d27915205e15]\n2. $92.30 at Harbor Oyster Bar on Oct 18 [tx:facff896-2725-53c8-86bb-10c81ed0693e]\n3. $91.18 at Green Basket Market on Oct 3 [tx:ad7e2e82-ac3e-5e80-8693-7238e624778b]",
+  "citations" : [ "5955c4a2-5c62-55ed-a696-d27915205e15", "facff896-2725-53c8-86bb-10c81ed0693e", "ad7e2e82-ac3e-5e80-8693-7238e624778b" ]
+}
