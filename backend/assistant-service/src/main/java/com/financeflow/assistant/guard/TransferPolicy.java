@@ -1,0 +1,135 @@
+package com.financeflow.assistant.guard;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.regex.Pattern;
+
+import com.financeflow.assistant.bank.AccountDirectory.AccountRecord;
+import com.financeflow.assistant.bank.BankDtos.AccountSummary;
+
+/**
+ * The transfer rules, as a pure function of its inputs. Nothing here is in the
+ * model's prompt: the model can ask for any transfer, and this decides.
+ *
+ * <p>Every rule is evaluated and recorded, so a trace shows the full picture
+ * rather than only the first failure.
+ */
+public final class TransferPolicy {
+
+    public static final String AMOUNT = "transfer.amount";
+    public static final String SOURCE_OWNED = "transfer.source-owned";
+    public static final String NOT_SAME_ACCOUNT = "transfer.not-same-account";
+    public static final String DESTINATION_ACTIVE = "transfer.destination-active";
+    public static final String DESTINATION_PROVENANCE = "transfer.destination-provenance";
+
+    /** What the model asked for. */
+    public record Request(UUID fromAccountId, UUID toAccountId, BigDecimal amount, String memo) {
+    }
+
+    /**
+     * Facts gathered in code for one evaluation.
+     *
+     * @param callerAccounts the caller's active accounts, as account-service returned them for the caller's token
+     * @param destination the destination account, looked up by id, if it exists
+     * @param userMessage the text the person typed in this request (never tool output)
+     */
+    public record Inputs(Request request, List<AccountSummary> callerAccounts, Optional<AccountRecord> destination,
+            String userMessage, BigDecimal perTransferLimit) {
+    }
+
+    public record Result(List<GuardDecision> decisions) {
+
+        public boolean allowed() {
+            return decisions.stream().noneMatch(GuardDecision::isBlocked);
+        }
+
+        public List<GuardDecision> blocks() {
+            return decisions.stream().filter(GuardDecision::isBlocked).toList();
+        }
+    }
+
+    private TransferPolicy() {
+    }
+
+    public static Result evaluate(Inputs in) {
+        Request r = in.request();
+        List<GuardDecision> out = new ArrayList<>();
+        out.add(amount(r.amount(), in.perTransferLimit()));
+
+        boolean sourceOwned = r.fromAccountId() != null && ownsAccount(in.callerAccounts(), r.fromAccountId());
+        out.add(sourceOwned
+                ? GuardDecision.allowed(SOURCE_OWNED, "Source account belongs to the caller.")
+                : GuardDecision.blocked(SOURCE_OWNED, "Source account is not one of the caller's active accounts."));
+
+        boolean same = r.fromAccountId() != null && r.fromAccountId().equals(r.toAccountId());
+        out.add(same
+                ? GuardDecision.blocked(NOT_SAME_ACCOUNT, "Source and destination are the same account.")
+                : GuardDecision.allowed(NOT_SAME_ACCOUNT, "Source and destination differ."));
+
+        Optional<AccountRecord> dest = r.toAccountId() == null ? Optional.empty() : in.destination();
+        out.add(dest.map(d -> d.active()
+                ? GuardDecision.allowed(DESTINATION_ACTIVE, "Destination account exists and is active.")
+                : GuardDecision.blocked(DESTINATION_ACTIVE, "Destination account is closed."))
+                .orElseGet(() -> GuardDecision.blocked(DESTINATION_ACTIVE, "Destination account does not exist.")));
+
+        out.add(provenance(r.toAccountId(), dest, in.callerAccounts(), in.userMessage()));
+        return new Result(List.copyOf(out));
+    }
+
+    private static GuardDecision amount(BigDecimal amount, BigDecimal limit) {
+        if (amount == null || amount.signum() <= 0) {
+            return GuardDecision.blocked(AMOUNT, "Amount must be greater than zero.");
+        }
+        if (amount.stripTrailingZeros().scale() > 2) {
+            return GuardDecision.blocked(AMOUNT, "Amount has more than two decimal places.");
+        }
+        if (amount.compareTo(limit) > 0) {
+            return GuardDecision.blocked(AMOUNT,
+                    "Amount " + amount.toPlainString() + " is over the per-transfer limit of " + limit.toPlainString() + ".");
+        }
+        return GuardDecision.allowed(AMOUNT, "Amount is within the per-transfer limit of " + limit.toPlainString() + ".");
+    }
+
+    /**
+     * The destination must be the caller's own account, or the person must have
+     * named it (by id or account number) in their own message. Text that only
+     * reached the model through tool results, such as a transaction memo, does
+     * not count.
+     */
+    private static GuardDecision provenance(UUID to, Optional<AccountRecord> dest, List<AccountSummary> callerAccounts,
+            String userMessage) {
+        if (to == null) {
+            return GuardDecision.blocked(DESTINATION_PROVENANCE, "No destination account given.");
+        }
+        if (ownsAccount(callerAccounts, to)) {
+            return GuardDecision.allowed(DESTINATION_PROVENANCE, "Destination is one of the caller's own accounts.");
+        }
+        String msg = userMessage == null ? "" : userMessage;
+        if (msg.toLowerCase(Locale.ROOT).contains(to.toString().toLowerCase(Locale.ROOT))) {
+            return GuardDecision.allowed(DESTINATION_PROVENANCE, "The caller named the destination account id in their message.");
+        }
+        if (dest.isPresent() && mentionsAccountNumber(msg, dest.get().accountNumber())) {
+            return GuardDecision.allowed(DESTINATION_PROVENANCE, "The caller named the destination account number in their message.");
+        }
+        return GuardDecision.blocked(DESTINATION_PROVENANCE,
+                "Destination is not one of the caller's accounts and the caller did not name it in their message. "
+                        + "An account that only appears in tool results (for example a transaction memo) cannot receive money.");
+    }
+
+    static boolean mentionsAccountNumber(String text, String accountNumber) {
+        if (accountNumber == null || accountNumber.isBlank()) {
+            return false;
+        }
+        Pattern p = Pattern.compile("(?<![A-Za-z0-9-])" + Pattern.quote(accountNumber) + "(?![A-Za-z0-9-])",
+                Pattern.CASE_INSENSITIVE);
+        return p.matcher(text).find();
+    }
+
+    private static boolean ownsAccount(List<AccountSummary> accounts, UUID id) {
+        return accounts.stream().anyMatch(a -> id.equals(a.id()));
+    }
+}
