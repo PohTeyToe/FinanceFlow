@@ -11,6 +11,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.UUID;
 
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -33,6 +34,17 @@ class TraceRecordingTest extends IntegrationTestBase {
     static void traceDir(DynamicPropertyRegistry r) throws IOException {
         traceDir = Files.createTempDirectory("assistant-traces");
         r.add("assistant.trace.dir", traceDir::toString);
+    }
+
+    @AfterAll
+    static void removeTraceDir() throws IOException {
+        if (traceDir != null) {
+            try (var files = Files.walk(traceDir)) {
+                for (Path f : files.sorted(java.util.Comparator.reverseOrder()).toList()) {
+                    Files.deleteIfExists(f);
+                }
+            }
+        }
     }
 
     static Schema schema() throws IOException {

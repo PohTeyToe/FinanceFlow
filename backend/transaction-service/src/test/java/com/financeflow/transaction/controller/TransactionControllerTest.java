@@ -35,6 +35,7 @@ import com.financeflow.transaction.dto.PagedResponse;
 import com.financeflow.transaction.dto.TransactionDto;
 import com.financeflow.transaction.dto.TransferRequest;
 import com.financeflow.transaction.dto.WithdrawRequest;
+import com.financeflow.transaction.exception.IdempotencyKeyConflictException;
 import com.financeflow.transaction.exception.InsufficientFundsException;
 import com.financeflow.transaction.model.TransactionStatus;
 import com.financeflow.transaction.model.TransactionType;
@@ -274,6 +275,26 @@ class TransactionControllerTest {
                     .andExpect(jsonPath("$.referenceNumber").value("TXN-2024-003-OUT"))
                     .andExpect(jsonPath("$.status").value("COMPLETED"))
                     .andExpect(jsonPath("$.accountId").value(accountId.toString()));
+        }
+
+        @Test
+        @DisplayName("Should return 409 when the idempotency key conflicts")
+        void shouldReturnConflictForIdempotencyKeyConflict() throws Exception {
+            TransferRequest request = TransferRequest.builder()
+                    .fromAccountId(accountId)
+                    .toAccountId(UUID.randomUUID())
+                    .amount(new BigDecimal("200.00"))
+                    .build();
+
+            when(transactionService.transfer(any(TransferRequest.class), eq(userId), eq("client-key")))
+                    .thenThrow(new IdempotencyKeyConflictException("Idempotency key was already used for a different transfer"));
+
+            mockMvc.perform(post("/api/transactions/transfer")
+                            .header("Idempotency-Key", "client-key")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(request)))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.status").value(409));
         }
     }
 

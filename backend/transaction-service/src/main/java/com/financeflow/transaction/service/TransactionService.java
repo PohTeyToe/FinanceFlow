@@ -1,13 +1,18 @@
 package com.financeflow.transaction.service;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.HexFormat;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicLong;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -21,6 +26,7 @@ import com.financeflow.transaction.dto.TransactionDto;
 import com.financeflow.transaction.dto.TransferRequest;
 import com.financeflow.transaction.dto.WithdrawRequest;
 import com.financeflow.transaction.exception.AccountNotFoundException;
+import com.financeflow.transaction.exception.IdempotencyKeyConflictException;
 import com.financeflow.transaction.exception.InsufficientFundsException;
 import com.financeflow.transaction.exception.TransactionNotFoundException;
 import com.financeflow.transaction.exception.UnauthorizedAccessException;
@@ -42,9 +48,6 @@ public class TransactionService {
 
     private final TransactionRepository transactionRepository;
     private final AccountRepository accountRepository;
-
-    // Counter for generating unique reference numbers
-    private final AtomicLong referenceCounter = new AtomicLong(System.currentTimeMillis());
 
     @Transactional(readOnly = true)
     public PagedResponse<TransactionDto> listTransactions(
@@ -186,32 +189,47 @@ public class TransactionService {
         log.info("Processing transfer of {} from account {} to account {} for user {} (idempotencyKey={})",
                 request.getAmount(), request.getFromAccountId(), request.getToAccountId(), userId, idempotencyKey);
 
-        // Check idempotency key to prevent duplicate transfers
-        if (idempotencyKey != null && !idempotencyKey.isBlank()) {
-            return transactionRepository.findByIdempotencyKey(idempotencyKey)
-                    .map(existing -> {
-                        log.info("Duplicate transfer detected for idempotency key: {}", idempotencyKey);
-                        return TransactionDto.fromEntity(existing);
-                    })
-                    .orElseGet(() -> executeTransfer(request, userId, idempotencyKey));
-        }
-
-        return executeTransfer(request, userId, null);
-    }
-
-    private TransactionDto executeTransfer(TransferRequest request, UUID userId, String idempotencyKey) {
-
-        if (request.getFromAccountId().equals(request.getToAccountId())) {
+        UUID fromId = request.getFromAccountId();
+        UUID toId = request.getToAccountId();
+        if (fromId.equals(toId)) {
             throw new IllegalArgumentException("Cannot transfer to the same account");
         }
 
-        // Get source account with lock (must belong to user)
-        Account sourceAccount = accountRepository.findByIdAndUserIdWithLock(request.getFromAccountId(), userId)
-                .orElseThrow(() -> new AccountNotFoundException(request.getFromAccountId()));
+        // Lock both rows in ascending id order, whichever way the money moves. Locking
+        // source-then-destination let A->B and B->A each hold one row while waiting for
+        // the other, and Postgres aborted one of them as a deadlock (issue #9).
+        Optional<Account> source;
+        Optional<Account> dest;
+        if (fromId.compareTo(toId) < 0) {
+            source = accountRepository.findByIdWithLock(fromId);
+            dest = accountRepository.findByIdWithLock(toId);
+        } else {
+            dest = accountRepository.findByIdWithLock(toId);
+            source = accountRepository.findByIdWithLock(fromId);
+        }
 
-        // Get destination account with lock (can be any active account)
-        Account destAccount = accountRepository.findByIdWithLock(request.getToAccountId())
-                .orElseThrow(() -> new AccountNotFoundException(request.getToAccountId()));
+        // Source must belong to the caller; destination can be any active account
+        Account sourceAccount = source
+                .filter(account -> account.getUserId().equals(userId))
+                .orElseThrow(() -> new AccountNotFoundException(fromId));
+        Account destAccount = dest
+                .orElseThrow(() -> new AccountNotFoundException(toId));
+
+        // Checked after the locks, so a concurrent retry of the same transfer waits for the
+        // first to commit and then finds its row here instead of inserting a duplicate (#10).
+        String scopedKey = scopeIdempotencyKey(userId, idempotencyKey);
+        if (scopedKey != null) {
+            Optional<Transaction> existing = transactionRepository.findByIdempotencyKey(scopedKey);
+            if (existing.isPresent()) {
+                return replayTransfer(existing.get(), request);
+            }
+        }
+
+        return executeTransfer(sourceAccount, destAccount, request, userId, scopedKey);
+    }
+
+    private TransactionDto executeTransfer(
+            Account sourceAccount, Account destAccount, TransferRequest request, UUID userId, String scopedKey) {
 
         // Verify destination is either owned by same user or is a valid internal account
         boolean isInternalTransfer = destAccount.getUserId().equals(userId);
@@ -253,10 +271,23 @@ public class TransactionService {
                 .recipientAccountId(destAccount.getId())
                 .referenceNumber(referenceNumber + "-OUT")
                 .status(TransactionStatus.COMPLETED)
-                .idempotencyKey(idempotencyKey)
+                .idempotencyKey(scopedKey)
                 .build();
 
-        Transaction savedOutTransaction = transactionRepository.save(outTransaction);
+        Transaction savedOutTransaction;
+        try {
+            // Flush now so that losing a same-key race to a request that locked other
+            // accounts shows up here as a unique-key violation rather than at commit
+            savedOutTransaction = transactionRepository.saveAndFlush(outTransaction);
+        } catch (DataIntegrityViolationException e) {
+            // With random reference numbers (#24) the only unique column this insert can
+            // collide on is idempotency_key, so a violation here means a same-key race.
+            if (scopedKey == null) {
+                throw e;
+            }
+            log.warn("Unique-key violation on transfer with an idempotency key", e);
+            throw new IdempotencyKeyConflictException("Idempotency key is already used by another transfer", e);
+        }
 
         // Create TRANSFER_IN transaction for destination account
         Transaction inTransaction = Transaction.builder()
@@ -281,15 +312,45 @@ public class TransactionService {
         return TransactionDto.fromEntity(savedOutTransaction);
     }
 
+    private TransactionDto replayTransfer(Transaction existing, TransferRequest request) {
+        boolean sameTransfer = existing.getAccountId().equals(request.getFromAccountId())
+                && request.getToAccountId().equals(existing.getRecipientAccountId())
+                && existing.getAmount().compareTo(request.getAmount()) == 0;
+        if (!sameTransfer) {
+            throw new IdempotencyKeyConflictException("Idempotency key was already used for a different transfer");
+        }
+        log.info("Duplicate transfer request, returning existing transaction {}", existing.getId());
+        return TransactionDto.fromEntity(existing);
+    }
+
+    /**
+     * Stores keys as sha256(userId + ":" + key) in hex, so two users sending the same key never
+     * collide, and the stored value always fits the 64-character idempotency_key column.
+     */
+    static String scopeIdempotencyKey(UUID userId, String idempotencyKey) {
+        if (idempotencyKey == null || idempotencyKey.isBlank()) {
+            return null;
+        }
+        try {
+            byte[] hash = MessageDigest.getInstance("SHA-256")
+                    .digest((userId + ":" + idempotencyKey).getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(hash);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is not available", e);
+        }
+    }
+
     private void verifyAccountOwnership(UUID accountId, UUID userId) {
         accountRepository.findByIdAndUserId(accountId, userId)
                 .filter(Account::getIsActive)
                 .orElseThrow(() -> new AccountNotFoundException(accountId));
     }
 
+    // Random rather than a per-process counter: a counter restarts with the process and is
+    // shared by nothing across replicas, so two instances could hand out the same number to
+    // a UNIQUE column (#24). 26 hex chars plus "TXN-" and "-OUT" fits the 50-char column.
     private String generateReferenceNumber() {
-        int year = LocalDate.now().getYear();
-        long counter = referenceCounter.incrementAndGet();
-        return String.format("TXN-%d-%06d", year, counter % 1000000);
+        String hex = UUID.randomUUID().toString().replace("-", "").toUpperCase();
+        return "TXN-" + hex.substring(0, 26);
     }
 }
