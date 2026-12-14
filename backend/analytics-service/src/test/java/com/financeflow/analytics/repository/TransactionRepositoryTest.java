@@ -47,7 +47,9 @@ class TransactionRepositoryTest {
     }
 
     private void withdrawal(UUID accountId, String amount, String at) {
+        // Read-only entity in this service: ids come from transaction-service, so set one here
         entityManager.persistAndFlush(Transaction.builder()
+                .id(UUID.randomUUID())
                 .accountId(accountId)
                 .transactionType(TransactionType.WITHDRAWAL)
                 .amount(new BigDecimal(amount))
