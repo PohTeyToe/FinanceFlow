@@ -22,7 +22,7 @@
 - A user with no active accounts no longer sees every user's transactions from `GET /api/transactions`; the listing query now matches nothing when it has no account scope (#21)
 - A transaction at exactly midnight after the end date is no longer included in a date-range listing, and analytics no longer counts it in two adjacent ranges or both months of the month-over-month comparison
 - Assistant: the proposal confirm flow records `SENT` before the transfer call, and from `SENT` only `CONFIRMED` or `FAILED` can follow; confirm re-sends under the same idempotency key at any age, so a committed transfer is never reported as rejected, expired or blocked, and cannot be paid twice
-- Assistant: a confirm claim (`CHECKING`) carries a claim id, and the confirm's release, block and send all require it, so a confirm whose policy check stalled past the stale window can no longer release, block or send after another confirm took over; a crashed claim is re-checked by the policy instead of re-sent without it
+- Assistant: a confirm claim (`CHECKING`) carries a claim id, and the confirm's release, block and send all require it, so a confirm whose policy check stalled past the stale window can no longer release, block or send after another confirm took over; a crashed claim is re-checked by the policy instead of re-sent without it. The lifecycle and interleaving tests also run on PostgreSQL 15 (Testcontainers, needs Docker)
 - Assistant: transfer provenance matches account ids as whole tokens, so naming a longer id no longer allows the shorter one
 - Assistant: refresh tokens are refused (other services: #28)
 - Assistant: closed and missing accounts get the same transfer reply, so replies cannot be used to find which account numbers exist
