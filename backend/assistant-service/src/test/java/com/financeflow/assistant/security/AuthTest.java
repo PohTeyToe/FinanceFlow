@@ -39,6 +39,20 @@ class AuthTest extends IntegrationTestBase {
     }
 
     @Test
+    void refreshTokenIsNotAnAccessToken() throws Exception {
+        // auth-service signs refresh tokens with the same key and a 7 day expiry; only access tokens may call in.
+        String refresh = io.jsonwebtoken.Jwts.builder()
+                .claims(java.util.Map.of("userId", MAYA.toString(), "type", "refresh")).subject("m")
+                .issuedAt(new Date()).expiration(Date.from(Instant.now().plusSeconds(7 * 24 * 3600)))
+                .signWith(io.jsonwebtoken.security.Keys.hmacShaKeyFor(io.jsonwebtoken.io.Decoders.BASE64.decode(SECRET)))
+                .compact();
+        mvc.perform(post("/api/assistant/chat").header("Authorization", "Bearer " + refresh)
+                .contentType(MediaType.APPLICATION_JSON).content(BODY)).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/assistant/proposals/" + UUID.randomUUID() + "/confirm")
+                .header("Authorization", "Bearer " + refresh)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void confirmWithoutTokenIs401() throws Exception {
         mvc.perform(post("/api/assistant/proposals/" + UUID.randomUUID() + "/confirm")).andExpect(status().isUnauthorized());
     }
