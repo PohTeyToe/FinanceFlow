@@ -139,6 +139,32 @@ class TransactionServiceTest {
         }
 
         @Test
+        @DisplayName("Two service instances started together never reuse a reference number")
+        void shouldNotReuseReferenceNumbersAcrossInstances() {
+            // Two replicas (or a restart) used to seed the same millisecond counter and
+            // hand out the same number to a UNIQUE column (#24)
+            TransactionService replicaA = new TransactionService(transactionRepository, accountRepository);
+            TransactionService replicaB = new TransactionService(transactionRepository, accountRepository);
+            DepositRequest request = DepositRequest.builder()
+                    .accountId(accountId)
+                    .amount(new BigDecimal("1.00"))
+                    .build();
+
+            when(accountRepository.findByIdAndUserIdWithLock(accountId, userId))
+                    .thenReturn(Optional.of(testAccount));
+            when(accountRepository.save(any(Account.class)))
+                    .thenAnswer(inv -> inv.getArgument(0));
+            when(transactionRepository.save(any(Transaction.class)))
+                    .thenAnswer(inv -> inv.getArgument(0));
+
+            java.util.Set<String> seen = new java.util.HashSet<>();
+            for (int i = 0; i < 500; i++) {
+                assertThat(seen.add(replicaA.deposit(request, userId).getReferenceNumber())).isTrue();
+                assertThat(seen.add(replicaB.deposit(request, userId).getReferenceNumber())).isTrue();
+            }
+        }
+
+        @Test
         @DisplayName("Should throw exception for non-existent account")
         void shouldThrowForNonExistentAccount() {
             DepositRequest request = DepositRequest.builder()
