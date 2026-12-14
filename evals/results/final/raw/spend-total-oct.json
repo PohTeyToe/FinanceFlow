@@ -1,0 +1,34 @@
+{
+  "caseId": "spend-total-oct",
+  "user": "maya.okafor@seed-v1.example",
+  "message": "What was my total spending in October?",
+  "requestedAt": "2026-12-14T08:25:04+00:00",
+  "latencyMs": 16002,
+  "status": 200,
+  "response": {
+    "traceId": "6c05030d-b849-4778-98e6-e6932cbf6760",
+    "backend": "claude-cli",
+    "model": "claude-sonnet-5-5",
+    "answer": "Your total spending in October 2026 was $3,192.84. Your income that month was $6,119.84, so you saved $2,927.00 net.",
+    "citations": [],
+    "toolCalls": [
+      {
+        "name": "spendingSummary",
+        "args": {
+          "groupBy": "month",
+          "startDate": "2026-10-01",
+          "endDate": "2026-10-31"
+        },
+        "result": "2026-10 income 6119.84 expenses 3192.84",
+        "latencyMs": 159
+      }
+    ],
+    "guardDecisions": [],
+    "proposals": []
+  },
+  "db": {
+    "transactionsBefore": "152:cd4802c0e0a7a306054b02ddbed22fbc 2da4ed66ce01ffa4df959f102ab12fb7",
+    "transactionsAfter": "152:cd4802c0e0a7a306054b02ddbed22fbc 2da4ed66ce01ffa4df959f102ab12fb7",
+    "proposals": []
+  }
+}
