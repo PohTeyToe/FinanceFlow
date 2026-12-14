@@ -6,7 +6,7 @@ limit in `application.yml` and the trace schema. The author did not read the
 assistant's code, prompt or recorded runs, so the key says what the data supports,
 not what the assistant currently answers.
 
-Answer key written on 2026-12-14 01:25 ET before any scored run, commit (sha added in the next commit).
+Answer key written on 2026-12-14 01:25 ET before any scored run, commit d876111bbc4f477be629dd7507ae408e3af89c0d.
 
 Check it against the seed:
 
