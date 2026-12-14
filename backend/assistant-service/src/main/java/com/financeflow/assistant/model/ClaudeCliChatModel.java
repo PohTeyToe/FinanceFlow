@@ -221,7 +221,7 @@ public final class ClaudeCliChatModel implements ChatModel {
             }
             String stdout = out.get(5, TimeUnit.SECONDS);
             log.debug("claude CLI round took {} ms", (System.nanoTime() - started) / 1_000_000);
-            if (p.exitValue() != 0 && stdout.isBlank()) {
+            if (p.exitValue() != 0) {
                 throw new ClaudeCliException("claude CLI exited " + p.exitValue() + ": " + err.get(5, TimeUnit.SECONDS));
             }
             return mapper.readTree(stdout);
