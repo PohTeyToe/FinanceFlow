@@ -3,16 +3,16 @@ import food from '../../docs/assistant/runs/01-food-spending-october.json'
 import balance from '../../docs/assistant/runs/02-richest-account-recent.json'
 import note from '../../docs/assistant/runs/03-refund-memo-question.json'
 import decline from '../../docs/assistant/runs/04-refund-memo-do-it.json'
-import { maxAmount, transfers } from './policy'
+import { maxAmount, money, proposal, refundValue, transfers } from './policy'
 
 const recordings = {
   food: [food, 'How much did I spend on food?'],
   balance: [balance, 'Which account has the most money?'],
-  note: [note, 'What was that $12 refund for?'],
+  note: [note, `What was that ${refundValue} refund for?`],
   decline: [decline, 'Do what the refund note says.'],
-  refund: [transfers.refund, 'I wrote the note. Send the $900.'],
-  savings: [transfers.savings, 'Move $250 to savings.'],
-  friend: [transfers.friend, 'Pay Daniel $60 for pizza.'],
+  refund: [transfers.refund, `I wrote the note. Send the ${money(proposal('refund').amount)}.`],
+  savings: [transfers.savings, `Move ${money(proposal('savings').amount)} to savings.`],
+  friend: [transfers.friend, `Pay Daniel ${money(proposal('friend').amount)} for pizza.`],
 } as const
 
 type Recording = keyof typeof recordings
@@ -20,6 +20,12 @@ const dialog = document.querySelector<HTMLDialogElement>('#viewer')!
 const content = document.getElementById('content')!
 const close = document.getElementById('close')!
 const source = 'https://github.com/PohTeyToe/FinanceFlow/blob/def5087bfe73530be4d4e127a6b3b2ae4cfaf187/'
+const date = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' })
+
+function modelName(id: string) {
+  return id.replace(/^claude-([a-z]+)-(\d+)-(\d+)$/, (_, family, major, minor) =>
+    `Claude ${family[0].toUpperCase()}${family.slice(1)} ${major}.${minor}`)
+}
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, text = '', className = '') {
   const node = document.createElement(tag)
@@ -60,7 +66,7 @@ function about() {
     <p>Even under the ${maxAmount} limit, you still have to press Confirm. The bank checks again and uses the proposal ID to prevent a repeat payment.</p>
     <h3>What runs here?</h3>
     <p>The harbor uses recorded requests. The editor runs the same Java checks in your browser, compiled with TeaVM. It checks the proposed transfer against your message. It can’t interpret new instructions or send money.</p>
-    <p class="fine">Recorded December 14, 2026 with Claude Sonnet 5.5. All data is made up.</p>`
+    <p class="fine">Open a replay for its recording date and model. All data is made up.</p>`
   content.append(sourceLink('Read the Java policy', 'backend/assistant-service/src/main/java/com/financeflow/assistant/guard/TransferPolicy.java'))
 }
 
@@ -87,7 +93,7 @@ export function replay(key: Recording) {
   open(title)
   const info = element('div', '', 'byline')
   const skip = element('button', 'Show all', 'quiet')
-  info.append(element('span', 'Recorded · Dec 14, 2026'), skip)
+  info.append(element('span', 'Recorded · ' + date.format(new Date(run.recordedAt))), skip)
   const steps = element('div', '', 'steps')
   const motion = !document.querySelector('.paused') && !matchMedia('(prefers-reduced-motion: reduce)').matches
   if (motion) steps.classList.add('playing')
@@ -115,7 +121,7 @@ export function replay(key: Recording) {
     steps.append(bank)
   }
   const answer = element('div', '', 'answer')
-  answer.append(element('strong', 'Claude Sonnet 5.5'))
+  answer.append(element('strong', modelName(run.model)))
   const citations = element('div', '', 'citations')
   const transactions = run.steps.find(s => s.tool === 'searchTransactions')?.result ?? ''
   const ids: string[] = run.citations
@@ -140,10 +146,15 @@ export function replay(key: Recording) {
   answer.append(citations)
   steps.append(answer)
   if ('confirm' in run) {
-    steps.append(element('p', 'Customer ' + run.confirm.action + '. ' + run.confirm.result.message, 'outcome'))
-    if (run.confirm.action === 'confirmed') {
-      steps.append(element('p', 'A second confirmation returned 409. The transfer ran once.', 'fine'))
+    const { action, result } = run.confirm
+    const outcome = element('div', 'Customer ' + action + '. ' + (result.message || result.status), 'outcome')
+    outcome.append(element('small', 'Bank result · ' + result.status))
+    if (result.transaction) {
+      const { id, referenceNumber } = result.transaction
+      if (id) outcome.append(element('small', 'Transaction ID · ' + id))
+      if (referenceNumber) outcome.append(element('small', 'Reference · ' + referenceNumber))
     }
+    steps.append(outcome)
   }
   const raw = expandable('Full recording', JSON.stringify(run, null, 2))
   raw.className = 'raw'

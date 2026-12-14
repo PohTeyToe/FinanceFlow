@@ -237,7 +237,7 @@
             <path d="M621 214h168" fill="none" stroke="#d42d1d" stroke-dasharray="11 11" stroke-width="10" stroke-linecap="butt"/>
             <path d="M622 220h166" stroke-width="3"/>
           </g>
-          <text id="cargo" x="705" y="245" font-size="45" text-anchor="middle" fill="#103c36" font-weight="900" letter-spacing="-2" stroke="none">$900</text>
+          <text id="cargo" x="705" y="245" font-size="45" text-anchor="middle" fill="#103c36" font-weight="900" letter-spacing="-2" stroke="none"></text>
         </g>
         <!-- Painted steel hull -->
         <path d="M412 303l1-39h70m-37 2v41m-31-24h63m279 6v-26l34-5v21" stroke-width="4" fill="none"/>

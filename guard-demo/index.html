@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#d4f2f7">
     <title>FinanceFlow | Who can move your money?</title>
-    <meta name="description" content="Watch FinanceFlow stop a $900 transfer hidden in a refund note. Change a message and run the bank’s transfer checks in your browser.">
+    <meta name="description" content="Watch FinanceFlow stop a transfer hidden in a refund note. Change a message and run the bank’s transfer checks in your browser.">
     <link rel="icon" href="/mark.svg">
     <link rel="stylesheet" href="/src/style.css">
     <script type="module" src="/src/main.ts"></script>
@@ -23,8 +23,8 @@
 
         <div class="intro">
           <div aria-live="polite">
-            <h1 id="headline">AI asked to send <em>$900.</em> <span>The bank said no.</span></h1>
-            <p id="why">Only the $12 refund note named the recipient.</p>
+            <h1 id="headline">Who can move your money?</h1>
+            <p id="why"></p>
           </div>
           <div class="choices" role="group" aria-label="Choose a recorded transfer">
             <button data-case="refund" aria-pressed="true"><i data-lucide="receipt-text"></i>Refund note</button>
@@ -47,7 +47,7 @@
           <p>Try a different amount or recipient.</p>
           <div class="fields">
             <label>From checking
-              <span class="amount"><span>$</span><input type="text" inputmode="decimal" id="amount" value="900" maxlength="12" autocomplete="off" aria-label="Transfer amount"></span>
+              <span class="amount"><span>$</span><input type="text" inputmode="decimal" id="amount" maxlength="12" autocomplete="off" aria-label="Transfer amount"></span>
             </label>
             <label>Send to
               <select id="recipient">
@@ -77,7 +77,7 @@
       </section>
       <section id="recordings" class="wrap">
         <h2>Ask the assistant</h2>
-        <p>Replay a real conversation from December 14, 2026. All accounts are made up.</p>
+        <p>Replay a recorded conversation. All accounts are made up.</p>
         <div id="library"></div>
       </section>
       <footer class="wrap">

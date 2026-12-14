@@ -1,6 +1,6 @@
 import { Check, CircleCheck, CircleX, X, createElement } from 'lucide'
-import type { TransferResult } from '@financeflow/transfer-guard'
-import { maxAmount, proposal, type Scenario } from './policy'
+import type { GuardDecision, TransferResult } from '@financeflow/transfer-guard'
+import { money, proposal, type Scenario } from './policy'
 
 const amount = document.querySelector<HTMLInputElement>('#amount')!
 const recipient = document.querySelector<HTMLSelectElement>('#recipient')!
@@ -13,13 +13,20 @@ const checks = document.getElementById('checks')!
 const slip = document.querySelector<HTMLElement>('.slip')!
 const selected = () => proposal(recipient.value as Scenario)
 
-function explain({ allowed, decisions }: TransferResult) {
-  if (allowed) return 'The assistant can ask for confirmation. Only you can move the money.'
+function displayReason({ rule, reason }: GuardDecision) {
+  return rule === 'transfer.amount' ? reason.replace(/\d+(?:\.\d+)?/g, money) : reason
+}
+
+function explain({ allowed, decisions }: TransferResult, own: boolean) {
+  if (allowed) {
+    const why = own ? 'Both accounts are yours.' : 'You named the account in your message.'
+    return why + ' You still have to press Confirm to move money.'
+  }
   const first = decisions.find(d => d.decision === 'BLOCKED')!
   if (first.rule === 'transfer.destination-provenance') {
-    return 'Your message needs the recipient’s account number. A name or a note alone won’t do.'
+    return 'Type the recipient’s account number or ID in your message. A name or a note alone won’t do.'
   }
-  return first.reason.replace(/per-transfer limit of [\d.]+\.$/, 'limit of ' + maxAmount + '.')
+  return displayReason(first)
 }
 
 function update() {
@@ -44,15 +51,15 @@ function update() {
   slip.dataset.result = allowed ? 'ready' : 'blocked'
   document.getElementById('stamp')!.replaceChildren(createElement(allowed ? CircleCheck : CircleX))
   result.textContent = allowed ? 'Ready to confirm' : 'Blocked'
-  reason.textContent = explain(verdict)
+  reason.textContent = explain(verdict, transfer.own)
   checks.hidden = false
-  rules.replaceChildren(...decisions.map(({ rule, decision, reason }) => {
+  rules.replaceChildren(...decisions.map(check => {
     const row = document.createElement('li')
     const label = document.createElement('strong')
-    const pass = decision === 'ALLOWED'
+    const pass = check.decision === 'ALLOWED'
     row.dataset.pass = String(pass)
-    label.append(createElement(pass ? Check : X), rule)
-    row.append(label, reason)
+    label.append(createElement(pass ? Check : X), check.rule)
+    row.append(label, displayReason(check))
     return row
   }))
 }
@@ -78,4 +85,4 @@ document.getElementById('reset')!.onclick = () => {
 }
 recipient.onchange = choose
 amount.oninput = message.oninput = update
-update()
+choose()

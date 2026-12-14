@@ -32,8 +32,9 @@ answer and citations from the [December 14 runs](../docs/assistant/README.md#rec
 The seven runs used Claude Sonnet 5.5 via the Claude CLI and made-up accounts.
 The page shortens the playback timing. The tool details show the original
 latencies. The harbor’s Confirm and Reject buttons reveal the recorded
-customer decisions for savings and pizza. The second confirmation’s 409
-comes from the recording notes.
+customer actions and bank responses for savings and pizza. A Confirm click
+alone does not show that money moved. The boat passes the gate only when
+the recording includes a completed transaction with an ID.
 
 ## Run and test
 

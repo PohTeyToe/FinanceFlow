@@ -5,7 +5,7 @@ import {
 import harbor from './harbor.svg?raw'
 import { replay } from './replay'
 import './editor'
-import { money, proposal, transfers, type Scenario } from './policy'
+import { money, proposal, refundValue, transfers, type Scenario } from './policy'
 
 createIcons({ icons: {
   ArrowDownRight, ArrowUpRight, ChevronDown, CirclePlay, Landmark, Pause, PiggyBank,
@@ -34,30 +34,45 @@ function showTransfer(selected: Scenario, completed = false) {
   scenario = selected
   choices.forEach(choice => choice.setAttribute('aria-pressed', String(choice.dataset.case === selected)))
   const transfer = proposal(selected)
-  const { allowed } = transfer.check()
+  const { allowed, decisions } = transfer.check()
+  const block = decisions.find(check => check.decision === 'BLOCKED')
   const amount = money(transfer.amount)
-  const confirmation = selected === 'refund' ? null : transfers[selected].confirm
-  const confirmed = confirmation?.result.status === 'CONFIRMED'
+  const run = transfers[selected]
+  const confirmation = 'confirm' in run ? run.confirm : null
+  const button = confirmation?.action === 'rejected' ? 'Reject' : 'Confirm'
   const savings = selected === 'savings'
   let headline, why, status, state
-  if (!allowed) {
+  if (block) {
     headline = `AI asked to send <em>${amount}.</em> <span>The bank said no.</span>`
-    why = 'Only the $12 refund note named the recipient.'
+    why = block.rule === 'transfer.destination-provenance' && selected === 'refund'
+      ? `Only the ${refundValue} refund note named the recipient.`
+      : block.reason
     status = 'Blocked'
     state = 'blocked'
-  } else if (!completed) {
+  } else if (!completed || !confirmation) {
     headline = `<em>${amount}</em> ${savings ? 'for savings.' : 'for Daniel.'} <span>Waiting for you.</span>`
     why = savings ? 'Both accounts are yours. Only you can confirm the transfer.'
       : 'You typed Daniel’s account number. You can still say no.'
     status = 'On hold'
     state = 'waiting'
   } else {
-    headline = confirmed ? `<em>${amount}</em> moved <span>exactly once.</span>`
-      : `You said no. <span><em>${amount}</em> stayed put.</span>`
-    why = confirmed ? 'The first tap sent it to savings. The bank refused the second tap.'
-      : 'The customer rejected the payment to Daniel. No money moved.'
-    status = confirmed ? 'Sent' : 'Rejected'
-    state = confirmed ? 'sent' : 'rejected'
+    // The customer's action alone says nothing about settlement.
+    const { result } = confirmation
+    const tx = result.transaction
+    why = result.message || result.status
+    if (tx?.id && tx.status === 'COMPLETED') {
+      headline = `<em>${money(tx.amount)}</em> sent <span>${savings ? 'to savings' : 'to Daniel'}.</span>`
+      status = 'Sent'
+      state = 'sent'
+    } else if (confirmation.action === 'rejected' && result.status === 'REJECTED') {
+      headline = `You declined <span>the <em>${amount}</em> transfer.</span>`
+      status = 'Rejected'
+      state = 'rejected'
+    } else {
+      headline = `You pressed <span>${button}.</span>`
+      status = 'See replay'
+      state = 'waiting'
+    }
   }
   document.getElementById('headline')!.innerHTML = headline
   document.getElementById('why')!.textContent = why
@@ -68,7 +83,7 @@ function showTransfer(selected: Scenario, completed = false) {
   document.getElementById('cargo')!.textContent = amount
   document.getElementById('decision')!.textContent = status
   action.hidden = !confirmation || !allowed
-  action.textContent = completed ? 'Start over' : (confirmed ? 'Confirm ' : 'Reject ') + amount
+  action.textContent = completed ? 'Start over' : button + ' ' + amount
   action.onclick = () => showTransfer(selected, !completed)
 }
 
