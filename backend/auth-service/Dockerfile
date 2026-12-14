@@ -1,5 +1,5 @@
 # Build stage
-FROM eclipse-temurin:17-jdk-alpine AS build
+FROM eclipse-temurin:25-jdk-alpine AS build
 WORKDIR /workspace
 
 # Install Maven
@@ -18,7 +18,7 @@ ENV MAVEN_OPTS="-Xmx512m -Xms256m"
 RUN mvn clean package -DskipTests -pl auth-service -am -T 1
 
 # Runtime stage
-FROM eclipse-temurin:17-jre-alpine
+FROM eclipse-temurin:25-jre-alpine
 WORKDIR /app
 
 # Create non-root user for security
