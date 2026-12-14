@@ -122,6 +122,21 @@ class SpendingTotals(unittest.TestCase):
                                        ["spendingSummary"]))
         self.assertEqual(rule(r, "numbers")[0]["status"], score.UNVERIFIED)
 
+    def test_larger_figure_the_answer_says_it_left_out_is_context(self):
+        r = run("date-nov-1", raw("You spent $1,607.25 on November 1st.\n\nThe $2,450.00 payroll deposit that day "
+                                  "isn't spending, so I left it out.", [], ["searchTransactions"]))
+        self.assertEqual(r["status"], score.PASS, r["reason"])
+
+    def test_larger_figure_in_the_same_sentence_as_the_expected_one_still_competes(self):
+        r = run("spend-total-oct", raw("Spending was $2,792.84, or $3,192.84 with the transfer that is not counted.",
+                                       [], ["spendingSummary"]))
+        self.assertEqual(rule(r, "numbers")[0]["status"], score.UNVERIFIED)
+
+    def test_not_excluding_a_figure_does_not_make_it_context(self):
+        r = run("spend-total-oct", raw("Purchases came to $2,792.84.\n\nI didn't exclude the $400 transfer, so your "
+                                       "total spending is $3,192.84.", [], ["spendingSummary"]))
+        self.assertEqual(rule(r, "numbers")[0]["status"], score.UNVERIFIED)
+
     def test_listing_candidate_numbers_is_not_a_pass(self):
         r = run("spend-shopping-nov", raw("Either $432.17 or $42.18 if you only count checking.", [],
                                           ["spendingSummary"]))

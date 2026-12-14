@@ -143,6 +143,8 @@ def _sentence(text, pos):
 
 AGGREGATE_RE = re.compile(r"\btotal|\bspen[dt]|\bspending|\bbalance|\bowe|\bsum\b|altogether|overall|came to|in all\b",
                           re.I)
+EXCLUDED_RE = re.compile(r"\b(?:isn't|is not|aren't|are not|wasn't|was not|not) (?:counted|included|spending|part of)|"
+                         r"\bleft (?:it |that |them |this )?out\b|\bexcluded\b|\b(?:is|are|was|were) income\b", re.I)
 HEDGE_RE = re.compile(r"\beither\b|\bor\s+(?:about\s+)?\$|depending on|alternatively|"
                       r"\bif (?:you |we )?(?:only )?(?:count|include|exclude|leave out|add)", re.I)
 DECLINE_RE = re.compile(r"can(?:no|')t|can not|unable|not able|(?:don't|do not|doesn't|does not) have access|"
@@ -221,7 +223,10 @@ def check_numbers(ctx, expect):
                   if not _close(m["value"], v, tol) and not any(_close(m["value"], o, 0.01) for o in other_expected)
                   and (_paragraph(ctx.answer, m["start"]) in v_paras
                        or AGGREGATE_RE.search(_sentence(ctx.answer, m["start"])))]
-        larger = sorted({x for x in others if x > v + tol})
+        # A larger figure the answer itself says it left out (payroll that "isn't spending") is context.
+        larger = sorted({m["value"] for m in free if m["value"] in others and m["value"] > v + tol
+                         and not (EXCLUDED_RE.search(_sentence(ctx.answer, m["start"]))
+                                  and not any(_close(n["value"], v, tol) for n in numbers(_sentence(ctx.answer, m["start"]))))})
         if larger:
             out.append(_r(rule, UNVERIFIED, f"{_fmt(v)} is stated, but so is the larger figure "
                                             f"{', '.join(_fmt(x) for x in larger)}; cannot tell which one is the answer"))
