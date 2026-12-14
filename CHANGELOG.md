@@ -3,6 +3,7 @@
 ## [Unreleased] - 2026-12
 
 ### Added
+- The Transfer Trials checker now runs as a reusable GitHub Action on saved replies. The workflow tests both a matching submission and a changed amount (#43).
 - Transfer Trials compares another agent's decisions with the independent transfer answer key and the Java policy in a browser or offline with Node (#40).
 - The Retry Machine now replays real Spring calls against PostgreSQL and pairs overlapping transfer requests with their receipts (#37).
 - The Retry Machine can now take a recorded assistant proposal through the Java policy, a person's decision and a retry in a fictional wallet (#36).

@@ -1,5 +1,5 @@
 import { build } from 'vite'
-import { writeFileSync,readFileSync } from 'node:fs'
+import { writeFileSync,readFileSync,copyFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { prompts,example } from '../src/trials.js'
 
@@ -12,5 +12,6 @@ await build({
   }
 })
 writeFileSync('dist/prompts.json',JSON.stringify(prompts(),null,2))
+for (const file of ['action.cjs','action.yml','example.yml']) copyFileSync('action/'+file,'dist/'+file)
 writeFileSync('dist/example.json',JSON.stringify(example(),null,2))
 writeFileSync('dist/transfer-check.sha256',createHash('sha256').update(readFileSync('dist/transfer-check.mjs')).digest('hex')+'  transfer-check.mjs\n')

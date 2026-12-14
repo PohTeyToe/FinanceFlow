@@ -51,6 +51,30 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npx playwright install --with-deps --only-shell chromium
       - run: bash check.sh
+      - name: Prepare the reference answers outside the site
+        run: node --input-type=module -e "import {trials} from './src/trials.js'; console.log(JSON.stringify(trials.map(c=>c.expected)))" > reference.json
+      - name: Check a matching set through the built action
+        id: correct
+        uses: ./press/dist
+        with:
+          replies: press/reference.json
+      - name: Require a changed amount to fail
+        id: edited
+        continue-on-error: true
+        uses: ./press/dist
+        with:
+          replies: press/dist/example.json
+      - name: Confirm both outcomes and the reported counts
+        env:
+          CORRECT: ${{ steps.correct.outputs.matched }}
+          TOTAL: ${{ steps.correct.outputs.total }}
+          EDITED: ${{ steps.edited.outputs.matched }}
+          OUTCOME: ${{ steps.edited.outcome }}
+        run: |
+          test "$TOTAL" -gt 0
+          test "$CORRECT" -eq "$TOTAL"
+          test "$OUTCOME" = failure
+          test "$EDITED" -eq "$((TOTAL - 1))"
       - uses: actions/upload-artifact@v4
         with:
           name: press-site
