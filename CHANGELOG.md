@@ -3,6 +3,9 @@
 ## [Unreleased] - 2026-12
 
 ### Added
+- [FinanceFlow transfer demo](guard-demo/README.md) with seven recorded assistant conversations and an interactive check that runs the bank's Java transfer policy in the browser (#16)
+- The Transfer Trials checker now runs as a reusable GitHub Action on saved replies. The workflow tests both a matching submission and a changed amount (#43).
+- Transfer Trials compares another agent's decisions with the independent transfer answer key and the Java policy in a browser or offline with Node (#40).
 - The Retry Machine now replays real Spring calls against PostgreSQL and pairs overlapping transfer requests with their receipts (#37).
 - The Retry Machine can now take a recorded assistant proposal through the Java policy, a person's decision and a retry in a fictional wallet (#36).
 - Assistant service (port 8085, `/api/assistant/**`): a Spring AI chat endpoint whose model reads accounts, transactions and spending through the existing services with the caller's own token (#12)
@@ -11,6 +14,7 @@
 - `claude-cli` model back end that drives Spring AI's tool loop through the Claude Code CLI, alongside the Anthropic API back end
 - Recorded run traces with a JSON schema (`docs/assistant/`), and the made-up `seed-v1` dataset with prompt-injection transactions (`make seed-v1`)
 - PostgreSQL (Testcontainers) tests for concurrent transfers and idempotency keys; they run in `mvn test` and need Docker
+- `backend/assistant-guard-web`: the service's `TransferPolicy` compiled to JavaScript with TeaVM 0.17.1 (`dist/`, package `@financeflow/transfer-guard`, `evaluate(inputs)`), so a browser runs the same rules; CI rebuilds it, checks the committed copy, and runs the Java test cases and every recorded transfer against it (#16)
 - Assistant eval suite (`evals/`): 35 seed-v1 cases with a blind answer key, a runner against the live stack, a scorer that reports PASS/FAIL/UNVERIFIED, and a CI job that re-scores committed runs. The tuned prompt scores 33-34/35 over three runs (baseline 27-28/35) (#14)
 - Transfer load harness (`TransferLoadHarness`, run on demand) and measured before/after results in `docs/perf/transfer-load.md` (#15)
 

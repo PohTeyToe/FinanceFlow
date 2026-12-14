@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <!-- Compiles assistant-service's TransferPolicy to JavaScript with TeaVM, so a
+         browser can run the same rules the service runs. See README.md. -->
+    <groupId>com.financeflow</groupId>
+    <artifactId>assistant-guard-web</artifactId>
+    <version>1.0.0-SNAPSHOT</version>
+    <packaging>jar</packaging>
+    <name>Assistant Guard (web build)</name>
+
+    <properties>
+        <maven.compiler.release>25</maven.compiler.release>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <teavm.version>0.17.1</teavm.version>
+        <jackson-annotations.version>2.21</jackson-annotations.version>
+        <service.sources>${project.basedir}/../assistant-service/src/main/java</service.sources>
+        <dist.dir>${project.basedir}/dist</dist.dir>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.teavm</groupId>
+            <artifactId>teavm-classlib</artifactId>
+            <version>${teavm.version}</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.teavm</groupId>
+            <artifactId>teavm-jso</artifactId>
+            <version>${teavm.version}</version>
+            <scope>provided</scope>
+        </dependency>
+        <!-- BankDtos.AccountSummary carries @JsonIgnoreProperties. -->
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-annotations</artifactId>
+            <version>${jackson-annotations.version}</version>
+            <scope>provided</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <!-- The guard's own source files, read from assistant-service, never copied. -->
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>build-helper-maven-plugin</artifactId>
+                <version>3.6.1</version>
+                <executions>
+                    <execution>
+                        <id>service-guard-sources</id>
+                        <phase>generate-sources</phase>
+                        <goals>
+                            <goal>add-source</goal>
+                        </goals>
+                        <configuration>
+                            <sources>
+                                <source>${service.sources}</source>
+                            </sources>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>3.14.1</version>
+                <configuration>
+                    <!-- Only the policy and the plain records it takes. If the policy ever
+                         imports a Spring type, this build fails. -->
+                    <includes>
+                        <include>com/financeflow/assistant/guard/TransferPolicy.java</include>
+                        <include>com/financeflow/assistant/guard/GuardDecision.java</include>
+                        <include>com/financeflow/assistant/bank/AccountRecord.java</include>
+                        <include>com/financeflow/assistant/bank/BankDtos.java</include>
+                        <include>com/financeflow/assistant/guard/web/**</include>
+                    </includes>
+                </configuration>
+            </plugin>
+            <!-- The typed wrapper and package.json go next to the compiled guard. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-resources-plugin</artifactId>
+                <version>3.3.1</version>
+                <executions>
+                    <execution>
+                        <id>wrapper</id>
+                        <phase>process-classes</phase>
+                        <goals>
+                            <goal>copy-resources</goal>
+                        </goals>
+                        <configuration>
+                            <outputDirectory>${dist.dir}</outputDirectory>
+                            <resources>
+                                <resource>
+                                    <directory>src/main/js</directory>
+                                </resource>
+                            </resources>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.teavm</groupId>
+                <artifactId>teavm-maven-plugin</artifactId>
+                <version>${teavm.version}</version>
+                <executions>
+                    <execution>
+                        <id>guard-js</id>
+                        <phase>process-classes</phase>
+                        <goals>
+                            <goal>compile</goal>
+                        </goals>
+                        <configuration>
+                            <mainClass>com.financeflow.assistant.guard.web.TransferPolicyExports</mainClass>
+                            <targetType>JAVASCRIPT</targetType>
+                            <jsModuleType>ES2015</jsModuleType>
+                            <targetDirectory>${dist.dir}</targetDirectory>
+                            <targetFileName>transfer-policy.teavm.js</targetFileName>
+                            <optimizationLevel>ADVANCED</optimizationLevel>
+                            <minifying>true</minifying>
+                            <sourceMapsGenerated>false</sourceMapsGenerated>
+                            <debugInformationGenerated>false</debugInformationGenerated>
+                            <stopOnErrors>true</stopOnErrors>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

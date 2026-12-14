@@ -5,6 +5,7 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 
 import com.financeflow.assistant.bank.AccountDirectory;
+import com.financeflow.assistant.bank.AccountRecord;
 import com.financeflow.assistant.bank.BankDtos.AccountSummary;
 import com.financeflow.assistant.bank.BankReadClient;
 import com.financeflow.assistant.config.AssistantProperties;
@@ -32,7 +33,7 @@ public class TransferPolicyService {
 
     public TransferPolicy.Result evaluate(AuthenticatedUser caller, TransferPolicy.Request request, String userMessage) {
         List<AccountSummary> callerAccounts = bank.listAccounts(caller.bearerToken());
-        var destination = request.toAccountId() == null ? java.util.Optional.<AccountDirectory.AccountRecord>empty()
+        var destination = request.toAccountId() == null ? java.util.Optional.<AccountRecord>empty()
                 : directory.find(request.toAccountId());
         if (destination.isEmpty() || !destination.get().active()) {
             // The caller only sees "not found or not open"; keep the precise cause here.

@@ -8,6 +8,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 
 import com.financeflow.assistant.bank.AccountDirectory;
+import com.financeflow.assistant.bank.AccountRecord;
 import com.financeflow.assistant.config.AssistantProperties;
 import com.financeflow.assistant.guard.TransferPolicy;
 import com.financeflow.assistant.guard.TransferPolicyService;
@@ -52,7 +53,7 @@ public class TransferProposer {
         if (UUID_FORM.matcher(r).matches()) {
             return Optional.of(UUID.fromString(r));
         }
-        return directory.findByNumber(r).map(AccountDirectory.AccountRecord::id);
+        return directory.findByNumber(r).map(AccountRecord::id);
     }
 
     private static final java.util.regex.Pattern UUID_FORM = java.util.regex.Pattern
