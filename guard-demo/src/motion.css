@@ -1,0 +1,61 @@
+.hero { --signal: #d73120; --letters: #fff8da; }
+.hero[data-state=waiting] { --signal: #ffbd31; --letters: #102f43; }
+.hero[data-state=sent] { --signal: #007062; }
+#float { transform-origin: 603px 352px; animation: bob 3.6s ease-in-out infinite; }
+#tug { animation: approach 2.4s ease-out both; }
+#boom { transform-origin: 1022px 285px; animation: lower 1.65s ease-in-out both; }
+#verdict { animation: stamp 1.9s ease-out both; transform-origin: 908px 275px; }
+.steam circle { animation: puff 3.6s ease-out infinite; transform-origin: 468px 186px; }
+.steam circle:nth-child(2) { animation-delay: -1.2s; }
+.steam circle:nth-child(3) { animation-delay: -2.4s; }
+.sailboats { animation: drift 22s ease-in-out infinite alternate; }
+.flock { animation: glide 9s ease-in-out infinite alternate; }
+.glints { animation: shimmer 4s ease-in-out infinite alternate; }
+.flash { animation: signal 2s ease-in-out infinite; }
+.wake { animation: wash 1.9s ease-in-out infinite alternate; }
+[data-state=sent] #boom { animation: lift .8s ease-out both; }
+[data-state=sent] #tug { animation: depart 4s ease-in-out .5s both; }
+[data-state=rejected] #tug { animation: retreat 2.5s ease-in-out both; }
+[data-state=sent] #verdict { transform: translate(65px, -89px); animation: none; }
+.paused #harbor * { animation-play-state: paused; }
+@keyframes bob {
+  0%,100% { transform: translateY(2px) rotate(.7deg); }
+  50% { transform: translateY(-5px) rotate(-1deg); }
+}
+@keyframes approach {
+  from { transform: translateX(-226px); }
+  76% { transform: translateX(13px); }
+  to { transform: none; }
+}
+@keyframes lower {
+  0%,22% { transform: rotate(42deg); }
+  80% { transform: rotate(-3deg); }
+  92% { transform: rotate(2deg); }
+}
+@keyframes stamp {
+  0%,56% { transform: translateY(-35px) scale(.95); }
+  78% { transform: scale(1.1); opacity: 1; }
+}
+@keyframes lift { to { transform: rotate(86deg); } }
+@keyframes depart { to { transform: translateX(1100px); } }
+@keyframes retreat { to { transform: translateX(-136px); } }
+@keyframes puff {
+  from { transform: translate(-1px, 0) scale(.45); opacity: .93; }
+  to { transform: translate(-110px, -93px) scale(1.8); opacity: 0; }
+}
+@keyframes glide { to { transform: translate(40px, -17px); } }
+@keyframes drift { to { transform: translateX(-50px); } }
+@keyframes shimmer { to { transform: translateX(-24px); opacity: .6; } }
+@keyframes signal { 0%, 55%, 100% { opacity: 1; } 72%, 84% { opacity: .04; } }
+@keyframes wash { to { transform: translateX(-24px); } }
+@media (prefers-reduced-motion: reduce) {
+  #harbor * { animation: none !important; }
+  .steam { display: none; }
+  [data-state=sent] #boom { transform: rotate(86deg); }
+  [data-state=sent] #tug { transform: translateX(500px); }
+  #motion { display: none; }
+}
+[data-state=sent] #verdict path { display: none; }
+.settled :is(#tug, #boom, #verdict) { animation: none; }
+[data-state=sent] .settled #boom { transform: rotate(86deg); }
+[data-state=sent] .settled #tug { transform: translateX(500px); }

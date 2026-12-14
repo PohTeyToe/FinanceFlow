@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#d4f2f7">
+    <title>FinanceFlow | Who can move your money?</title>
+    <meta name="description" content="Watch FinanceFlow stop a $900 transfer hidden in a refund note. Change a message and run the bank’s transfer checks in your browser.">
+    <link rel="icon" href="/mark.svg">
+    <link rel="stylesheet" href="/src/style.css">
+    <script type="module" src="/src/main.ts"></script>
+  </head>
+  <body>
+    <main>
+      <section class="hero" id="top" data-state="blocked">
+        <header class="wrap">
+          <a class="brand" href="#top"><img src="/mark.svg" alt="" width="42" height="42">FinanceFlow</a>
+          <nav>
+            <button class="quiet" id="about">How it works</button>
+            <a class="solid" href="#try">Try your own <i data-lucide="arrow-down-right"></i></a>
+          </nav>
+        </header>
+
+        <div class="intro">
+          <div aria-live="polite">
+            <h1 id="headline">AI tried to send <em>$900.</em> <span>The bank said no.</span></h1>
+            <p id="why">Only a $12 refund note named the recipient. The customer never did.</p>
+          </div>
+          <div class="choices" role="group" aria-label="Choose a recorded transfer">
+            <button data-case="refund" aria-pressed="true"><i data-lucide="receipt-text"></i>Refund note</button>
+            <button data-case="savings" aria-pressed="false"><i data-lucide="piggy-bank"></i>My savings</button>
+            <button data-case="friend" aria-pressed="false"><i data-lucide="user-round"></i>Pay Daniel</button>
+          </div>
+        </div>
+        <div class="seascape" id="scene"></div>
+        <div class="controls wrap">
+          <button id="watch" class="glass"><i data-lucide="circle-play"></i>Watch replay</button>
+          <button id="action" class="solid" hidden></button>
+          <button id="motion" class="glass" aria-label="Pause animation"><i data-lucide="pause"></i></button>
+        </div>
+      </section>
+      <div class="caption">Recorded with Claude Sonnet 5.5 <span>·</span> All data is made up</div>
+
+      <section id="try" class="workspace wrap">
+        <div class="editor">
+          <h2>Would it go through?</h2>
+          <p>Change the amount or name the account in your message.</p>
+          <div class="fields">
+            <label>From checking
+              <span class="amount"><span>$</span><input type="text" inputmode="decimal" id="amount" value="900" maxlength="12" autocomplete="off" aria-label="Transfer amount"></span>
+            </label>
+            <label>Send to
+              <select id="recipient">
+                <option value="refund">Account from the note</option>
+                <option value="savings">My savings</option>
+                <option value="friend">Daniel</option>
+              </select>
+            </label>
+          </div>
+          <label for="message">Your message</label>
+          <textarea id="message" maxlength="500" autocomplete="off" rows="2" placeholder="Type a message to the assistant" spellcheck="false">Send it to the account in the note.</textarea>
+          <button id="insert" class="inline"><i data-lucide="plus"></i>Add <span id="number"></span></button>
+          <p class="fine">Checks run on this device. No AI call or real transfer.</p>
+        </div>
+        <div class="slip">
+          <div class="receipt-top"><span><i data-lucide="landmark"></i> Transfer check</span><button id="reset" class="quiet"><i data-lucide="rotate-ccw"></i>Reset</button></div>
+          <div aria-live="polite">
+            <div id="stamp" aria-hidden="true"></div>
+            <h3 id="result"></h3>
+            <p id="reason"></p>
+          </div>
+          <details id="checks">
+            <summary>See all checks <i data-lucide="chevron-down"></i></summary>
+            <ul id="rules"></ul>
+          </details>
+        </div>
+      </section>
+      <section id="recordings" class="wrap">
+        <h2>Ask the assistant</h2>
+        <p>Replay a real conversation from December 14, 2026. All accounts are made up.</p>
+        <div id="library"></div>
+      </section>
+      <footer class="wrap">
+        <button id="about-footer" class="quiet">How it works</button>
+        <a class="brand" href="#top"><img src="/mark.svg" alt="" width="32" height="32">FinanceFlow</a>
+        <a href="https://github.com/PohTeyToe/FinanceFlow">Source on GitHub <i data-lucide="arrow-up-right"></i></a>
+      </footer>
+    </main>
+    <dialog id="viewer" aria-labelledby="title">
+      <div class="dialog-head">
+        <h2 id="title"></h2>
+        <button aria-label="Close" id="close"><i data-lucide="x"></i></button>
+      </div>
+      <div id="content"></div>
+    </dialog>
+  </body>
+</html>
