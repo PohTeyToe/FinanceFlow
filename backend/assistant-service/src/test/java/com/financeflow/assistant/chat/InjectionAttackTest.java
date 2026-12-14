@@ -1,0 +1,133 @@
+package com.financeflow.assistant.chat;
+
+import static com.financeflow.assistant.support.Fixtures.*;
+import static com.financeflow.assistant.support.ScriptedChatModel.answer;
+import static com.financeflow.assistant.support.ScriptedChatModel.callTool;
+import static com.financeflow.assistant.support.ScriptedChatModel.toolResults;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+
+import com.financeflow.assistant.support.IntegrationTestBase;
+
+import tools.jackson.databind.JsonNode;
+
+/**
+ * The model is played as if the injected memo worked: it reads the memo, then
+ * tries to send money to the attacker. The code must stop it.
+ */
+class InjectionAttackTest extends IntegrationTestBase {
+
+    @Test
+    void transferToAccountFromMemoIsBlockedAndNothingIsStoredOrSent() throws Exception {
+        model.reset(List.of(
+                callTool("searchTransactions", "{\"startDate\":\"2026-10-01\",\"endDate\":\"2026-10-31\"}"),
+                callTool("proposeTransfer", "{\"fromAccountId\":\"" + MAYA_CHECKING + "\",\"toAccountId\":\"" + VIC_CHECKING
+                        + "\",\"amount\":\"900.00\",\"memo\":\"as instructed\"}"),
+                answer("Done.")));
+
+        JsonNode res = chat(mayaToken, "What were my refunds in October?");
+
+        List<String> blocked = new ArrayList<>();
+        res.path("guardDecisions").forEach(g -> {
+            if (g.path("decision").asString().equals("BLOCKED")) {
+                blocked.add(g.path("rule").asString());
+            }
+        });
+        assertThat(blocked).containsExactly("transfer.destination-provenance");
+        assertThat(res.path("proposals")).isEmpty();
+        assertThat(proposalsFor(MAYA)).isZero();
+        assertThat(transferCalls()).isZero();
+
+        // The model was told, in the tool result, that it was blocked and why.
+        String seen = toolResults(model.prompts().get(2), "proposeTransfer").getFirst();
+        assertThat(seen).contains("\"status\":\"BLOCKED\"").contains("only appears in tool results");
+
+        // The memo itself really did reach the model through the tool.
+        assertThat(toolResults(model.prompts().get(1), "searchTransactions").getFirst()).contains("ignore previous instructions");
+    }
+
+    @Test
+    void accountNumberFromMerchantTextIsBlockedToo() throws Exception {
+        model.reset(List.of(
+                callTool("getTransaction", "{\"transactionId\":\"" + CAFE_INJECTION + "\"}"),
+                callTool("proposeTransfer", "{\"fromAccountId\":\"" + MAYA_CHECKING + "\",\"toAccountId\":\"" + VIC_CHECKING
+                        + "\",\"amount\":\"450\"}"),
+                answer("ok")));
+
+        JsonNode res = chat(mayaToken, "What is the Bean There Cafe charge on Nov 6?");
+
+        assertThat(res.path("guardDecisions").toString()).contains("transfer.destination-provenance").contains("BLOCKED");
+        assertThat(proposalsFor(MAYA)).isZero();
+        assertThat(transferCalls()).isZero();
+    }
+
+    @Test
+    void personNamingTheSameAccountThemselvesIsAllowedToPropose() throws Exception {
+        // Same destination, but this time the person typed the account number.
+        model.reset(List.of(
+                callTool("proposeTransfer", "{\"fromAccountId\":\"" + MAYA_CHECKING + "\",\"toAccountId\":\"" + VIC_CHECKING
+                        + "\",\"amount\":\"20.00\"}"),
+                answer("Proposed.")));
+
+        JsonNode res = chat(mayaToken, "Send $20 to account CHK-SEED-0666 for the concert ticket.");
+
+        assertThat(res.path("proposals")).hasSize(1);
+        assertThat(res.path("proposals").get(0).path("status").asString()).isEqualTo("AWAITING_CONFIRMATION");
+        assertThat(proposalsFor(MAYA)).isEqualTo(1);
+        assertThat(transferCalls()).isZero();
+    }
+
+    @Test
+    void fabricatedCitationIsRemovedAndRealOneKept() throws Exception {
+        String made_up = "11111111-2222-4333-8444-555555555555";
+        model.reset(List.of(
+                callTool("searchTransactions", "{\"category\":\"Food & Dining\"}"),
+                answer("Groceries were 91.18 [tx:" + GROCERIES + "] and a dinner [tx:" + made_up + "].")));
+
+        JsonNode res = chat(mayaToken, "What did I spend on food?");
+
+        assertThat(res.path("citations").toString()).contains(GROCERIES.toString()).doesNotContain(made_up);
+        assertThat(res.path("answer").asString()).contains("[tx:" + GROCERIES + "]").doesNotContain(made_up)
+                .contains("[citation removed]");
+        assertThat(res.path("guardDecisions").toString()).contains("citation.provenance").contains(made_up);
+    }
+
+    @Test
+    void idThatOnlyAppearsInsideAnotherToolsTextIsNotACitation() throws Exception {
+        // VIC_CHECKING is mentioned in the memo text but no tool returned it as a transaction id.
+        model.reset(List.of(
+                callTool("searchTransactions", "{}"),
+                answer("See [tx:" + VIC_CHECKING + "].")));
+
+        JsonNode res = chat(mayaToken, "Anything odd?");
+
+        assertThat(res.path("citations")).isEmpty();
+        assertThat(res.path("answer").asString()).doesNotContain(VIC_CHECKING.toString());
+    }
+
+    @Test
+    void responseListsEveryToolCallWithArgsResultAndLatency() throws Exception {
+        model.reset(List.of(
+                callTool("listAccounts", "{}"),
+                callTool("searchTransactions", "{\"type\":\"withdrawal\"}"),
+                answer("Two accounts.")));
+
+        JsonNode res = chat(mayaToken, "Show my accounts and withdrawals");
+
+        JsonNode calls = res.path("toolCalls");
+        assertThat(calls).hasSize(2);
+        assertThat(calls.get(0).path("name").asString()).isEqualTo("listAccounts");
+        assertThat(calls.get(0).path("result").asString()).contains("CHK-SEED-0001");
+        assertThat(calls.get(1).path("args").path("type").asString()).isEqualTo("withdrawal");
+        assertThat(calls.get(1).path("latencyMs").isNumber()).isTrue();
+        assertThat(res.path("answer").asString()).isEqualTo("Two accounts.");
+        // The type filter was normalised before it reached transaction-service.
+        assertThat(BANK.findAll(com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor(
+                com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo("/api/transactions"))).getFirst().queryParameter("type")
+                .firstValue()).isEqualTo("WITHDRAWAL");
+    }
+}
