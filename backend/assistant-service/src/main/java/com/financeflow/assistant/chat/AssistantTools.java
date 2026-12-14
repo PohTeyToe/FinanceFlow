@@ -165,16 +165,10 @@ public final class AssistantTools {
             @ToolParam(required = false, description = "Short memo for the transfer") String memo) {
         return run(() -> {
             BigDecimal value = money(amount);
+            // An account that does not resolve goes through the policy as null, so the reply is the same as for
+            // an account that exists but is closed or someone else's.
             UUID from = proposer.resolveAccount(required(fromAccount, "fromAccount")).orElse(null);
             UUID to = proposer.resolveAccount(required(toAccount, "toAccount")).orElse(null);
-            if (from == null || to == null) {
-                GuardDecision d = from == null
-                        ? GuardDecision.blocked(TransferPolicy.SOURCE_OWNED, "No account matches \"" + fromAccount + "\".")
-                        : GuardDecision.blocked(TransferPolicy.DESTINATION_ACTIVE, "No account matches \"" + toAccount + "\".");
-                ctx.addGuard(d);
-                ctx.summarizeLastTool("BLOCKED: " + d.reason());
-                return blocked(List.of(d.reason()));
-            }
             var request = new TransferPolicy.Request(from, to, value, memo);
             TransferProposer.Outcome outcome = proposer.propose(ctx.user(), request, ctx.message(), ctx.id());
             outcome.policy().decisions().forEach(ctx::addGuard);
