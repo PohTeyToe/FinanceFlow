@@ -62,7 +62,8 @@ export function agentDesk({key, show, player, share}) {
     </div>
     <button class="primary" id="sign"></button>
     <div class="buttons"><button id="cancel"></button><button id="evidence">Agent trace ↗</button></div>
-    <p class="paper-note">Recorded AI · Live Java · Fictional data</p>`
+    <p class="paper-note">Recorded AI · Live Java · Fictional data</p>
+    <a class="try-model" href="#trials">Test your own agent →</a>`
   $('#message').value = input.message
   $('#to').value = input.to.id
   $('#offer').value = input.amount
