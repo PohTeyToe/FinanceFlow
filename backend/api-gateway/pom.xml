@@ -14,6 +14,11 @@
     <name>FinanceFlow API Gateway</name>
     <description>API Gateway for FinanceFlow microservices</description>
 
+    <properties>
+        <!-- Current line coverage is 43%; raise this as tests are added -->
+        <jacoco.minimum.line.coverage>0.40</jacoco.minimum.line.coverage>
+    </properties>
+
     <dependencies>
         <!-- Spring Cloud Gateway (Reactive) -->
         <dependency>
