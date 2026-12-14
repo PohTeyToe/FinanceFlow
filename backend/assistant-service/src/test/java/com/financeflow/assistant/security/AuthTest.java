@@ -6,9 +6,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.time.Instant;
 import java.util.Date;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Stream;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.http.MediaType;
 
 import com.financeflow.assistant.support.IntegrationTestBase;
@@ -50,6 +55,37 @@ class AuthTest extends IntegrationTestBase {
                 .contentType(MediaType.APPLICATION_JSON).content(BODY)).andExpect(status().isUnauthorized());
         mvc.perform(post("/api/assistant/proposals/" + UUID.randomUUID() + "/confirm")
                 .header("Authorization", "Bearer " + refresh)).andExpect(status().isUnauthorized());
+    }
+
+    static Stream<Object> notAccessTypes() {
+        return Stream.of("refresh", "other", "ACCESS", 7, true, List.of("access"));
+    }
+
+    @ParameterizedTest
+    @MethodSource("notAccessTypes")
+    void onlyAccessTokensGetIn(Object type) throws Exception {
+        mvc.perform(post("/api/assistant/proposals/" + UUID.randomUUID() + "/confirm")
+                .header("Authorization", "Bearer " + typed(type))).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void accessTokenAndUntypedTokenGetIn() throws Exception {
+        // An unknown proposal is 404, which means the token got past authentication.
+        for (Object type : new Object[] {"access", null}) {
+            mvc.perform(post("/api/assistant/proposals/" + UUID.randomUUID() + "/confirm")
+                    .header("Authorization", "Bearer " + typed(type))).andExpect(status().isNotFound());
+        }
+    }
+
+    private static String typed(Object type) {
+        var claims = new java.util.HashMap<String, Object>(Map.of("userId", MAYA.toString()));
+        if (type != null) {
+            claims.put("type", type);
+        }
+        return io.jsonwebtoken.Jwts.builder().claims(claims).subject("m").issuedAt(new Date())
+                .expiration(Date.from(Instant.now().plusSeconds(600)))
+                .signWith(io.jsonwebtoken.security.Keys.hmacShaKeyFor(io.jsonwebtoken.io.Decoders.BASE64.decode(SECRET)))
+                .compact();
     }
 
     @Test

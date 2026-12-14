@@ -1,5 +1,7 @@
 package com.financeflow.auth.integration;
 
+import java.util.Map;
+
 import com.financeflow.auth.dto.LoginRequest;
 import com.financeflow.auth.dto.RegisterRequest;
 import com.financeflow.auth.repository.RefreshTokenRepository;
@@ -103,6 +105,38 @@ class AuthIntegrationTest {
                 .andExpect(jsonPath("$.email").value("integration@test.com"))
                 .andExpect(jsonPath("$.firstName").value("Integration"))
                 .andExpect(jsonPath("$.lastName").value("Test"));
+    }
+
+    @Test
+    @DisplayName("Refresh token is refused on protected endpoints but still works on /refresh (#28)")
+    void refreshToken_onlyWorksOnRefreshEndpoint() throws Exception {
+        RegisterRequest registerRequest = RegisterRequest.builder()
+                .email("tokentype@test.com")
+                .password("securePassword123")
+                .firstName("Token")
+                .lastName("Type")
+                .build();
+
+        MvcResult registerResult = mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(registerRequest)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        JsonNode tokens = objectMapper.readTree(registerResult.getResponse().getContentAsString());
+        String accessToken = tokens.get("accessToken").asString();
+        String refreshToken = tokens.get("refreshToken").asString();
+
+        mockMvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + refreshToken))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("refreshToken", refreshToken))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken").isNotEmpty());
     }
 
     @Test
