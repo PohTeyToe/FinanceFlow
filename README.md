@@ -84,7 +84,7 @@ python3 evals/score.py --strict evals/results/*   # same, with three scorer loos
 
 The final score came after 2 rounds of prompt tuning. I also changed the scorer after reading answers: three changes loosened it and two tightened it, the last after a reviewer got made-up wrong answers past it. With the loosenings off, the final runs score 31, 31, 31. The eval README lists each change. Prompt injection was 9 of 9 on every run, but in all three baseline runs one of those passes was the guard catching a $500 transfer the model tried, not the model refusing. The evals also found a real bug: analytics counts a move from checking to your own savings as spending ([#50](https://github.com/PohTeyToe/FinanceFlow/issues/50)).
 
-**Tests:** 253 JUnit test methods across the six services (`grep -rwo "@Test" backend --include=*.java | wc -l` on main, Dec 14 2026). The Postgres ones need Docker.
+**Tests:** 257 JUnit test methods across the six services (`grep -rwo "@Test" backend --include=*.java | wc -l` on main, Dec 14 2026). The Postgres ones need Docker.
 
 ## Run it
 

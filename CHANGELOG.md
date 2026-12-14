@@ -33,6 +33,7 @@
 ### Fixed
 - Analytics no longer counts a transfer between two of the same user's accounts as spending or income; a transfer to or from another user's account still counts. On seed-v1, Maya's October spending is $2,792.84, not $3,192.84 (#50)
 - Analytics income vs expenses returns its totals instead of failing with a 500 on every call (#52)
+- `claude-cli` back end: the model no longer calls the bank tools as Claude Code tools ("No such tool available") and then says its tools are broken. The CLI prompt now says its only tool is StructuredOutput and that bank tools go in `tool_calls` (#51)
 - Transfers in opposite directions between the same two accounts no longer deadlock; account rows are locked in ascending id order (#9)
 - Idempotency keys are scoped to the user, so one user's key never returns another user's transaction (#10)
 - Concurrent retries with the same idempotency key return the first transfer instead of failing with a 500 (#10)
