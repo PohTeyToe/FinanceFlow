@@ -1,0 +1,16 @@
+import { settle } from '../engine/target/machine.js'
+import source from '../engine/target/source.json' with { type: 'json' }
+import { junit } from '../src/export.js'
+import { puzzle, decode, run, day } from '../src/tape.js'
+
+const today = puzzle(settle, day())
+const tapes = [
+  'A6000,A6000,A6000,A6000,A6000,A6000',
+  '_6000,_6000,_6000,_6000,_6000,_6000',
+  'A1,_49999,A1,A2,_1',
+  'A50001,A35000,A35000,B15000,C1',
+  'A1111,A2222,B1111,_1111,B1111',
+  'A99999,B1,C1,B1,C1,A1',
+].map(decode)
+tapes.push(today.initial, today.answer)
+process.stdout.write(junit(tapes.map(tape => run(settle, tape)), source.revision))

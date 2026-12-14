@@ -18,10 +18,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.cache.test.autoconfigure.AutoConfigureCache;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import com.financeflow.analytics.config.JwtConfig;
@@ -37,16 +38,17 @@ import com.financeflow.analytics.service.AnalyticsService;
 import com.financeflow.analytics.service.JwtService;
 
 @WebMvcTest(AnalyticsController.class)
+@AutoConfigureCache // Boot 4 slices no longer add a no-op CacheManager for @EnableCaching
 @Import({SecurityConfig.class, JwtConfig.class})
 class AnalyticsControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
 
-    @MockBean
+    @MockitoBean
     private AnalyticsService analyticsService;
 
-    @MockBean
+    @MockitoBean
     private JwtService jwtService;
 
     private UUID userId;

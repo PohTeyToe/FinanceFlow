@@ -7,7 +7,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>3.2.1</version>
+        <version>4.2.0</version>
         <relativePath/>
     </parent>
 
@@ -25,16 +25,21 @@
         <module>transaction-service</module>
         <module>analytics-service</module>
         <module>api-gateway</module>
+        <module>assistant-service</module>
     </modules>
 
     <properties>
-        <java.version>17</java.version>
-        <spring-cloud.version>2023.0.0</spring-cloud.version>
-        <mapstruct.version>1.5.5.Final</mapstruct.version>
-        <lombok.version>1.18.30</lombok.version>
-        <jjwt.version>0.12.3</jjwt.version>
-        <jacoco.version>0.8.11</jacoco.version>
-        <springdoc.version>2.3.0</springdoc.version>
+        <java.version>25</java.version>
+        <spring-cloud.version>2026.0.0</spring-cloud.version>
+        <mapstruct.version>1.6.3</mapstruct.version>
+        <jjwt.version>0.13.0</jjwt.version>
+        <jacoco.version>0.8.16</jacoco.version>
+        <springdoc.version>3.3.0</springdoc.version>
+        <!-- Line coverage floor enforced by jacoco:check in the verify phase. Modules below
+             it set their own floor just under their current coverage so it can only go up. -->
+        <jacoco.minimum.line.coverage>0.70</jacoco.minimum.line.coverage>
+        <!-- Filled in by jacoco:prepare-agent; empty default keeps @{argLine} valid when it is skipped -->
+        <argLine></argLine>
         <sonar.coverage.jacoco.xmlReportPaths>
             ${project.basedir}/../target/site/jacoco-aggregate/jacoco.xml
         </sonar.coverage.jacoco.xmlReportPaths>
@@ -107,23 +112,6 @@
         </dependency>
     </dependencies>
 
-    <profiles>
-        <!-- assistant-service is Java 25 / Spring Boot 4.2 with its own parent, so it can
-             only build on JDK 25+. It joins the reactor there; the JDK 17 build and the
-             existing service Dockerfiles leave it out. Move it into <modules> above once
-             the rest of backend/ is on Java 25. -->
-        <profile>
-            <id>assistant-service</id>
-            <activation>
-                <jdk>[25,)</jdk>
-            </activation>
-            <modules>
-                <module>assistant-service</module>
-                <module>assistant-guard-web</module>
-            </modules>
-        </profile>
-    </profiles>
-
     <build>
         <pluginManagement>
             <plugins>
@@ -145,10 +133,7 @@
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-compiler-plugin</artifactId>
-                    <version>3.11.0</version>
                     <configuration>
-                        <source>${java.version}</source>
-                        <target>${java.version}</target>
                         <annotationProcessorPaths>
                             <path>
                                 <groupId>org.projectlombok</groupId>
@@ -201,7 +186,7 @@
                                             <limit>
                                                 <counter>LINE</counter>
                                                 <value>COVEREDRATIO</value>
-                                                <minimum>0.70</minimum>
+                                                <minimum>${jacoco.minimum.line.coverage}</minimum>
                                             </limit>
                                         </limits>
                                     </rule>
@@ -214,6 +199,27 @@
         </pluginManagement>
 
         <plugins>
+            <!-- Load Mockito as a Java agent: JDK 21+ warns about (and will block) its self-attach -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>resolve-agent-paths</id>
+                        <goals>
+                            <goal>properties</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <argLine>@{argLine} -javaagent:${org.mockito:mockito-core:jar}</argLine>
+                </configuration>
+            </plugin>
+
             <!-- JaCoCo aggregate report -->
             <plugin>
                 <groupId>org.jacoco</groupId>
