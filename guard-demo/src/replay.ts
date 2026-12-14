@@ -19,7 +19,9 @@ type Recording = keyof typeof recordings
 const dialog = document.querySelector<HTMLDialogElement>('#viewer')!
 const content = document.getElementById('content')!
 const close = document.getElementById('close')!
-const source = 'https://github.com/PohTeyToe/FinanceFlow/blob/def5087bfe73530be4d4e127a6b3b2ae4cfaf187/'
+const source = 'https://github.com/PohTeyToe/FinanceFlow/blob/ce2a48c08e6d4c97a07c9908680f1a0f49e5f5ec/'
+const policyPath = 'backend/assistant-service/src/main/java/com/financeflow/assistant/guard/TransferPolicy.java'
+document.querySelector<HTMLAnchorElement>('#policy-link')!.href = source + policyPath
 const date = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' })
 
 function modelName(id: string) {
@@ -67,7 +69,7 @@ function about() {
     <h3>What runs here?</h3>
     <p>The harbor uses recorded requests. The editor runs the same Java checks in your browser, compiled with TeaVM. It checks the proposed transfer against your message. It can’t interpret new instructions or send money.</p>
     <p class="fine">Open a replay for its recording date and model. All data is made up.</p>`
-  content.append(sourceLink('Read the Java policy', 'backend/assistant-service/src/main/java/com/financeflow/assistant/guard/TransferPolicy.java'))
+  content.append(sourceLink('Read the Java policy', policyPath))
 }
 
 document.getElementById('about')!.onclick = about

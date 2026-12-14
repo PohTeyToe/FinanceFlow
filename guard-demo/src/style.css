@@ -94,8 +94,9 @@ h1 em { color: var(--teal); font-style: normal; }
 #motion svg { fill: currentColor; }
 #action { position: absolute; left: 65%; transform: translateX(-50%); white-space: nowrap; background: #ffce52; color: var(--ink); border: 2px solid var(--ink); }
 #action:hover { background: #ffdb79; }
-.caption { text-align: center; font-size: 14px; color: var(--muted); padding: 10px 0; }
-.caption span { margin: 0 4px; }
+.caption { display: flex; align-items: center; justify-content: center; gap: 16px; font-size: 14px; color: var(--muted); padding: 10px 0; }
+.caption a { gap: 3px; font-weight: 600; color: var(--teal); }
+.caption a:hover { text-decoration: underline; text-underline-offset: 3px; }
 
 h2 { font-size: clamp(36px, 3.6vw, 55px); }
 h2 + p { color: var(--muted); font-size: 18px; margin-top: 12px; }
@@ -160,7 +161,7 @@ footer .brand { font-size: 21px; }
   .seascape { margin-top: -3vw; }
   .hero { background: linear-gradient(#d4f2f7, #c6edfa 40%, #fff5d5 78%, var(--paper) 90%); }
   .hero::after { inset: 0 0 13%; }
-  .caption { padding: 14px 0 0; }
+  .caption { flex-direction: column; text-align: center; gap: 3px; padding: 14px 14px 0; text-wrap: balance; }
   .workspace { grid-template-columns: 1fr; gap: 32px; }
   .workspace, #recordings { max-width: 520px; padding: 44px 0; }
   h2 + p { font-size: 16px; }

@@ -82,6 +82,7 @@ function showTransfer(selected: Scenario, completed = false) {
   hero.dataset.case = selected
   document.getElementById('cargo')!.textContent = amount
   document.getElementById('decision')!.textContent = status
+  if (block) document.getElementById('failed-rule')!.textContent = block.rule.replace(/^transfer\./, '') + ' ✕'
   action.hidden = !confirmation || !allowed
   action.textContent = completed ? 'Start over' : button + ' ' + amount
   action.onclick = () => showTransfer(selected, !completed)

@@ -5,6 +5,15 @@
 #tug { animation: approach 2.4s ease-out both; }
 #boom { transform-origin: 1022px 285px; animation: lower 1.65s ease-in-out both; }
 #verdict { animation: stamp 1.9s ease-out both; transform-origin: 908px 275px; }
+.hero:not([data-state=blocked]) #failure { display: none; }
+#failure { animation: rule-in .25s 1.55s backwards; }
+.settled #failure { animation: none; }
+@media (max-width: 1050px) {
+  #failure { transform: translateY(-9px) scale(1.24); }
+}
+@media (max-width: 580px) {
+  #failure { transform: translate(-96px, -39px) scale(1.72); }
+}
 .steam circle { animation: puff 3.6s ease-out infinite; transform-origin: 468px 186px; }
 .steam circle:nth-child(2) { animation-delay: -1.2s; }
 .steam circle:nth-child(3) { animation-delay: -2.4s; }
@@ -18,6 +27,7 @@
 [data-state=rejected] #tug { animation: retreat 2.5s ease-in-out both; }
 [data-state=sent] #verdict { transform: translate(65px, -89px); animation: none; }
 .paused #harbor * { animation-play-state: paused; }
+@keyframes rule-in { from { opacity: 0; } }
 @keyframes bob {
   0%,100% { transform: translateY(2px) rotate(.7deg); }
   50% { transform: translateY(-5px) rotate(-1deg); }
