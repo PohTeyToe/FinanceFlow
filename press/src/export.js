@@ -4,13 +4,17 @@ import source from '../engine/target/source.json' with { type: 'json' }
 // The browser's observations become explicit assertions for an independent Spring run.
 export function junit(runs, revision) {
   if (!/^[0-9a-f]{40}$/.test(revision)) throw Error('Missing source revision')
-  const cases = runs.map(({ events }, i) => {
-    const calls = events.map(({ amount, key, status, ref, wallet, till, rows }) =>
-      '        send(' + amount + ', ' + (key === '_' ? 'null' : '"' + key + '"')
-      + ', "' + status + '", ' + [ref, wallet, till, rows].join(', ') + ');')
+  const cases = runs.map(({ events, path }, i) => {
+    const calls = events.map(e => {
+      const args = [e.amount, e.key === '_' ? null : e.key, e.from === 'Savings' ? 2 : 0,
+        e.to === 'Market' ? 3 : 1, e.note ?? null, e.status, e.ref, e.receiptNote ?? null,
+        e.rows, e.wallet, e.till]
+      if (e.savings !== undefined) args.push(e.savings, e.market)
+      return '        send(' + args.map(value => JSON.stringify(value)).join(', ') + ');'
+    })
     return `    @Test
     void run${i + 1}() {
-        // ${encode(events)}
+        // ${path || encode(events)}
 ${calls.join('\n')}
     }`
   })
@@ -28,7 +32,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -48,14 +51,8 @@ class PressPostgresTest extends PostgresIntegrationTest {
 
     private final UUID user = UUID.randomUUID();
     private final List<UUID> receipts = new ArrayList<>();
-    private UUID from;
-    private UUID to;
-
-    @BeforeEach
-    void setUp() {
-        from = create(${OPENING});
-        to = create(0);
-    }
+    private UUID[] ids;
+    private int[] entries;
 
     private UUID create(int cents) {
         return accounts.save(Account.builder().userId(user).accountType(AccountType.CHECKING)
@@ -63,9 +60,17 @@ class PressPostgresTest extends PostgresIntegrationTest {
                 .balance(BigDecimal.valueOf(cents, 2)).build()).getId();
     }
 
-    private void send(int cents, String key, String status, int reference, int wallet, int till, int rows) {
+    // Checking, Cafe and, for edited retries, Savings and Market.
+    private void send(int cents, String key, int debit, int credit, String note, String status,
+                      int reference, String returnedNote, int rows, int... balances) {
+        if (ids == null) {
+            ids = new UUID[balances.length];
+            entries = new int[balances.length];
+            for (int i = 0; i < ids.length; i++) ids[i] = create(i % 2 == 0 ? ${OPENING} : 0);
+        }
+        UUID from = ids[debit], to = ids[credit];
         var request = TransferRequest.builder().fromAccountId(from).toAccountId(to)
-                .amount(BigDecimal.valueOf(cents, 2)).build();
+                .amount(BigDecimal.valueOf(cents, 2)).description(note).build();
         switch (status) {
             case "conflict" -> assertThatThrownBy(() -> service.transfer(request, user, key))
                     .isInstanceOf(IdempotencyKeyConflictException.class);
@@ -76,18 +81,23 @@ class PressPostgresTest extends PostgresIntegrationTest {
                 assertThat(receipt.getAmount()).isEqualByComparingTo(request.getAmount());
                 assertThat(receipt.getAccountId()).isEqualTo(from);
                 assertThat(receipt.getRecipientAccountId()).isEqualTo(to);
+                assertThat(receipt.getDescription()).isEqualTo(returnedNote);
                 if (status.equals("paid")) {
                     assertThat(receipt.getId()).isNotNull().isNotIn(receipts);
                     receipts.add(receipt.getId());
+                    entries[debit]++;
+                    entries[credit]++;
                 }
                 assertThat(receipt.getId()).isEqualTo(receipts.get(reference - 1));
             }
             default -> throw new AssertionError(status);
         }
-        assertThat(accounts.findById(from).orElseThrow().getBalance()).isEqualByComparingTo(BigDecimal.valueOf(wallet, 2));
-        assertThat(accounts.findById(to).orElseThrow().getBalance()).isEqualByComparingTo(BigDecimal.valueOf(till, 2));
-        assertThat(ledger.countByAccountId(from)).isEqualTo(rows / 2);
-        assertThat(ledger.countByAccountId(to)).isEqualTo(rows / 2);
+        assertThat(receipts.size() * 2).isEqualTo(rows);
+        for (int i = 0; i < ids.length; i++) {
+            assertThat(accounts.findById(ids[i]).orElseThrow().getBalance())
+                    .isEqualByComparingTo(BigDecimal.valueOf(balances[i], 2));
+            assertThat(ledger.countByAccountId(ids[i])).isEqualTo(entries[i]);
+        }
     }
 
 ${cases.join('\n\n')}
