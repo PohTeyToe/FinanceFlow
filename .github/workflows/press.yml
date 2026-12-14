@@ -1,0 +1,53 @@
+name: Retry Machine
+on:
+  pull_request:
+    paths:
+      - 'press/**'
+      - '.github/workflows/press.yml'
+      - 'backend/transaction-service/**'
+      - 'backend/pom.xml'
+  push:
+    branches: [main]
+    paths:
+      - 'press/**'
+      - '.github/workflows/press.yml'
+      - 'backend/transaction-service/**'
+      - 'backend/pom.xml'
+  schedule:
+    - cron: '17 9 * * 2'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  press:
+    name: Browser and PostgreSQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: press
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          cache-dependency-path: |
+            backend/pom.xml
+            backend/transaction-service/pom.xml
+            press/engine/pom.xml
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: press/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: bash check.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: press-site
+          path: press/dist
+          retention-days: 7
+          if-no-files-found: error
