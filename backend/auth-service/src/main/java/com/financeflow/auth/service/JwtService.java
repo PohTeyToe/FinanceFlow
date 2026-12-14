@@ -45,6 +45,7 @@ public class JwtService {
         extraClaims.put("email", user.getEmail());
         extraClaims.put("firstName", user.getFirstName());
         extraClaims.put("lastName", user.getLastName());
+        extraClaims.put("type", "access");
         return generateToken(extraClaims, user, jwtConfig.getAccessTokenExpiration());
     }
 
@@ -66,8 +67,22 @@ public class JwtService {
     }
 
     public boolean isTokenValid(String token, UserDetails userDetails) {
-        final String email = extractEmail(token);
-        return (email.equals(userDetails.getUsername())) && !isTokenExpired(token);
+        final Claims claims = extractAllClaims(token);
+        return claims.getSubject().equals(userDetails.getUsername())
+                && !isTokenExpired(token)
+                && isAccessToken(claims);
+    }
+
+    /**
+     * Refresh tokens are signed with the same key as access tokens, so the type claim is the only
+     * thing that keeps a refresh token off protected endpoints (#28). Tokens issued before
+     * auth-service started writing type=access carry no type; every such token was an access token
+     * (refresh tokens have always said type=refresh) and expires within an hour, so a missing type
+     * is accepted during the rollout. #44 removes that allowance.
+     */
+    static boolean isAccessToken(Claims claims) {
+        Object type = claims.get("type");
+        return type == null || "access".equals(type);
     }
 
     public boolean isTokenExpired(String token) {

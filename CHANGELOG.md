@@ -23,6 +23,7 @@
 - Concurrent retries with the same idempotency key return the first transfer instead of failing with a 500 (#10)
 - Reusing an idempotency key for a different transfer returns 409 Conflict (#10)
 - Reference numbers are random instead of a per-process counter, so two instances or a restart cannot reuse one (#24)
+- A refresh token no longer works as an access token: auth-service stamps `type=access` on access tokens and the gateway and every service reject any other type with 401. Untyped tokens from before the deploy pass until #44 (#28)
 - An empty account can be closed: the balance check used `BigDecimal.equals`, which rejects `0.00`; the close now also holds a row lock (#23)
 - Renaming or closing an account no longer writes back a stale balance over a transfer that committed in between; account-service leaves the balance column out of its updates (#23)
 - A user with no active accounts no longer sees every user's transactions from `GET /api/transactions`; the listing query now matches nothing when it has no account scope (#21)

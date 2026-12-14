@@ -5,7 +5,7 @@
 FinanceFlow implements several security best practices:
 
 - **JWT Authentication** - Stateless token-based auth with short expiry
-- **Refresh Token Rotation** - New refresh token issued on each use
+- **Refresh Token Rotation** - New refresh token issued on each use. Refresh tokens carry `type=refresh` and every service accepts only `type=access` as a bearer token
 - **BCrypt Password Hashing** - Industry-standard password storage
 - **Input Validation** - All inputs validated with Bean Validation
 - **CORS Configuration** - Restricted cross-origin requests
