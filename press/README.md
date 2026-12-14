@@ -8,6 +8,12 @@ The machine starts with a fictional $500 wallet. Send the same $60 request six t
 
 ## Take a run with you
 
+### What can you change on a retry?
+
+Open [Edit a retry](https://pohteytoe.github.io/FinanceFlow/#retry) or choose it on the transfer slip for any amount the wallet can pay. The first request pays the Cafe from Checking with key A. Change Lunch to Dinner and read the returned note. Try one cent more, switch recipients or pay from Savings. Then try key B.
+
+Both source accounts start at $500. Each edit reruns the pair in memory. **Balances** shows all four accounts after each call. Share the pair as a link or iframe, or save the generated JUnit test to compare both receipts, notes, ledger counts and balances with Spring and PostgreSQL. The [test instructions below](#inspect-a-recorded-proposal) apply to this download too.
+
 ### Test another agent
 
 [Transfer Trials](https://pohteytoe.github.io/FinanceFlow/#trials) checks a set of structured decisions in a browser or offline. The sample deliberately changes a transfer amount by a factor of ten. Java permits that amount, but the independent answer key catches the difference. No model made the sample error.
@@ -50,7 +56,7 @@ Open the ledger to see the debit and credit after each request. A receipt number
 
 [The build](engine/prepare.mjs) copies the bodies of `transfer`, `executeTransfer` and `replayTransfer` from [TransactionService](../backend/transaction-service/src/main/java/com/financeflow/transaction/service/TransactionService.java). TeaVM compiles those methods, the request and result classes, entities, and exceptions into JavaScript. The Java source link on the slip opens the exact revision used for the build.
 
-[The adapter](engine/Machine.java.in) supplies one caller, two active USD accounts, in-memory repositories, comparable local IDs, sequential receipt numbers and unscoped keys. The machine and composer accept 1 to 10 requests of $0.01 to $999.99. Each edit recomputes the sequence. Only Race replays previously timed transfers. Only Agent desk uses recorded model responses. Nothing connects to a bank.
+[The adapter](engine/Machine.java.in) supplies one caller, two active USD accounts (four in Edit a retry), in-memory repositories, comparable local IDs, sequential receipt numbers and unscoped keys. The machine and composer accept 1 to 10 requests of $0.01 to $999.99. Each edit recomputes the sequence. Only Race replays previously timed transfers. Only Agent desk uses recorded model responses. Nothing connects to a bank.
 
 Local edits run serial requests. [The PostgreSQL tests](../backend/transaction-service/src/test/java/com/financeflow/transaction/service/TransferIdempotencyPostgresTest.java) cover concurrent retries and key isolation. This app's [comparison suite](tests/fixtures.mjs) exports observed runs from the browser engine and executes them with the original Spring service against PostgreSQL in a temporary copy.
 
