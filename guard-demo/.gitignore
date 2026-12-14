@@ -1,0 +1,6 @@
+dist/
+.vercel/
+test-results/
+playwright-report/
+.demo/
+.env*
