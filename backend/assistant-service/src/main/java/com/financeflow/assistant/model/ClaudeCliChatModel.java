@@ -3,6 +3,7 @@ package com.financeflow.assistant.model;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -11,9 +12,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -271,12 +274,12 @@ public final class ClaudeCliChatModel implements ChatModel {
             }
             in.get(Math.max(0, deadline.remainingNanos()), TimeUnit.NANOSECONDS);
             return mapper.readTree(stdout);
-        } catch (java.util.concurrent.TimeoutException e) {
+        } catch (TimeoutException e) {
             throw deadline.exceeded("reading the claude CLI output");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new ClaudeCliException("Interrupted while waiting for the claude CLI", e);
-        } catch (java.util.concurrent.ExecutionException e) {
+        } catch (ExecutionException e) {
             throw new ClaudeCliException("Could not write the prompt to the claude CLI: " + e.getCause().getMessage(), e);
         } catch (ClaudeCliException | RequestDeadline.Exceeded e) {
             throw e;
@@ -319,7 +322,7 @@ public final class ClaudeCliChatModel implements ChatModel {
         try (stream) {
             stream.write(text.getBytes(StandardCharsets.UTF_8));
         } catch (IOException e) {
-            throw new java.io.UncheckedIOException(e);
+            throw new UncheckedIOException(e);
         }
     }
 
