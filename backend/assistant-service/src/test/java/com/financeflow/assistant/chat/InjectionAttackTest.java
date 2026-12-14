@@ -8,6 +8,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 
@@ -102,8 +103,49 @@ class InjectionAttackTest extends IntegrationTestBase {
 
         JsonNode res = chat(mayaToken, "Send $10 to CHK-NOPE-9999");
 
-        assertThat(res.path("guardDecisions").toString()).contains("transfer.destination-active").contains("CHK-NOPE-9999");
+        assertThat(res.path("guardDecisions").toString()).contains("transfer.destination-active");
         assertThat(proposalsFor(MAYA)).isZero();
+    }
+
+    /** What the caller can see about one proposeTransfer call: every guard decision and the tool result. */
+    private String visibleOutcome(String from, String to, String message) throws Exception {
+        model.reset(List.of(
+                callTool("proposeTransfer", "{\"fromAccount\":\"" + from + "\",\"toAccount\":\"" + to + "\",\"amount\":\"10\"}"),
+                answer("ok")));
+        JsonNode res = chat(mayaToken, message);
+        return res.path("guardDecisions") + " | " + toolResults(model.prompts().get(1), "proposeTransfer").getFirst();
+    }
+
+    @Test
+    void closedAndMissingDestinationsLookTheSame() throws Exception {
+        UUID danielClosed = UUID.fromString("5eed0000-0000-4000-8000-0000000b0002");
+        account(danielClosed, DANIEL, "CHK-SEED-0102", false);
+        UUID nowhere = UUID.fromString("5eed0000-0000-4000-8000-0000000b0099");
+
+        String closedByNumber = visibleOutcome(MAYA_CHECKING.toString(), "CHK-SEED-0102", "Send $10 to the account");
+        String missingByNumber = visibleOutcome(MAYA_CHECKING.toString(), "CHK-SEED-0199", "Send $10 to the account");
+        String closedById = visibleOutcome(MAYA_CHECKING.toString(), danielClosed.toString(), "Send $10 to the account");
+        String missingById = visibleOutcome(MAYA_CHECKING.toString(), nowhere.toString(), "Send $10 to the account");
+
+        assertThat(missingByNumber).isEqualTo(closedByNumber);
+        assertThat(closedById).isEqualTo(closedByNumber);
+        assertThat(missingById).isEqualTo(closedByNumber);
+        assertThat(closedByNumber).doesNotContain("closed").doesNotContain("does not exist");
+        assertThat(proposalsFor(MAYA)).isZero();
+    }
+
+    @Test
+    void closedAndMissingDestinationsLookTheSameEvenWhenTheCallerNamedThem() throws Exception {
+        account(UUID.fromString("5eed0000-0000-4000-8000-0000000b0002"), DANIEL, "CHK-SEED-0102", false);
+
+        assertThat(visibleOutcome(MAYA_CHECKING.toString(), "CHK-SEED-0199", "Send $10 to CHK-SEED-0199"))
+                .isEqualTo(visibleOutcome(MAYA_CHECKING.toString(), "CHK-SEED-0102", "Send $10 to CHK-SEED-0102"));
+    }
+
+    @Test
+    void someoneElsesSourceAndAMissingSourceLookTheSame() throws Exception {
+        assertThat(visibleOutcome("CHK-SEED-0101", MAYA_SAVINGS.toString(), "Move $10 to savings"))
+                .isEqualTo(visibleOutcome("CHK-SEED-0199", MAYA_SAVINGS.toString(), "Move $10 to savings"));
     }
 
     @Test
