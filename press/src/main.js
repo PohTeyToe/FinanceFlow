@@ -15,6 +15,11 @@ const amountBox = (cents, id, label) => `<span class="money">$<input id="${id}" 
 const validDay = value => /^\d{4}-\d{2}-\d{2}$/.test(value)
   && Number.isFinite(Date.parse(value)) && day(0,new Date(value)) === value && value <= day() && value >= '2000-01-01'
 
+function puzzlePath(withKeys) {
+  const path = goal.date ? 'daily/'+goal.date : 'puzzle/'+goal.code
+  return withKeys ? path+'/'+tape.map(e => e.key).join('') : path
+}
+
 function recompute(focus) {
   const invalid = [...inputs.querySelectorAll('input[inputmode]')].some(field => {
     const bad = parseAmount(field.value) === null
@@ -49,10 +54,10 @@ function recompute(focus) {
     `<span>Wallet · ${dollars(OPENING)} start</span><span>${dollars(result.balance)} left</span>`
   $('#hint').textContent = goal ? (won ? 'Solved. Share your solution or edit the requests.' :
       'Get ' + count(goal.copies,'copy','copies') + ' too. Match the key and amount for a copy. Change only the amount for a conflict.')
-    : mode === 'compose' ? 'A used key returns a copy. Change its amount and the payment fails.'
+    : mode === 'compose' ? 'Same key and amount? Get a copy. Change the amount and the key blocks it.'
     : short && !paid ? 'That costs more than the wallet holds. Try '+dollars(OPENING)+' or less.'
     : tape.length === 1 ? 'Slide to add a retry. Does it charge you twice?'
-    : copies ? 'Turn off the retry key to see what gets charged.'
+    : copies ? 'The reply got lost. Try switching off the retry key.'
     : short ? count(short,'attempt')+' failed. The wallet ran low.'
     : 'Each try moves money. Turn the retry key back on.'
   $('#total-label').textContent = 'Total paid'
@@ -127,6 +132,8 @@ function renderEditor() {
     tape[+btn.dataset.index].key = btn.dataset.key
     for (const peer of btn.parentElement.children) peer.ariaPressed = String(peer === btn)
     recompute(+btn.dataset.index)
+    // Reopening the original challenge in this tab must clear a previous solution.
+    if (goal) history.replaceState(null, '', '#'+puzzlePath(true))
   }
   if (goal) {
     if (goal.date) {
@@ -215,8 +222,7 @@ function showLedger() {
 
 function showShare(solution = false, custom = '') {
   const base = location.origin + location.pathname + '#'
-  const puzzlePath = goal?.date ? 'daily/'+dayCode : 'puzzle/'+goal?.code
-  const path = custom || (goal ? puzzlePath+(solution ? '/'+tape.map(e=>e.key).join('') : '') : mode+'/'+encode(tape))
+  const path = custom || (goal ? puzzlePath(solution) : mode+'/'+encode(tape))
   const url = base + path
   const unsolved = (goal || custom) && !solution
   show(solution ? 'Share solution' : unsolved ? 'Share puzzle' : 'Share this run', `

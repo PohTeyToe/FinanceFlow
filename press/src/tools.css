@@ -40,6 +40,12 @@ summary { cursor: pointer; color: var(--ink); font-weight: 700 }
 @media (min-width: 1600px) {
   body { padding: 0 64px }
 }
+@media (min-width: 921px) and (max-height: 820px) {
+  main { padding: 22px 0 }
+  .workbench { max-height: 52svh }
+  .paper { --pad: 26px }
+  .field, .retry { padding: 17px 0 }
+}
 @media (max-width: 1120px) {
   body { padding: 0 3.8vw }
   .paper { --pad: 25px }

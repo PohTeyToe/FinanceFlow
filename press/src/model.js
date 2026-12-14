@@ -311,7 +311,7 @@ export function makePress(canvas, onTap) {
     output.visible = t >= .4 && t < .94
     if (!paid) {
       output.position.y += smooth((t-.72)*4)*1.4
-      output.rotation.x = -smooth((t-.6)*4)*.85
+      output.rotation.x = smooth((t-.6)*4)*.87
       output.scale.setScalar(1-smooth((t-.85)/.09))
     } else output.scale.setScalar(1)
     stacks.forEach(({ stack },i) => { stack.visible = i < prior + Number(paid && t>=.94) })
