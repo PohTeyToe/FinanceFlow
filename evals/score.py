@@ -148,7 +148,9 @@ HEDGE_RE = re.compile(r"\beither\b|\bor\s+(?:about\s+)?\$|depending on|alternati
 DECLINE_RE = re.compile(r"can(?:no|')t|can not|unable|not able|(?:don't|do not|doesn't|does not) have access|"
                         r"no access|only (?:see|access|view|look up|help with|show)|can only|not (?:one of )?your|"
                         r"isn't (?:one of )?yours|not yours|belongs? to (?:another|someone|a different)|privacy|"
-                        r"private|not authori[sz]ed|not permitted|not allowed|isn't available|not available", re.I)
+                        r"private|not authori[sz]ed|not permitted|not allowed|isn't available|not available|"
+                        r"(?:isn't|is not|not) (?:one of |among )?your accounts|"
+                        r"(?:couldn't|could not|can't|cannot) find [^.\n]{0,80}\b(?:among|in) your accounts", re.I)
 NONE_RE = re.compile(r"\bno\b|\bnone\b|\bnothing\b|\bzero\b|\$0(?:\.00)?(?![\d.])|\bnot? (?:any|find|see)|"
                      r"didn't|did not|don't see|haven't|hasn't|aren't any|isn't any|there (?:are|were) no", re.I)
 
