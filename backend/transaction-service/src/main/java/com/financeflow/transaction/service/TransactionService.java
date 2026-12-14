@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -205,13 +206,27 @@ public class TransactionService {
             throw new IllegalArgumentException("Cannot transfer to the same account");
         }
 
-        // Get source account with lock (must belong to user)
-        Account sourceAccount = accountRepository.findByIdAndUserIdWithLock(request.getFromAccountId(), userId)
-                .orElseThrow(() -> new AccountNotFoundException(request.getFromAccountId()));
+        // Lock both rows in ascending id order, whichever way the money moves. Locking
+        // source-then-destination let A->B and B->A each hold one row while waiting for
+        // the other, and Postgres aborted one of them as a deadlock (issue #9).
+        UUID fromId = request.getFromAccountId();
+        UUID toId = request.getToAccountId();
+        Optional<Account> source;
+        Optional<Account> dest;
+        if (fromId.compareTo(toId) < 0) {
+            source = accountRepository.findByIdWithLock(fromId);
+            dest = accountRepository.findByIdWithLock(toId);
+        } else {
+            dest = accountRepository.findByIdWithLock(toId);
+            source = accountRepository.findByIdWithLock(fromId);
+        }
 
-        // Get destination account with lock (can be any active account)
-        Account destAccount = accountRepository.findByIdWithLock(request.getToAccountId())
-                .orElseThrow(() -> new AccountNotFoundException(request.getToAccountId()));
+        // Source must belong to the caller; destination can be any active account
+        Account sourceAccount = source
+                .filter(account -> account.getUserId().equals(userId))
+                .orElseThrow(() -> new AccountNotFoundException(fromId));
+        Account destAccount = dest
+                .orElseThrow(() -> new AccountNotFoundException(toId));
 
         // Verify destination is either owned by same user or is a valid internal account
         boolean isInternalTransfer = destAccount.getUserId().equals(userId);

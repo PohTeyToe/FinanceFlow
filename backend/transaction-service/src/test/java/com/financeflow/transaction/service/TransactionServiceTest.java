@@ -3,6 +3,7 @@ package com.financeflow.transaction.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -20,6 +21,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -272,7 +274,7 @@ class TransactionServiceTest {
                     .description("Transfer to savings")
                     .build();
 
-            when(accountRepository.findByIdAndUserIdWithLock(accountId, userId))
+            when(accountRepository.findByIdWithLock(accountId))
                     .thenReturn(Optional.of(testAccount));
             when(accountRepository.findByIdWithLock(destAccountId))
                     .thenReturn(Optional.of(destAccount));
@@ -322,13 +324,56 @@ class TransactionServiceTest {
                     .amount(new BigDecimal("2000.00"))
                     .build();
 
-            when(accountRepository.findByIdAndUserIdWithLock(accountId, userId))
+            when(accountRepository.findByIdWithLock(accountId))
                     .thenReturn(Optional.of(testAccount));
             when(accountRepository.findByIdWithLock(destAccountId))
                     .thenReturn(Optional.of(destAccount));
 
             assertThatThrownBy(() -> transactionService.transfer(request, userId, null))
                     .isInstanceOf(InsufficientFundsException.class);
+
+            verify(accountRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("Should lock accounts in ascending id order in both directions")
+        void shouldLockAccountsInIdOrder() {
+            UUID lower = accountId.compareTo(destAccountId) < 0 ? accountId : destAccountId;
+            UUID higher = lower.equals(accountId) ? destAccountId : accountId;
+            destAccount.setUserId(userId);
+            when(accountRepository.findByIdWithLock(accountId)).thenReturn(Optional.of(testAccount));
+            when(accountRepository.findByIdWithLock(destAccountId)).thenReturn(Optional.of(destAccount));
+            when(transactionRepository.save(any(Transaction.class))).thenAnswer(inv -> inv.getArgument(0));
+
+            transactionService.transfer(TransferRequest.builder()
+                    .fromAccountId(accountId).toAccountId(destAccountId)
+                    .amount(new BigDecimal("1.00")).build(), userId, null);
+            transactionService.transfer(TransferRequest.builder()
+                    .fromAccountId(destAccountId).toAccountId(accountId)
+                    .amount(new BigDecimal("1.00")).build(), userId, null);
+
+            InOrder inOrder = inOrder(accountRepository);
+            for (int i = 0; i < 2; i++) {
+                inOrder.verify(accountRepository).findByIdWithLock(lower);
+                inOrder.verify(accountRepository).findByIdWithLock(higher);
+            }
+        }
+
+        @Test
+        @DisplayName("Should reject transfer from an account the user does not own")
+        void shouldRejectSourceNotOwnedByUser() {
+            TransferRequest request = TransferRequest.builder()
+                    .fromAccountId(destAccountId)
+                    .toAccountId(accountId)
+                    .amount(new BigDecimal("100.00"))
+                    .build();
+            destAccount.setUserId(UUID.randomUUID());
+
+            when(accountRepository.findByIdWithLock(accountId)).thenReturn(Optional.of(testAccount));
+            when(accountRepository.findByIdWithLock(destAccountId)).thenReturn(Optional.of(destAccount));
+
+            assertThatThrownBy(() -> transactionService.transfer(request, userId, null))
+                    .isInstanceOf(AccountNotFoundException.class);
 
             verify(accountRepository, never()).save(any());
         }
@@ -342,7 +387,7 @@ class TransactionServiceTest {
                     .amount(new BigDecimal("100.00"))
                     .build();
 
-            when(accountRepository.findByIdAndUserIdWithLock(accountId, userId))
+            when(accountRepository.findByIdWithLock(accountId))
                     .thenReturn(Optional.of(testAccount));
             when(accountRepository.findByIdWithLock(destAccountId))
                     .thenReturn(Optional.empty());
