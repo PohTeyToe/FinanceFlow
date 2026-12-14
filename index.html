@@ -7,8 +7,8 @@
   <title>The Retry Machine · FinanceFlow</title>
   <meta name="description" content="Send one payment six times. Follow the money through FinanceFlow's Java transfer code, then try today's puzzle.">
   <link rel="icon" href="./mark.svg">
-  <script type="module" crossorigin src="./assets/index-BIglR97P.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-DkNC0cPl.css">
+  <script type="module" crossorigin src="./assets/index-DPzMLcNj.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-UIxt9v_F.css">
 </head>
 <body>
   <header>
@@ -46,7 +46,8 @@
     </section>
     <div class="paper-shadow">
       <section class="paper" aria-label="Transfer slip">
-        <div class="ticket-header"><h2 id="ticket">Transfer slip</h2><span class="barcode"></span></div>
+        <div class="ticket-header"><h2 id="ticket">Transfer slip</h2><span class="barcode"></span>
+          <a id="edit-retry" href="#retry">Edit a retry →</a></div>
         <div id="inputs"></div>
         <div class="summary" aria-live="polite" aria-atomic="true">
           <div class="line"><span id="total-label">Total paid</span><strong id="total"></strong></div>
@@ -60,6 +61,7 @@
   </main>
   <section id="race-stage" aria-label="Payment race" hidden></section>
   <section id="trial-stage" aria-label="Transfer Trials" hidden></section>
+  <section id="retry-stage" aria-label="Edit a retry" hidden></section>
   <dialog id="details" aria-labelledby="dialog-title">
     <div class="dialog-header">
       <h2 id="dialog-title"></h2>
