@@ -1,6 +1,5 @@
 package com.financeflow.analytics.service;
 
-import java.util.Date;
 import java.util.UUID;
 import java.util.function.Function;
 
@@ -36,20 +35,26 @@ public class JwtService {
         return claimsResolver.apply(claims);
     }
 
+    /** Signature checked, not expired (the parser rejects expired tokens), and an access token. */
     public boolean isTokenValid(String token) {
         try {
-            return !isTokenExpired(token);
+            Claims claims = extractAllClaims(token);
+            return claims.getExpiration() != null && isAccessToken(claims);
         } catch (Exception e) {
             return false;
         }
     }
 
-    public boolean isTokenExpired(String token) {
-        return extractExpiration(token).before(new Date());
-    }
-
-    private Date extractExpiration(String token) {
-        return extractClaim(token, Claims::getExpiration);
+    /**
+     * Refresh tokens are signed with the same key as access tokens, so the type claim is the only
+     * thing that keeps a refresh token off protected endpoints (#28). Tokens issued before
+     * auth-service started writing type=access carry no type; every such token was an access token
+     * (refresh tokens have always said type=refresh) and expires within an hour, so a missing type
+     * is accepted during the rollout. #44 removes that allowance.
+     */
+    static boolean isAccessToken(Claims claims) {
+        Object type = claims.get("type");
+        return type == null || "access".equals(type);
     }
 
     private Claims extractAllClaims(String token) {

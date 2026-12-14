@@ -66,6 +66,27 @@ class JwtServiceTest {
     }
 
     @Test
+    @DisplayName("Access tokens say type=access and refresh tokens say type=refresh")
+    void tokensCarryTheirType() {
+        String access = jwtService.generateAccessToken(testUser);
+        String refresh = jwtService.generateRefreshToken(testUser);
+
+        String accessType = jwtService.extractClaim(access, c -> c.get("type", String.class));
+        String refreshType = jwtService.extractClaim(refresh, c -> c.get("type", String.class));
+
+        assertThat(accessType).isEqualTo("access");
+        assertThat(refreshType).isEqualTo("refresh");
+    }
+
+    @Test
+    @DisplayName("A refresh token is not valid as an access token")
+    void refreshTokenIsNotValidForAuthentication() {
+        String refresh = jwtService.generateRefreshToken(testUser);
+
+        assertThat(jwtService.isTokenValid(refresh, testUser)).isFalse();
+    }
+
+    @Test
     @DisplayName("Should validate token correctly")
     void shouldValidateTokenCorrectly() {
         String token = jwtService.generateAccessToken(testUser);
