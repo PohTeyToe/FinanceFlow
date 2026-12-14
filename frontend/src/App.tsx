@@ -1,18 +1,34 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
-import { ProtectedRoute } from './components/common';
+import { ProtectedRoute, LoadingSpinner } from './components/common';
 import Layout from './components/Layout';
 
-// Pages
-import Login from './pages/Login';
-import Register from './pages/Register';
-import Dashboard from './pages/Dashboard';
-import Accounts from './pages/Accounts';
-import Transactions from './pages/Transactions';
-import Analytics from './pages/Analytics';
-import Transfer from './pages/Transfer';
+// Pages load on demand so the public assistant demo does not pull in the
+// banking app (and its charts) on a visitor's first screen.
+const Login = lazy(() => import('./pages/Login'));
+const Register = lazy(() => import('./pages/Register'));
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const Accounts = lazy(() => import('./pages/Accounts'));
+const Transactions = lazy(() => import('./pages/Transactions'));
+const Analytics = lazy(() => import('./pages/Analytics'));
+const Transfer = lazy(() => import('./pages/Transfer'));
+const AssistantDemo = lazy(() => import('./demo/AssistantDemo'));
+
+function hasSession() {
+  try {
+    return localStorage.getItem('accessToken') !== null;
+  } catch {
+    return false;
+  }
+}
+
+/** Signed-in people land in the app; visitors land on the assistant demo. */
+function Home() {
+  return <Navigate to={hasSession() ? '/dashboard' : '/assistant'} replace />;
+}
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -30,8 +46,10 @@ function App() {
       <ThemeProvider>
         <AuthProvider>
           <BrowserRouter>
+            <Suspense fallback={<LoadingSpinner fullScreen />}>
             <Routes>
               {/* Public Routes */}
+              <Route path="/assistant" element={<AssistantDemo />} />
               <Route path="/login" element={<Login />} />
               <Route path="/register" element={<Register />} />
 
@@ -51,9 +69,10 @@ function App() {
               </Route>
 
               {/* Default redirect */}
-              <Route path="/" element={<Navigate to="/dashboard" replace />} />
-              <Route path="*" element={<Navigate to="/dashboard" replace />} />
+              <Route path="/" element={<Home />} />
+              <Route path="*" element={<Home />} />
             </Routes>
+            </Suspense>
           </BrowserRouter>
         </AuthProvider>
       </ThemeProvider>

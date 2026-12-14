@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { Suspense, useState } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import {
   Box,
@@ -32,6 +32,7 @@ import {
   Person as PersonIcon,
 } from '@mui/icons-material';
 import { useAuth } from '../../hooks/useAuth';
+import LoadingSpinner from '../common/LoadingSpinner';
 import { useTheme } from '../../context/ThemeContext';
 
 const drawerWidth = 280;
@@ -251,7 +252,9 @@ export default function Layout() {
           minHeight: '100vh',
         }}
       >
-        <Outlet />
+        <Suspense fallback={<LoadingSpinner />}>
+          <Outlet />
+        </Suspense>
       </Box>
     </Box>
   );

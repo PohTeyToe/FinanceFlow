@@ -160,6 +160,12 @@ export default function Login() {
               Sign Up
             </Link>
           </Typography>
+          <Typography variant="body2" textAlign="center" color="text.secondary" sx={{ mt: 1 }}>
+            Just looking?{' '}
+            <Link component={RouterLink} to="/assistant" fontWeight={600}>
+              Try the AI assistant demo
+            </Link>
+          </Typography>
         </CardContent>
       </Card>
     </Box>
