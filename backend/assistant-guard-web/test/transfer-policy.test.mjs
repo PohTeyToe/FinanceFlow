@@ -135,3 +135,21 @@ test('nullAccountsAreBlockedNotThrown', () => {
   assert.equal(r.allowed, false);
   for (const rule of [SOURCE_OWNED, DESTINATION_ACTIVE, DESTINATION_PROVENANCE]) assert.ok(blockedRules(r).includes(rule));
 });
+
+// Wrapper contract, not ported from Java: the same id in another case is the same
+// account (Java's UUID.fromString ignores case, TeaVM's does not), and a malformed
+// destination is an error rather than a guess.
+test('idsInAnyCaseAreTheSameAccount', () => {
+  const up = (s) => s.toUpperCase();
+  assert.equal(evaluate({
+    request: { fromAccountId: up(MAYA_CHECKING), toAccountId: MAYA_SAVINGS, amount: '10', memo: null },
+    callerAccountIds: MAYAS, destination: SAVINGS, userMessage: '', perTransferLimit: LIMIT,
+  }).allowed, true);
+  assert.deepEqual(blockedRules(evalT(MAYA_CHECKING, up(MAYA_CHECKING), '10', SAVINGS, '')), [NOT_SAME_ACCOUNT]);
+  assert.equal(evalT(MAYA_CHECKING, up(MAYA_SAVINGS), '10', SAVINGS, '').allowed, true);
+});
+
+test('malformedDestinationThrows', () => {
+  assert.throws(() => evalT(MAYA_CHECKING, DANIEL_CHECKING, '10', { active: true }, 'pay undefined'), TypeError);
+  assert.throws(() => evalT(MAYA_CHECKING, DANIEL_CHECKING, '10', { accountNumber: 'CHK-SEED-0101', active: 'false' }, ''), TypeError);
+});
