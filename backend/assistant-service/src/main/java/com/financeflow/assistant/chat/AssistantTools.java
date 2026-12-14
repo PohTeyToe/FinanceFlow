@@ -16,6 +16,7 @@ import java.util.function.Supplier;
 
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
+import org.springframework.dao.DataAccessException;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.RestClientException;
@@ -219,7 +220,7 @@ public final class AssistantTools {
             value = Map.of("error", "The bank service refused the request (" + e.getStatusCode().value() + ").");
         } catch (HttpServerErrorException e) {
             value = Map.of("error", "The bank service failed with an internal error (" + e.getStatusCode().value() + ").");
-        } catch (RestClientException e) {
+        } catch (RestClientException | DataAccessException e) {
             value = Map.of("error", "The bank service could not be reached.");
         } catch (IllegalArgumentException e) {
             value = Map.of("error", e.getMessage());

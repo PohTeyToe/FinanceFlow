@@ -83,13 +83,38 @@ public class ProposalStore {
     }
 
     /**
-     * Puts a CONFIRMING proposal back to AWAITING_CONFIRMATION after an error
-     * that leaves the outcome unknown (timeout, 5xx). A retry is safe because
-     * the transfer carries the proposal id as its Idempotency-Key.
+     * Puts a CONFIRMING proposal back to AWAITING_CONFIRMATION. Only for a failure before the transfer call was made,
+     * when nothing can have moved.
      */
     public void release(UUID id) {
         jdbc.sql("UPDATE transfer_proposals SET status = 'AWAITING_CONFIRMATION', decided_at = NULL "
                 + "WHERE id = :id AND status = 'CONFIRMING'").param("id", id).update();
+    }
+
+    /** Records that the transfer call for a CONFIRMING proposal got no clear answer. */
+    public void markOutcomeUnknown(UUID id, Instant now) {
+        jdbc.sql("UPDATE transfer_proposals SET status = 'OUTCOME_UNKNOWN', decided_at = :now "
+                + "WHERE id = :id AND status = 'CONFIRMING'").param("now", ts(now)).param("id", id).update();
+    }
+
+    /**
+     * A CONFIRMING claim made before {@code claimedBefore} belongs to a confirm call that died without recording an
+     * outcome (no call can still be waiting on the transfer by then), so its outcome is unknown.
+     */
+    public void markStaleClaimOutcomeUnknown(UUID id, Instant claimedBefore) {
+        jdbc.sql("UPDATE transfer_proposals SET status = 'OUTCOME_UNKNOWN' "
+                + "WHERE id = :id AND status = 'CONFIRMING' AND decided_at <= :before")
+                .param("id", id).param("before", ts(claimedBefore)).update();
+    }
+
+    /** Claims an OUTCOME_UNKNOWN proposal for a confirm retry. Expiry does not apply. */
+    public boolean claimRetry(UUID id, UUID userId, Instant now) {
+        return jdbc.sql("""
+                UPDATE transfer_proposals SET status = 'CONFIRMING', decided_at = :now
+                WHERE id = :id AND user_id = :userId AND status = 'OUTCOME_UNKNOWN'
+                """)
+                .param("now", ts(now)).param("id", id).param("userId", userId)
+                .update() == 1;
     }
 
     private static Proposal map(ResultSet rs, int n) throws SQLException {

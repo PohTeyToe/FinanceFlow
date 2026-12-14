@@ -20,11 +20,13 @@ public record AssistantProperties(
         @DefaultValue("8") int maxToolCalls,
         @DefaultValue("300s") Duration requestTimeout) {
 
-    /** Base URLs of the existing services the read-only tools call. */
+    /** The existing services the tools and the transfer call use, and the HTTP timeouts for them. */
     public record Services(
             @DefaultValue("http://localhost:8082") String accountUrl,
             @DefaultValue("http://localhost:8083") String transactionUrl,
-            @DefaultValue("http://localhost:8084") String analyticsUrl) {
+            @DefaultValue("http://localhost:8084") String analyticsUrl,
+            @DefaultValue("5s") Duration connectTimeout,
+            @DefaultValue("30s") Duration readTimeout) {
     }
 
     /** Transfer guardrail settings. The policy itself lives in code, not here. */

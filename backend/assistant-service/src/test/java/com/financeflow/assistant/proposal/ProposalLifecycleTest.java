@@ -319,6 +319,18 @@ class ProposalLifecycleTest extends IntegrationTestBase {
     }
 
     @Test
+    void accountServiceOutageWhenProposingStoresNothingAndTellsTheModel() throws Exception {
+        BANK.stubFor(com.github.tomakehurst.wiremock.client.WireMock.get(urlPathEqualTo("/api/accounts"))
+                .willReturn(aResponse().withStatus(500)));
+
+        assertThat(propose("250.00")).isNull();
+
+        assertThat(proposalsFor(MAYA)).isZero();
+        assertThat(com.financeflow.assistant.support.ScriptedChatModel.toolResults(model.prompts().get(1), "proposeTransfer")
+                .getFirst()).contains("error");
+    }
+
+    @Test
     void claimLeftBehindByACrashedConfirmIsTreatedAsUnknown() throws Exception {
         UUID id = propose("250.00");
         // A confirm claimed it and the process died before recording the outcome.

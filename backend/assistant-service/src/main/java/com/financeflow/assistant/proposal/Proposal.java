@@ -9,10 +9,16 @@ public record Proposal(UUID id, UUID userId, UUID fromAccountId, UUID toAccountI
         Instant createdAt, Instant expiresAt, Instant decidedAt) {
 
     public enum Status {
-        /** Stored and waiting for the person. The only status confirm or reject accepts. */
+        /** Stored and waiting for the person. Confirm and reject both accept it until it expires. */
         AWAITING_CONFIRMATION,
-        /** Claimed by a confirm call that is running the transfer right now. */
+        /** Claimed by a confirm call that is checking the policy or running the transfer right now. */
         CONFIRMING,
+        /**
+         * The transfer call got no clear answer (timeout, connection reset, 5xx), so it may have committed. Only a
+         * confirm retry is accepted, with no expiry: it sends the same transfer with the same Idempotency-Key, and
+         * transaction-service returns the original transfer if the first call committed.
+         */
+        OUTCOME_UNKNOWN,
         CONFIRMED,
         REJECTED,
         EXPIRED,
