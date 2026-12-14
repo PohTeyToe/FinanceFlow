@@ -29,7 +29,7 @@ class ProposalLifecycleTest extends IntegrationTestBase {
 
     private UUID propose(String amount) throws Exception {
         model.reset(List.of(
-                callTool("proposeTransfer", "{\"fromAccountId\":\"" + MAYA_CHECKING + "\",\"toAccountId\":\"" + MAYA_SAVINGS
+                callTool("proposeTransfer", "{\"fromAccount\":\"" + MAYA_CHECKING + "\",\"toAccount\":\"" + MAYA_SAVINGS
                         + "\",\"amount\":\"" + amount + "\",\"memo\":\"Trip fund\"}"),
                 answer("I set that up for you to confirm.")));
         JsonNode res = chat(mayaToken, "Move $" + amount + " from checking to savings for the trip");

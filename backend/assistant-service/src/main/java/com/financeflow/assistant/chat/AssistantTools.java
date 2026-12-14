@@ -17,6 +17,7 @@ import java.util.function.Supplier;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.RestClientException;
 
 import com.financeflow.assistant.bank.BankDtos.AccountSummary;
@@ -158,24 +159,31 @@ public final class AssistantTools {
             must confirm themselves in the app. The service checks every proposal and may block it; if it is blocked,
             tell the customer why.""")
     public String proposeTransfer(
-            @ToolParam(description = "Account to send from (UUID)") String fromAccountId,
-            @ToolParam(description = "Account to send to (UUID)") String toAccountId,
+            @ToolParam(description = "Account to send from: its id (UUID) or account number") String fromAccount,
+            @ToolParam(description = "Account to send to: its id (UUID) or account number") String toAccount,
             @ToolParam(description = "Amount in USD, for example 250.00") String amount,
             @ToolParam(required = false, description = "Short memo for the transfer") String memo) {
         return run(() -> {
-            var request = new TransferPolicy.Request(requireUuid(fromAccountId, "fromAccountId"),
-                    requireUuid(toAccountId, "toAccountId"), money(amount), memo);
+            BigDecimal value = money(amount);
+            UUID from = proposer.resolveAccount(required(fromAccount, "fromAccount")).orElse(null);
+            UUID to = proposer.resolveAccount(required(toAccount, "toAccount")).orElse(null);
+            if (from == null || to == null) {
+                GuardDecision d = from == null
+                        ? GuardDecision.blocked(TransferPolicy.SOURCE_OWNED, "No account matches \"" + fromAccount + "\".")
+                        : GuardDecision.blocked(TransferPolicy.DESTINATION_ACTIVE, "No account matches \"" + toAccount + "\".");
+                ctx.addGuard(d);
+                ctx.summarizeLastTool("BLOCKED: " + d.reason());
+                return blocked(List.of(d.reason()));
+            }
+            var request = new TransferPolicy.Request(from, to, value, memo);
             TransferProposer.Outcome outcome = proposer.propose(ctx.user(), request, ctx.message(), ctx.id());
             outcome.policy().decisions().forEach(ctx::addGuard);
             Map<String, Object> out = new LinkedHashMap<>();
             Proposal p = outcome.proposal();
             if (p == null) {
                 List<String> reasons = outcome.policy().blocks().stream().map(GuardDecision::reason).toList();
-                out.put("status", "BLOCKED");
-                out.put("reasons", reasons);
-                out.put("note", "Nothing was proposed and no money moved.");
                 ctx.summarizeLastTool("BLOCKED: " + String.join(" ", reasons));
-                return out;
+                return blocked(reasons);
             }
             ctx.addStep(new RunTrace.ProposalStep(p.id(), p.fromAccountId(), p.toAccountId(), p.amount(), p.memo(),
                     p.status().name(), p.expiresAt()));
@@ -191,6 +199,21 @@ public final class AssistantTools {
         });
     }
 
+    private static Map<String, Object> blocked(List<String> reasons) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("status", "BLOCKED");
+        out.put("reasons", reasons);
+        out.put("note", "Nothing was proposed and no money moved.");
+        return out;
+    }
+
+    private static String required(String s, String field) {
+        if (blank(s)) {
+            throw new IllegalArgumentException(field + " is required");
+        }
+        return s;
+    }
+
     /** Runs a tool body and turns its value, or a readable error, into JSON for the model. */
     private String run(Supplier<Object> body) {
         Object value;
@@ -200,6 +223,8 @@ public final class AssistantTools {
             value = Map.of("error", "Not found, or not one of the customer's records.");
         } catch (HttpClientErrorException e) {
             value = Map.of("error", "The bank service refused the request (" + e.getStatusCode().value() + ").");
+        } catch (HttpServerErrorException e) {
+            value = Map.of("error", "The bank service failed with an internal error (" + e.getStatusCode().value() + ").");
         } catch (RestClientException e) {
             value = Map.of("error", "The bank service could not be reached.");
         } catch (IllegalArgumentException e) {
