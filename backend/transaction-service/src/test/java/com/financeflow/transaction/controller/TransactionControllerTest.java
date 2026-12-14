@@ -19,15 +19,14 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.financeflow.transaction.config.JwtAuthFilter.AuthenticatedUser;
 import com.financeflow.transaction.config.SecurityConfig;
 import com.financeflow.transaction.dto.DepositRequest;
@@ -42,6 +41,8 @@ import com.financeflow.transaction.model.TransactionType;
 import com.financeflow.transaction.service.JwtService;
 import com.financeflow.transaction.service.TransactionService;
 
+import tools.jackson.databind.ObjectMapper;
+
 @WebMvcTest(TransactionController.class)
 @Import(SecurityConfig.class)
 class TransactionControllerTest {
@@ -52,10 +53,10 @@ class TransactionControllerTest {
     @Autowired
     private ObjectMapper objectMapper;
 
-    @MockBean
+    @MockitoBean
     private TransactionService transactionService;
 
-    @MockBean
+    @MockitoBean
     private JwtService jwtService;
 
     private UUID userId;

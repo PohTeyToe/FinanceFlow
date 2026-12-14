@@ -8,23 +8,30 @@ public record Proposal(UUID id, UUID userId, UUID fromAccountId, UUID toAccountI
         Status status, String userMessage, UUID traceId, UUID transactionId, String failureReason,
         Instant createdAt, Instant expiresAt, Instant decidedAt) {
 
+    /**
+     * The only state that matters for money is {@link #SENT}: it is written before the transfer call is made, and
+     * from it a proposal can only become CONFIRMED. Nothing can reject, expire or block it, and a refusal from
+     * transaction-service leaves it SENT, since an earlier call under the same key may still commit.
+     */
     public enum Status {
         /** Stored and waiting for the person. Confirm and reject both accept it until it expires. */
         AWAITING_CONFIRMATION,
-        /** Claimed by a confirm call that is checking the policy or running the transfer right now. */
-        CONFIRMING,
         /**
-         * The transfer call got no clear answer (timeout, connection reset, 5xx), so it may have committed. Only a
-         * confirm retry is accepted, with no expiry: it sends the same transfer with the same Idempotency-Key, and
-         * transaction-service returns the original transfer if the first call committed.
+         * A confirm has claimed it and is re-running the policy; nothing has been sent. A claim older than the stale
+         * window counts as AWAITING_CONFIRMATION again, since nothing was sent.
          */
-        OUTCOME_UNKNOWN,
+        CHECKING,
+        /**
+         * The policy passed and a transfer call may have been made. Confirm re-sends the same transfer with the same
+         * Idempotency-Key at any age, with no expiry and no new policy check; transaction-service returns the
+         * original transfer if one committed. Reject and expiry do not apply.
+         */
+        SENT,
+        /** transaction-service returned the transfer. */
         CONFIRMED,
         REJECTED,
         EXPIRED,
-        /** The policy blocked it when it was re-run at confirm time. */
-        BLOCKED,
-        /** transaction-service refused the transfer. */
-        FAILED
+        /** The policy blocked it when it was re-run at confirm time; nothing was sent. */
+        BLOCKED
     }
 }

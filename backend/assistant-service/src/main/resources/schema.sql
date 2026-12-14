@@ -16,7 +16,12 @@ CREATE TABLE IF NOT EXISTS transfer_proposals (
     failure_reason VARCHAR(500),
     created_at TIMESTAMP WITH TIME ZONE NOT NULL,
     expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
-    decided_at TIMESTAMP WITH TIME ZONE
+    decided_at TIMESTAMP WITH TIME ZONE,
+    -- The confirm request that holds a CHECKING claim, and when it took it.
+    claim_id UUID,
+    claimed_at TIMESTAMP WITH TIME ZONE,
+    -- When the proposal became SENT: the transfer call may have been made from then on.
+    sent_at TIMESTAMP WITH TIME ZONE
 );
 
 CREATE INDEX IF NOT EXISTS idx_transfer_proposals_user ON transfer_proposals (user_id);

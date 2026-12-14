@@ -1,0 +1,39 @@
+// Compile the bodies in the checked-out revision. Never write into the service tree.
+import { mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+import { prepareGuard } from './guard.mjs'
+
+process.chdir(fileURLToPath(new URL('.', import.meta.url)))
+const upstream = '../../backend/transaction-service/src/main/java/com/financeflow/transaction/'
+const service = 'service/TransactionService.java'
+const source = readFileSync(upstream + service, 'utf8').replaceAll('\r\n', '\n')
+const start = source.indexOf('    public TransactionDto transfer(')
+const end = source.indexOf('    /**', source.indexOf('    private TransactionDto replayTransfer('))
+const methods = source.slice(start, end).trimEnd()
+if (start < 0 || end < start || !methods.includes('private TransactionDto executeTransfer(')
+    || !methods.includes('private TransactionDto replayTransfer(') || !methods.endsWith('}')) {
+  throw Error('Transfer methods changed shape. Review the browser adapter.')
+}
+const output = 'target/sources/'
+rmSync(output, { recursive: true, force: true })
+mkdirSync(output, { recursive: true })
+for (const path of [
+  'model/Account', 'model/AccountType', 'model/Transaction', 'model/TransactionType',
+  'model/TransactionStatus', 'dto/TransferRequest', 'dto/TransactionDto',
+  'exception/AccountNotFoundException', 'exception/IdempotencyKeyConflictException',
+  'exception/InsufficientFundsException', 'exception/UnauthorizedAccessException'
+]) {
+  const contents = readFileSync(upstream + path + '.java', 'utf8')
+  writeFileSync(output + path.split('/')[1] + '.java',
+    contents.replace('import java.util.UUID;', 'import press.UUID;'))
+}
+writeFileSync(output + 'UUID.java', readFileSync('UUID.java', 'utf8'))
+const template = readFileSync('Machine.java.in', 'utf8')
+writeFileSync(output + 'Machine.java', template.replace('// SERVICE_METHODS', () => methods))
+const revision = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
+prepareGuard(revision)
+const startLine = source.slice(0, start).split('\n').length
+writeFileSync('target/source.json', JSON.stringify({
+  revision, startLine, endLine: startLine + methods.split('\n').length - 1
+}))

@@ -197,6 +197,38 @@ class ClaudeCliChatModelTest {
     }
 
     @Test
+    void childThatKeepsStdoutOpenDoesNotHoldUpTheAnswer() throws Exception {
+        // The CLI answers and exits, but leaves a child running that still holds its stdout. Reading a stdout pipe
+        // to the end would wait for that child (60 s), past the 20 s timeout, and leave a reader thread behind.
+        respond(1, "{\"type\":\"final\",\"text\":\"hello\"}");
+        var leaky = cli(script("sleep 60 & echo $! > \"$dir/grandchild.pid\"; exec bash " + fakeCli + " \"$dir\""),
+                Duration.ofSeconds(20), 2);
+        try {
+            long start = System.nanoTime();
+            assertThat(ChatClient.builder(leaky).build().prompt().user("hi").call().content()).isEqualTo("hello");
+            assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(5));
+        } finally {
+            ProcessHandle.of(Long.parseLong(Files.readString(dir.resolve("grandchild.pid")).strip()))
+                    .ifPresent(ProcessHandle::destroyForcibly);
+        }
+    }
+
+    @Test
+    void grandchildHoldingStdoutIsKilledAtTheTimeout() throws Exception {
+        // The CLI itself hangs and so does a grandchild (a child of its child) holding stdout.
+        var stuck = cli(script("bash -c 'sleep 60 & echo $! > \"$1/grandchild.pid\"; wait' _ \"$dir\" & wait"),
+                Duration.ofSeconds(1), 2);
+
+        long start = System.nanoTime();
+        assertThatThrownBy(() -> ChatClient.builder(stuck).build().prompt().user("hi").call().content())
+                .isInstanceOf(ClaudeCliChatModel.ClaudeCliException.class).hasMessageContaining("timed out");
+        assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(5));
+
+        long grandchild = Long.parseLong(Files.readString(dir.resolve("grandchild.pid")).strip());
+        assertThat(waitUntilGone(grandchild)).as("grandchild %d was killed", grandchild).isTrue();
+    }
+
+    @Test
     void requestDeadlineCoversEveryToolRound() throws Exception {
         // Every round takes 0.4 s and asks for another tool call; the request has 1 s in total.
         for (int n = 1; n <= 10; n++) {

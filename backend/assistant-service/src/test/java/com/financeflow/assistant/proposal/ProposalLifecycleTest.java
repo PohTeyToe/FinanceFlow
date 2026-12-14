@@ -19,6 +19,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.financeflow.assistant.support.IntegrationTestBase;
 import com.github.tomakehurst.wiremock.stubbing.Scenario;
@@ -70,21 +72,26 @@ class ProposalLifecycleTest extends IntegrationTestBase {
     }
 
     @Test
-    void concurrentConfirmsMoveMoneyOnce() throws Exception {
-        UUID id = propose("100.00");
+    void concurrentConfirmsTakeOneSendPath() throws Exception {
+        UUID id = propose("250.00");
+        BANK.resetRequests();
         var pool = Executors.newFixedThreadPool(8);
         try {
             Callable<Integer> confirm = () -> decide(mayaToken, id, "confirm").status();
             List<Future<Integer>> results = pool.invokeAll(java.util.Collections.nCopies(8, confirm));
-            long ok = 0;
             for (Future<Integer> f : results) {
-                ok += f.get() == 200 ? 1 : 0;
+                assertThat(f.get()).isIn(200, 409);
             }
-            assertThat(ok).isEqualTo(1);
         } finally {
             pool.shutdownNow();
         }
-        assertThat(transferCalls()).isEqualTo(1);
+        // One claim won, so the policy ran once. A confirm that arrived after SENT may have re-sent, but always
+        // the same transfer under the same key, which transaction-service pays once.
+        assertThat(BANK.findAll(com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor(
+                urlPathEqualTo("/api/accounts")))).hasSize(1);
+        assertThat(transferCalls()).isPositive();
+        verifyEveryTransferCallWasTheSameTransfer(id, transferCalls());
+        assertThat(status(id)).isEqualTo("CONFIRMED");
     }
 
     @Test
@@ -175,7 +182,7 @@ class ProposalLifecycleTest extends IntegrationTestBase {
     }
 
     @Test
-    void transferThatCommitsButTimesOutIsUnknownAndARetryReturnsTheOneTransfer() throws Exception {
+    void transferThatCommitsButTimesOutStaysSentAndARetryReturnsTheOneTransfer() throws Exception {
         UUID id = propose("250.00");
         // transaction-service commits the transfer but answers after our read timeout.
         transferFailsOnceWith(committed().withFixedDelay(3000));
@@ -183,10 +190,10 @@ class ProposalLifecycleTest extends IntegrationTestBase {
         Reply first = decide(mayaToken, id, "confirm");
 
         assertThat(first.status()).isEqualTo(502);
-        assertThat(first.body().path("proposalStatus").asString()).isEqualTo("OUTCOME_UNKNOWN");
-        assertThat(first.body().path("message").asString()).containsIgnoringCase("unknown").contains("confirm")
+        assertThat(first.body().path("proposalStatus").asString()).isEqualTo("SENT");
+        assertThat(first.body().path("message").asString()).containsIgnoringCase("not known").contains("confirm")
                 .doesNotContainIgnoringCase("nothing").doesNotContainIgnoringCase("no money");
-        assertThat(status(id)).isEqualTo("OUTCOME_UNKNOWN");
+        assertThat(status(id)).isEqualTo("SENT");
 
         Reply retry = decide(mayaToken, id, "confirm");
 
@@ -201,12 +208,12 @@ class ProposalLifecycleTest extends IntegrationTestBase {
     }
 
     @Test
-    void transferServiceErrorLeavesTheOutcomeUnknownAndRetryableWithTheSameKey() throws Exception {
+    void transferServiceErrorLeavesItSentAndRetryableWithTheSameKey() throws Exception {
         UUID id = propose("250.00");
         transferFailsOnceWith(aResponse().withStatus(503));
 
         assertThat(decide(mayaToken, id, "confirm").status()).isEqualTo(502);
-        assertThat(status(id)).isEqualTo("OUTCOME_UNKNOWN");
+        assertThat(status(id)).isEqualTo("SENT");
         assertThat(decide(mayaToken, id, "confirm").status()).isEqualTo(200);
 
         verifyEveryTransferCallWasTheSameTransfer(id, 2);
@@ -214,17 +221,17 @@ class ProposalLifecycleTest extends IntegrationTestBase {
     }
 
     @Test
-    void connectionResetLeavesTheOutcomeUnknown() throws Exception {
+    void connectionResetLeavesItSent() throws Exception {
         UUID id = propose("250.00");
         transferFailsOnceWith(aResponse().withFault(com.github.tomakehurst.wiremock.http.Fault.CONNECTION_RESET_BY_PEER));
 
-        assertThat(decide(mayaToken, id, "confirm").body().path("proposalStatus").asString()).isEqualTo("OUTCOME_UNKNOWN");
+        assertThat(decide(mayaToken, id, "confirm").body().path("proposalStatus").asString()).isEqualTo("SENT");
         assertThat(decide(mayaToken, id, "confirm").status()).isEqualTo(200);
         verifyEveryTransferCallWasTheSameTransfer(id, 2);
     }
 
     @Test
-    void rejectIsRefusedWhileTheOutcomeIsUnknown() throws Exception {
+    void rejectIsRefusedOnceSent() throws Exception {
         UUID id = propose("250.00");
         transferFailsOnceWith(aResponse().withStatus(503));
         decide(mayaToken, id, "confirm");
@@ -232,19 +239,21 @@ class ProposalLifecycleTest extends IntegrationTestBase {
         Reply r = decide(mayaToken, id, "reject");
 
         assertThat(r.status()).isEqualTo(409);
-        assertThat(r.body().path("proposalStatus").asString()).isEqualTo("OUTCOME_UNKNOWN");
+        assertThat(r.body().path("proposalStatus").asString()).isEqualTo("SENT");
         assertThat(r.body().path("message").asString()).contains("confirm").doesNotContainIgnoringCase("no money");
-        assertThat(status(id)).isEqualTo("OUTCOME_UNKNOWN");
+        assertThat(status(id)).isEqualTo("SENT");
         assertThat(transferCalls()).isEqualTo(1);
     }
 
     @Test
-    void expiryDoesNotApplyWhileTheOutcomeIsUnknown() throws Exception {
+    void expiryDoesNotApplyOnceSent() throws Exception {
         UUID id = propose("250.00");
         transferFailsOnceWith(aResponse().withStatus(503));
         decide(mayaToken, id, "confirm");
         clock.advance(Duration.ofHours(2));
 
+        assertThat(decide(mayaToken, id, "reject").status()).isEqualTo(409);
+        assertThat(status(id)).isEqualTo("SENT");
         Reply r = decide(mayaToken, id, "confirm");
 
         assertThat(r.status()).isEqualTo(200);
@@ -253,7 +262,7 @@ class ProposalLifecycleTest extends IntegrationTestBase {
     }
 
     @Test
-    void retryAfterAnUnknownOutcomeDoesNotReRunThePolicy() throws Exception {
+    void retryFromSentDoesNotReRunThePolicy() throws Exception {
         UUID id = propose("250.00");
         transferFailsOnceWith(aResponse().withStatus(503));
         decide(mayaToken, id, "confirm");
@@ -268,7 +277,7 @@ class ProposalLifecycleTest extends IntegrationTestBase {
     }
 
     @Test
-    void retryThatIsRefusedBeforeTheIdempotencyCheckStaysUnknown() throws Exception {
+    void retryThatIsRefusedBeforeTheIdempotencyCheckStaysSent() throws Exception {
         UUID id = propose("250.00");
         BANK.stubFor(post(urlPathEqualTo("/api/transactions/transfer")).inScenario("auth")
                 .whenScenarioStateIs(Scenario.STARTED).willReturn(aResponse().withStatus(503)).willSetStateTo("expired"));
@@ -279,25 +288,61 @@ class ProposalLifecycleTest extends IntegrationTestBase {
         // A 401 says nothing about whether the first call committed.
         Reply r = decide(mayaToken, id, "confirm");
 
-        assertThat(r.body().path("proposalStatus").asString()).isEqualTo("OUTCOME_UNKNOWN");
-        assertThat(status(id)).isEqualTo("OUTCOME_UNKNOWN");
+        assertThat(r.body().path("proposalStatus").asString()).isEqualTo("SENT");
+        assertThat(status(id)).isEqualTo("SENT");
     }
 
     @Test
-    void retryThatIsRefusedAfterTheIdempotencyCheckIsFailed() throws Exception {
+    void firstSendRefusedBeforeTheIdempotencyCheckStaysSent() throws Exception {
         UUID id = propose("250.00");
-        BANK.stubFor(post(urlPathEqualTo("/api/transactions/transfer")).inScenario("funds")
-                .whenScenarioStateIs(Scenario.STARTED).willReturn(aResponse().withStatus(503)).willSetStateTo("broke"));
-        BANK.stubFor(post(urlPathEqualTo("/api/transactions/transfer")).inScenario("funds")
-                .whenScenarioStateIs("broke").willReturn(aResponse().withStatus(400)
-                        .withBody("{\"message\":\"Insufficient funds\"}")));
-        decide(mayaToken, id, "confirm");
+        transferFailsOnceWith(aResponse().withStatus(401));
 
-        // transaction-service checks funds after looking up the key, so this means the first call did not commit.
-        Reply r = decide(mayaToken, id, "confirm");
+        // A 401 for this call says nothing about a concurrent re-send under the same key, so it does not settle it.
+        Reply first = decide(mayaToken, id, "confirm");
+        assertThat(first.status()).isEqualTo(422);
+        assertThat(status(id)).isEqualTo("SENT");
 
-        assertThat(r.status()).isEqualTo(422);
-        assertThat(status(id)).isEqualTo("FAILED");
+        assertThat(decide(mayaToken, id, "confirm").status()).isEqualTo(200);
+        assertThat(status(id)).isEqualTo("CONFIRMED");
+        verifyEveryTransferCallWasTheSameTransfer(id, 2);
+    }
+
+    /**
+     * transaction-service does not store a refusal under the Idempotency-Key, so a refusal says nothing about an
+     * earlier call under the same key. Here the first call is still queued at the bank when our read timeout fires;
+     * the person confirms again and the bank, handling that call first, refuses it for insufficient funds; then a
+     * deposit lands and the queued first call commits. The proposal must not be settled by the refusal.
+     */
+    @Test
+    void refusalWhileAnEarlierSendIsQueuedLeavesItSentAndTheCommitLaterConfirmsIt() throws Exception {
+        UUID id = propose("250.00");
+        String transfer = "/api/transactions/transfer";
+        BANK.stubFor(post(urlPathEqualTo(transfer)).inScenario("bank").whenScenarioStateIs(Scenario.STARTED)
+                .willReturn(committed().withFixedDelay(3000)).willSetStateTo("first call queued"));
+        BANK.stubFor(post(urlPathEqualTo(transfer)).inScenario("bank").whenScenarioStateIs("first call queued")
+                .willReturn(aResponse().withStatus(400).withBody("{\"message\":\"Insufficient funds\"}"))
+                .willSetStateTo("first call committed"));
+        BANK.stubFor(post(urlPathEqualTo(transfer)).inScenario("bank").whenScenarioStateIs("first call committed")
+                .willReturn(committed()));
+
+        Reply a = decide(mayaToken, id, "confirm");
+        assertThat(a.status()).isEqualTo(502);
+        assertThat(status(id)).isEqualTo("SENT");
+
+        Reply b = decide(mayaToken, id, "confirm");
+        assertThat(b.status()).isEqualTo(422);
+        assertThat(b.body().path("proposalStatus").asString()).isEqualTo("SENT");
+        assertThat(b.body().path("message").asString()).contains("Insufficient funds").contains("moved no money")
+                .contains("may still complete").contains("same Idempotency-Key");
+        assertThat(status(id)).isEqualTo("SENT");
+
+        Reply c = decide(mayaToken, id, "confirm");
+        assertThat(c.status()).isEqualTo(200);
+        assertThat(c.body().path("transaction").path("id").asString()).isEqualTo(COMMITTED_TX.toString());
+        assertThat(status(id)).isEqualTo("CONFIRMED");
+        assertThat(jdbc.sql("SELECT transaction_id FROM transfer_proposals WHERE id = ?").param(id)
+                .query(UUID.class).single()).isEqualTo(COMMITTED_TX);
+        verifyEveryTransferCallWasTheSameTransfer(id, 3);
     }
 
     @Test
@@ -330,45 +375,97 @@ class ProposalLifecycleTest extends IntegrationTestBase {
                 .getFirst()).contains("error");
     }
 
-    @Test
-    void claimLeftBehindByACrashedConfirmIsTreatedAsUnknown() throws Exception {
-        UUID id = propose("250.00");
-        // A confirm claimed it and the process died before recording the outcome.
-        jdbc.sql("UPDATE transfer_proposals SET status = 'CONFIRMING', decided_at = ? WHERE id = ?")
-                .params(java.sql.Timestamp.from(NOW.minus(Duration.ofMinutes(10))), id).update();
+    private void checkingClaim(UUID id, java.time.Instant claimedAt) {
+        jdbc.sql("UPDATE transfer_proposals SET status = 'CHECKING', claim_id = ?, claimed_at = ? WHERE id = ?")
+                .params(UUID.randomUUID(), java.sql.Timestamp.from(claimedAt), id).update();
+    }
 
-        assertThat(decide(mayaToken, id, "reject").status()).isEqualTo(409);
-        assertThat(status(id)).isEqualTo("OUTCOME_UNKNOWN");
+    @Test
+    void claimLeftBehindByACrashedConfirmIsTakenOverWithAFreshPolicyCheck() throws Exception {
+        UUID id = propose("250.00");
+        // A confirm claimed it and the process died during the policy check. Nothing was sent.
+        checkingClaim(id, NOW.minus(Duration.ofMinutes(2)));
+        // The policy must run again: closing the destination now has to block the takeover.
+        jdbc.sql("UPDATE accounts SET is_active = false WHERE id = ?").param(MAYA_SAVINGS).update();
 
         Reply r = decide(mayaToken, id, "confirm");
 
-        assertThat(r.status()).isEqualTo(200);
-        assertThat(status(id)).isEqualTo("CONFIRMED");
-        assertThat(transferCalls()).isEqualTo(1);
+        assertThat(r.status()).isEqualTo(422);
+        assertThat(status(id)).isEqualTo("BLOCKED");
+        assertThat(transferCalls()).isZero();
+    }
+
+    @Test
+    void claimLeftBehindByACrashedConfirmCanBeRejected() throws Exception {
+        UUID id = propose("250.00");
+        checkingClaim(id, NOW.minus(Duration.ofMinutes(2)));
+
+        assertThat(decide(mayaToken, id, "reject").status()).isEqualTo(200);
+        assertThat(status(id)).isEqualTo("REJECTED");
+        assertThat(transferCalls()).isZero();
+    }
+
+    @Test
+    void claimLeftBehindByACrashedConfirmStillExpires() throws Exception {
+        UUID id = propose("250.00");
+        checkingClaim(id, NOW.plus(Duration.ofMinutes(4)));
+        clock.advance(Duration.ofMinutes(10));
+
+        assertThat(decide(mayaToken, id, "confirm").status()).isEqualTo(410);
+        assertThat(status(id)).isEqualTo("EXPIRED");
+        assertThat(transferCalls()).isZero();
     }
 
     @Test
     void freshClaimIsStillInProgress() throws Exception {
         UUID id = propose("250.00");
-        jdbc.sql("UPDATE transfer_proposals SET status = 'CONFIRMING', decided_at = ? WHERE id = ?")
-                .params(java.sql.Timestamp.from(NOW), id).update();
+        checkingClaim(id, NOW);
 
         assertThat(decide(mayaToken, id, "confirm").status()).isEqualTo(409);
-        assertThat(status(id)).isEqualTo("CONFIRMING");
+        assertThat(decide(mayaToken, id, "reject").status()).isEqualTo(409);
+        assertThat(status(id)).isEqualTo("CHECKING");
         assertThat(transferCalls()).isZero();
     }
 
     @Test
-    void transferServiceRefusalMarksProposalFailed() throws Exception {
+    void crashAfterSentIsRetriedHoursAfterExpiryWithTheSameKeyAndNoPolicyCheck() throws Exception {
+        UUID id = propose("250.00");
+        // A confirm wrote SENT and the process died around the transfer call, so nobody knows if it was made.
+        jdbc.sql("UPDATE transfer_proposals SET status = 'SENT', sent_at = ? WHERE id = ?")
+                .params(java.sql.Timestamp.from(NOW.plusSeconds(10)), id).update();
+        clock.advance(Duration.ofHours(3));
+        jdbc.sql("UPDATE accounts SET is_active = false WHERE id = ?").param(MAYA_SAVINGS).update();
+        BANK.resetRequests();
+
+        assertThat(decide(mayaToken, id, "reject").status()).isEqualTo(409);
+        Reply r = decide(mayaToken, id, "confirm");
+
+        assertThat(r.status()).isEqualTo(200);
+        assertThat(status(id)).isEqualTo("CONFIRMED");
+        verifyEveryTransferCallWasTheSameTransfer(id, 1);
+        assertThat(BANK.findAll(com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor(
+                urlPathEqualTo("/api/accounts")))).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {400, 403, 404})
+    void refusalLeavesItSentWithTheReasonAndConfirmRetriesWithTheSameKey(int code) throws Exception {
         UUID id = propose("250.00");
         BANK.stubFor(post(urlPathEqualTo("/api/transactions/transfer"))
-                .willReturn(aResponse().withStatus(400).withBody("{\"message\":\"Insufficient funds\"}")));
+                .willReturn(aResponse().withStatus(code).withBody("{\"message\":\"refused " + code + "\"}")));
 
         Reply r = decide(mayaToken, id, "confirm");
 
         assertThat(r.status()).isEqualTo(422);
-        assertThat(status(id)).isEqualTo("FAILED");
-        assertThat(decide(mayaToken, id, "confirm").status()).isEqualTo(409);
+        assertThat(r.body().path("proposalStatus").asString()).isEqualTo("SENT");
+        assertThat(r.body().path("message").asString()).contains(code + " {\"message\":\"refused " + code + "\"}")
+                .contains("this attempt moved no money").contains("may still complete")
+                .contains("Confirming again retries with the same Idempotency-Key");
+        assertThat(status(id)).isEqualTo("SENT");
+
+        assertThat(decide(mayaToken, id, "confirm").status()).isEqualTo(422);
+        assertThat(status(id)).isEqualTo("SENT");
+        verifyEveryTransferCallWasTheSameTransfer(id, 2);
     }
 
     private String status(UUID id) {

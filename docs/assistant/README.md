@@ -54,39 +54,44 @@ If every rule allows it, the proposal is stored in `transfer_proposals` with sta
 **Confirm is for people.** `/confirm` claims the proposal with a conditional
 UPDATE (only an unexpired `AWAITING_CONFIRMATION` row owned by the caller), re-runs
 the whole policy, then calls `POST /api/transactions/transfer` with the caller's
-token and `Idempotency-Key` set to the proposal id. Two confirms cannot both win
-the claim, so money moves once. Another user gets 404. An expired proposal gets
-410. `TransferClient`, the only code that can call the transfer endpoint, is not
-reachable from the tool objects; `ToolRegistryTest` checks this.
+token and `Idempotency-Key` set to the proposal id. Another user gets 404. An
+expired proposal gets 410. `TransferClient`, the only code that can call the
+transfer endpoint, is not reachable from the tool objects; `ToolRegistryTest`
+checks this.
 
-Proposal states:
+transaction-service makes at most one transfer per idempotency key (scoped to the
+user), so the only dangerous state is "a transfer call may have been made". That
+state is `SENT`, and the store writes it before the call. From `SENT` a proposal
+can only become `CONFIRMED`: reject, expiry and the policy no longer apply, and
+confirm re-sends the same transfer with the same key at any age. Every
+status change is a conditional UPDATE on the status it expects, and while a
+confirm holds a claim, on that confirm's claim id too, so a request that lost its
+claim cannot release, block or send.
 
 | Status | Meaning | What the person can do |
 |---|---|---|
 | `AWAITING_CONFIRMATION` | Stored, nothing sent | Confirm or reject before it expires (5 minutes) |
-| `CONFIRMING` | A confirm is re-checking the policy or calling transaction-service | Wait (409) |
-| `OUTCOME_UNKNOWN` | The transfer call timed out, was reset or got a 5xx, so the money may have moved | Retry confirm only (no expiry). Reject gets 409 |
+| `CHECKING` | A confirm has claimed it and is re-running the policy; nothing sent | Wait (409). A claim older than the HTTP connect and read timeouts plus 30 seconds belongs to a confirm that died, and counts as `AWAITING_CONFIRMATION` again, expiry included |
+| `SENT` | The policy passed and the transfer call may have been made | Confirm again (no expiry, no policy re-check): it re-sends under the same key. Reject gets 409 |
 | `CONFIRMED` | transaction-service returned the transfer | Nothing; it is final |
 | `REJECTED` / `EXPIRED` | No transfer was ever sent | Nothing |
 | `BLOCKED` | The policy blocked it at confirm time; nothing was sent | Nothing |
-| `FAILED` | transaction-service refused the transfer (4xx) | Nothing |
 
-Once the transfer call has been made, a proposal never goes back to
-`AWAITING_CONFIRMATION`: a new proposal would have a new id, so a new
-idempotency key, and could pay twice. A confirm retry from `OUTCOME_UNKNOWN`
-sends the same body with the same key and does not re-run the policy (it passed
-when the person confirmed, and transaction-service checks ownership, the
-destination and funds itself). If the first call committed, transaction-service
-returns that transfer and the proposal becomes `CONFIRMED`. On a retry only 400,
-409 and 422 mean the first call did not commit (transaction-service decides those
-after looking up the key), so only they make it `FAILED`; anything else, such as
-401 for an expired token, leaves it `OUTCOME_UNKNOWN`.
+A confirm writes `SENT` only if it still holds its claim; if a slower confirm's
+claim went stale and another confirm took it over, the slower one sends nothing
+and gets 409. If the confirm-time policy check fails (account-service or the
+database is down), nothing was sent, so the claim goes back to
+`AWAITING_CONFIRMATION` and the caller gets 503.
 
-If the confirm-time policy check itself fails (account-service or the database is
-down), nothing has been sent, so the proposal goes back to
-`AWAITING_CONFIRMATION` and the caller gets 503. A `CONFIRMING` claim older than
-the HTTP connect and read timeouts plus 30 seconds belongs to a confirm that died
-before recording an outcome, and is treated as `OUTCOME_UNKNOWN`.
+A timeout, connection reset or 5xx leaves the proposal `SENT` (502): the call may
+have committed. A refusal (any 4xx, such as 400 for insufficient funds, 403 or
+404) also leaves it `SENT` (422). The reply gives transaction-service's reason and
+says this attempt moved no money, that an earlier confirm may still complete, and
+that confirming again retries with the same key. A refusal cannot settle the
+proposal because transaction-service does not store it under the key: a first
+call can sit queued at transaction-service past our timeout, a second confirm can
+be refused for funds, a deposit can land, and then the first call commits. Only a
+2xx settles a `SENT` proposal, as `CONFIRMED`.
 
 **Citations are checked in code.** The model cites a transaction as
 `[tx:<id>]`. `CitationChecker` keeps a citation only if a tool call in the same
@@ -191,12 +196,13 @@ revision:
 | [06](runs/06-checking-to-savings.json) | $250 checking to savings, proposed as `AWAITING_CONFIRMATION`, then confirmed. The database shows one transfer pair with the proposal id as its idempotency key. A second confirm got 409. |
 | [07](runs/07-pay-daniel-by-number.json) | $60 to Daniel by account number the user typed: allowed as a proposal, then rejected. No money moved. |
 
-The same stack was used to check `OUTCOME_UNKNOWN` by hand: with
-transaction-service paused, a confirm timed out after 30 s and the proposal
-became `OUTCOME_UNKNOWN`; after unpausing, transaction-service committed the
-buffered transfer. Once the proposal's expiry had passed, reject got 409 and a
-confirm retry returned that same transfer as `CONFIRMED`, with one transfer pair
-in the database.
+The same stack was used to check a transfer call with no answer by hand, on the
+previous version of the confirm flow, where `SENT` was called `OUTCOME_UNKNOWN`:
+with transaction-service paused, a confirm timed out after 30 s; after unpausing,
+transaction-service committed the buffered transfer. Once the proposal's expiry
+had passed, reject got 409 and a confirm retry returned that same transfer as
+`CONFIRMED`, with one transfer pair in the database. The redesign kept that path
+the same; `ProposalLifecycleTest` and `ConfirmInterleavingTest` cover it.
 
 While recording, analytics `spending-by-category` returned 500 whenever its
 Redis cache was on (#20), so the recording stack ran analytics-service with

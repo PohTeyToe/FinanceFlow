@@ -1,5 +1,5 @@
 # Build stage
-FROM eclipse-temurin:17-jdk-alpine AS build
+FROM eclipse-temurin:25-jdk-alpine AS build
 WORKDIR /workspace
 
 # Install Maven
@@ -12,13 +12,14 @@ COPY account-service ./account-service
 COPY transaction-service ./transaction-service
 COPY analytics-service ./analytics-service
 COPY api-gateway ./api-gateway
+COPY assistant-service ./assistant-service
 
 # Build only this service and its dependencies
 ENV MAVEN_OPTS="-Xmx512m -Xms256m"
 RUN mvn clean package -DskipTests -pl api-gateway -am -T 1
 
 # Runtime stage
-FROM eclipse-temurin:17-jre-alpine
+FROM eclipse-temurin:25-jre-alpine
 WORKDIR /app
 
 # Create non-root user for security
