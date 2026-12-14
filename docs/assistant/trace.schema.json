@@ -34,7 +34,7 @@
         "result": {
           "type": "object",
           "properties": {
-            "status": { "enum": ["CONFIRMED", "SENT", "FAILED", "REJECTED", "BLOCKED"], "description": "What this confirm or reject decided. SENT means the transfer call got no clear answer and a confirm retry will settle it." },
+            "status": { "enum": ["CONFIRMED", "SENT", "REJECTED", "BLOCKED"], "description": "What this confirm or reject decided. SENT means this call was refused, so it moved no money, or got no clear answer; confirming again retries with the same key." },
             "message": { "type": "string" },
             "transaction": { "type": ["object", "null"] }
           },

@@ -9,7 +9,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  */
 public final class PostgresStore {
 
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:15-alpine");
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:19-alpine");
 
     static {
         POSTGRES.start();

@@ -4,7 +4,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
-import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
@@ -30,8 +29,12 @@ import com.financeflow.assistant.trace.TraceRecorder;
  * <p>transaction-service makes at most one transfer per Idempotency-Key, and the key is the proposal id, so the only
  * dangerous state is "a transfer call may have been made". That state is SENT, and it is written before the call:
  * a confirm claims the proposal (CHECKING), re-runs the policy, and sends only if it still holds the claim when it
- * writes SENT. From SENT the proposal can only become CONFIRMED or FAILED; confirm re-sends the same transfer under
- * the same key, and reject, expiry and the policy no longer apply.
+ * writes SENT. From SENT the proposal can only become CONFIRMED; confirm re-sends the same transfer under the same
+ * key, and reject, expiry and the policy no longer apply.
+ *
+ * <p>A refusal (4xx) does not settle a SENT proposal. transaction-service does not store a refusal under the key, so
+ * an earlier call still queued at the bank can commit after a later call was refused for insufficient funds. Only a
+ * 2xx under the key settles it.
  */
 @Service
 public class ProposalConfirmationService {
@@ -41,13 +44,6 @@ public class ProposalConfirmationService {
     static final String SENT_MESSAGE = "The transfer was sent, but transaction-service did not give a clear answer, so "
             + "it is not known yet whether the money moved. Press confirm again to find out. It sends the same transfer "
             + "with the same Idempotency-Key, so it cannot be paid twice.";
-
-    /**
-     * Refusals that settle the proposal, whichever call got them. transaction-service decides these from the request
-     * itself or after looking up the Idempotency-Key, so the same transfer under the same key gets the same answer.
-     * Anything else, such as 401 for an expired token, says nothing about whether the transfer exists.
-     */
-    private static final Set<Integer> DEFINITE_REFUSALS = Set.of(400, 409, 422);
 
     /** How far past the HTTP timeouts a CHECKING claim must be before another confirm may take it over. */
     private static final Duration CLAIM_MARGIN = Duration.ofSeconds(30);
@@ -127,18 +123,26 @@ public class ProposalConfirmationService {
             return record(p, "confirmed", new Decision(HttpStatus.OK, id, Status.CONFIRMED, "Transfer completed.",
                     decisions, tx));
         } catch (HttpClientErrorException e) {
-            if (!DEFINITE_REFUSALS.contains(e.getStatusCode().value())) {
-                return sentWithoutAnswer(p, e, decisions);
-            }
-            if (!store.markFailed(id, e.getStatusCode() + " " + e.getResponseBodyAsString(), clock.instant())) {
-                return current(caller, id);
-            }
-            return record(p, "confirmed", new Decision(HttpStatus.UNPROCESSABLE_ENTITY, id, Status.FAILED,
-                    "transaction-service refused the transfer: " + e.getResponseBodyAsString(), decisions, null));
+            // This call moved nothing, but an earlier call under the same key may still be queued at the bank.
+            log.warn("Transfer for proposal {} was refused; it stays SENT: {}", id, e.getStatusCode());
+            return record(p, "confirmed", new Decision(HttpStatus.UNPROCESSABLE_ENTITY, id, Status.SENT,
+                    refusedMessage(e), decisions, null));
         } catch (RuntimeException e) {
             // Timeout, connection reset, 5xx or an unreadable reply: the transfer may have committed.
             return sentWithoutAnswer(p, e, decisions);
         }
+    }
+
+    private static String refusedMessage(HttpClientErrorException e) {
+        String body = e.getResponseBodyAsString().strip();
+        String reason = e.getStatusCode().value() + (body.isEmpty() ? "" : " " + truncate(body, 300));
+        return "transaction-service refused this attempt (" + reason + "), so this attempt moved no money. An earlier "
+                + "confirm of this proposal may still be in progress at transaction-service and may still complete. "
+                + "Confirming again retries with the same Idempotency-Key, so the transfer cannot be paid twice.";
+    }
+
+    private static String truncate(String s, int max) {
+        return s.length() <= max ? s : s.substring(0, max) + "...";
     }
 
     private Decision sentWithoutAnswer(Proposal p, RuntimeException e, List<GuardDecision> decisions) {

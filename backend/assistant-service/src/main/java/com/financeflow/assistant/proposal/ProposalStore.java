@@ -94,20 +94,12 @@ public class ProposalStore {
 
     /**
      * transaction-service returned the transfer. Any request may record it, since every send uses the same key and
-     * gets the same transfer. It also replaces FAILED: a 2xx under the proposal's key proves the money moved, so it
-     * wins over a refusal another request got for its own call.
+     * gets the same transfer.
      */
     public void markConfirmed(UUID id, UUID transactionId, Instant now) {
-        jdbc.sql("UPDATE transfer_proposals SET status = 'CONFIRMED', transaction_id = :tx, failure_reason = NULL, "
-                        + "decided_at = :now WHERE id = :id AND status IN ('SENT', 'FAILED')")
-                .param("tx", transactionId).param("now", ts(now)).param("id", id).update();
-    }
-
-    /** transaction-service definitely refused the transfer. False if the proposal is no longer SENT. */
-    public boolean markFailed(UUID id, String reason, Instant now) {
-        return jdbc.sql("UPDATE transfer_proposals SET status = 'FAILED', failure_reason = :reason, decided_at = :now "
+        jdbc.sql("UPDATE transfer_proposals SET status = 'CONFIRMED', transaction_id = :tx, decided_at = :now "
                         + "WHERE id = :id AND status = 'SENT'")
-                .param("reason", truncate(reason)).param("now", ts(now)).param("id", id).update() == 1;
+                .param("tx", transactionId).param("now", ts(now)).param("id", id).update();
     }
 
     /** Rejects an open, unexpired proposal. False if it is not open (in particular, if it is SENT) or expired. */

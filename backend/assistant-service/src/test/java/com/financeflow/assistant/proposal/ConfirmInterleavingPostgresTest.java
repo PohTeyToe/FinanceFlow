@@ -5,7 +5,7 @@ import org.springframework.test.context.DynamicPropertySource;
 
 import com.financeflow.assistant.support.PostgresStore;
 
-/** {@link ConfirmInterleavingTest} with the proposal store on PostgreSQL 15. */
+/** {@link ConfirmInterleavingTest} with the proposal store on PostgreSQL 19. */
 class ConfirmInterleavingPostgresTest extends ConfirmInterleavingTest {
 
     @DynamicPropertySource

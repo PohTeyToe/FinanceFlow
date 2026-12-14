@@ -24,12 +24,4 @@ CREATE TABLE IF NOT EXISTS transfer_proposals (
     sent_at TIMESTAMP WITH TIME ZONE
 );
 
--- Databases created before the CHECKING/SENT states. Both old in-flight states may have sent a transfer,
--- so both become SENT, from which only a same-key confirm retry is possible.
-ALTER TABLE transfer_proposals ADD COLUMN IF NOT EXISTS claim_id UUID;
-ALTER TABLE transfer_proposals ADD COLUMN IF NOT EXISTS claimed_at TIMESTAMP WITH TIME ZONE;
-ALTER TABLE transfer_proposals ADD COLUMN IF NOT EXISTS sent_at TIMESTAMP WITH TIME ZONE;
-UPDATE transfer_proposals SET status = 'SENT', sent_at = COALESCE(sent_at, decided_at, created_at)
-    WHERE status IN ('CONFIRMING', 'OUTCOME_UNKNOWN');
-
 CREATE INDEX IF NOT EXISTS idx_transfer_proposals_user ON transfer_proposals (user_id);
