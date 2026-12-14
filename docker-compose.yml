@@ -1,11 +1,9 @@
-version: '3.8'
-
 services:
   # ===================
   # DATABASE
   # ===================
   postgres:
-    image: postgres:15-alpine
+    image: postgres:19-alpine
     container_name: financeflow-postgres
     environment:
       POSTGRES_USER: financeflow
@@ -14,7 +12,8 @@ services:
     ports:
       - "5432:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      # Postgres 18+ images keep data in a per-major subdirectory of /var/lib/postgresql
+      - postgres_data:/var/lib/postgresql
       - ./backend/init-db.sql:/docker-entrypoint-initdb.d/init-db.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U financeflow"]
@@ -28,7 +27,7 @@ services:
   # CACHING
   # ===================
   redis:
-    image: redis:7-alpine
+    image: redis:8-alpine
     container_name: financeflow-redis
     ports:
       - "6379:6379"

@@ -8,6 +8,10 @@ The machine starts with a fictional $500 wallet. Send the same $60 request six t
 
 ## Take a run with you
 
+In [Agent desk](https://financeflow-press.vercel.app/#agent), start with the agent's recorded refund, savings or pizza proposal. Read the original tool results in Agent trace. Editing a proposal runs the actual Java policy in your browser. It never sends a new message to a model. Confirmation starts a local transfer between two temporary accounts. Their starting wallet equals the fictional per-transfer limit. A declined or blocked proposal sends nothing. Each edit starts a fresh experiment. Links share the original recording only.
+
+The build reads the checked-in guard module and recordings when present. On older branches it fetches their pinned Git revision from this public repository. The policy and the three recordings are checked against each other on every build.
+
 Open the ledger to see the debit and credit after each request. A receipt number identifies a payment within the run. A copy has the same number as its original. A conflict means the key already paid a different amount. Low funds leave the key available.
 
 - **Share** gives you a link and an iframe for a lesson. Anyone with the link can read your fictional amounts and keys. The app runs locally and never connects to an account.
@@ -17,11 +21,13 @@ Open the ledger to see the debit and credit after each request. A receipt number
 
 ## What runs where
 
+[Race](https://financeflow-press.vercel.app/#race) plays a fresh recording from each build. [The test](tests/PressRacePostgresTest.java) releases threads together against Spring and PostgreSQL, times the service calls with a monotonic clock, and checks overlapping intervals, receipt references, matched debits and credits, and the two balances. The finish order is when the Java methods returned. It says nothing about production latency or the exact instant of database commit. The downloaded JSON contains nanoseconds relative to the first call and amounts in cents. A shared link selects the scenario on the current build.
+
 [The build](engine/prepare.mjs) copies the bodies of `transfer`, `executeTransfer` and `replayTransfer` from [TransactionService](../backend/transaction-service/src/main/java/com/financeflow/transaction/service/TransactionService.java). TeaVM compiles those methods, the request and result classes, entities, and exceptions into JavaScript. The Java source link on the slip opens the exact revision used for the build.
 
-[The adapter](engine/Machine.java.in) supplies one caller, two active USD accounts, in-memory repositories, comparable local IDs, sequential receipt numbers and unscoped keys. The form accepts 1 to 10 requests of $0.01 to $999.99. Every edit runs that sequence again. The press animates the resulting records. Its speed is for readability. There are no recorded payment runs, bank calls or model responses.
+[The adapter](engine/Machine.java.in) supplies one caller, two active USD accounts, in-memory repositories, comparable local IDs, sequential receipt numbers and unscoped keys. The machine and composer accept 1 to 10 requests of $0.01 to $999.99. Each edit recomputes the sequence. Only Race replays previously timed transfers. Only Agent desk uses recorded model responses. Nothing connects to a bank.
 
-The browser runs serial requests. It cannot demonstrate locking, credential checks, cross-user isolation, rollback or network timing. [The PostgreSQL tests](../backend/transaction-service/src/test/java/com/financeflow/transaction/service/TransferIdempotencyPostgresTest.java) cover concurrent retries and key isolation. This app's [comparison suite](tests/fixtures.mjs) exports observed runs from the browser engine and executes them with the original Spring service against PostgreSQL in a temporary copy.
+Local edits run serial requests. [The PostgreSQL tests](../backend/transaction-service/src/test/java/com/financeflow/transaction/service/TransferIdempotencyPostgresTest.java) cover concurrent retries and key isolation. This app's [comparison suite](tests/fixtures.mjs) exports observed runs from the browser engine and executes them with the original Spring service against PostgreSQL in a temporary copy.
 
 ## Run locally
 
@@ -30,6 +36,7 @@ Use Node 22, Java 17, Maven, Git and Docker. From this folder run
 ```sh
 npm ci
 npm run engine
+bash tests/postgres.sh
 npm run dev
 ```
 

@@ -14,23 +14,16 @@
     <name>FinanceFlow API Gateway</name>
     <description>API Gateway for FinanceFlow microservices</description>
 
+    <properties>
+        <!-- Current line coverage is 43%; raise this as tests are added -->
+        <jacoco.minimum.line.coverage>0.40</jacoco.minimum.line.coverage>
+    </properties>
+
     <dependencies>
-        <!-- Spring Cloud Gateway (Reactive) -->
+        <!-- Spring Cloud Gateway on WebFlux (brings spring-boot-starter-webflux) -->
         <dependency>
             <groupId>org.springframework.cloud</groupId>
-            <artifactId>spring-cloud-starter-gateway</artifactId>
-        </dependency>
-
-        <!-- WebFlux for reactive support -->
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-webflux</artifactId>
-        </dependency>
-
-        <!-- Actuator for health checks -->
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-actuator</artifactId>
+            <artifactId>spring-cloud-starter-gateway-server-webflux</artifactId>
         </dependency>
 
         <!-- JWT Libraries -->

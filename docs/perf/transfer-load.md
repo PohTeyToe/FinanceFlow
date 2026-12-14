@@ -4,7 +4,7 @@ Issue #15. Compares concurrent transfers on the old code (`main` at 59b2eee, bef
 
 ## What the harness does
 
-[`TransferLoadHarness`](../../backend/transaction-service/src/test/java/com/financeflow/transaction/service/TransferLoadHarness.java) is a JUnit class that runs against a Testcontainers `postgres:15-alpine`, the same image docker-compose uses, with default Postgres settings (so `deadlock_timeout` is 1s). Plain `mvn test` skips it because its name does not match Surefire's default test patterns.
+[`TransferLoadHarness`](../../backend/transaction-service/src/test/java/com/financeflow/transaction/service/TransferLoadHarness.java) is a JUnit class that runs against a Testcontainers `postgres:19-alpine`, the same image docker-compose uses, with default Postgres settings (so `deadlock_timeout` is 1s). Plain `mvn test` skips it because its name does not match Surefire's default test patterns.
 
 1. Warm-up: 200 one-way transfers between two separate accounts. These are not counted.
 2. It creates 4 accounts, each owned by a different user, with 1,000,000.00 each.
@@ -48,6 +48,8 @@ The runs alternated old, new, old, new, old, new.
 | Docker | Engine 29.1.3 |
 | Postgres | 15.20 (`postgres:15-alpine`, read with `SHOW server_version`) |
 | JDK | Temurin 17.0.21.1, Maven 3.9.9 |
+
+These runs were measured before the Java 25 / Spring Boot 4.2 / PostgreSQL 19 upgrade (#11), so the versions above are the old ones.
 
 The machine was shared with other agents' work. The 1-minute load average when each run started is in the table. During old run 3, another project's docker-compose stack (15 containers) started on the same machine, and it was still running during new run 3.
 
