@@ -1,0 +1,13 @@
+name: Check transfer decisions
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  transfers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Replace this branch with the tested gh-pages commit to pin a release.
+      - uses: PohTeyToe/FinanceFlow@gh-pages
+        with:
+          replies: replies.json

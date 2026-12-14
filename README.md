@@ -98,7 +98,10 @@ GET  /api/transactions/{id}
 POST /api/transactions/deposit | /withdraw
 POST /api/transactions/transfer        header: Idempotency-Key
 GET  /api/analytics/spending-by-category | /monthly-trend | /summary | /income-vs-expenses
+POST /api/assistant/chat   POST /api/assistant/proposals/{id}/confirm | /reject
 ```
+
+The assistant reads through the services above with your token and can only propose a transfer; code decides and you confirm. See [docs/assistant](docs/assistant/README.md).
 
 Each service serves Swagger UI under its own prefix, for example `/api/accounts/swagger-ui.html`.
 

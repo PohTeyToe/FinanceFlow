@@ -12,6 +12,7 @@ COPY account-service ./account-service
 COPY transaction-service ./transaction-service
 COPY analytics-service ./analytics-service
 COPY api-gateway ./api-gateway
+COPY assistant-service ./assistant-service
 
 # Build only this service and its dependencies
 ENV MAVEN_OPTS="-Xmx512m -Xms256m"

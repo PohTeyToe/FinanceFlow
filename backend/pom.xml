@@ -25,6 +25,7 @@
         <module>transaction-service</module>
         <module>analytics-service</module>
         <module>api-gateway</module>
+        <module>assistant-service</module>
     </modules>
 
     <properties>
