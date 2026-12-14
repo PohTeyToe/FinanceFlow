@@ -79,9 +79,9 @@ export function transport() {
     paused = true
     sync()
   }
-  function update(next) {
+  function update(next, focus) {
     result = next
-    index = 0
+    index = Math.min(focus ?? 0, result.events.length - 1)
     phase = paused ? .73 : .55
     timeline.replaceChildren(...result.events.map((event,i) => {
       const step = document.createElement('button')

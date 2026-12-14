@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { settle } from '../public/generated/machine.js'
-import { burst, day, decode, encode, parseAmount, puzzle, run, solved, OPENING, DEFAULT } from '../src/tape.js'
+import { burst, challenge, day, decode, encode, parseAmount, puzzle, run, solved, OPENING, DEFAULT } from '../src/tape.js'
 
 test('a lost response can be retried without a second debit', () => {
   const result = run(settle, burst(DEFAULT))
@@ -43,5 +43,15 @@ test('daily challenges have a valid answer, include all outcomes and open unsolv
     assert.ok(result.copies > 0 && result.conflicts > 0 && result.paid === 3)
     assert.ok(!solved(goal, run(settle, goal.initial)))
     for (const event of result.events) assert.equal(event.wallet + event.till, OPENING)
+  }
+})
+
+test('a custom challenge contains no solution and must be achievable', () => {
+  const goal = challenge(settle, '6000,6000,8000,8000,2000-16000-1')
+  assert.ok(goal)
+  assert.ok(solved(goal, run(settle,goal.answer)))
+  assert.ok(!solved(goal, run(settle,goal.initial)))
+  for (const code of ['1,2-3-1', '2,2-2-1', '1,2,3,4,5,6,7,8-7-0', '1,2-1-2', '3-3-0']) {
+    assert.equal(challenge(settle, code), null)
   }
 })

@@ -85,3 +85,23 @@ export function puzzle(settle, date) {
 export function solved(goal, result) {
   return result.total === goal.total && result.copies === goal.copies
 }
+
+// Share the objective, never the answer. Only the first use of a letter matters,
+// so we can try A, then AB, then ABC instead of permuting the letter names.
+export function challenge(settle, code) {
+  if (!/^[1-9]\d{0,4}(,[1-9]\d{0,4}){1,6}-\d{1,5}-[0-6]$/.test(code)) return null
+  const [amounts, total, copies] = code.split('-')
+  const initial = amounts.split(',').map(amount => ({ amount: +amount, key: 'A' }))
+  const goal = { initial, code, total: +total, copies: +copies }
+  if (solved(goal, run(settle, initial))) return null
+  const answer = initial.map(entry => ({ ...entry }))
+  function find(i, used) {
+    if (i === answer.length) return solved(goal, run(settle, answer))
+    for (let k = 0; k < Math.min(used+1, 3); k++) {
+      answer[i].key = 'ABC'[k]
+      if (find(i+1, Math.max(used,k+1))) return true
+    }
+    return false
+  }
+  return find(1, 1) ? { ...goal, answer } : null
+}

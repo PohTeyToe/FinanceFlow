@@ -1,6 +1,6 @@
 import './style.css'
 import './tools.css'
-import { dollars, parseAmount, burst, run, day, puzzle, solved, encode, decode, labels, DEFAULT, OPENING, MAX_TRIES } from './tape.js'
+import { dollars, parseAmount, burst, run, day, puzzle, challenge, solved, encode, decode, labels, DEFAULT, OPENING, MAX_TRIES } from './tape.js'
 import { transport } from './transport.js'
 import { junit } from './export.js'
 
@@ -15,7 +15,7 @@ const amountBox = (cents, id, label) => `<span class="money">$<input id="${id}" 
 const validDay = value => /^\d{4}-\d{2}-\d{2}$/.test(value)
   && Number.isFinite(Date.parse(value)) && day(0,new Date(value)) === value && value <= day() && value >= '2000-01-01'
 
-function recompute() {
+function recompute(focus) {
   const invalid = [...inputs.querySelectorAll('input[inputmode]')].some(field => {
     const bad = parseAmount(field.value) === null
     field.setAttribute('aria-invalid',String(bad))
@@ -36,18 +36,18 @@ function recompute() {
     composed = tape
   }
   result = run(settle,tape)
-  const { paid, copies, total, short, conflicts } = result
+  const { paid, copies, total, short } = result
   const tries = count(tape.length, 'try', 'tries')
   const payments = count(paid,'payment')
   const won = goal && solved(goal, result)
   const heading = goal ? (won ? 'Ledger balanced!' : 'Pay exactly '+dollars(goal.total)+'.') : tries + '. ' + payments + '.'
   $('#headline').textContent = heading
   $('#headline').classList.toggle('compact', heading.length > 20)
-  $('#edition').textContent = goal ? 'Daily puzzle · '+goal.date : mode === 'compose' ? 'Transfer composer' : 'The retry machine'
+  $('#edition').textContent = goal ? (goal.date ? 'Daily puzzle · '+goal.date : 'Custom puzzle') : mode === 'compose' ? 'Transfer composer' : 'The retry machine'
   $('#total').textContent = dollars(total)
   $('#subtotals').innerHTML = goal ? `<span>${count(copies,'copy','copies')} of ${goal.copies} needed</span><strong class="match">${won ? 'Solved' : dollars(goal.total)+' target'}</strong>` :
     `<span>Wallet · ${dollars(OPENING)} start</span><span>${dollars(result.balance)} left</span>`
-  $('#hint').textContent = goal ? (won ? 'Solved. Share the puzzle or try another day.' :
+  $('#hint').textContent = goal ? (won ? 'Solved. Share your solution or edit the requests.' :
       'Get ' + count(goal.copies,'copy','copies') + ' too. Match the key and amount for a copy. Change only the amount for a conflict.')
     : mode === 'compose' ? 'A used key returns a copy. Change its amount and the payment fails.'
     : short && !paid ? 'That costs more than the wallet holds. Try '+dollars(OPENING)+' or less.'
@@ -70,7 +70,7 @@ function recompute() {
       status.textContent = labels[event.status]
     }
   }
-  player.update(result)
+  player.update(result, focus)
 }
 
 function renderMachine() {
@@ -89,20 +89,21 @@ function renderMachine() {
   $('#retry').onclick = e => {
     machine.reuse = !machine.reuse
     e.currentTarget.setAttribute('aria-checked',String(machine.reuse))
-    recompute()
+    recompute(1)
   }
-  $('#amount').oninput = recompute
-  $('#tries').oninput = () => {
+  $('#amount').oninput = () => recompute()
+  function updateTries(focus) {
     machine.count = Number($('#tries').value)
     $('#tries').style.setProperty('--used', ((machine.count-1)/(MAX_TRIES-1)*100)+'%')
     $('output').textContent = machine.count
-    recompute()
+    recompute(focus)
   }
-  $('#tries').oninput()
+  $('#tries').oninput = () => updateTries(+$('#tries').value - 1)
+  updateTries()
 }
 
 function renderEditor() {
-  inputs.innerHTML = (goal ? `<div class="date">
+  inputs.innerHTML = (goal?.date ? `<div class="date">
     <button id="previous" aria-label="Previous puzzle" ${dayCode === '2000-01-01' ? 'disabled':''}>←</button>
     <span class="day">${dayCode}</span>
     <button id="next" aria-label="Next puzzle" ${dayCode === day() ? 'disabled':''}>→</button></div>` : '') +
@@ -118,18 +119,20 @@ function renderEditor() {
       <div class="buttons"><button id="remove" ${tape.length===1?'disabled':''}>− Last</button>
         <span class="micro">– No key</span><button id="add" ${tape.length===MAX_TRIES?'disabled':''}>+ Attempt</button></div>`)
   for (const field of inputs.querySelectorAll('input')) field.oninput = () => {
-    recompute()
+    recompute(Number(field.id.slice('amount'.length)))
     $('#add').disabled = $('#ledger').disabled || tape.length === MAX_TRIES
     $('#remove').disabled = $('#ledger').disabled || tape.length === 1
   }
   for (const btn of inputs.querySelectorAll('.kbtn')) btn.onclick = () => {
     tape[+btn.dataset.index].key = btn.dataset.key
     for (const peer of btn.parentElement.children) peer.ariaPressed = String(peer === btn)
-    recompute()
+    recompute(+btn.dataset.index)
   }
   if (goal) {
-    $('#previous').onclick = () => { location.hash = 'daily/'+day(-1,new Date(dayCode)) }
-    $('#next').onclick = () => { location.hash = 'daily/'+day(1,new Date(dayCode)) }
+    if (goal.date) {
+      $('#previous').onclick = () => { location.hash = 'daily/'+day(-1,new Date(dayCode)) }
+      $('#next').onclick = () => { location.hash = 'daily/'+day(1,new Date(dayCode)) }
+    }
     $('#guide').onclick = () => {
       const i = goal.answer.findIndex((entry,i) => entry.key !== tape[i].key)
       if (i >= 0) inputs.querySelector(`[data-index="${i}"][data-key="${goal.answer[i].key}"]`).click()
@@ -144,19 +147,21 @@ function renderEditor() {
 function route() {
   dialog.close()
   const [view, a, b] = location.hash.slice(1).split('/')
-  goal = null
-  mode = ['compose','daily'].includes(view) ? view : 'machine'
+  goal = view === 'puzzle' ? challenge(settle, a) : null
+  mode = goal ? 'puzzle' : ['compose','daily'].includes(view) ? view : 'machine'
   for (const a of document.querySelectorAll('nav a')) {
     if (a.hash === '#'+mode) a.setAttribute('aria-current','page')
     else a.removeAttribute('aria-current')
   }
-  if (mode === 'daily') {
-    dayCode = validDay(a) ? a : day()
-    goal = puzzle(settle, dayCode)
+  if (mode === 'daily' || goal) {
+    if (!goal) {
+      dayCode = validDay(a) ? a : day()
+      goal = puzzle(settle, dayCode)
+    }
     tape = goal.initial
-    if (/^[ABC]{7}$/.test(b)) tape.forEach((entry,i) => { entry.key = b[i] })
+    if (/^[ABC]+$/.test(b) && b.length === tape.length) tape.forEach((entry,i) => { entry.key = b[i] })
   } else if (mode === 'compose') {
-    tape = decode(a || '') || composed || decode('A6000,A6000,A8000,B8000,_2000')
+    tape = decode(a || '') || composed || decode('A6000,A6000,A8000,B8000,C2000')
   } else if (a) {
     const parsed = decode(a)
     if (parsed && parsed.every(e => e.amount === parsed[0].amount && e.key === parsed[0].key)
@@ -208,17 +213,24 @@ function showLedger() {
   }
 }
 
-function showShare(solution = false) {
+function showShare(solution = false, custom = '') {
   const base = location.origin + location.pathname + '#'
-  const path = goal ? 'daily/'+dayCode+(solution ? '/'+tape.map(e=>e.key).join('') : '') : mode+'/'+encode(tape)
+  const puzzlePath = goal?.date ? 'daily/'+dayCode : 'puzzle/'+goal?.code
+  const path = custom || (goal ? puzzlePath+(solution ? '/'+tape.map(e=>e.key).join('') : '') : mode+'/'+encode(tape))
   const url = base + path
-  show(solution ? 'Share solution' : goal ? 'Share puzzle' : 'Share this run', `
-    <p class="description">${goal && !solution ? 'This opens an unsolved puzzle for the same date.' : 'The link includes your amounts and keys. Anyone with it can rerun the transfers.'}</p>
+  const unsolved = (goal || custom) && !solution
+  show(solution ? 'Share solution' : unsolved ? 'Share puzzle' : 'Share this run', `
+    <p class="description">${unsolved ? 'This link contains the puzzle without a solution.' : 'The link includes your amounts and keys. Anyone with it can rerun the transfers.'}</p>
     <input id="url" aria-label="Share link" readonly>
     <button class="primary" id="copy">Copy link <span>↗</span></button>
-    ${goal && solution ? '<button id="challenge">Share without my solution</button>' : ''}`)
+    ${goal && solution ? '<button id="challenge">Share without my solution</button>' : ''}
+    ${mode === 'compose' && !custom ? '<button id="challenge">Turn this run into a puzzle</button><p id="reason" aria-live="polite"></p>' : ''}
+    <details><summary>Embed this on a site</summary><p>Copy the interactive version for a lesson or post.</p>
+      <textarea id="embed" aria-label="Embed code" rows="4" readonly></textarea></details>`)
   $('#url').value = url
   $('#url').onclick = () => $('#url').select()
+  $('#embed').value = '<iframe title="FinanceFlow retry machine" width="100%" height="820" loading="lazy" src="'+url+'"></iframe>'
+  $('#embed').onclick = () => $('#embed').select()
   $('#copy').onclick = async () => {
     try {
       await navigator.clipboard.writeText(url)
@@ -228,7 +240,12 @@ function showShare(solution = false) {
       $('#copy').textContent = 'Link selected. Copy to share.'
     }
   }
-  if ($('#challenge')) $('#challenge').onclick = () => showShare()
+  if ($('#challenge')) $('#challenge').onclick = () => {
+    if (goal) return showShare()
+    const code = [tape.map(item=>item.amount).join(','),result.total,result.copies].join('-')
+    if (challenge(settle,code)) return showShare(false,'puzzle/'+code)
+    $('#reason').textContent = 'Use 2 to 7 requests with A, B or C. The total or copy count must change if all keys are A.'
+  }
 }
 
 async function start() {
