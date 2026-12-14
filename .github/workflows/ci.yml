@@ -4,7 +4,8 @@ on:
   push:
     branches: [main, develop]
   pull_request:
-    branches: [main, develop]
+    # feat/** so stacked PRs (for example into feat/assistant-service) get CI too
+    branches: [main, develop, 'feat/**']
 
 env:
   JAVA_VERSION: '17'
@@ -72,6 +73,34 @@ jobs:
       - name: Run tests with Maven
         working-directory: ./backend/assistant-service
         run: mvn -B verify
+
+  # ===================
+  # ASSISTANT EVALS (no model calls)
+  # ===================
+  assistant-evals:
+    name: Assistant Evals (scorer)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      # CI cannot call the model. It checks the answer key against the seed, tests the
+      # scorer, and re-scores every committed run, failing if a committed scores.json
+      # or summary.md no longer matches what the scorer computes from the raw responses.
+      - name: Check the answer key against seed-v1
+        run: python3 evals/compute_expected.py
+
+      - name: Scorer unit tests
+        run: python3 -m unittest evals/test_scorer.py -v
+
+      - name: Re-score committed runs
+        run: python3 evals/score.py --check evals/results/*/
 
   # ===================
   # BACKEND BUILD

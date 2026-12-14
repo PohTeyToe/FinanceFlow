@@ -1,0 +1,12 @@
+# Stack for scored eval runs: docker compose -f docker-compose.yml -f evals/compose.evals.yml up -d ...
+# The assistant runs on the host (claude-cli back end needs the host's Claude login), so the
+# gateway routes /api/assistant/** there.
+services:
+  analytics-service:
+    environment:
+      # spending-by-category returns 500 with the Redis cache on (#20). Remove once #20 is fixed.
+      SPRING_CACHE_TYPE: none
+  api-gateway:
+    environment:
+      ASSISTANT_SERVICE_URL: http://host.docker.internal:${ASSISTANT_HOST_PORT:-8085}
+    extra_hosts: ["host.docker.internal:host-gateway"]
