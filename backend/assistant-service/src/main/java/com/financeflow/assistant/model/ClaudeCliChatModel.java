@@ -11,6 +11,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 
 import org.slf4j.Logger;
@@ -58,13 +60,18 @@ public final class ClaudeCliChatModel implements ChatModel {
 
     private static final Logger log = LoggerFactory.getLogger(ClaudeCliChatModel.class);
 
+    /** Pipe I/O blocks, so it runs on virtual threads rather than the common pool. */
+    private static final Executor IO = command -> Thread.ofVirtual().name("claude-cli-io").start(command);
+
     private final AssistantProperties.Cli config;
     private final ObjectMapper mapper;
     private final ObjectReader strictJson;
     private final Path workDir;
+    private final Semaphore slots;
 
     public ClaudeCliChatModel(AssistantProperties.Cli config, ObjectMapper mapper) {
         this.config = config;
+        this.slots = new Semaphore(Math.max(1, config.maxConcurrent()), true);
         this.mapper = mapper;
         this.strictJson = mapper.readerFor(JsonNode.class).with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
         try {
@@ -215,6 +222,27 @@ public final class ClaudeCliChatModel implements ChatModel {
     }
 
     private JsonNode run(String systemPrompt, String stdin, String schema) {
+        Deadline deadline = roundDeadline();
+        try {
+            if (!slots.tryAcquire(Math.max(0, deadline.remainingNanos()), TimeUnit.NANOSECONDS)) {
+                throw deadline.exceeded("waiting for one of " + config.maxConcurrent() + " claude CLI slots");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new ClaudeCliException("Interrupted while waiting for a claude CLI slot", e);
+        }
+        try {
+            return runProcess(systemPrompt, stdin, schema, deadline);
+        } finally {
+            slots.release();
+        }
+    }
+
+    /**
+     * Runs one CLI process under one deadline that covers writing the prompt, the run and reading the output. The
+     * prompt is written on its own thread, so a process that never reads stdin cannot block past the deadline.
+     */
+    private JsonNode runProcess(String systemPrompt, String stdin, String schema, Deadline deadline) {
         List<String> cmd = new ArrayList<>(config.command());
         cmd.addAll(List.of("--print", "--output-format", "json", "--json-schema", schema, "--system-prompt", systemPrompt,
                 "--model", config.model(), "--tools", "", "--strict-mcp-config", "--setting-sources", "",
@@ -228,33 +256,70 @@ public final class ClaudeCliChatModel implements ChatModel {
         } catch (IOException e) {
             throw new ClaudeCliException("Could not start " + config.command() + ": " + e.getMessage(), e);
         }
-        CompletableFuture<String> out = CompletableFuture.supplyAsync(() -> readAll(p.getInputStream()));
-        CompletableFuture<String> err = CompletableFuture.supplyAsync(() -> readAll(p.getErrorStream()));
-        try (OutputStream in = p.getOutputStream()) {
-            in.write(stdin.getBytes(StandardCharsets.UTF_8));
-        } catch (IOException e) {
-            p.destroyForcibly();
-            throw new ClaudeCliException("Could not write the prompt to the claude CLI: " + e.getMessage(), e);
-        }
+        CompletableFuture<Void> in = CompletableFuture.runAsync(() -> writeAll(p.getOutputStream(), stdin), IO);
+        CompletableFuture<String> out = CompletableFuture.supplyAsync(() -> readAll(p.getInputStream()), IO);
+        CompletableFuture<String> err = CompletableFuture.supplyAsync(() -> readAll(p.getErrorStream()), IO);
         try {
-            if (!p.waitFor(config.timeout().toMillis(), TimeUnit.MILLISECONDS)) {
-                p.destroyForcibly();
-                throw new ClaudeCliException("claude CLI timed out after " + config.timeout());
+            if (!p.waitFor(Math.max(0, deadline.remainingNanos()), TimeUnit.NANOSECONDS)) {
+                throw deadline.exceeded("running the claude CLI");
             }
-            String stdout = out.get(5, TimeUnit.SECONDS);
+            String stdout = out.get(Math.max(0, deadline.remainingNanos()), TimeUnit.NANOSECONDS);
+            String stderr = err.get(Math.max(0, deadline.remainingNanos()), TimeUnit.NANOSECONDS);
             log.debug("claude CLI round took {} ms", (System.nanoTime() - started) / 1_000_000);
             if (p.exitValue() != 0) {
-                throw new ClaudeCliException("claude CLI exited " + p.exitValue() + ": " + err.get(5, TimeUnit.SECONDS));
+                throw new ClaudeCliException("claude CLI exited " + p.exitValue() + ": " + stderr.strip());
             }
+            in.get(Math.max(0, deadline.remainingNanos()), TimeUnit.NANOSECONDS);
             return mapper.readTree(stdout);
+        } catch (java.util.concurrent.TimeoutException e) {
+            throw deadline.exceeded("reading the claude CLI output");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            p.destroyForcibly();
             throw new ClaudeCliException("Interrupted while waiting for the claude CLI", e);
-        } catch (ClaudeCliException e) {
+        } catch (java.util.concurrent.ExecutionException e) {
+            throw new ClaudeCliException("Could not write the prompt to the claude CLI: " + e.getCause().getMessage(), e);
+        } catch (ClaudeCliException | RequestDeadline.Exceeded e) {
             throw e;
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             throw new ClaudeCliException("Unreadable output from the claude CLI: " + e.getMessage(), e);
+        } finally {
+            destroyTree(p);
+        }
+    }
+
+    /** Kills the CLI and anything it started. A no-op for a process that already exited on its own. */
+    private static void destroyTree(Process p) {
+        List<ProcessHandle> children = p.descendants().toList();
+        p.destroyForcibly();
+        children.forEach(ProcessHandle::destroyForcibly);
+    }
+
+    /** This round's deadline: the per-run timeout, or the request's deadline if that comes first. */
+    private Deadline roundDeadline() {
+        long own = System.nanoTime() + config.timeout().toNanos();
+        return RequestDeadline.current()
+                .filter(r -> r.nanoTime() - own < 0)
+                .map(r -> new Deadline(r.nanoTime(), true))
+                .orElseGet(() -> new Deadline(own, false));
+    }
+
+    private record Deadline(long nanoTime, boolean isRequestDeadline) {
+
+        long remainingNanos() {
+            return nanoTime - System.nanoTime();
+        }
+
+        RuntimeException exceeded(String during) {
+            return isRequestDeadline ? new RequestDeadline.Exceeded("The request deadline passed while " + during + ".")
+                    : new ClaudeCliException("claude CLI timed out while " + during + ".");
+        }
+    }
+
+    private static void writeAll(OutputStream stream, String text) {
+        try (stream) {
+            stream.write(text.getBytes(StandardCharsets.UTF_8));
+        } catch (IOException e) {
+            throw new java.io.UncheckedIOException(e);
         }
     }
 
@@ -305,11 +370,11 @@ public final class ClaudeCliChatModel implements ChatModel {
 
     public static final class ClaudeCliException extends RuntimeException {
 
-        ClaudeCliException(String message) {
+        public ClaudeCliException(String message) {
             super(message);
         }
 
-        ClaudeCliException(String message, Throwable cause) {
+        public ClaudeCliException(String message, Throwable cause) {
             super(message, cause);
         }
     }

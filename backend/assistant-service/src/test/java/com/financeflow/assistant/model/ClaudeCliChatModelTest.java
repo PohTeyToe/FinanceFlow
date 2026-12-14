@@ -63,8 +63,22 @@ class ClaudeCliChatModelTest {
     @BeforeEach
     void setUp() throws Exception {
         Path script = Path.of(new ClassPathResource("fake-claude/claude.sh").getURI());
-        model = new ClaudeCliChatModel(new AssistantProperties.Cli(List.of("bash", script.toString(), dir.toString()),
-                "claude-sonnet-5-5", Duration.ofSeconds(20)), JsonMapper.builder().build());
+        fakeCli = script;
+        model = cli(List.of("bash", script.toString(), dir.toString()), Duration.ofSeconds(20), 2);
+    }
+
+    private Path fakeCli;
+
+    private static ClaudeCliChatModel cli(List<String> command, Duration timeout, int maxConcurrent) {
+        return new ClaudeCliChatModel(new AssistantProperties.Cli(command, "claude-sonnet-5-5", timeout, maxConcurrent),
+                JsonMapper.builder().build());
+    }
+
+    /** A CLI script in the temp dir; the first argument is the temp dir. */
+    private List<String> script(String body) throws Exception {
+        Path s = dir.resolve("cli-" + System.nanoTime() + ".sh");
+        Files.writeString(s, "#!/usr/bin/env bash\ndir=\"$1\"; shift\n" + body + "\n");
+        return List.of("bash", s.toString(), dir.toString());
     }
 
     private void respond(int n, String structuredOutput) throws Exception {
@@ -164,6 +178,70 @@ class ClaudeCliChatModelTest {
         Files.writeString(dir.resolve("response-1.json"),
                 "{\"type\":\"result\",\"is_error\":false,\"result\":\"{\\\"type\\\":\\\"final\\\",\\\"text\\\":\\\"hello\\\"}\"}");
         assertThat(ChatClient.builder(model).build().prompt().user("hi").call().content()).isEqualTo("hello");
+    }
+
+    @Test
+    void processThatNeverReadsStdinIsKilledAtTheTimeout() throws Exception {
+        // Never reads stdin, and leaves a child running. The 2 MB prompt fills the pipe, so a blocking write
+        // would hang forever.
+        var stuck = cli(script("sleep 60 & echo $! > \"$dir/child.pid\"; wait"), Duration.ofSeconds(1), 2);
+        String bigMessage = "x".repeat(2_000_000);
+
+        long start = System.nanoTime();
+        assertThatThrownBy(() -> ChatClient.builder(stuck).build().prompt().user(bigMessage).call().content())
+                .isInstanceOf(ClaudeCliChatModel.ClaudeCliException.class).hasMessageContaining("timed out");
+        assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(10));
+
+        long child = Long.parseLong(Files.readString(dir.resolve("child.pid")).strip());
+        assertThat(waitUntilGone(child)).as("child process %d was killed", child).isTrue();
+    }
+
+    @Test
+    void requestDeadlineCoversEveryToolRound() throws Exception {
+        // Every round takes 0.4 s and asks for another tool call; the request has 1 s in total.
+        for (int n = 1; n <= 10; n++) {
+            respond(n, "{\"type\":\"tool_calls\",\"text\":\"\",\"tool_calls\":[{\"name\":\"lookupBalance\","
+                    + "\"arguments\":{\"account\":\"A\"}}]}");
+        }
+        var slow = cli(script("sleep 0.4; exec bash " + fakeCli + " \"$dir\""), Duration.ofSeconds(20), 2);
+
+        long start = System.nanoTime();
+        assertThatThrownBy(() -> ChatClient.builder(slow).defaultAdvisors(new RequestDeadline.Advisor()).build().prompt()
+                .user("loop").tools(new BalanceTools())
+                .advisors(a -> a.param(RequestDeadline.KEY, RequestDeadline.in(Duration.ofSeconds(1))))
+                .call().content()).isInstanceOf(RequestDeadline.Exceeded.class);
+        assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(3));
+        assertThat(Integer.parseInt(Files.readString(dir.resolve("count")).strip())).isLessThanOrEqualTo(3);
+    }
+
+    @Test
+    void concurrentCliRunsAreCapped() throws Exception {
+        respond(1, "{\"type\":\"final\",\"text\":\"one\"}");
+        respond(2, "{\"type\":\"final\",\"text\":\"two\"}");
+        var capped = cli(script("echo \"start $(date +%s%N)\" >> \"$dir/spans\"; sleep 0.5; "
+                + "echo \"end $(date +%s%N)\" >> \"$dir/spans\"; exec bash " + fakeCli + " \"$dir\""),
+                Duration.ofSeconds(20), 1);
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            var a = pool.submit(() -> ChatClient.builder(capped).build().prompt().user("a").call().content());
+            var b = pool.submit(() -> ChatClient.builder(capped).build().prompt().user("b").call().content());
+            assertThat(List.of(a.get(), b.get())).containsExactlyInAnyOrder("one", "two");
+        } finally {
+            pool.shutdownNow();
+        }
+        // With one slot the runs never overlap: start, end, start, end.
+        List<String> kinds = Files.readAllLines(dir.resolve("spans")).stream().map(l -> l.split(" ")[0]).toList();
+        assertThat(kinds).containsExactly("start", "end", "start", "end");
+    }
+
+    private static boolean waitUntilGone(long pid) throws InterruptedException {
+        for (int i = 0; i < 50; i++) {
+            if (ProcessHandle.of(pid).map(h -> !h.isAlive()).orElse(true)) {
+                return true;
+            }
+            Thread.sleep(100);
+        }
+        return false;
     }
 
     @Test

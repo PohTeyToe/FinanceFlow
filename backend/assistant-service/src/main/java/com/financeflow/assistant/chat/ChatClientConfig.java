@@ -8,6 +8,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import com.financeflow.assistant.config.AssistantProperties;
+import com.financeflow.assistant.model.RequestDeadline;
 
 import io.micrometer.observation.ObservationRegistry;
 
@@ -16,14 +17,15 @@ public class ChatClientConfig {
 
     /**
      * Spring AI's standard tool loop (ToolCallingAdvisor + DefaultToolCallingManager)
-     * with a cap on total tool calls per request, plus the model-step recorder inside the loop.
+     * with a cap on total tool calls per request. Inside the loop, once per model round: the request deadline and
+     * the model-step recorder.
      */
     @Bean
     ChatClient assistantChatClient(ChatModel chatModel, AssistantProperties props) {
         ToolCallingManager manager = ToolCallingManager.builder().maxTotalToolCalls(props.maxToolCalls()).build();
         return ChatClient.builder(chatModel, ObservationRegistry.NOOP, null, null,
                         ToolCallingAdvisor.builder().toolCallingManager(manager))
-                .defaultAdvisors(new ModelStepAdvisor())
+                .defaultAdvisors(new RequestDeadline.Advisor(), new ModelStepAdvisor())
                 .build();
     }
 }

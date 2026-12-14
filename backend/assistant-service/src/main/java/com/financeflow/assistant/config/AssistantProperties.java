@@ -17,7 +17,8 @@ public record AssistantProperties(
         Transfer transfer,
         Trace trace,
         Cli cli,
-        @DefaultValue("8") int maxToolCalls) {
+        @DefaultValue("8") int maxToolCalls,
+        @DefaultValue("300s") Duration requestTimeout) {
 
     /** Base URLs of the existing services the read-only tools call. */
     public record Services(
@@ -38,10 +39,17 @@ public record AssistantProperties(
             @DefaultValue("seed-v1, made-up") String dataset) {
     }
 
-    /** The claude-cli back end: runs the Claude Code CLI on the owner's subscription. */
+    /**
+     * The claude-cli back end: runs the Claude Code CLI on the owner's subscription.
+     *
+     * @param timeout the most one CLI run (one model round) may take, writing the prompt and reading the answer
+     * included
+     * @param maxConcurrent how many CLI processes may run at once; further rounds wait for a slot
+     */
     public record Cli(
             @DefaultValue("claude") List<String> command,
             @DefaultValue("claude-sonnet-5-5") String model,
-            @DefaultValue("180s") Duration timeout) {
+            @DefaultValue("180s") Duration timeout,
+            @DefaultValue("2") int maxConcurrent) {
     }
 }

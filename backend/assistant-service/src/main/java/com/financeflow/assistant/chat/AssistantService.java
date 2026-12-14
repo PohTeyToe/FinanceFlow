@@ -20,6 +20,7 @@ import com.financeflow.assistant.bank.BankReadClient;
 import com.financeflow.assistant.config.AssistantProperties;
 import com.financeflow.assistant.guard.CitationChecker;
 import com.financeflow.assistant.model.ChatBackend;
+import com.financeflow.assistant.model.RequestDeadline;
 import com.financeflow.assistant.proposal.TransferProposer;
 import com.financeflow.assistant.security.AuthenticatedUser;
 import com.financeflow.assistant.trace.RunTrace;
@@ -69,7 +70,8 @@ public class AssistantService {
                 .system(systemPrompt.replace("{today}", LocalDate.now(clock).toString()))
                 .user(message)
                 .toolCallbacks(toolsFor(ctx))
-                .advisors(a -> a.param(RunContext.KEY, ctx))
+                .advisors(a -> a.param(RunContext.KEY, ctx)
+                        .param(RequestDeadline.KEY, RequestDeadline.in(props.requestTimeout())))
                 .call()
                 .chatResponse();
 
