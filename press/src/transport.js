@@ -70,6 +70,7 @@ export function transport() {
     play.ariaLabel = play.title = paused ? 'Play' : 'Pause'
     play.innerHTML = icon(paused ? 'M4 2 22 12 4 22Z' : 'M3 2H10V22H3ZM14 2H21V22H14Z')
     lastTime = 0
+    if ($('main').hidden || !result) return
     if (!paused && paint && !document.hidden && !$('#details').open) frame = requestAnimationFrame(advance)
     draw()
   }
