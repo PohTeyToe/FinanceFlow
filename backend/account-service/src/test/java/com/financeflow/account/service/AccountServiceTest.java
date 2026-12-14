@@ -284,7 +284,7 @@ class AccountServiceTest {
         @DisplayName("Should deactivate account with zero balance")
         void shouldDeactivateZeroBalanceAccount() {
             testAccount.setBalance(BigDecimal.ZERO);
-            when(accountRepository.findByIdAndUserId(accountId, userId))
+            when(accountRepository.findByIdAndUserIdForUpdate(accountId, userId))
                     .thenReturn(Optional.of(testAccount));
             when(accountRepository.save(any(Account.class)))
                     .thenAnswer(inv -> inv.getArgument(0));
@@ -296,9 +296,24 @@ class AccountServiceTest {
         }
 
         @Test
+        @DisplayName("Should deactivate an account whose balance reads back as 0.00")
+        void shouldDeactivateZeroBalanceWithScale() {
+            // Postgres DECIMAL(15,2) returns 0.00, which BigDecimal.equals(ZERO) rejects (#23)
+            testAccount.setBalance(new BigDecimal("0.00"));
+            when(accountRepository.findByIdAndUserIdForUpdate(accountId, userId))
+                    .thenReturn(Optional.of(testAccount));
+            when(accountRepository.save(any(Account.class)))
+                    .thenAnswer(inv -> inv.getArgument(0));
+
+            accountService.deactivateAccount(accountId, userId);
+
+            assertThat(testAccount.getIsActive()).isFalse();
+        }
+
+        @Test
         @DisplayName("Should throw exception for non-zero balance account")
         void shouldThrowForNonZeroBalance() {
-            when(accountRepository.findByIdAndUserId(accountId, userId))
+            when(accountRepository.findByIdAndUserIdForUpdate(accountId, userId))
                     .thenReturn(Optional.of(testAccount));
 
             assertThatThrownBy(() -> accountService.deactivateAccount(accountId, userId))
