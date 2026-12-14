@@ -8,6 +8,8 @@ import { settle } from '../engine/target/machine.js'
 import { agentDesk } from './desk.js'
 import { raceTrack } from './race.js'
 import { renderTrials } from './trial-screen.js'
+import { renderRetry } from './retry-screen.js'
+import { original, retryPath } from './retry.js'
 
 const $ = selector => document.querySelector(selector)
 const dialog = $('#details')
@@ -37,6 +39,7 @@ function recompute(focus) {
   })
   if ($('#notice')) $('#notice').hidden = !invalid
   $('#ledger').disabled = $('#share').disabled = invalid
+  $('#edit-retry').hidden = mode !== 'machine' || invalid
   if (invalid) {
     $('#total').textContent = '—'
     $('#subtotals').textContent = 'Showing the last valid run.'
@@ -45,6 +48,9 @@ function recompute(focus) {
   if (mode === 'machine') {
     machine.amount = parseAmount($('#amount').value)
     tape = burst(machine)
+    $('#edit-retry').hidden = machine.amount > OPENING
+    const first = original(machine.amount)
+    $('#edit-retry').href = '#'+retryPath(first, { ...first, note:'Dinner' })
   } else if (mode === 'compose') {
     tape.forEach((entry,i) => { entry.amount = parseAmount($('#amount'+i).value) })
     composed = tape
@@ -171,9 +177,17 @@ function route() {
   leaveRace?.()
   leaveRace = undefined
   const [view, a, b] = location.hash.slice(1).split('/')
-  $('main').hidden = view === 'race' || view === 'trials'
+  $('main').hidden = ['race','trials','retry'].includes(view)
   $('#race-stage').hidden = view !== 'race'
   $('#trial-stage').hidden = view !== 'trials'
+  $('#retry-stage').hidden = view !== 'retry'
+  if (view === 'retry') {
+    document.body.dataset.mode = mode = 'retry'
+    highlightMode()
+    player.sync()
+    window.scrollTo(0,0)
+    return renderRetry(a, { show, share:showShare, saveTest, java })
+  }
   if (view === 'trials') {
     document.body.dataset.mode = mode = 'trials'
     highlightMode()
@@ -226,7 +240,7 @@ function route() {
 
 function highlightMode() {
   for (const a of document.querySelectorAll('nav a')) {
-    if (a.hash === '#'+mode) a.setAttribute('aria-current','page')
+    if (a.hash === '#'+(mode === 'retry' ? 'machine' : mode)) a.setAttribute('aria-current','page')
     else a.removeAttribute('aria-current')
   }
 }
@@ -260,20 +274,22 @@ function showLedger() {
     <details><summary>Run the test</summary><p>In a clean FinanceFlow clone, run <code>git switch --detach ${source.revision}</code>. Put PressPostgresTest.java in the <a href="${testFolder}" target="_blank" rel="noopener">service test folder</a>. With Docker and Java ${source.java}, run <code>mvn -Dtest=PressPostgresTest test</code> in backend/transaction-service.</p></details>`)
   for (const row of dialog.querySelectorAll('[data-step]')) row.onclick = () => { player.seek(+row.dataset.step); dialog.close() }
   $('#edit').onclick = () => { dialog.close(); location.hash = 'compose/'+encode(tape) }
-  $('#test').onclick = () => {
-    const link = document.createElement('a')
-    link.download = 'PressPostgresTest.java'
-    link.href = URL.createObjectURL(new Blob([junit([result],source.revision)], { type:'text/plain;charset=utf-8' }))
-    link.click()
-    setTimeout(() => URL.revokeObjectURL(link.href), 5000)
-  }
+  $('#test').onclick = () => saveTest(result)
+}
+
+function saveTest(run) {
+  const link = document.createElement('a')
+  link.download = 'PressPostgresTest.java'
+  link.href = URL.createObjectURL(new Blob([junit([run],source.revision)], { type:'text/plain;charset=utf-8' }))
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 5000)
 }
 
 function showShare(solution = false, custom = '') {
   const base = location.origin + location.pathname + '#'
   const path = custom || (goal ? puzzlePath(solution) : mode+'/'+encode(tape))
   const url = base + path
-  const unsolved = (goal || custom) && !solution
+  const unsolved = (goal || custom) && !solution && mode !== 'retry'
   const original = mode === 'agent' || mode === 'race'
   show(mode === 'trials' ? 'Share Transfer Trials' : original ? 'Share recording' : solution ? 'Share solution' : unsolved ? 'Share puzzle' : 'Share this run', `
     <p class="description">${mode === 'race' ? 'This opens the same scenario. Save the trace for the exact times and receipt IDs from this build.' : original ? 'This opens the original proposal. Your edits and confirmation stay here.' : unsolved ? 'This link contains the puzzle without a solution.' : 'The link includes your amounts and keys. Anyone with it can rerun the transfers.'}</p>
@@ -284,6 +300,7 @@ function showShare(solution = false, custom = '') {
     <details><summary>Embed this on a site</summary><p>Copy the interactive version for a lesson or post.</p>
       <textarea id="embed" aria-label="Embed code" rows="4" readonly></textarea></details>`)
   $('#url').value = url
+  if (mode === 'retry') $('#detail-body .description').textContent = 'This link repeats both requests with the same fictional accounts, amounts, keys and notes.'
   if (mode === 'trials') $('#detail-body .description').textContent = 'Send the exercise. Your answers and imported files stay on this device.'
   $('#url').onclick = () => $('#url').select()
   $('#embed').value = '<iframe title="FinanceFlow retry machine" width="100%" height="820" loading="lazy" src="'+url+'"></iframe>'
