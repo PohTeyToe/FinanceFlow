@@ -64,6 +64,7 @@ function showTransfer(selected: Scenario, completed = false) {
   if (!completed) scene.innerHTML = harbor
   scene.classList.toggle("settled", hero.classList.contains("paused"))
   hero.dataset.state = state
+  hero.dataset.case = selected
   document.getElementById('cargo')!.textContent = amount
   document.getElementById('decision')!.textContent = status
   action.hidden = !confirmation || !allowed

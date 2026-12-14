@@ -59,3 +59,10 @@
 .settled :is(#tug, #boom, #verdict) { animation: none; }
 [data-state=sent] .settled #boom { transform: rotate(86deg); }
 [data-state=sent] .settled #tug { transform: translateX(500px); }
+.hero:not([data-case=refund]) .notes,
+.hero:not([data-case=friend]) .pizza,
+.hero:not([data-case=savings]) .suitcase { display: none; }
+[data-case=savings] #cargo { font-size: 39px; transform: translateY(2px); }
+[data-case=friend] #cargo { fill: #a02315; transform: translateY(16px); }
+.flag { transform-origin: 546px 110px; animation: fly 2s ease-in-out infinite alternate; }
+@keyframes fly { to { transform: skewY(-7deg) scaleX(.89); } }
