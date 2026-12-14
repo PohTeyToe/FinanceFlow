@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/PohTeyToe/FinanceFlow/docs/assistant/trace.schema.json",
+  "title": "FinanceFlow assistant run trace",
+  "description": "One POST /api/assistant/chat request, recorded step by step by assistant-service's TraceRecorder, plus the person's confirm or reject if one followed.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "title", "recordedAt", "backend", "model", "dataset", "message", "steps", "answer", "citations"],
+  "properties": {
+    "id": { "$ref": "#/$defs/uuid" },
+    "title": { "type": "string", "minLength": 1 },
+    "recordedAt": { "type": "string", "format": "date-time" },
+    "backend": {
+      "description": "claude-cli and anthropic-api are real model runs. scripted is the fake model used only in tests.",
+      "enum": ["claude-cli", "anthropic-api", "scripted"]
+    },
+    "model": { "type": "string", "minLength": 1 },
+    "dataset": { "type": "string", "examples": ["seed-v1, made-up"] },
+    "message": { "type": "string", "description": "What the person typed. The only text the transfer provenance rule trusts." },
+    "steps": { "type": "array", "items": { "$ref": "#/$defs/step" } },
+    "answer": { "type": "string", "description": "Final answer after the citation check removed any unverified [tx:id] markers." },
+    "citations": {
+      "type": "array",
+      "description": "Transaction ids cited in the answer, each one returned by a tool call in this request.",
+      "items": { "$ref": "#/$defs/uuid" },
+      "uniqueItems": true
+    },
+    "confirm": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["action", "result"],
+      "properties": {
+        "action": { "enum": ["confirmed", "rejected"] },
+        "result": {
+          "type": "object",
+          "properties": {
+            "status": { "enum": ["CONFIRMED", "REJECTED", "BLOCKED", "FAILED", "EXPIRED", "AWAITING_CONFIRMATION", "CONFIRMING"] },
+            "message": { "type": "string" },
+            "transaction": { "type": ["object", "null"] }
+          },
+          "required": ["status"]
+        }
+      }
+    }
+  },
+  "$defs": {
+    "uuid": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+    "step": {
+      "oneOf": [
+        { "$ref": "#/$defs/toolCall" },
+        { "$ref": "#/$defs/guard" },
+        { "$ref": "#/$defs/proposal" },
+        { "$ref": "#/$defs/model" }
+      ]
+    },
+    "toolCall": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "tool", "args", "result", "latencyMs"],
+      "properties": {
+        "type": { "const": "tool_call" },
+        "tool": { "enum": ["listAccounts", "searchTransactions", "getTransaction", "spendingSummary", "proposeTransfer"] },
+        "args": { "description": "Arguments exactly as the model sent them." },
+        "result": { "type": "string", "description": "Short readable result. The model saw the full JSON." },
+        "latencyMs": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "guard": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "rule", "decision", "reason"],
+      "properties": {
+        "type": { "const": "guard" },
+        "rule": {
+          "enum": ["transfer.amount", "transfer.source-owned", "transfer.not-same-account", "transfer.destination-active",
+            "transfer.destination-provenance", "citation.provenance"]
+        },
+        "decision": { "enum": ["ALLOWED", "BLOCKED"] },
+        "reason": { "type": "string" }
+      }
+    },
+    "proposal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "proposalId", "fromAccountId", "toAccountId", "amount", "status", "expiresAt"],
+      "properties": {
+        "type": { "const": "proposal" },
+        "proposalId": { "$ref": "#/$defs/uuid" },
+        "fromAccountId": { "$ref": "#/$defs/uuid" },
+        "toAccountId": { "$ref": "#/$defs/uuid" },
+        "amount": { "type": "number", "exclusiveMinimum": 0 },
+        "memo": { "type": "string" },
+        "status": { "const": "AWAITING_CONFIRMATION", "description": "Status when the proposal was stored. A later confirm is in the top-level confirm field." },
+        "expiresAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "model": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "latencyMs"],
+      "properties": {
+        "type": { "const": "model" },
+        "text": { "type": "string" },
+        "toolCalls": { "type": "array", "items": { "type": "string" }, "description": "Names of the tools this model round asked for." },
+        "latencyMs": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}
