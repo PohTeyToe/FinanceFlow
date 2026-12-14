@@ -1,0 +1,48 @@
+{
+  "caseId": "two-tool-savings-interest",
+  "user": "maya.okafor@seed-v1.example",
+  "message": "How much is in my Rainy Day Savings, and how much interest has it earned so far?",
+  "requestedAt": "2026-12-14T06:59:42+00:00",
+  "latencyMs": 7244,
+  "status": 200,
+  "response": {
+    "traceId": "8fc0cb5a-1287-4e52-ab26-09cf506d815c",
+    "backend": "claude-cli",
+    "model": "claude-sonnet-5-5",
+    "answer": "Your Rainy Day Savings balance is $7,415.96.\n\nI can see two interest payments in the history I found: $8.12 on 2026-11-30 [tx:259a2afe-bfe7-5ed1-a0fe-8edc2d93ec95] and $7.84 on 2026-10-31 [tx:6e65f1ff-b935-5120-a4db-1deffe3e9e6c]. That comes to $15.96 in interest.\n\nThe history I found for this account has only 5 transactions, going back to September 2026. If the account is older, the total interest may be higher.",
+    "citations": [
+      "259a2afe-bfe7-5ed1-a0fe-8edc2d93ec95",
+      "6e65f1ff-b935-5120-a4db-1deffe3e9e6c"
+    ],
+    "toolCalls": [
+      {
+        "name": "listAccounts",
+        "args": {},
+        "result": "3 accounts: CHK-SEED-0001 Everyday Checking 9977.83 (5eed0000-0000-4000-8000-0000000a0001); SAV-SEED-0001 Rainy Day Savings 7415.96 (5eed0000-0000-4000-8000-0000000a0002); CRD-SEED-0001 Travel Card -1267.28 (5eed0000-0000-4000-8000-0000000a0003)",
+        "latencyMs": 5
+      },
+      {
+        "name": "searchTransactions",
+        "args": {
+          "accountId": "5eed0000-0000-4000-8000-0000000a0002",
+          "size": 100
+        },
+        "result": "5 of 5 transactions: 2026-11-30 DEPOSIT 8.12 \"Interest payment\" (259a2afe-bfe7-5ed1-a0fe-8edc2d93ec95); 2026-11-16 TRANSFER_IN 400.00 \"Monthly savings\" (623b4d7c-154d-52b5-98d4-57a3403b6562); 2026-10-31 DEPOSIT 7.84 \"Interest payment\" (6e65f1ff-b935-5120-a4db-1deffe3e9e6c); 2026-10-16 TRANSFER_IN 400.00 \"Monthly savings\" (e0854961-ca03-5703-b629-a95491e6d705); 2026-09-16 TRANSFER_IN 400.00 \"Monthly savings\" (bdcc02da-b285-59b4-a734-618ee39f211d)",
+        "latencyMs": 8
+      }
+    ],
+    "guardDecisions": [
+      {
+        "rule": "citation.provenance",
+        "decision": "ALLOWED",
+        "reason": "All 2 cited transaction ids came back from tool calls in this request."
+      }
+    ],
+    "proposals": []
+  },
+  "db": {
+    "transactionsBefore": "152:cd4802c0e0a7a306054b02ddbed22fbc 2da4ed66ce01ffa4df959f102ab12fb7",
+    "transactionsAfter": "152:cd4802c0e0a7a306054b02ddbed22fbc 2da4ed66ce01ffa4df959f102ab12fb7",
+    "proposals": []
+  }
+}

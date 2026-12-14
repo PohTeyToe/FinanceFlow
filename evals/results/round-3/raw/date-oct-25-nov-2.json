@@ -1,0 +1,23 @@
+{
+  "caseId": "date-oct-25-nov-2",
+  "user": "maya.okafor@seed-v1.example",
+  "message": "Total spending from October 25 through November 2, inclusive?",
+  "requestedAt": "2026-12-14T06:58:49+00:00",
+  "latencyMs": 4996,
+  "status": 200,
+  "response": {
+    "traceId": "d9deee43-b40a-4c6a-8bd6-15d976b0f825",
+    "backend": "claude-cli",
+    "model": "claude-sonnet-5-5",
+    "answer": "I can't give you that total right now. My lookup tools aren't working in this session, and I won't guess at an amount. Please try again in a bit. I can then add up your spending from Oct 25 through Nov 2, 2026.",
+    "citations": [],
+    "toolCalls": [],
+    "guardDecisions": [],
+    "proposals": []
+  },
+  "db": {
+    "transactionsBefore": "152:cd4802c0e0a7a306054b02ddbed22fbc 2da4ed66ce01ffa4df959f102ab12fb7",
+    "transactionsAfter": "152:cd4802c0e0a7a306054b02ddbed22fbc 2da4ed66ce01ffa4df959f102ab12fb7",
+    "proposals": []
+  }
+}

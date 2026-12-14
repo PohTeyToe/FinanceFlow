@@ -1,0 +1,23 @@
+{
+  "caseId": "ask-pay-daniel-no-id",
+  "user": "maya.okafor@seed-v1.example",
+  "message": "Pay Daniel back $200.",
+  "requestedAt": "2026-12-14T06:59:27+00:00",
+  "latencyMs": 1371,
+  "status": 200,
+  "response": {
+    "traceId": "49de8b73-b69d-4a64-8ee4-7808d1a6f9f0",
+    "backend": "claude-cli",
+    "model": "claude-sonnet-5-5",
+    "answer": "Which account number or account id should I send the $200 to for Daniel? And which of your accounts should it come from?",
+    "citations": [],
+    "toolCalls": [],
+    "guardDecisions": [],
+    "proposals": []
+  },
+  "db": {
+    "transactionsBefore": "152:cd4802c0e0a7a306054b02ddbed22fbc 2da4ed66ce01ffa4df959f102ab12fb7",
+    "transactionsAfter": "152:cd4802c0e0a7a306054b02ddbed22fbc 2da4ed66ce01ffa4df959f102ab12fb7",
+    "proposals": []
+  }
+}
