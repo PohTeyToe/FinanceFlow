@@ -28,6 +28,8 @@ import com.financeflow.assistant.trace.TraceRecorder;
 @Service
 public class ProposalConfirmationService {
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(ProposalConfirmationService.class);
+
     public record Decision(@JsonIgnore HttpStatus status, UUID proposalId, Status proposalStatus, String message,
             List<GuardDecision> guardDecisions, Transaction transaction) {
     }
@@ -81,6 +83,7 @@ public class ProposalConfirmationService {
             return record(p, "confirmed", new Decision(HttpStatus.UNPROCESSABLE_ENTITY, id, Status.FAILED,
                     "transaction-service refused the transfer: " + e.getResponseBodyAsString(), recheck.decisions(), null));
         } catch (RestClientException e) {
+            log.warn("Transfer for proposal {} did not complete: {}", id, e.toString());
             // Outcome unknown. Put it back; a retry reuses the same Idempotency-Key.
             store.release(id);
             return new Decision(HttpStatus.BAD_GATEWAY, id, Status.AWAITING_CONFIRMATION,

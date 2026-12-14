@@ -198,8 +198,7 @@ public final class ClaudeCliChatModel implements ChatModel {
                 "--model", config.model(), "--tools", "", "--strict-mcp-config", "--setting-sources", "",
                 "--no-session-persistence"));
         ProcessBuilder pb = new ProcessBuilder(cmd).directory(workDir.toFile());
-        Map<String, String> env = pb.environment();
-        env.remove("ANTHROPIC_API_KEY");
+        sanitize(pb.environment());
         long started = System.nanoTime();
         Process p;
         try {
@@ -235,6 +234,12 @@ public final class ClaudeCliChatModel implements ChatModel {
         } catch (Exception e) {
             throw new ClaudeCliException("Unreadable output from the claude CLI: " + e.getMessage(), e);
         }
+    }
+
+    /** Keeps the CLI on its own login (the subscription): never hand it an API key to bill. */
+    static void sanitize(Map<String, String> env) {
+        env.remove("ANTHROPIC_API_KEY");
+        env.remove("ANTHROPIC_AUTH_TOKEN");
     }
 
     private JsonNode structuredOutput(JsonNode cli) {
