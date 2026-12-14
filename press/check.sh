@@ -5,5 +5,5 @@ npm run engine
 npm test
 bash tests/postgres.sh
 npm run build
-node --test tests/offline.check.mjs
+node --test tests/*.check.mjs
 npm run browser
