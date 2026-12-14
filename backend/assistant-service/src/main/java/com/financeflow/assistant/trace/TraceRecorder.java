@@ -13,7 +13,6 @@ import org.springframework.stereotype.Component;
 import com.financeflow.assistant.config.AssistantProperties;
 
 import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.SerializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -30,7 +29,7 @@ public class TraceRecorder {
 
     public TraceRecorder(AssistantProperties props) {
         this.dir = props.trace() == null ? null : props.trace().dir();
-        this.mapper = JsonMapper.builder().enable(SerializationFeature.INDENT_OUTPUT).build();
+        this.mapper = JsonMapper.builder().build();
     }
 
     public boolean enabled() {
@@ -43,7 +42,7 @@ public class TraceRecorder {
         }
         try {
             Files.createDirectories(dir);
-            Files.writeString(file(trace.id()), mapper.writeValueAsString(trace) + "\n");
+            Files.writeString(file(trace.id()), mapper.writerWithDefaultPrettyPrinter().writeValueAsString(trace) + "\n");
         } catch (IOException e) {
             log.warn("Could not write trace {}: {}", trace.id(), e.getMessage());
         }
@@ -61,6 +60,7 @@ public class TraceRecorder {
         }
     }
 
+    /** Compact mapper, shared with the tools so results sent to the model carry no whitespace. */
     public ObjectMapper mapper() {
         return mapper;
     }
