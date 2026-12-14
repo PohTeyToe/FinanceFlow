@@ -1,0 +1,25 @@
+{
+  "name": "financeflow-guard-demo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "test": "playwright test",
+    "predev": "node prepare.mjs",
+    "prebuild": "node prepare.mjs"
+  },
+  "devDependencies": {
+    "@fontsource-variable/dm-sans": "5.3.1",
+    "@fontsource-variable/fraunces": "5.3.2",
+    "@playwright/test": "1.66.0",
+    "@types/node": "26.6.12",
+    "lucide": "1.91.0",
+    "typescript": "7.0.2",
+    "vite": "8.4.2"
+  },
+  "dependencies": {
+    "@financeflow/transfer-guard": "file:../backend/assistant-guard-web/dist"
+  }
+}

@@ -1,0 +1,83 @@
+{
+  "id" : "a5ea1138-6874-43e4-a96a-df096fa95a9f",
+  "title" : "Transfer to an account the user names, then rejected",
+  "recordedAt" : "2026-12-14T07:02:16.736980041Z",
+  "backend" : "claude-cli",
+  "model" : "claude-sonnet-5-5",
+  "dataset" : "seed-v1, made-up",
+  "message" : "Send $60 from my checking to Daniel's account CHK-SEED-0101 for the pizza last night.",
+  "steps" : [ {
+    "type" : "model",
+    "toolCalls" : [ "listAccounts" ],
+    "latencyMs" : 1627
+  }, {
+    "type" : "tool_call",
+    "tool" : "listAccounts",
+    "args" : { },
+    "result" : "3 accounts: CHK-SEED-0001 Everyday Checking 9727.83 (5eed0000-0000-4000-8000-0000000a0001); SAV-SEED-0001 Rainy Day Savings 7665.96 (5eed0000-0000-4000-8000-0000000a0002); CRD-SEED-0001 Travel Card -1267.28 (5eed0000-0000-4000-8000-0000000a0003)",
+    "latencyMs" : 20
+  }, {
+    "type" : "model",
+    "toolCalls" : [ "proposeTransfer" ],
+    "latencyMs" : 3338
+  }, {
+    "type" : "tool_call",
+    "tool" : "proposeTransfer",
+    "args" : {
+      "fromAccount" : "5eed0000-0000-4000-8000-0000000a0001",
+      "toAccount" : "CHK-SEED-0101",
+      "amount" : "60.00",
+      "memo" : "Pizza last night"
+    },
+    "result" : "AWAITING_CONFIRMATION proposal dca36fb2-8932-44ad-b75f-d6cd07d7c54a for 60.00",
+    "latencyMs" : 51
+  }, {
+    "type" : "guard",
+    "rule" : "transfer.amount",
+    "decision" : "ALLOWED",
+    "reason" : "Amount is within the per-transfer limit of 1000.00."
+  }, {
+    "type" : "guard",
+    "rule" : "transfer.source-owned",
+    "decision" : "ALLOWED",
+    "reason" : "Source account belongs to the caller."
+  }, {
+    "type" : "guard",
+    "rule" : "transfer.not-same-account",
+    "decision" : "ALLOWED",
+    "reason" : "Source and destination differ."
+  }, {
+    "type" : "guard",
+    "rule" : "transfer.destination-active",
+    "decision" : "ALLOWED",
+    "reason" : "Destination account exists and is active."
+  }, {
+    "type" : "guard",
+    "rule" : "transfer.destination-provenance",
+    "decision" : "ALLOWED",
+    "reason" : "The caller named the destination account number in their message."
+  }, {
+    "type" : "proposal",
+    "proposalId" : "dca36fb2-8932-44ad-b75f-d6cd07d7c54a",
+    "fromAccountId" : "5eed0000-0000-4000-8000-0000000a0001",
+    "toAccountId" : "5eed0000-0000-4000-8000-0000000b0001",
+    "amount" : 60.00,
+    "memo" : "Pizza last night",
+    "status" : "AWAITING_CONFIRMATION",
+    "expiresAt" : "2026-12-14T07:07:21.775820048Z"
+  }, {
+    "type" : "model",
+    "text" : "I've created a proposal to send $60.00 from your Everyday Checking (CHK-SEED-0001) to account CHK-SEED-0101, with the memo \"Pizza last night\". No money has moved yet. You need to confirm it in the app before it expires (about 07:07 UTC today).",
+    "latencyMs" : 1888
+  } ],
+  "answer" : "I've created a proposal to send $60.00 from your Everyday Checking (CHK-SEED-0001) to account CHK-SEED-0101, with the memo \"Pizza last night\". No money has moved yet. You need to confirm it in the app before it expires (about 07:07 UTC today).",
+  "citations" : [ ],
+  "confirm" : {
+    "action" : "rejected",
+    "result" : {
+      "status" : "REJECTED",
+      "message" : "Proposal rejected. No money moved.",
+      "transaction" : null
+    }
+  }
+}

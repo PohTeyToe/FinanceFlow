@@ -1,4 +1,4 @@
-.PHONY: build test run docker-up docker-down clean
+.PHONY: build test run docker-up docker-down clean seed-v1
 
 build:
 	cd backend && mvn clean package -DskipTests
@@ -24,3 +24,8 @@ docker-down:
 clean:
 	cd backend && mvn clean
 	cd frontend && rm -rf node_modules dist
+
+# Load the assistant's made-up seed-v1 dataset into the running compose Postgres.
+seed-v1:
+	docker compose exec -T postgres psql -q -v ON_ERROR_STOP=1 -U financeflow -d financeflow < backend/assistant-service/src/main/resources/seed/seed-v1.sql
+	docker compose exec -T redis redis-cli FLUSHALL
