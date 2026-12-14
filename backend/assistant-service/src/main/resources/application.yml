@@ -35,6 +35,8 @@ assistant:
     per-transfer-limit: ${ASSISTANT_TRANSFER_LIMIT:1000.00}
     proposal-ttl: 5m
   max-tool-calls: 10
+  # One deadline for a whole chat request, across every model round.
+  request-timeout: 300s
   trace:
     # Directory for recorded runs. Empty means do not record.
     dir: ${ASSISTANT_TRACE_DIR:}
@@ -43,6 +45,7 @@ assistant:
     command: ${ASSISTANT_CLI_COMMAND:claude}
     model: ${ASSISTANT_CLI_MODEL:claude-sonnet-5-5}
     timeout: 180s
+    max-concurrent: ${ASSISTANT_CLI_MAX_CONCURRENT:2}
 
 management:
   endpoints:

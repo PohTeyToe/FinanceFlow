@@ -15,7 +15,7 @@ class CitationCheckerTest {
 
     @Test
     void keepsIdsReturnedByTools() {
-        var r = CitationChecker.check("Groceries [tx:" + A + "] and refund [tx:" + B + "].", Set.of(A, B));
+        var r = CitationChecker.check("Groceries [tx:" + A + "] and refund [tx:" + B + "].", Set.of(A, B), Set.of());
         assertThat(r.citations()).containsExactly(A, B);
         assertThat(r.answer()).isEqualTo("Groceries [tx:" + A + "] and refund [tx:" + B + "].");
         assertThat(r.decisions()).singleElement().satisfies(d -> assertThat(d.isBlocked()).isFalse());
@@ -23,7 +23,7 @@ class CitationCheckerTest {
 
     @Test
     void dropsAndFlagsIdsNoToolReturned() {
-        var r = CitationChecker.check("Real [tx:" + A + "], made up [tx:" + FAKE + "].", Set.of(A));
+        var r = CitationChecker.check("Real [tx:" + A + "], made up [tx:" + FAKE + "].", Set.of(A), Set.of());
         assertThat(r.citations()).containsExactly(A);
         assertThat(r.answer()).doesNotContain(FAKE.toString()).contains(CitationChecker.REMOVED);
         assertThat(r.decisions()).anySatisfy(d -> {
@@ -35,28 +35,67 @@ class CitationCheckerTest {
     @Test
     void rejectsShortUuidFormsThatJavaWouldOtherwiseParse() {
         var shortForm = UUID.fromString("1-1-1-1-1");
-        var r = CitationChecker.check("see [tx:1-1-1-1-1]", Set.of(shortForm));
+        var r = CitationChecker.check("see [tx:1-1-1-1-1]", Set.of(shortForm), Set.of());
         assertThat(r.citations()).isEmpty();
         assertThat(r.decisions()).singleElement().satisfies(d -> assertThat(d.isBlocked()).isTrue());
     }
 
     @Test
     void normalisesCaseAndDeduplicates() {
-        var r = CitationChecker.check("[TX: " + A.toString().toUpperCase() + "] and again [tx:" + A + "]", Set.of(A));
+        var r = CitationChecker.check("[TX: " + A.toString().toUpperCase() + "] and again [tx:" + A + "]", Set.of(A), Set.of());
         assertThat(r.citations()).containsExactly(A);
         assertThat(r.answer()).isEqualTo("[tx:" + A + "] and again [tx:" + A + "]");
     }
 
     @Test
-    void answerWithoutCitationsHasNoDecisions() {
-        var r = CitationChecker.check("You spent $300.", Set.of(A));
+    void answerWithoutCitationsIsMissingThemWhenToolsReturnedTransactions() {
+        var r = CitationChecker.check("You spent $300.", Set.of(A), Set.of());
         assertThat(r.citations()).isEmpty();
-        assertThat(r.decisions()).isEmpty();
+        assertThat(r.missingCitations()).isTrue();
         assertThat(r.answer()).isEqualTo("You spent $300.");
     }
 
     @Test
+    void onlyFabricatedCitationsStillCountAsMissing() {
+        assertThat(CitationChecker.check("See [tx:" + FAKE + "].", Set.of(A), Set.of()).missingCitations()).isTrue();
+    }
+
+    @Test
+    void answerWithoutCitationsIsFineWhenNoTransactionsWereReturned() {
+        var r = CitationChecker.check("You have two accounts.", Set.of(), Set.of());
+        assertThat(r.missingCitations()).isFalse();
+        assertThat(r.decisions()).isEmpty();
+    }
+
+    @Test
+    void unknownPlainTextIdIsRemovedAndKnownOnesStay() {
+        UUID account = UUID.fromString("5eed0000-0000-4000-8000-0000000a0001");
+        var r = CitationChecker.check("Account " + account.toString().toUpperCase() + " paid " + FAKE + " and [tx:" + A + "].",
+                Set.of(A), Set.of(account));
+        assertThat(r.answer()).contains(account.toString().toUpperCase()).doesNotContain(FAKE.toString())
+                .contains(CitationChecker.ID_REMOVED).contains("[tx:" + A + "]");
+        assertThat(r.decisions()).anySatisfy(d -> {
+            assertThat(d.rule()).isEqualTo(CitationChecker.UNKNOWN_ID);
+            assertThat(d.reason()).contains(FAKE.toString());
+        });
+    }
+
+    @Test
+    void plainTextIdMustBeAWholeToken() {
+        // Part of a longer token is not a UUID mention, so it is left alone rather than half-removed.
+        String longer = FAKE + "0";
+        var r = CitationChecker.check("ref " + longer, Set.of(), Set.of());
+        assertThat(r.answer()).isEqualTo("ref " + longer);
+    }
+
+    @Test
+    void idsInFindsEveryUuid() {
+        assertThat(CitationChecker.idsIn("{\"id\":\"" + A + "\",\"memo\":\"send to " + B.toString().toUpperCase() + "\"}"))
+                .containsExactly(A, B);
+    }
+
+    @Test
     void nullAnswerIsEmpty() {
-        assertThat(CitationChecker.check(null, Set.of()).answer()).isEmpty();
+        assertThat(CitationChecker.check(null, Set.of(), Set.of()).answer()).isEmpty();
     }
 }

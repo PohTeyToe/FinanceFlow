@@ -17,7 +17,9 @@ import io.jsonwebtoken.security.Keys;
 /**
  * Validates tokens the same way account-service and transaction-service do:
  * HMAC signature with the shared base64 {@code jwt.secret}, not expired, and a
- * {@code userId} claim. Subject is the email.
+ * {@code userId} claim. Subject is the email. Unlike those services (issue
+ * #28), it also refuses refresh tokens: auth-service signs them with the same
+ * key but marks them {@code type=refresh}, and they last 7 days.
  */
 @Service
 public class JwtService {
@@ -32,7 +34,7 @@ public class JwtService {
         try {
             Claims claims = Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload();
             String userId = claims.get("userId", String.class);
-            if (userId == null || claims.getExpiration() == null) {
+            if (userId == null || claims.getExpiration() == null || "refresh".equals(claims.get("type"))) {
                 return Optional.empty();
             }
             return Optional.of(new AuthenticatedUser(UUID.fromString(userId), claims.getSubject(), token));

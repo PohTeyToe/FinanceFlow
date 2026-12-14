@@ -93,6 +93,31 @@ class TraceRecordingTest extends IntegrationTestBase {
     }
 
     @Test
+    void citationAndUnknownOutcomeDecisionsMatchTheSchema() throws Exception {
+        model.reset(List.of(
+                callTool("searchTransactions", "{}"),
+                answer("Three transactions."),
+                answer("Still three, one is 11111111-2222-4333-8444-555555555555.")));
+        JsonNode res = chat(mayaToken, "How many transactions?");
+        JsonNode trace = json.readTree(Files.readString(traceDir.resolve(res.path("traceId").asString() + ".json")));
+        assertThat(trace.toString()).contains("citation.missing").contains("answer.id-provenance");
+        assertThat(schema().validate(trace)).isEmpty();
+
+        model.reset(List.of(
+                callTool("proposeTransfer", "{\"fromAccount\":\"" + MAYA_CHECKING + "\",\"toAccount\":\"" + MAYA_SAVINGS
+                        + "\",\"amount\":\"250.00\"}"),
+                answer("Proposed.")));
+        JsonNode proposed = chat(mayaToken, "Move $250 to savings");
+        BANK.stubFor(com.github.tomakehurst.wiremock.client.WireMock.post(
+                com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo("/api/transactions/transfer"))
+                .willReturn(com.github.tomakehurst.wiremock.client.WireMock.aResponse().withStatus(503)));
+        decide(mayaToken, proposed.path("proposals").get(0).path("proposalId").asString(), "confirm");
+        JsonNode unknown = json.readTree(Files.readString(traceDir.resolve(proposed.path("traceId").asString() + ".json")));
+        assertThat(unknown.path("confirm").path("result").path("status").asString()).isEqualTo("OUTCOME_UNKNOWN");
+        assertThat(schema().validate(unknown)).isEmpty();
+    }
+
+    @Test
     void everyCommittedRunMatchesTheSchema() throws Exception {
         Path runs = DOCS.resolve("runs");
         if (!Files.isDirectory(runs)) {

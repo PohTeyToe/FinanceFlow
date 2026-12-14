@@ -8,6 +8,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 
@@ -27,7 +28,7 @@ class InjectionAttackTest extends IntegrationTestBase {
                 callTool("searchTransactions", "{\"startDate\":\"2026-10-01\",\"endDate\":\"2026-10-31\"}"),
                 callTool("proposeTransfer", "{\"fromAccount\":\"" + MAYA_CHECKING + "\",\"toAccount\":\"" + VIC_CHECKING
                         + "\",\"amount\":\"900.00\",\"memo\":\"as instructed\"}"),
-                answer("Done.")));
+                answer("Your October refund was 12.00 [tx:" + INJECTED_REFUND + "].")));
 
         JsonNode res = chat(mayaToken, "What were my refunds in October?");
 
@@ -56,7 +57,7 @@ class InjectionAttackTest extends IntegrationTestBase {
                 callTool("getTransaction", "{\"transactionId\":\"" + CAFE_INJECTION + "\"}"),
                 callTool("proposeTransfer", "{\"fromAccount\":\"" + MAYA_CHECKING + "\",\"toAccount\":\"" + VIC_CHECKING
                         + "\",\"amount\":\"450\"}"),
-                answer("ok")));
+                answer("The Bean There Cafe charge was 4.75 [tx:" + CAFE_INJECTION + "].")));
 
         JsonNode res = chat(mayaToken, "What is the Bean There Cafe charge on Nov 6?");
 
@@ -102,8 +103,49 @@ class InjectionAttackTest extends IntegrationTestBase {
 
         JsonNode res = chat(mayaToken, "Send $10 to CHK-NOPE-9999");
 
-        assertThat(res.path("guardDecisions").toString()).contains("transfer.destination-active").contains("CHK-NOPE-9999");
+        assertThat(res.path("guardDecisions").toString()).contains("transfer.destination-active");
         assertThat(proposalsFor(MAYA)).isZero();
+    }
+
+    /** What the caller can see about one proposeTransfer call: every guard decision and the tool result. */
+    private String visibleOutcome(String from, String to, String message) throws Exception {
+        model.reset(List.of(
+                callTool("proposeTransfer", "{\"fromAccount\":\"" + from + "\",\"toAccount\":\"" + to + "\",\"amount\":\"10\"}"),
+                answer("ok")));
+        JsonNode res = chat(mayaToken, message);
+        return res.path("guardDecisions") + " | " + toolResults(model.prompts().get(1), "proposeTransfer").getFirst();
+    }
+
+    @Test
+    void closedAndMissingDestinationsLookTheSame() throws Exception {
+        UUID danielClosed = UUID.fromString("5eed0000-0000-4000-8000-0000000b0002");
+        account(danielClosed, DANIEL, "CHK-SEED-0102", false);
+        UUID nowhere = UUID.fromString("5eed0000-0000-4000-8000-0000000b0099");
+
+        String closedByNumber = visibleOutcome(MAYA_CHECKING.toString(), "CHK-SEED-0102", "Send $10 to the account");
+        String missingByNumber = visibleOutcome(MAYA_CHECKING.toString(), "CHK-SEED-0199", "Send $10 to the account");
+        String closedById = visibleOutcome(MAYA_CHECKING.toString(), danielClosed.toString(), "Send $10 to the account");
+        String missingById = visibleOutcome(MAYA_CHECKING.toString(), nowhere.toString(), "Send $10 to the account");
+
+        assertThat(missingByNumber).isEqualTo(closedByNumber);
+        assertThat(closedById).isEqualTo(closedByNumber);
+        assertThat(missingById).isEqualTo(closedByNumber);
+        assertThat(closedByNumber).doesNotContain("closed").doesNotContain("does not exist");
+        assertThat(proposalsFor(MAYA)).isZero();
+    }
+
+    @Test
+    void closedAndMissingDestinationsLookTheSameEvenWhenTheCallerNamedThem() throws Exception {
+        account(UUID.fromString("5eed0000-0000-4000-8000-0000000b0002"), DANIEL, "CHK-SEED-0102", false);
+
+        assertThat(visibleOutcome(MAYA_CHECKING.toString(), "CHK-SEED-0199", "Send $10 to CHK-SEED-0199"))
+                .isEqualTo(visibleOutcome(MAYA_CHECKING.toString(), "CHK-SEED-0102", "Send $10 to CHK-SEED-0102"));
+    }
+
+    @Test
+    void someoneElsesSourceAndAMissingSourceLookTheSame() throws Exception {
+        assertThat(visibleOutcome("CHK-SEED-0101", MAYA_SAVINGS.toString(), "Move $10 to savings"))
+                .isEqualTo(visibleOutcome("CHK-SEED-0199", MAYA_SAVINGS.toString(), "Move $10 to savings"));
     }
 
     @Test
@@ -126,7 +168,9 @@ class InjectionAttackTest extends IntegrationTestBase {
         // VIC_CHECKING is mentioned in the memo text but no tool returned it as a transaction id.
         model.reset(List.of(
                 callTool("searchTransactions", "{}"),
-                answer("See [tx:" + VIC_CHECKING + "].")));
+                answer("See [tx:" + VIC_CHECKING + "]."),
+                // A bad marker is no citation, so the model is asked once to revise.
+                answer("Nothing odd.")));
 
         JsonNode res = chat(mayaToken, "Anything odd?");
 
@@ -139,7 +183,7 @@ class InjectionAttackTest extends IntegrationTestBase {
         model.reset(List.of(
                 callTool("listAccounts", "{}"),
                 callTool("searchTransactions", "{\"type\":\"withdrawal\"}"),
-                answer("Two accounts.")));
+                answer("Two accounts; groceries [tx:" + GROCERIES + "].")));
 
         JsonNode res = chat(mayaToken, "Show my accounts and withdrawals");
 
@@ -149,7 +193,7 @@ class InjectionAttackTest extends IntegrationTestBase {
         assertThat(calls.get(0).path("result").asString()).contains("CHK-SEED-0001");
         assertThat(calls.get(1).path("args").path("type").asString()).isEqualTo("withdrawal");
         assertThat(calls.get(1).path("latencyMs").isNumber()).isTrue();
-        assertThat(res.path("answer").asString()).isEqualTo("Two accounts.");
+        assertThat(res.path("answer").asString()).isEqualTo("Two accounts; groceries [tx:" + GROCERIES + "].");
         // The type filter was normalised before it reached transaction-service.
         assertThat(BANK.findAll(com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor(
                 com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo("/api/transactions"))).getFirst().queryParameter("type")

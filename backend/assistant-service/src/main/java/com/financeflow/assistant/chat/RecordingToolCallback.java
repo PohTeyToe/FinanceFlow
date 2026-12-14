@@ -50,6 +50,7 @@ final class RecordingToolCallback implements ToolCallback {
         String result = null;
         try {
             result = delegate.call(toolInput, toolContext);
+            ctx.toolReturned(getToolDefinition().name(), result);
             return result;
         } catch (RuntimeException e) {
             result = "error: " + e.getMessage();

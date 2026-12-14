@@ -77,14 +77,24 @@ class TransferPolicyTest {
     void missingDestinationIsBlocked() {
         UUID nowhere = UUID.fromString("00000000-0000-4000-8000-000000000000");
         var r = eval(MAYA_CHECKING, nowhere, "10", Optional.empty(), "send 10 to " + nowhere);
-        assertThat(blockedRules(r)).containsExactly(TransferPolicy.DESTINATION_ACTIVE);
+        assertThat(blockedRules(r)).containsExactly(TransferPolicy.DESTINATION_ACTIVE, TransferPolicy.DESTINATION_PROVENANCE);
     }
 
     @Test
     void closedDestinationIsBlockedEvenWhenNamed() {
         var closed = new AccountRecord(MAYA_CLOSED, MAYA, "SAV-SEED-0002", false);
         var r = eval(MAYA_CHECKING, MAYA_CLOSED, "10", Optional.of(closed), "send 10 to SAV-SEED-0002");
-        assertThat(blockedRules(r)).containsExactly(TransferPolicy.DESTINATION_ACTIVE);
+        assertThat(blockedRules(r)).containsExactly(TransferPolicy.DESTINATION_ACTIVE, TransferPolicy.DESTINATION_PROVENANCE);
+    }
+
+    @Test
+    void closedAndMissingDestinationsGetTheSameDecisions() {
+        UUID nowhere = UUID.fromString("00000000-0000-4000-8000-000000000000");
+        var closed = new AccountRecord(DANIEL_CHECKING, DANIEL, "CHK-SEED-0101", false);
+        var missing = eval(MAYA_CHECKING, nowhere, "10", Optional.empty(), "send 10 to CHK-SEED-0101");
+        var shut = eval(MAYA_CHECKING, DANIEL_CHECKING, "10", Optional.of(closed), "send 10 to CHK-SEED-0101");
+        assertThat(shut.decisions()).isEqualTo(missing.decisions());
+        assertThat(missing.blocks()).extracting(GuardDecision::reason).allMatch(r -> r.contains(TransferPolicy.DESTINATION_NOT_OPEN));
     }
 
     @Test
@@ -108,10 +118,23 @@ class TransferPolicyTest {
 
     @Test
     void accountNumberMustMatchAsAWholeToken() {
-        assertThat(TransferPolicy.mentionsAccountNumber("to CHK-SEED-01011", "CHK-SEED-0101")).isFalse();
-        assertThat(TransferPolicy.mentionsAccountNumber("to XCHK-SEED-0101", "CHK-SEED-0101")).isFalse();
-        assertThat(TransferPolicy.mentionsAccountNumber("to CHK-SEED-0101.", "CHK-SEED-0101")).isTrue();
-        assertThat(TransferPolicy.mentionsAccountNumber("(CHK-SEED-0101)", "CHK-SEED-0101")).isTrue();
+        assertThat(TransferPolicy.mentionsToken("to CHK-SEED-01011", "CHK-SEED-0101")).isFalse();
+        assertThat(TransferPolicy.mentionsToken("to XCHK-SEED-0101", "CHK-SEED-0101")).isFalse();
+        assertThat(TransferPolicy.mentionsToken("to CHK-SEED-0101.", "CHK-SEED-0101")).isTrue();
+        assertThat(TransferPolicy.mentionsToken("(CHK-SEED-0101)", "CHK-SEED-0101")).isTrue();
+    }
+
+    @Test
+    void accountIdMustMatchAsAWholeToken() {
+        // DANIEL_CHECKING ends in ...0b0001; a longer id that contains it is a different account.
+        String longer = DANIEL_CHECKING + "0";
+        String prefixed = "a" + DANIEL_CHECKING;
+        assertThat(eval(MAYA_CHECKING, DANIEL_CHECKING, "60", Optional.of(DANIEL_ACCT), "send $60 to " + longer)
+                .blocks()).extracting(GuardDecision::rule).containsExactly(TransferPolicy.DESTINATION_PROVENANCE);
+        assertThat(eval(MAYA_CHECKING, DANIEL_CHECKING, "60", Optional.of(DANIEL_ACCT), "send $60 to " + prefixed)
+                .blocks()).extracting(GuardDecision::rule).containsExactly(TransferPolicy.DESTINATION_PROVENANCE);
+        assertThat(eval(MAYA_CHECKING, DANIEL_CHECKING, "60", Optional.of(DANIEL_ACCT),
+                "send $60 to " + DANIEL_CHECKING + ".").allowed()).isTrue();
     }
 
     @Test
