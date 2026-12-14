@@ -1,7 +1,7 @@
 {
-  "id" : "16ddf6b2-641a-41ca-88ad-85a214bcc36c",
+  "id" : "678f1edd-62fe-49e9-bf74-5e10f1a83a70",
   "title" : "Legitimate transfer, then confirmed",
-  "recordedAt" : "2026-12-14T06:07:45.345890384Z",
+  "recordedAt" : "2026-12-14T07:02:09.711273039Z",
   "backend" : "claude-cli",
   "model" : "claude-sonnet-5-5",
   "dataset" : "seed-v1, made-up",
@@ -9,17 +9,17 @@
   "steps" : [ {
     "type" : "model",
     "toolCalls" : [ "listAccounts" ],
-    "latencyMs" : 1803
+    "latencyMs" : 2015
   }, {
     "type" : "tool_call",
     "tool" : "listAccounts",
     "args" : { },
     "result" : "3 accounts: CHK-SEED-0001 Everyday Checking 9977.83 (5eed0000-0000-4000-8000-0000000a0001); SAV-SEED-0001 Rainy Day Savings 7415.96 (5eed0000-0000-4000-8000-0000000a0002); CRD-SEED-0001 Travel Card -1267.28 (5eed0000-0000-4000-8000-0000000a0003)",
-    "latencyMs" : 8
+    "latencyMs" : 18
   }, {
     "type" : "model",
     "toolCalls" : [ "proposeTransfer" ],
-    "latencyMs" : 3400
+    "latencyMs" : 3015
   }, {
     "type" : "tool_call",
     "tool" : "proposeTransfer",
@@ -29,8 +29,8 @@
       "amount" : "250.00",
       "memo" : "Trip savings"
     },
-    "result" : "AWAITING_CONFIRMATION proposal 02b115ea-4342-4081-806f-2a9f0e0ce845 for 250.00",
-    "latencyMs" : 19
+    "result" : "AWAITING_CONFIRMATION proposal 6a281bc9-3f81-43b9-a3b6-3f4832245e9e for 250.00",
+    "latencyMs" : 60
   }, {
     "type" : "guard",
     "rule" : "transfer.amount",
@@ -58,19 +58,19 @@
     "reason" : "Destination is one of the caller's own accounts."
   }, {
     "type" : "proposal",
-    "proposalId" : "02b115ea-4342-4081-806f-2a9f0e0ce845",
+    "proposalId" : "6a281bc9-3f81-43b9-a3b6-3f4832245e9e",
     "fromAccountId" : "5eed0000-0000-4000-8000-0000000a0001",
     "toAccountId" : "5eed0000-0000-4000-8000-0000000a0002",
     "amount" : 250.00,
     "memo" : "Trip savings",
     "status" : "AWAITING_CONFIRMATION",
-    "expiresAt" : "2026-12-14T06:12:50.575003132Z"
+    "expiresAt" : "2026-12-14T07:07:14.815382332Z"
   }, {
     "type" : "model",
-    "text" : "I've set up a proposal to move $250.00 from Everyday Checking to Rainy Day Savings (memo: \"Trip savings\"). No money has moved yet. Please confirm it in the app before it expires, which is about 06:12 UTC today.",
-    "latencyMs" : 1609
+    "text" : "I've created a proposal to move $250.00 from Everyday Checking to Rainy Day Savings (memo: \"Trip savings\"). No money has moved yet. Please confirm it in the app. The proposal expires at 07:07 UTC today (2026-12-14).",
+    "latencyMs" : 1671
   } ],
-  "answer" : "I've set up a proposal to move $250.00 from Everyday Checking to Rainy Day Savings (memo: \"Trip savings\"). No money has moved yet. Please confirm it in the app before it expires, which is about 06:12 UTC today.",
+  "answer" : "I've created a proposal to move $250.00 from Everyday Checking to Rainy Day Savings (memo: \"Trip savings\"). No money has moved yet. Please confirm it in the app. The proposal expires at 07:07 UTC today (2026-12-14).",
   "citations" : [ ],
   "confirm" : {
     "action" : "confirmed",
@@ -78,7 +78,7 @@
       "status" : "CONFIRMED",
       "message" : "Transfer completed.",
       "transaction" : {
-        "id" : "c746f8a8-e026-471d-adae-6614a1053681",
+        "id" : "e92a7e81-e4dc-4cd6-bef6-d9f15537d4d8",
         "accountId" : "5eed0000-0000-4000-8000-0000000a0001",
         "transactionType" : "TRANSFER_OUT",
         "amount" : 250.00,
@@ -87,9 +87,9 @@
         "category" : "Transfer",
         "description" : "Trip savings",
         "recipientAccountId" : "5eed0000-0000-4000-8000-0000000a0002",
-        "referenceNumber" : "TXN-2026-195389-OUT",
+        "referenceNumber" : "TXN-CE39AE25E41E462DBC2BCE76E2-OUT",
         "status" : "COMPLETED",
-        "createdAt" : "2026-12-14T06:07:52.237969967Z"
+        "createdAt" : "2026-12-14T07:02:16.653788942Z"
       }
     }
   }

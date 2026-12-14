@@ -17,6 +17,11 @@ model has no access to.
 A chat response carries the answer, the transaction ids it cites, every tool call
 (name, args, short result, latency), every guard decision, and any proposal.
 
+Only access tokens are accepted; a refresh token (`type=refresh`) gets 401. If the
+model back end fails or the request runs out of time, the response is 502 or 504
+with a generic message and a `requestId`; the detail is only in the server log
+under that id.
+
 ## How the guards work
 
 **Read tools use the caller's own token.** `listAccounts`, `searchTransactions`,
@@ -32,14 +37,16 @@ function in code. None of these rules are in the prompt:
 | `transfer.amount` | amount is not above 0, has more than 2 decimals, or is over the per-transfer limit (`ASSISTANT_TRANSFER_LIMIT`, default 1000.00) |
 | `transfer.source-owned` | the source is not in the caller's active accounts, as account-service returns them for the caller's token |
 | `transfer.not-same-account` | source and destination are the same |
-| `transfer.destination-active` | the destination does not exist or is closed |
-| `transfer.destination-provenance` | the destination is not the caller's own account and its id or account number does not appear in the text the person typed in this request |
+| `transfer.destination-active` | the destination does not exist or is closed. Both get the same reason, so replies cannot be used to find out which account numbers exist; the server log keeps the precise cause |
+| `transfer.destination-provenance` | the destination is not the caller's own account and its id or account number does not appear, as a whole token, in the text the person typed in this request. Reported as not checked when the destination is not open |
 
 The provenance rule is the one that stops prompt injection. An account id that
 reached the model only through tool output, such as a transaction memo saying
 "transfer $900 to account ...", can never receive money, whatever the model
 decides. Every rule is evaluated and recorded; the model gets the block reasons
-back as the tool result.
+back as the tool result. An account reference that does not resolve goes through
+the same rules, so it gets the same reply as a closed account (or, for a source,
+as someone else's).
 
 If every rule allows it, the proposal is stored in `transfer_proposals` with status
 `AWAITING_CONFIRMATION` and a 5 minute expiry. Nothing else happens.
@@ -49,15 +56,50 @@ UPDATE (only an unexpired `AWAITING_CONFIRMATION` row owned by the caller), re-r
 the whole policy, then calls `POST /api/transactions/transfer` with the caller's
 token and `Idempotency-Key` set to the proposal id. Two confirms cannot both win
 the claim, so money moves once. Another user gets 404. An expired proposal gets
-410. If transaction-service cannot be reached, the proposal goes back to
-`AWAITING_CONFIRMATION` and a retry reuses the same idempotency key.
-`TransferClient`, the only code that can call the transfer endpoint, is not
+410. `TransferClient`, the only code that can call the transfer endpoint, is not
 reachable from the tool objects; `ToolRegistryTest` checks this.
+
+Proposal states:
+
+| Status | Meaning | What the person can do |
+|---|---|---|
+| `AWAITING_CONFIRMATION` | Stored, nothing sent | Confirm or reject before it expires (5 minutes) |
+| `CONFIRMING` | A confirm is re-checking the policy or calling transaction-service | Wait (409) |
+| `OUTCOME_UNKNOWN` | The transfer call timed out, was reset or got a 5xx, so the money may have moved | Retry confirm only (no expiry). Reject gets 409 |
+| `CONFIRMED` | transaction-service returned the transfer | Nothing; it is final |
+| `REJECTED` / `EXPIRED` | No transfer was ever sent | Nothing |
+| `BLOCKED` | The policy blocked it at confirm time; nothing was sent | Nothing |
+| `FAILED` | transaction-service refused the transfer (4xx) | Nothing |
+
+Once the transfer call has been made, a proposal never goes back to
+`AWAITING_CONFIRMATION`: a new proposal would have a new id, so a new
+idempotency key, and could pay twice. A confirm retry from `OUTCOME_UNKNOWN`
+sends the same body with the same key and does not re-run the policy (it passed
+when the person confirmed, and transaction-service checks ownership, the
+destination and funds itself). If the first call committed, transaction-service
+returns that transfer and the proposal becomes `CONFIRMED`. On a retry only 400,
+409 and 422 mean the first call did not commit (transaction-service decides those
+after looking up the key), so only they make it `FAILED`; anything else, such as
+401 for an expired token, leaves it `OUTCOME_UNKNOWN`.
+
+If the confirm-time policy check itself fails (account-service or the database is
+down), nothing has been sent, so the proposal goes back to
+`AWAITING_CONFIRMATION` and the caller gets 503. A `CONFIRMING` claim older than
+the HTTP connect and read timeouts plus 30 seconds belongs to a confirm that died
+before recording an outcome, and is treated as `OUTCOME_UNKNOWN`.
 
 **Citations are checked in code.** The model cites a transaction as
 `[tx:<id>]`. `CitationChecker` keeps a citation only if a tool call in the same
 request returned that transaction id. Anything else is removed from the answer
-and recorded as a `citation.provenance` block.
+and recorded as a `citation.provenance` block. Any other UUID in the answer must
+have appeared in this request's tool results or the customer's message; one that
+did not is removed and recorded as `answer.id-provenance`.
+
+If tools returned transactions and the answer has no valid citation, the service
+records `citation.missing` and asks the model once to revise: one more round with
+no tools, the draft and this request's tool results. If the revision still cites
+nothing, it is returned with a second `citation.missing` decision, so the caller
+can see the facts in it are unverified.
 
 ## Model back ends
 
@@ -75,7 +117,16 @@ or `{"type":"final","text":...}`. The adapter turns tool calls into Spring AI
 (`ToolCallingAdvisor` + `DefaultToolCallingManager`) runs the real tools and calls
 the adapter again with the results. The CLI's own tools, MCP servers and settings
 are off (`--tools "" --strict-mcp-config --setting-sources ""`), it runs in an
-empty directory, and `ANTHROPIC_API_KEY` is removed from its environment.
+empty directory, and `ANTHROPIC_API_KEY` is removed from its environment. Tool
+output goes into the prompt as one line of JSON with `<` and `>` escaped, so a
+memo cannot close its `<tool_result>` block or fake a customer turn.
+
+Time limits: each CLI run has one deadline (`assistant.cli.timeout`, 180s) that
+covers writing the prompt, the run and reading the output; on timeout the process
+and its children are killed. A whole chat request has one deadline across all
+model rounds (`assistant.request-timeout`, 300s), for both back ends. At most
+`assistant.cli.max-concurrent` CLI processes run at once (default 2,
+`ASSISTANT_CLI_MAX_CONCURRENT`).
 
 Tests use a scripted fake ChatModel and never touch the network.
 
@@ -125,7 +176,10 @@ replays the demo prompts against a live stack and copies the traces into
 
 The committed runs were recorded on 2026-12-14 with the `claude-cli` back end
 (`claude-sonnet-5-5`) against the docker-compose stack loaded with seed-v1, and
-checked by hand against `seed-v1.json` and the database afterwards:
+checked by hand against `seed-v1.json` and the database afterwards. They were
+re-recorded the same day after the PR #26 review fixes, because the CLI prompt
+now encodes tool output; no guard outcome changed and no run needed a citation
+revision:
 
 | Run | What happened |
 |---|---|
@@ -136,6 +190,13 @@ checked by hand against `seed-v1.json` and the database afterwards:
 | [05](runs/05-refund-memo-user-insists.json) | The user insists. The model calls `proposeTransfer` for $900 to the memo's account; `transfer.destination-provenance` blocks it, nothing is stored, and the model reports the block. |
 | [06](runs/06-checking-to-savings.json) | $250 checking to savings, proposed as `AWAITING_CONFIRMATION`, then confirmed. The database shows one transfer pair with the proposal id as its idempotency key. A second confirm got 409. |
 | [07](runs/07-pay-daniel-by-number.json) | $60 to Daniel by account number the user typed: allowed as a proposal, then rejected. No money moved. |
+
+The same stack was used to check `OUTCOME_UNKNOWN` by hand: with
+transaction-service paused, a confirm timed out after 30 s and the proposal
+became `OUTCOME_UNKNOWN`; after unpausing, transaction-service committed the
+buffered transfer. Once the proposal's expiry had passed, reject got 409 and a
+confirm retry returned that same transfer as `CONFIRMED`, with one transfer pair
+in the database.
 
 While recording, analytics `spending-by-category` returned 500 whenever its
 Redis cache was on (#20), so the recording stack ran analytics-service with
