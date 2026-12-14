@@ -57,7 +57,7 @@
         </executions>
         <configuration>
           <mainClass>press.Machine</mainClass>
-          <targetDirectory>${project.basedir}/../public/generated</targetDirectory>
+          <targetDirectory>${project.build.directory}</targetDirectory>
           <targetFileName>machine.js</targetFileName>
           <jsModuleType>ES2015</jsModuleType>
           <optimizationLevel>SIMPLE</optimizationLevel>

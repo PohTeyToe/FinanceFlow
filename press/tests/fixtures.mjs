@@ -1,4 +1,5 @@
-import { settle } from '../public/generated/machine.js'
+import { settle } from '../engine/target/machine.js'
+import source from '../engine/target/source.json' with { type: 'json' }
 import { junit } from '../src/export.js'
 import { puzzle, decode, run, day } from '../src/tape.js'
 
@@ -12,4 +13,4 @@ const tapes = [
   'A99999,B1,C1,B1,C1,A1',
 ].map(decode)
 tapes.push(today.initial, today.answer)
-process.stdout.write(junit(tapes.map(tape => run(settle, tape))))
+process.stdout.write(junit(tapes.map(tape => run(settle, tape)), source.revision))

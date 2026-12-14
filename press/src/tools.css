@@ -21,7 +21,7 @@ dialog::backdrop { background: #2c200879 }
 .dialog-header button { font-size: 30px; height: 42px; width: 42px; border-radius: 50%; background: #eeeade; line-height: 1 }
 .description, .legend, details { margin: 14px 0; color: #595747; font-size: 14px; line-height: 1.45 }
 details { margin-bottom: 0 }
-details p { margin-top: 10px }
+details p { margin-top: 10px; overflow-wrap: anywhere }
 summary { cursor: pointer; color: var(--ink); font-weight: 700 }
 .ledger { color: #535244; border-bottom: 1px dashed #afaa98 }
 .grid { display: grid; align-items: center; grid-template-columns: 10% 20% 29% 21% 20%; width: 100%; min-height: 42px; font: 500 13px var(--mono); text-align: left; letter-spacing: -.04em }

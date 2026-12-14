@@ -1,5 +1,8 @@
 import { test, expect } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
+import { execFileSync } from 'node:child_process'
+
+const revision = execFileSync('git', ['rev-parse','HEAD'], {encoding:'utf8'}).trim()
 
 async function ready(page) {
   await expect(page.locator('#total')).toHaveText(/^\$/)
@@ -44,7 +47,13 @@ test('retry switch, amount, scrubbing, ledger, run link and JUnit download', asy
   await page.getByRole('button',{name:'Save JUnit test ↓'}).click()
   const download = await file
   expect(download.suggestedFilename()).toBe('PressPostgresTest.java')
-  expect(await readFile(await download.path(),'utf8')).toContain('send(9995, null, "short", 0, 25, 49975, 10);')
+  const java = await readFile(await download.path(),'utf8')
+  expect(java).toContain('send(9995, null, "short", 0, 25, 49975, 10);')
+  expect(java).toContain('git switch --detach '+revision)
+  await page.locator('summary').click()
+  await expect(page.locator('details a')).toHaveAttribute('href',new RegExp('/tree/'+revision+'/'))
+  await expect(page.locator('.java')).toHaveAttribute('href',new RegExp('/blob/'+revision+'/'))
+  await fits(page)
   await page.locator('.ledger-entry').nth(3).click()
   await expect(page.locator('#now')).toHaveText('4 · Paid')
   await page.locator('#share').click()

@@ -3,13 +3,19 @@ import './tools.css'
 import { dollars, parseAmount, burst, run, day, puzzle, challenge, solved, encode, decode, labels, DEFAULT, OPENING, MAX_TRIES } from './tape.js'
 import { transport } from './transport.js'
 import { junit } from './export.js'
+import source from '../engine/target/source.json'
+import { settle } from '../engine/target/machine.js'
 
 const $ = selector => document.querySelector(selector)
 const dialog = $('#details')
 const inputs = $('#inputs')
 const machine = { ...DEFAULT }
-let mode, goal, tape, result, player, settle, composed, dayCode
-let java = 'https://github.com/PohTeyToe/FinanceFlow/tree/main/press'
+let mode, goal, tape, result, player, composed, dayCode
+const baseRepo = 'https://github.com/PohTeyToe/FinanceFlow/'
+const java = baseRepo+'blob/'+source.revision+
+  '/backend/transaction-service/src/main/java/com/financeflow/transaction/service/TransactionService.java#L'+source.startLine+'-L'+source.endLine
+const testFolder = baseRepo+'tree/'+source.revision+
+  '/backend/transaction-service/src/test/java/com/financeflow/transaction/service'
 const count = (n, one, many = one+'s') => n + ' ' + (n === 1 ? one : many)
 const amountBox = (cents, id, label) => `<span class="money">$<input id="${id}" inputmode="decimal" autocomplete="off" aria-label="${label}" value="${dollars(cents).slice(1)}"></span>`
 const validDay = value => /^\d{4}-\d{2}-\d{2}$/.test(value)
@@ -208,13 +214,13 @@ function showLedger() {
     <div class="legend">${[...new Set(result.events.map(e=>e.status))].map(status=>`<p><b>${labels[status]}.</b> ${details[status]}</p>`).join('')}</div>
     <div class="buttons"><button id="edit">Edit requests ↗</button><button id="test">Save JUnit test ↓</button></div>
     <p class="description">Your browser runs the <a target="_blank" rel="noopener" href="${java}">Java transfer methods</a> one request at a time with fictional accounts in memory. Receipt numbers are local. The test checks this run against Spring and PostgreSQL.</p>
-    <details><summary>Run the test</summary><p>With Docker and Java 17, put PressPostgresTest.java in the <a href="https://github.com/PohTeyToe/FinanceFlow/tree/main/backend/transaction-service/src/test/java/com/financeflow/transaction/service" target="_blank" rel="noopener">service test folder</a>. In backend/transaction-service run <code>mvn -Dtest=PressPostgresTest test</code>.</p></details>`)
+    <details><summary>Run the test</summary><p>In a clean FinanceFlow clone, run <code>git switch --detach ${source.revision}</code>. Put PressPostgresTest.java in the <a href="${testFolder}" target="_blank" rel="noopener">service test folder</a>. With Docker and Java 17, run <code>mvn -Dtest=PressPostgresTest test</code> in backend/transaction-service.</p></details>`)
   for (const row of dialog.querySelectorAll('[data-step]')) row.onclick = () => { player.seek(+row.dataset.step); dialog.close() }
   $('#edit').onclick = () => { dialog.close(); location.hash = 'compose/'+encode(tape) }
   $('#test').onclick = () => {
     const link = document.createElement('a')
     link.download = 'PressPostgresTest.java'
-    link.href = URL.createObjectURL(new Blob([junit([result])], { type:'text/plain;charset=utf-8' }))
+    link.href = URL.createObjectURL(new Blob([junit([result],source.revision)], { type:'text/plain;charset=utf-8' }))
     link.click()
     setTimeout(() => URL.revokeObjectURL(link.href), 5000)
   }
@@ -254,23 +260,14 @@ function showShare(solution = false, custom = '') {
   }
 }
 
-async function start() {
-  const moduleURL = '/generated/machine.js'
-  const engine = await import(/* @vite-ignore */ moduleURL)
-  settle = engine.settle
+try {
+  $('.java').href = java
   player = transport()
   route()
   $('#share').onclick = () => showShare()
   addEventListener('hashchange',route)
-  const source = await fetch('/generated/source.json').then(r=>r.json()).catch(()=>null)
-  if (source) {
-    java = 'https://github.com/PohTeyToe/FinanceFlow/blob/'+source.revision+
-      '/backend/transaction-service/src/main/java/com/financeflow/transaction/service/TransactionService.java#L'+source.startLine+'-L'+source.endLine
-    $('.java').href = java
-  }
-}
-start().catch(error => {
+} catch (error) {
   console.error(error)
   $('#headline').textContent = 'The press stopped.'
   $('#hint').textContent = 'Reload to try the transfer code again.'
-})
+}

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { settle } from '../public/generated/machine.js'
+import { settle } from '../engine/target/machine.js'
 import { burst, challenge, day, decode, encode, parseAmount, puzzle, run, solved, OPENING, DEFAULT } from '../src/tape.js'
 
 test('a lost response can be retried without a second debit', () => {

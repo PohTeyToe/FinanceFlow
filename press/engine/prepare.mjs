@@ -31,8 +31,7 @@ writeFileSync(output + 'UUID.java', readFileSync('UUID.java', 'utf8'))
 const template = readFileSync('Machine.java.in', 'utf8')
 writeFileSync(output + 'Machine.java', template.replace('// SERVICE_METHODS', () => methods))
 const revision = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
-mkdirSync('../public/generated', { recursive: true })
 const startLine = source.slice(0, start).split('\n').length
-writeFileSync('../public/generated/source.json', JSON.stringify({
+writeFileSync('target/source.json', JSON.stringify({
   revision, startLine, endLine: startLine + methods.split('\n').length - 1
 }))
