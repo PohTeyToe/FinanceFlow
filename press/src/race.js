@@ -116,7 +116,7 @@ export function raceTrack(key, share, show) {
       ${byFinish.map(c=>`<tr><td>${c.lane}</td><td>${ms(c.startNs)}</td><td>${ms(c.endNs)}</td><td>#${receipt(c)}</td></tr>`).join('')}
       </tbody></table>
       <p class="description">A test released the callers together, then checked both balances and matched each unique reference to one debit and one credit in PostgreSQL. The numbers identify receipts within this run.</p>
-      <details><summary>Reproduce the experiment</summary><p>With Java 17, Node 22 and Docker, check out <code>${source.revision}</code>. In press run <code>npm ci && npm run engine && bash tests/postgres.sh</code>. You get fresh timings and receipt IDs.</p></details>`)
+      <details><summary>Reproduce the experiment</summary><p>With Java ${source.java}, Node 22 and Docker, check out <code>${source.revision}</code>. In press run <code>npm ci && npm run engine && bash tests/postgres.sh</code>. You get fresh timings and receipt IDs.</p></details>`)
   }
   $('#save-race').onclick = () => {
     const link = document.createElement('a')

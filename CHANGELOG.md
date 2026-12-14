@@ -4,6 +4,7 @@
 
 ### Added
 - [FinanceFlow transfer demo](guard-demo/README.md) with seven recorded assistant conversations and an interactive check that runs the bank's Java transfer policy in the browser (#16)
+- Transfer Trials compares another agent's decisions with the independent transfer answer key and the Java policy in a browser or offline with Node (#40).
 - The Retry Machine now replays real Spring calls against PostgreSQL and pairs overlapping transfer requests with their receipts (#37).
 - The Retry Machine can now take a recorded assistant proposal through the Java policy, a person's decision and a retry in a fictional wallet (#36).
 - Assistant service (port 8085, `/api/assistant/**`): a Spring AI chat endpoint whose model reads accounts, transactions and spending through the existing services with the caller's own token (#12)

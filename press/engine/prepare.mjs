@@ -34,6 +34,7 @@ writeFileSync(output + 'Machine.java', template.replace('// SERVICE_METHODS', ()
 const revision = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
 prepareGuard(revision)
 const startLine = source.slice(0, start).split('\n').length
+const java = readFileSync('../../backend/pom.xml','utf8').match(/<java\.version>(\d+)<\/java\.version>/)[1]
 writeFileSync('target/source.json', JSON.stringify({
-  revision, startLine, endLine: startLine + methods.split('\n').length - 1
+  revision, java, startLine, endLine: startLine + methods.split('\n').length - 1
 }))
