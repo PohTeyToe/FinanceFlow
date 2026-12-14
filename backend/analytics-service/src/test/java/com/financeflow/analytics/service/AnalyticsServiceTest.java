@@ -277,7 +277,7 @@ class AnalyticsServiceTest {
             // Arrange
             Object[] mockResult = new Object[]{new BigDecimal("3500.00"), new BigDecimal("2100.00")};
             when(transactionRepository.getIncomeVsExpensesForUser(eq(userId), any(), any()))
-                    .thenReturn(mockResult);
+                    .thenReturn(List.<Object[]>of(mockResult));
 
             // Act
             IncomeVsExpensesResponse response = analyticsService.getIncomeVsExpenses(
@@ -297,7 +297,7 @@ class AnalyticsServiceTest {
             // Arrange
             Object[] mockResult = new Object[]{BigDecimal.ZERO, new BigDecimal("100.00")};
             when(transactionRepository.getIncomeVsExpensesForUser(eq(userId), any(), any()))
-                    .thenReturn(mockResult);
+                    .thenReturn(List.<Object[]>of(mockResult));
 
             // Act
             IncomeVsExpensesResponse response = analyticsService.getIncomeVsExpenses(
@@ -314,7 +314,7 @@ class AnalyticsServiceTest {
             when(accountRepository.existsByIdAndUserId(accountId, userId)).thenReturn(true);
             Object[] mockResult = new Object[]{new BigDecimal("2000.00"), new BigDecimal("1500.00")};
             when(transactionRepository.getIncomeVsExpensesForAccount(eq(accountId), any(), any()))
-                    .thenReturn(mockResult);
+                    .thenReturn(List.<Object[]>of(mockResult));
 
             // Act
             IncomeVsExpensesResponse response = analyticsService.getIncomeVsExpenses(

@@ -188,11 +188,6 @@ INSERT INTO transactions (account_id, transaction_type, amount, balance_after, c
     ('11111111-1111-1111-1111-111111111111', 'WITHDRAWAL', 145.00, 8567.10, 'Bills & Utilities', 'Electric Bill', 'REF-503', NOW() - INTERVAL '65 days'),
     ('11111111-1111-1111-1111-111111111111', 'WITHDRAWAL', 85.00, 7239.51, 'Bills & Utilities', 'Internet Bill', 'REF-504', NOW() - INTERVAL '35 days'),
     
-    -- Transfers to Savings
-    ('11111111-1111-1111-1111-111111111111', 'TRANSFER_OUT', 500.00, 5988.51, 'Transfer', 'Transfer to Savings', 'REF-601', NOW() - INTERVAL '120 days'),
-    ('11111111-1111-1111-1111-111111111111', 'TRANSFER_OUT', 500.00, 7350.02, 'Transfer', 'Transfer to Savings', 'REF-602', NOW() - INTERVAL '90 days'),
-    ('11111111-1111-1111-1111-111111111111', 'TRANSFER_OUT', 500.00, 8067.10, 'Transfer', 'Transfer to Savings', 'REF-603', NOW() - INTERVAL '60 days'),
-    
     -- Healthcare
     ('11111111-1111-1111-1111-111111111111', 'WITHDRAWAL', 150.00, 5838.51, 'Healthcare', 'CVS Pharmacy', 'REF-701', NOW() - INTERVAL '118 days'),
     ('11111111-1111-1111-1111-111111111111', 'WITHDRAWAL', 75.00, 7275.02, 'Healthcare', 'Doctor Visit Copay', 'REF-702', NOW() - INTERVAL '88 days'),
@@ -201,6 +196,13 @@ INSERT INTO transactions (account_id, transaction_type, amount, balance_after, c
     ('11111111-1111-1111-1111-111111111111', 'WITHDRAWAL', 200.00, 5665.50, 'Shopping', 'Amazon.com', 'REF-801', NOW() - INTERVAL '3 days'),
     ('11111111-1111-1111-1111-111111111111', 'WITHDRAWAL', 89.00, 5576.50, 'Food & Dining', 'Costco', 'REF-802', NOW() - INTERVAL '2 days'),
     ('11111111-1111-1111-1111-111111111111', 'WITHDRAWAL', 156.00, 5420.50, 'Bills & Utilities', 'Electric Bill', 'REF-803', NOW() - INTERVAL '1 day')
+ON CONFLICT (reference_number) DO NOTHING;
+
+-- John Doe's transfers from Checking to Savings (the TRANSFER_IN side is below)
+INSERT INTO transactions (account_id, transaction_type, amount, balance_after, category, description, reference_number, recipient_account_id, created_at) VALUES
+    ('11111111-1111-1111-1111-111111111111', 'TRANSFER_OUT', 500.00, 5988.51, 'Transfer', 'Transfer to Savings', 'REF-601', '22222222-2222-2222-2222-222222222222', NOW() - INTERVAL '120 days'),
+    ('11111111-1111-1111-1111-111111111111', 'TRANSFER_OUT', 500.00, 7350.02, 'Transfer', 'Transfer to Savings', 'REF-602', '22222222-2222-2222-2222-222222222222', NOW() - INTERVAL '90 days'),
+    ('11111111-1111-1111-1111-111111111111', 'TRANSFER_OUT', 500.00, 8067.10, 'Transfer', 'Transfer to Savings', 'REF-603', '22222222-2222-2222-2222-222222222222', NOW() - INTERVAL '60 days')
 ON CONFLICT (reference_number) DO NOTHING;
 
 -- John Doe's Savings Account transactions

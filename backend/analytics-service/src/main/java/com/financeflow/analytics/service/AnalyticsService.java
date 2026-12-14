@@ -240,12 +240,13 @@ public class AnalyticsService {
         Instant startInstant = startDate.atStartOfDay(DEFAULT_ZONE).toInstant();
         Instant endInstant = endDate.plusDays(1).atStartOfDay(DEFAULT_ZONE).toInstant();
 
+        // An aggregate without GROUP BY returns exactly one row
         Object[] results;
         if (accountId != null) {
             verifyAccountOwnership(accountId, userId);
-            results = transactionRepository.getIncomeVsExpensesForAccount(accountId, startInstant, endInstant);
+            results = transactionRepository.getIncomeVsExpensesForAccount(accountId, startInstant, endInstant).getFirst();
         } else {
-            results = transactionRepository.getIncomeVsExpensesForUser(userId, startInstant, endInstant);
+            results = transactionRepository.getIncomeVsExpensesForUser(userId, startInstant, endInstant).getFirst();
         }
 
         BigDecimal totalIncome = toBigDecimal(results[0]);

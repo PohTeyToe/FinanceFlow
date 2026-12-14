@@ -99,6 +99,12 @@
             <artifactId>h2</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- Real PostgreSQL for the repository queries -->
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-postgresql</artifactId>
+            <scope>test</scope>
+        </dependency>
         <!-- Real Redis for the cache round-trip test -->
         <dependency>
             <groupId>org.testcontainers</groupId>
