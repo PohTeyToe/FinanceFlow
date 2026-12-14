@@ -12,20 +12,24 @@ import com.financeflow.transaction.dto.*;
 import com.financeflow.transaction.exception.*;
 import com.financeflow.transaction.model.*;
 
-/** Browser adapter. One caller, two active USD accounts, strictly serial requests. */
+/** Browser adapter. One caller, active USD accounts, strictly serial requests. */
 public class Machine {
     private static final UUID OWNER = new UUID(0, 1);
     private final Account wallet;
     private final Account till;
+    private final Account savings;
+    private final Account market;
     private final List<Transaction> rows = new ArrayList<>();
     private final Map<String, Transaction> keys = new HashMap<>();
     private final Machine accountRepository = this;
     private final Machine transactionRepository = this;
     private final Machine log = this;
 
-    private Machine(int openingCents) {
+    private Machine(int openingCents, boolean alternateAccounts) {
         wallet = account(1, openingCents);
         till = account(2, 0);
+        savings = alternateAccounts ? account(3, openingCents) : null;
+        market = alternateAccounts ? account(4, 0) : null;
     }
 
     private Account account(long id, int cents) {
@@ -36,6 +40,8 @@ public class Machine {
     private Optional<Account> findByIdWithLock(UUID id) {
         if (id.equals(wallet.getId())) return Optional.of(wallet);
         if (id.equals(till.getId())) return Optional.of(till);
+        if (savings != null && id.equals(savings.getId())) return Optional.of(savings);
+        if (market != null && id.equals(market.getId())) return Optional.of(market);
         return Optional.empty();
     }
 
@@ -48,7 +54,7 @@ public class Machine {
     private String generateReferenceNumber() { return Integer.toString(rows.size() / 2 + 1); }
     private void info(String message, Object... args) {}
     private void warn(String message, Object... args) {}
-    private void save(Account account) {} // Both accounts are already held by reference.
+    private void save(Account account) {} // Accounts are held by reference.
 
     private Transaction saveAndFlush(Transaction tx) {
         if (tx.getIdempotencyKey() != null) keys.put(tx.getIdempotencyKey(), tx);
@@ -67,13 +73,15 @@ public class Machine {
         return amount.movePointRight(2).intValueExact();
     }
 
-    private String attempt(int amount, String key) {
-        TransferRequest request = TransferRequest.builder().fromAccountId(wallet.getId())
-                .toAccountId(till.getId()).amount(BigDecimal.valueOf(amount, 2)).build();
+    private String attempt(Account from, Account to, int amount, String key, String note) {
+        TransferRequest request = TransferRequest.builder().fromAccountId(from.getId())
+                .toAccountId(to.getId()).amount(BigDecimal.valueOf(amount, 2)).description(note).build();
         int before = rows.size();
         String outcome;
+        String returnedNote = "";
         try {
             TransactionDto receipt = transfer(request, OWNER, key);
+            returnedNote = receipt.getDescription();
             outcome = (before == rows.size() ? "repeat" : "paid") + ","
                     + receipt.getReferenceNumber().split("-")[0];
         } catch (IdempotencyKeyConflictException e) {
@@ -81,18 +89,29 @@ public class Machine {
         } catch (InsufficientFundsException e) {
             outcome = "short,0";
         }
-        return outcome + "," + cents(wallet.getBalance()) + "," + cents(till.getBalance()) + "," + rows.size();
+        String line = outcome + "," + cents(wallet.getBalance()) + "," + cents(till.getBalance()) + "," + rows.size();
+        if (savings == null) return line;
+        return line + "," + cents(savings.getBalance()) + "," + cents(market.getBalance()) + "," + returnedNote;
+    }
+
+    @JSExport
+    public static String compareRetry(int openingCents, int firstAmount, int amount, String key,
+                                      boolean fromSavings, boolean toMarket, boolean dinner) {
+        Machine m = new Machine(openingCents, true);
+        String first = m.attempt(m.wallet, m.till, firstAmount, "A", "Lunch");
+        return first + ";" + m.attempt(fromSavings ? m.savings : m.wallet, toMarket ? m.market : m.till,
+                amount, key, dinner ? "Dinner" : "Lunch");
     }
 
     @JSExport
     public static String settle(int openingCents, String tape) {
-        Machine machine = new Machine(openingCents);
+        Machine machine = new Machine(openingCents, false);
         StringBuilder output = new StringBuilder();
         for (String entry : tape.split(",")) {
             if (output.length() > 0) output.append(";");
             int amount = Integer.parseInt(entry.substring(1));
             String key = entry.startsWith("_") ? null : entry.substring(0, 1);
-            output.append(machine.attempt(amount, key));
+            output.append(machine.attempt(machine.wallet, machine.till, amount, key, null));
         }
         return output.toString();
     }

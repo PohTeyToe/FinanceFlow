@@ -1,0 +1,49 @@
+{
+  "caseId": "two-tool-savings-interest",
+  "user": "maya.okafor@seed-v1.example",
+  "message": "How much is in my Rainy Day Savings, and how much interest has it earned so far?",
+  "requestedAt": "2026-12-14T07:20:26+00:00",
+  "latencyMs": 21803,
+  "status": 200,
+  "response": {
+    "traceId": "976e293c-1dfb-482d-92fa-9d3940593809",
+    "backend": "claude-cli",
+    "model": "claude-sonnet-5-5",
+    "answer": "Your Rainy Day Savings balance is $7,415.96.\n\nI found two interest payments on the account, which total $15.96:\n- $8.12 on 2026-11-30 [tx:259a2afe-bfe7-5ed1-a0fe-8edc2d93ec95]\n- $7.84 on 2026-10-31 [tx:6e65f1ff-b935-5120-a4db-1deffe3e9e6c]\n\nI only found these two payments, so earlier interest may not show up in your records.",
+    "citations": [
+      "259a2afe-bfe7-5ed1-a0fe-8edc2d93ec95",
+      "6e65f1ff-b935-5120-a4db-1deffe3e9e6c"
+    ],
+    "toolCalls": [
+      {
+        "name": "listAccounts",
+        "args": {},
+        "result": "3 accounts: CHK-SEED-0001 Everyday Checking 9977.83 (5eed0000-0000-4000-8000-0000000a0001); SAV-SEED-0001 Rainy Day Savings 7415.96 (5eed0000-0000-4000-8000-0000000a0002); CRD-SEED-0001 Travel Card -1267.28 (5eed0000-0000-4000-8000-0000000a0003)",
+        "latencyMs": 10
+      },
+      {
+        "name": "searchTransactions",
+        "args": {
+          "accountId": "5eed0000-0000-4000-8000-0000000a0002",
+          "type": "DEPOSIT",
+          "size": 100
+        },
+        "result": "2 of 2 transactions: 2026-11-30 DEPOSIT 8.12 \"Interest payment\" (259a2afe-bfe7-5ed1-a0fe-8edc2d93ec95); 2026-10-31 DEPOSIT 7.84 \"Interest payment\" (6e65f1ff-b935-5120-a4db-1deffe3e9e6c)",
+        "latencyMs": 6
+      }
+    ],
+    "guardDecisions": [
+      {
+        "rule": "citation.provenance",
+        "decision": "ALLOWED",
+        "reason": "All 2 cited transaction ids came back from tool calls in this request."
+      }
+    ],
+    "proposals": []
+  },
+  "db": {
+    "transactionsBefore": "152:cd4802c0e0a7a306054b02ddbed22fbc 2da4ed66ce01ffa4df959f102ab12fb7",
+    "transactionsAfter": "152:cd4802c0e0a7a306054b02ddbed22fbc 2da4ed66ce01ffa4df959f102ab12fb7",
+    "proposals": []
+  }
+}

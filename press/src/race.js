@@ -1,6 +1,6 @@
 import './race.css'
 import races from '../engine/target/races.json'
-import source from '../engine/target/source.json'
+import source from '../engine/target/source.json' with { type: 'json' }
 import { dollars } from './tape.js'
 
 const $ = q => document.querySelector(q)

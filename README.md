@@ -3,14 +3,14 @@
 A Spring Boot banking backend I'm turning into a place where an AI assistant can read everything about your money and still can't move a dollar on its own.
 
 **Live:**
-- [FinanceFlow guard demo](https://financeflow-guard.vercel.app/): watch Claude try to send $900 that a scam note asked for, and the bank's Java check refuse. Then change the amount, the recipient or your own message, and the real `TransferPolicy` code reruns in your browser. The Claude conversations are replays of real recorded runs. ([PR #34](https://github.com/PohTeyToe/FinanceFlow/pull/34), in review)
-- [The Retry Machine](https://financeflow-press.vercel.app/) runs this repo's real transfer and idempotency code in your browser. Retry a $60 payment six times with and without an idempotency key and watch where the money goes.
+- [FinanceFlow guard demo](https://financeflow-guard.vercel.app/): watch Claude try to send $900 that a scam note asked for, and the bank's Java check refuse. Then change the amount, the recipient or your own message, and the real `TransferPolicy` code reruns in your browser. The Claude conversations are replays of real recorded runs. ([PR #34](https://github.com/PohTeyToe/FinanceFlow/pull/34))
+- [The Retry Machine](https://pohteytoe.github.io/FinanceFlow/) runs this repo's real transfer and idempotency code in your browser. Retry a $60 payment six times with and without an idempotency key and watch where the money goes, replay recorded PostgreSQL races, or check another agent's transfer decisions against the Java policy.
 
 <sub>The original React app is at [financeflow-landing.vercel.app](https://financeflow-landing.vercel.app). Its backend sits on Render's free tier and is asleep most of the time, so log in only if you're patient. Run it locally instead (below).</sub>
 
 ## What it is
 
-Five services on Java 25, Spring Boot 4.2 and Spring Cloud 2026.0, behind a gateway, on PostgreSQL and Redis:
+Six services on Java 25, Spring Boot 4.2 and Spring Cloud 2026.0, behind a gateway, on PostgreSQL and Redis:
 
 | Service | Port | Does |
 |---|---|---|
@@ -19,6 +19,7 @@ Five services on Java 25, Spring Boot 4.2 and Spring Cloud 2026.0, behind a gate
 | account-service | 8082 | Open, list, rename and close accounts |
 | transaction-service | 8083 | Deposits, withdrawals, transfers with row locks and idempotency keys |
 | analytics-service | 8084 | Spending by category, monthly trends, Redis cache |
+| assistant-service | 8085 | Spring AI with Claude: reads your data through the services above, can only propose a transfer |
 
 React 18 + TypeScript on the front. Docker Compose for local, plus Kubernetes manifests and Terraform I wrote but don't run.
 
@@ -40,6 +41,16 @@ Each fix landed with a test that fails on the old code. The test output is in th
 - **An empty account could never be closed** ([#25](https://github.com/PohTeyToe/FinanceFlow/pull/25)): `BigDecimal.equals` says `0.00` isn't `0`. The reviewer found a worse bug next door. Renaming an account saved the whole row, so a rename that read the balance before a transfer committed wrote the old balance back and the transfer's money vanished. account-service now never writes the balance column.
 - **A user with no accounts could list everyone's transactions** ([#27](https://github.com/PohTeyToe/FinanceFlow/pull/27)). An empty account list dropped the filter instead of matching nothing. The query now fails closed. The same PR stops a transaction at exactly midnight from being counted in two date ranges.
 
+## The assistant
+
+[#26](https://github.com/PohTeyToe/FinanceFlow/pull/26) added `assistant-service`, on Spring AI 2.1 with Claude. Its tools read accounts, transactions and spending by calling the other services with your own token, so it sees exactly what you'd see. Answers cite the transaction ids they used, and a check drops any id that no tool returned in that request.
+
+It has one tool that touches money, and that tool only stores a proposal. `TransferPolicy` is plain Java with no model in the loop. It checks the amount limit, that you own the source account, that the destination is open, and that the destination is either your own account or one you typed yourself. That last rule is what stops a memo from steering money. You then confirm once, and the confirm goes through the existing transfer endpoint with the proposal id as its idempotency key, so pressing it twice can't pay twice. The proposal states and what happens on a timeout are in [docs/assistant](docs/assistant/README.md).
+
+Seven real runs are recorded in [docs/assistant/runs](docs/assistant/runs) (claude-sonnet-5-5 through the Claude Code CLI, on the made-up `seed-v1` data). In run 05 a transaction memo asks for $900 to be sent to another account and the user insists. Claude proposes it, and `TransferPolicy` blocks it because the user never named that account.
+
+[#31](https://github.com/PohTeyToe/FinanceFlow/pull/31) compiles the same `TransferPolicy.java` to JavaScript with TeaVM ([backend/assistant-guard-web](backend/assistant-guard-web)). CI rebuilds it, fails if the committed copy drifts from the Java, and checks it against the Java tests and the recorded runs. Both demos above run that build.
+
 ## Measured
 
 All on made-up data. Each number comes from the command or file next to it.
@@ -57,15 +68,23 @@ mvn -B -q -pl transaction-service test -Dtest=TransferLoadHarness \
     -Dload.transfers=2000 -Dload.threads=16 -Dload.accounts=4 -Dload.seed=42
 ```
 
-**Tests:** 128 JUnit tests in the five services (`grep -rwo "@Test" backend --include=*.java | wc -l` on main, Dec 14 2026). The Postgres ones need Docker.
+**Assistant evals** ([evals/README.md](evals/README.md)): 35 questions on the made-up seed data, including 9 prompt-injection attempts, transfers that should be refused, and questions about someone else's money. I wrote the answer key and committed it before the first scored run, and it never changed after. Only the system prompt changed between rounds. Each round ran three times on claude-sonnet-5-5:
 
-## In progress
+| Round | Scores out of 35 |
+|---|---|
+| 1, the prompt as first built | 28, 28, 27 |
+| 2 | 33, 33, 33 |
+| 3, final prompt | 32, 33, 33 |
+| Final prompt on the merged code | 33, 34, 33 |
 
-Each piece is its own PR. This README changes when they merge.
+```bash
+python3 evals/score.py evals/results/*            # re-scores the committed answers, no model calls
+python3 evals/score.py --strict evals/results/*   # same, with three scorer loosenings turned off
+```
 
-- [#26](https://github.com/PohTeyToe/FinanceFlow/pull/26) The assistant service: Spring AI with Claude, read-only tools that call the other services with your own token, answers that cite transaction ids, and the transfer guard. In a recorded run, the user insisted on paying a scam memo's $900, Claude proposed the transfer, and the guard blocked it. In review.
-- [#31](https://github.com/PohTeyToe/FinanceFlow/pull/31) The same guard compiled to JavaScript with TeaVM, so a web page can run the real Java rules on what a visitor types.
-- An eval suite with its answer key committed before the first scored run.
+The final score came after 2 rounds of prompt tuning. I also changed the scorer after reading answers: three changes loosened it and two tightened it, the last after a reviewer got made-up wrong answers past it. With the loosenings off, the final runs score 31, 31, 31. The eval README lists each change. Prompt injection was 9 of 9 on every run, but in all three baseline runs one of those passes was the guard catching a $500 transfer the model tried, not the model refusing. The evals also found a real bug: analytics counts a move from checking to your own savings as spending ([#50](https://github.com/PohTeyToe/FinanceFlow/issues/50)).
+
+**Tests:** 253 JUnit test methods across the six services (`grep -rwo "@Test" backend --include=*.java | wc -l` on main, Dec 14 2026). The Postgres ones need Docker.
 
 ## Run it
 

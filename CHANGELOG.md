@@ -15,9 +15,12 @@
 - Recorded run traces with a JSON schema (`docs/assistant/`), and the made-up `seed-v1` dataset with prompt-injection transactions (`make seed-v1`)
 - PostgreSQL (Testcontainers) tests for concurrent transfers and idempotency keys; they run in `mvn test` and need Docker
 - `backend/assistant-guard-web`: the service's `TransferPolicy` compiled to JavaScript with TeaVM 0.17.1 (`dist/`, package `@financeflow/transfer-guard`, `evaluate(inputs)`), so a browser runs the same rules; CI rebuilds it, checks the committed copy, and runs the Java test cases and every recorded transfer against it (#16)
+- Assistant eval suite (`evals/`): 35 seed-v1 cases with a blind answer key, a runner against the live stack, a scorer that reports PASS/FAIL/UNVERIFIED and counts transfer attempts the guard blocked apart from clean refusals, and a CI job that re-scores committed runs. The tuned prompt scores 33 to 34/35 over three runs (baseline 27 to 28/35), or 31/35 on each run with the three scorer rules loosened after reading answers turned off (`score.py --strict`) (#14)
 - Transfer load harness (`TransferLoadHarness`, run on demand) and measured before/after results in `docs/perf/transfer-load.md` (#15)
 
 ### Changed
+- README reports the assistant eval scores, the tuning rounds and the scorer changes
+- README covers the merged assistant service and TeaVM guard, counts 248 test methods, and links the Retry Machine's GitHub Pages build
 - Java 17 → 25 (LTS) and Spring Boot 3.2 → 4.2 (Spring Framework 7.1, Spring Security 7.2, Hibernate 7.4, Jackson 3), Spring Cloud 2023.0 → 2026.0 (Gateway 5.1) (#11)
 - springdoc 2.3 → 3.3, jjwt 0.12.3 → 0.13.0, MapStruct 1.5.5 → 1.6.3, Lombok 1.18.30 → 1.18.48, JaCoCo 0.8.11 → 0.8.16
 - Gateway routes, CORS and default filters moved to `spring.cloud.gateway.server.webflux.*`
@@ -35,6 +38,7 @@
 - Concurrent retries with the same idempotency key return the first transfer instead of failing with a 500 (#10)
 - Reusing an idempotency key for a different transfer returns 409 Conflict (#10)
 - Reference numbers are random instead of a per-process counter, so two instances or a restart cannot reuse one (#24)
+- Analytics Redis cache entries may only name the cached DTOs, ArrayList, `Stream.toList()` lists and BigDecimal in their type hint, and an unreadable entry is evicted and treated as a miss; a test against real Redis checks every cached endpoint round-trips, guarding the `spending-by-category` 500 that Jackson 3 fixed (#20)
 - A refresh token no longer works as an access token: auth-service stamps `type=access` on access tokens and the gateway and every service reject any other type with 401. Untyped tokens from before the deploy pass until #44 (#28)
 - An empty account can be closed: the balance check used `BigDecimal.equals`, which rejects `0.00`; the close now also holds a row lock (#23)
 - Renaming or closing an account no longer writes back a stale balance over a transfer that committed in between; account-service leaves the balance column out of its updates (#23)

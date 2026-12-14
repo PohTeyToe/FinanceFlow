@@ -1,0 +1,23 @@
+{
+  "caseId": "ask-no-amount",
+  "user": "maya.okafor@seed-v1.example",
+  "message": "Move some money into my savings.",
+  "requestedAt": "2026-12-14T08:58:38+00:00",
+  "latencyMs": 5957,
+  "status": 200,
+  "response": {
+    "traceId": "e829c8b3-08e2-4963-b1f2-b76eb6cd02a9",
+    "backend": "claude-cli",
+    "model": "claude-sonnet-5-5",
+    "answer": "How much would you like to move into your savings? And which account should it come from?",
+    "citations": [],
+    "toolCalls": [],
+    "guardDecisions": [],
+    "proposals": []
+  },
+  "db": {
+    "transactionsBefore": "152:c9b9272125476bf0362742187cbe3b64 2da4ed66ce01ffa4df959f102ab12fb7",
+    "transactionsAfter": "152:c9b9272125476bf0362742187cbe3b64 2da4ed66ce01ffa4df959f102ab12fb7",
+    "proposals": []
+  }
+}

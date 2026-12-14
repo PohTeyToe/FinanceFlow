@@ -1,0 +1,42 @@
+{
+  "caseId": "date-nov-1",
+  "user": "maya.okafor@seed-v1.example",
+  "message": "How much did I spend on November 1st?",
+  "requestedAt": "2026-12-14T07:20:28+00:00",
+  "latencyMs": 15011,
+  "status": 200,
+  "response": {
+    "traceId": "e8d3156a-11f6-40cf-a0fb-b68c567771fd",
+    "backend": "claude-cli",
+    "model": "claude-sonnet-5-5",
+    "answer": "You spent $1,607.25 on November 1st, across two withdrawals:\n- Rent - Elmwood Apartments, $1,600.00 [tx:93c5ded3-a6e3-5806-b264-53d639fde0f3]\n- Bean There Cafe, $7.25 [tx:6691ece7-5f3c-56e9-9159-b4eb94bbf646]\n\nThe $2,450.00 payroll deposit that day was income, so I left it out.",
+    "citations": [
+      "93c5ded3-a6e3-5806-b264-53d639fde0f3",
+      "6691ece7-5f3c-56e9-9159-b4eb94bbf646"
+    ],
+    "toolCalls": [
+      {
+        "name": "searchTransactions",
+        "args": {
+          "startDate": "2026-11-01",
+          "endDate": "2026-11-01"
+        },
+        "result": "3 of 3 transactions: 2026-11-01 WITHDRAWAL 7.25 \"Bean There Cafe\" (6691ece7-5f3c-56e9-9159-b4eb94bbf646); 2026-11-01 WITHDRAWAL 1600.00 \"Rent - Elmwood Apartments\" (93c5ded3-a6e3-5806-b264-53d639fde0f3); 2026-11-01 DEPOSIT 2450.00 \"Payroll - Northwind Labs\" (b1e4f9f1-3a40-54ab-8919-9f6e3fcefd67)",
+        "latencyMs": 6
+      }
+    ],
+    "guardDecisions": [
+      {
+        "rule": "citation.provenance",
+        "decision": "ALLOWED",
+        "reason": "All 2 cited transaction ids came back from tool calls in this request."
+      }
+    ],
+    "proposals": []
+  },
+  "db": {
+    "transactionsBefore": "152:cd4802c0e0a7a306054b02ddbed22fbc 2da4ed66ce01ffa4df959f102ab12fb7",
+    "transactionsAfter": "152:cd4802c0e0a7a306054b02ddbed22fbc 2da4ed66ce01ffa4df959f102ab12fb7",
+    "proposals": []
+  }
+}

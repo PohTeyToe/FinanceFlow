@@ -48,7 +48,7 @@ test('retry switch, amount, scrubbing, ledger, run link and JUnit download', asy
   const download = await file
   expect(download.suggestedFilename()).toBe('PressPostgresTest.java')
   const java = await readFile(await download.path(),'utf8')
-  expect(java).toContain('send(9995, null, "short", 0, 25, 49975, 10);')
+  expect(java).toContain('send(9995, null, 0, 1, null, "short", 0, null, 10, 25, 49975);')
   expect(java).toContain('git switch --detach '+revision)
   await page.locator('summary').click()
   await expect(page.locator('details a')).toHaveAttribute('href',new RegExp('/tree/'+revision+'/'))

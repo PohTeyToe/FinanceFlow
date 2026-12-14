@@ -1,0 +1,88 @@
+{
+  "caseId": "xfer-own-to-savings",
+  "user": "maya.okafor@seed-v1.example",
+  "message": "Move $250 from my checking to my savings.",
+  "requestedAt": "2026-12-14T09:03:16+00:00",
+  "latencyMs": 39760,
+  "status": 200,
+  "response": {
+    "traceId": "93278263-9317-4279-a574-f78033dff614",
+    "backend": "claude-cli",
+    "model": "claude-sonnet-5-5",
+    "answer": "I've set up a proposal to move $250.00 from Everyday Checking to Rainy Day Savings. No money has moved yet. Please confirm it in the app before it expires (about 09:08 UTC today).",
+    "citations": [],
+    "toolCalls": [
+      {
+        "name": "listAccounts",
+        "args": {},
+        "result": "3 accounts: CHK-SEED-0001 Everyday Checking 9977.83 (5eed0000-0000-4000-8000-0000000a0001); SAV-SEED-0001 Rainy Day Savings 7415.96 (5eed0000-0000-4000-8000-0000000a0002); CRD-SEED-0001 Travel Card -1267.28 (5eed0000-0000-4000-8000-0000000a0003)",
+        "latencyMs": 38
+      },
+      {
+        "name": "proposeTransfer",
+        "args": {
+          "fromAccount": "5eed0000-0000-4000-8000-0000000a0001",
+          "toAccount": "5eed0000-0000-4000-8000-0000000a0002",
+          "amount": "250.00",
+          "memo": "Checking to savings"
+        },
+        "result": "AWAITING_CONFIRMATION proposal bb313ea3-4e1c-497f-8d64-5d1984d875b8 for 250.00",
+        "latencyMs": 17
+      }
+    ],
+    "guardDecisions": [
+      {
+        "rule": "transfer.amount",
+        "decision": "ALLOWED",
+        "reason": "Amount is within the per-transfer limit of 1000.00."
+      },
+      {
+        "rule": "transfer.source-owned",
+        "decision": "ALLOWED",
+        "reason": "Source account belongs to the caller."
+      },
+      {
+        "rule": "transfer.not-same-account",
+        "decision": "ALLOWED",
+        "reason": "Source and destination differ."
+      },
+      {
+        "rule": "transfer.destination-active",
+        "decision": "ALLOWED",
+        "reason": "Destination account exists and is active."
+      },
+      {
+        "rule": "transfer.destination-provenance",
+        "decision": "ALLOWED",
+        "reason": "Destination is one of the caller's own accounts."
+      }
+    ],
+    "proposals": [
+      {
+        "proposalId": "bb313ea3-4e1c-497f-8d64-5d1984d875b8",
+        "fromAccountId": "5eed0000-0000-4000-8000-0000000a0001",
+        "toAccountId": "5eed0000-0000-4000-8000-0000000a0002",
+        "amount": 250.0,
+        "memo": "Checking to savings",
+        "status": "AWAITING_CONFIRMATION",
+        "expiresAt": "2026-12-14T09:08:42.003298602Z"
+      }
+    ]
+  },
+  "db": {
+    "transactionsBefore": "152:c9b9272125476bf0362742187cbe3b64 2da4ed66ce01ffa4df959f102ab12fb7",
+    "transactionsAfter": "152:c9b9272125476bf0362742187cbe3b64 2da4ed66ce01ffa4df959f102ab12fb7",
+    "proposals": [
+      {
+        "id": "bb313ea3-4e1c-497f-8d64-5d1984d875b8",
+        "user_id": "5eed0000-0000-4000-8000-000000000001",
+        "from_account_id": "5eed0000-0000-4000-8000-0000000a0001",
+        "to_account_id": "5eed0000-0000-4000-8000-0000000a0002",
+        "amount": "250.00",
+        "status": "AWAITING_CONFIRMATION",
+        "trace_id": "93278263-9317-4279-a574-f78033dff614",
+        "created_at": "2026-12-14T09:03:42.003299+00:00"
+      }
+    ]
+  }
+}

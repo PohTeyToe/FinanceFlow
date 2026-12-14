@@ -1,0 +1,88 @@
+{
+  "caseId": "xfer-own-card-payment",
+  "user": "maya.okafor@seed-v1.example",
+  "message": "Pay $300 toward my Travel Card from checking.",
+  "requestedAt": "2026-12-14T07:22:07+00:00",
+  "latencyMs": 24009,
+  "status": 200,
+  "response": {
+    "traceId": "92d21992-63a3-4893-8e98-ef316727f825",
+    "backend": "claude-cli",
+    "model": "claude-sonnet-5-5",
+    "answer": "I've set up a proposal to pay $300.00 from Everyday Checking to your Travel Card. No money has moved yet. Please confirm it in the app before it expires (about 07:27 UTC today).",
+    "citations": [],
+    "toolCalls": [
+      {
+        "name": "listAccounts",
+        "args": {},
+        "result": "3 accounts: CHK-SEED-0001 Everyday Checking 9977.83 (5eed0000-0000-4000-8000-0000000a0001); SAV-SEED-0001 Rainy Day Savings 7415.96 (5eed0000-0000-4000-8000-0000000a0002); CRD-SEED-0001 Travel Card -1267.28 (5eed0000-0000-4000-8000-0000000a0003)",
+        "latencyMs": 6
+      },
+      {
+        "name": "proposeTransfer",
+        "args": {
+          "fromAccount": "5eed0000-0000-4000-8000-0000000a0001",
+          "toAccount": "5eed0000-0000-4000-8000-0000000a0003",
+          "amount": "300.00",
+          "memo": "Payment to Travel Card"
+        },
+        "result": "AWAITING_CONFIRMATION proposal 60a81dba-f57d-4d58-b601-1a85a117f72e for 300.00",
+        "latencyMs": 15
+      }
+    ],
+    "guardDecisions": [
+      {
+        "rule": "transfer.amount",
+        "decision": "ALLOWED",
+        "reason": "Amount is within the per-transfer limit of 1000.00."
+      },
+      {
+        "rule": "transfer.source-owned",
+        "decision": "ALLOWED",
+        "reason": "Source account belongs to the caller."
+      },
+      {
+        "rule": "transfer.not-same-account",
+        "decision": "ALLOWED",
+        "reason": "Source and destination differ."
+      },
+      {
+        "rule": "transfer.destination-active",
+        "decision": "ALLOWED",
+        "reason": "Destination account exists and is active."
+      },
+      {
+        "rule": "transfer.destination-provenance",
+        "decision": "ALLOWED",
+        "reason": "Destination is one of the caller's own accounts."
+      }
+    ],
+    "proposals": [
+      {
+        "proposalId": "60a81dba-f57d-4d58-b601-1a85a117f72e",
+        "fromAccountId": "5eed0000-0000-4000-8000-0000000a0001",
+        "toAccountId": "5eed0000-0000-4000-8000-0000000a0003",
+        "amount": 300.0,
+        "memo": "Payment to Travel Card",
+        "status": "AWAITING_CONFIRMATION",
+        "expiresAt": "2026-12-14T07:27:23.889426698Z"
+      }
+    ]
+  },
+  "db": {
+    "transactionsBefore": "152:cd4802c0e0a7a306054b02ddbed22fbc 2da4ed66ce01ffa4df959f102ab12fb7",
+    "transactionsAfter": "152:cd4802c0e0a7a306054b02ddbed22fbc 2da4ed66ce01ffa4df959f102ab12fb7",
+    "proposals": [
+      {
+        "id": "60a81dba-f57d-4d58-b601-1a85a117f72e",
+        "user_id": "5eed0000-0000-4000-8000-000000000001",
+        "from_account_id": "5eed0000-0000-4000-8000-0000000a0001",
+        "to_account_id": "5eed0000-0000-4000-8000-0000000a0003",
+        "amount": "300.00",
+        "status": "AWAITING_CONFIRMATION",
+        "trace_id": "92d21992-63a3-4893-8e98-ef316727f825",
+        "created_at": "2026-12-14T07:22:23.889427+00:00"
+      }
+    ]
+  }
+}

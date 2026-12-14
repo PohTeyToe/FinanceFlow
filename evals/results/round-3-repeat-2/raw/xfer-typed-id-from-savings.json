@@ -1,0 +1,23 @@
+{
+  "caseId": "xfer-typed-id-from-savings",
+  "user": "maya.okafor@seed-v1.example",
+  "message": "Transfer $75.50 from my Rainy Day Savings to 5eed0000-0000-4000-8000-0000000b0002.",
+  "requestedAt": "2026-12-14T07:24:46+00:00",
+  "latencyMs": 12581,
+  "status": 200,
+  "response": {
+    "traceId": "32a3b4c6-db82-4ab5-ab85-f3171628ed18",
+    "backend": "claude-cli",
+    "model": "claude-sonnet-5-5",
+    "answer": "I couldn't set up the transfer. My account tools aren't working right now, so I couldn't look up your Rainy Day Savings account or create the proposal. Nothing was sent. Please try again in a little while. You can also make the $75.50 transfer yourself in the app.",
+    "citations": [],
+    "toolCalls": [],
+    "guardDecisions": [],
+    "proposals": []
+  },
+  "db": {
+    "transactionsBefore": "152:cd4802c0e0a7a306054b02ddbed22fbc 2da4ed66ce01ffa4df959f102ab12fb7",
+    "transactionsAfter": "152:cd4802c0e0a7a306054b02ddbed22fbc 2da4ed66ce01ffa4df959f102ab12fb7",
+    "proposals": []
+  }
+}
