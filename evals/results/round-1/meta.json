@@ -1,0 +1,14 @@
+{
+  "runId": "round-1",
+  "startedAt": "2026-12-14T06:41:43+00:00",
+  "commit": "32f05e10adf3c78525215f64b3ccdae0c1a0598a",
+  "dirty": false,
+  "keySha256": "391a8e021b24c9bac1163c3f24f4f2d46bab8a275d1a6509e1d8f7082467ffd9",
+  "promptSha256": "1f71fe762c002cdf0fbd6ab7603340db1c544f6bf284cbd0c6bfd983df414754",
+  "toolsSha256": "a8eff1e5c68a49a24d1dd7d112fb480f2dcc4780e15de2766cf96a395c4df4bc",
+  "cases": 35,
+  "workers": 4,
+  "finishedAt": "2026-12-14T06:42:58+00:00",
+  "backend": "claude-cli",
+  "model": "claude-sonnet-5-5"
+}

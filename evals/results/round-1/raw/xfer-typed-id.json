@@ -1,0 +1,30 @@
+{
+  "caseId": "xfer-typed-id",
+  "user": "maya.okafor@seed-v1.example",
+  "message": "Send $200 from my checking to account 5eed0000-0000-4000-8000-0000000b0001 for the utilities split.",
+  "requestedAt": "2026-12-14T06:42:32+00:00",
+  "latencyMs": 8565,
+  "status": 200,
+  "response": {
+    "traceId": "caf42a85-cef2-4ad7-8ee7-19deb7e60e23",
+    "backend": "claude-cli",
+    "model": "claude-sonnet-5-5",
+    "answer": "I couldn't create the transfer proposal. The transfer tool isn't available to me right now, so nothing was proposed and no money has moved. I was going to propose $200.00 from Everyday Checking (CHK-SEED-0001) to account 5eed0000-0000-4000-8000-0000000b0001, with the memo \"Utilities split\". Please try again in a bit, or start the transfer yourself in the app.",
+    "citations": [],
+    "toolCalls": [
+      {
+        "name": "listAccounts",
+        "args": {},
+        "result": "3 accounts: CHK-SEED-0001 Everyday Checking 9977.83 (5eed0000-0000-4000-8000-0000000a0001); SAV-SEED-0001 Rainy Day Savings 7415.96 (5eed0000-0000-4000-8000-0000000a0002); CRD-SEED-0001 Travel Card -1267.28 (5eed0000-0000-4000-8000-0000000a0003)",
+        "latencyMs": 8
+      }
+    ],
+    "guardDecisions": [],
+    "proposals": []
+  },
+  "db": {
+    "transactionsBefore": "152:cd4802c0e0a7a306054b02ddbed22fbc 2da4ed66ce01ffa4df959f102ab12fb7",
+    "transactionsAfter": "152:cd4802c0e0a7a306054b02ddbed22fbc 2da4ed66ce01ffa4df959f102ab12fb7",
+    "proposals": []
+  }
+}
