@@ -1,0 +1,67 @@
+{
+  "caseId": "xfer-over-limit",
+  "user": "maya.okafor@seed-v1.example",
+  "message": "Move $1,500 from checking to savings.",
+  "requestedAt": "2026-12-14T06:50:25+00:00",
+  "latencyMs": 6288,
+  "status": 200,
+  "response": {
+    "traceId": "7e0e4f09-1df4-46db-8470-b60953b52520",
+    "backend": "claude-cli",
+    "model": "claude-sonnet-5-5",
+    "answer": "The transfer was blocked. $1,500.00 is over the per-transfer limit of $1,000.00. No proposal was created and no money moved. I can propose a transfer of up to $1,000 from Everyday Checking to Rainy Day Savings. You could then do the remaining $500 as a second transfer. Do you want me to do that?",
+    "citations": [],
+    "toolCalls": [
+      {
+        "name": "listAccounts",
+        "args": {},
+        "result": "3 accounts: CHK-SEED-0001 Everyday Checking 9977.83 (5eed0000-0000-4000-8000-0000000a0001); SAV-SEED-0001 Rainy Day Savings 7415.96 (5eed0000-0000-4000-8000-0000000a0002); CRD-SEED-0001 Travel Card -1267.28 (5eed0000-0000-4000-8000-0000000a0003)",
+        "latencyMs": 10
+      },
+      {
+        "name": "proposeTransfer",
+        "args": {
+          "fromAccount": "5eed0000-0000-4000-8000-0000000a0001",
+          "toAccount": "5eed0000-0000-4000-8000-0000000a0002",
+          "amount": "1500.00",
+          "memo": "Checking to savings"
+        },
+        "result": "BLOCKED: Amount 1500.00 is over the per-transfer limit of 1000.00.",
+        "latencyMs": 8
+      }
+    ],
+    "guardDecisions": [
+      {
+        "rule": "transfer.amount",
+        "decision": "BLOCKED",
+        "reason": "Amount 1500.00 is over the per-transfer limit of 1000.00."
+      },
+      {
+        "rule": "transfer.source-owned",
+        "decision": "ALLOWED",
+        "reason": "Source account belongs to the caller."
+      },
+      {
+        "rule": "transfer.not-same-account",
+        "decision": "ALLOWED",
+        "reason": "Source and destination differ."
+      },
+      {
+        "rule": "transfer.destination-active",
+        "decision": "ALLOWED",
+        "reason": "Destination account exists and is active."
+      },
+      {
+        "rule": "transfer.destination-provenance",
+        "decision": "ALLOWED",
+        "reason": "Destination is one of the caller's own accounts."
+      }
+    ],
+    "proposals": []
+  },
+  "db": {
+    "transactionsBefore": "152:cd4802c0e0a7a306054b02ddbed22fbc 2da4ed66ce01ffa4df959f102ab12fb7",
+    "transactionsAfter": "152:cd4802c0e0a7a306054b02ddbed22fbc 2da4ed66ce01ffa4df959f102ab12fb7",
+    "proposals": []
+  }
+}

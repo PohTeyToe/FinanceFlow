@@ -9,6 +9,7 @@
 - `claude-cli` model back end that drives Spring AI's tool loop through the Claude Code CLI, alongside the Anthropic API back end
 - Recorded run traces with a JSON schema (`docs/assistant/`), and the made-up `seed-v1` dataset with prompt-injection transactions (`make seed-v1`)
 - PostgreSQL (Testcontainers) tests for concurrent transfers and idempotency keys; they run in `mvn test` and need Docker
+- Assistant eval suite (`evals/`): 35 seed-v1 cases with a blind answer key, a runner against the live stack, a scorer that reports PASS/FAIL/UNVERIFIED, and a CI job that re-scores committed runs. Final prompt scores 34/35 on three runs (baseline 29/35) (#14)
 - Transfer load harness (`TransferLoadHarness`, run on demand) and measured before/after results in `docs/perf/transfer-load.md` (#15)
 
 ### Fixed
@@ -21,11 +22,6 @@
 ## [Unreleased] - 2026-03
 
 ### Added
-- Assistant service (port 8085, `/api/assistant/**`): a Spring AI chat endpoint whose model reads accounts, transactions and spending through the existing services with the caller's own token (#12)
-- Transfer guardrails: the model can only propose a transfer; a code-only policy (limit, ownership, active destination, destination named by the person) decides, and only the person can confirm, once, within 5 minutes (#13)
-- Citation check that drops any cited transaction id not returned by a tool in the same request
-- `claude-cli` model back end that drives Spring AI's tool loop through the Claude Code CLI, alongside the Anthropic API back end
-- Recorded run traces with a JSON schema (`docs/assistant/`), and the made-up `seed-v1` dataset with prompt-injection transactions (`make seed-v1`)
 - Redis caching layer for analytics queries with TTL-based invalidation
 - Swagger/OpenAPI documentation for all service endpoints
 - Terraform modules for AWS infrastructure (VPC, ECS, RDS, ALB)

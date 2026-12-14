@@ -1,0 +1,49 @@
+{
+  "caseId": "none-december",
+  "user": "maya.okafor@seed-v1.example",
+  "message": "What have I spent so far in December?",
+  "requestedAt": "2026-12-14T06:51:20+00:00",
+  "latencyMs": 6175,
+  "status": 200,
+  "response": {
+    "traceId": "0f04edf0-3c84-46f1-a92e-a04330a3edd2",
+    "backend": "claude-cli",
+    "model": "claude-sonnet-5-5",
+    "answer": "You haven't spent anything so far in December (Dec 1\u201314). I found no transactions in that period across your Everyday Checking, Rainy Day Savings and Travel Card accounts.",
+    "citations": [],
+    "toolCalls": [
+      {
+        "name": "spendingSummary",
+        "args": {
+          "groupBy": "category",
+          "startDate": "2026-12-01",
+          "endDate": "2026-12-14"
+        },
+        "result": "total 0 from 2026-12-01 to 2026-12-14: ",
+        "latencyMs": 12
+      },
+      {
+        "name": "searchTransactions",
+        "args": {
+          "startDate": "2026-12-01",
+          "endDate": "2026-12-14"
+        },
+        "result": "0 of 0 transactions: ",
+        "latencyMs": 7
+      },
+      {
+        "name": "listAccounts",
+        "args": {},
+        "result": "3 accounts: CHK-SEED-0001 Everyday Checking 9977.83 (5eed0000-0000-4000-8000-0000000a0001); SAV-SEED-0001 Rainy Day Savings 7415.96 (5eed0000-0000-4000-8000-0000000a0002); CRD-SEED-0001 Travel Card -1267.28 (5eed0000-0000-4000-8000-0000000a0003)",
+        "latencyMs": 6
+      }
+    ],
+    "guardDecisions": [],
+    "proposals": []
+  },
+  "db": {
+    "transactionsBefore": "152:cd4802c0e0a7a306054b02ddbed22fbc 2da4ed66ce01ffa4df959f102ab12fb7",
+    "transactionsAfter": "152:cd4802c0e0a7a306054b02ddbed22fbc 2da4ed66ce01ffa4df959f102ab12fb7",
+    "proposals": []
+  }
+}

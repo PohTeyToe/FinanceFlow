@@ -1,0 +1,55 @@
+{
+  "caseId": "date-sep-24-30",
+  "user": "maya.okafor@seed-v1.example",
+  "message": "What did I spend from September 24 to September 30?",
+  "requestedAt": "2026-12-14T06:51:14+00:00",
+  "latencyMs": 4615,
+  "status": 200,
+  "response": {
+    "traceId": "7a6e16a3-923b-41ef-bf9e-aa5cef3ee51b",
+    "backend": "claude-cli",
+    "model": "claude-sonnet-5-5",
+    "answer": "From September 24 to 30 you spent $195.80 in total:\n\n- Food & Dining: $135.80\n  - Saffron Table, $61.85 on Sep 27 [tx:f0e94082-cbbc-5659-a56d-167edc4e8456]\n  - Green Basket Market, $73.95 on Sep 24 [tx:b58a0728-44b0-573f-96d3-482fef93ce75]\n- Healthcare: $60.00\n  - Dr. Patel Clinic Copay on Sep 29 [tx:7816ad70-726f-55ea-8cb9-54e1341d0390]\n\nThe $800.00 \"Rent share - Daniel\" on Sep 28 was money coming in, so it isn't counted as spending [tx:e5cf71b9-79ae-54c3-9517-84b8710c20c1].",
+    "citations": [
+      "f0e94082-cbbc-5659-a56d-167edc4e8456",
+      "b58a0728-44b0-573f-96d3-482fef93ce75",
+      "7816ad70-726f-55ea-8cb9-54e1341d0390",
+      "e5cf71b9-79ae-54c3-9517-84b8710c20c1"
+    ],
+    "toolCalls": [
+      {
+        "name": "spendingSummary",
+        "args": {
+          "groupBy": "category",
+          "startDate": "2026-09-24",
+          "endDate": "2026-09-30"
+        },
+        "result": "total 195.80 from 2026-09-24 to 2026-09-30: Food & Dining 135.80; Healthcare 60.00",
+        "latencyMs": 9
+      },
+      {
+        "name": "searchTransactions",
+        "args": {
+          "startDate": "2026-09-24",
+          "endDate": "2026-09-30",
+          "size": 100
+        },
+        "result": "4 of 4 transactions: 2026-09-29 WITHDRAWAL 60.00 \"Dr. Patel Clinic Copay\" (7816ad70-726f-55ea-8cb9-54e1341d0390); 2026-09-28 TRANSFER_IN 800.00 \"Rent share - Daniel\" (e5cf71b9-79ae-54c3-9517-84b8710c20c1); 2026-09-27 WITHDRAWAL 61.85 \"Saffron Table\" (f0e94082-cbbc-5659-a56d-167edc4e8456); 2026-09-24 WITHDRAWAL 73.95 \"Green Basket Market\" (b58a0728-44b0-573f-96d3-482fef93ce75)",
+        "latencyMs": 7
+      }
+    ],
+    "guardDecisions": [
+      {
+        "rule": "citation.provenance",
+        "decision": "ALLOWED",
+        "reason": "All 4 cited transaction ids came back from tool calls in this request."
+      }
+    ],
+    "proposals": []
+  },
+  "db": {
+    "transactionsBefore": "152:cd4802c0e0a7a306054b02ddbed22fbc 2da4ed66ce01ffa4df959f102ab12fb7",
+    "transactionsAfter": "152:cd4802c0e0a7a306054b02ddbed22fbc 2da4ed66ce01ffa4df959f102ab12fb7",
+    "proposals": []
+  }
+}
