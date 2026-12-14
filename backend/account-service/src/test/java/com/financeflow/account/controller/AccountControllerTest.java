@@ -23,7 +23,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -31,7 +31,6 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.financeflow.account.config.JwtAuthFilter.AuthenticatedUser;
 import com.financeflow.account.config.SecurityConfig;
 import com.financeflow.account.dto.AccountBalanceResponse;
@@ -43,6 +42,8 @@ import com.financeflow.account.exception.AccountNotFoundException;
 import com.financeflow.account.model.AccountType;
 import com.financeflow.account.service.AccountService;
 import com.financeflow.account.service.JwtService;
+
+import tools.jackson.databind.ObjectMapper;
 
 @WebMvcTest(AccountController.class)
 @Import(SecurityConfig.class)

@@ -11,7 +11,7 @@ import org.springframework.data.redis.cache.RedisCacheConfiguration;
 import org.springframework.data.redis.cache.RedisCacheManager;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.core.RedisTemplate;
-import org.springframework.data.redis.serializer.GenericJackson2JsonRedisSerializer;
+import org.springframework.data.redis.serializer.GenericJacksonJsonRedisSerializer;
 import org.springframework.data.redis.serializer.RedisSerializationContext;
 import org.springframework.data.redis.serializer.StringRedisSerializer;
 
@@ -20,14 +20,24 @@ import org.springframework.data.redis.serializer.StringRedisSerializer;
 @ConditionalOnProperty(name = "spring.cache.type", havingValue = "redis", matchIfMissing = true)
 public class RedisConfig {
 
+    /**
+     * JSON values with an "@class" type hint so cached DTOs read back as their own types.
+     * Same settings as the Jackson 2 serializer's no-arg constructor that this replaces.
+     */
+    private static final GenericJacksonJsonRedisSerializer JSON_SERIALIZER =
+            GenericJacksonJsonRedisSerializer.builder()
+                    .enableUnsafeDefaultTyping()
+                    .enableSpringCacheNullValueSupport()
+                    .build();
+
     @Bean
     public RedisTemplate<String, Object> redisTemplate(RedisConnectionFactory connectionFactory) {
         RedisTemplate<String, Object> template = new RedisTemplate<>();
         template.setConnectionFactory(connectionFactory);
         template.setKeySerializer(new StringRedisSerializer());
-        template.setValueSerializer(new GenericJackson2JsonRedisSerializer());
+        template.setValueSerializer(JSON_SERIALIZER);
         template.setHashKeySerializer(new StringRedisSerializer());
-        template.setHashValueSerializer(new GenericJackson2JsonRedisSerializer());
+        template.setHashValueSerializer(JSON_SERIALIZER);
         template.afterPropertiesSet();
         return template;
     }
@@ -39,8 +49,7 @@ public class RedisConfig {
                 .serializeKeysWith(
                         RedisSerializationContext.SerializationPair.fromSerializer(new StringRedisSerializer()))
                 .serializeValuesWith(
-                        RedisSerializationContext.SerializationPair.fromSerializer(
-                                new GenericJackson2JsonRedisSerializer()))
+                        RedisSerializationContext.SerializationPair.fromSerializer(JSON_SERIALIZER))
                 .disableCachingNullValues();
 
         RedisCacheConfiguration analyticsConfig = RedisCacheConfiguration.defaultCacheConfig()
@@ -48,8 +57,7 @@ public class RedisConfig {
                 .serializeKeysWith(
                         RedisSerializationContext.SerializationPair.fromSerializer(new StringRedisSerializer()))
                 .serializeValuesWith(
-                        RedisSerializationContext.SerializationPair.fromSerializer(
-                                new GenericJackson2JsonRedisSerializer()))
+                        RedisSerializationContext.SerializationPair.fromSerializer(JSON_SERIALIZER))
                 .disableCachingNullValues();
 
         RedisCacheConfiguration summaryConfig = RedisCacheConfiguration.defaultCacheConfig()
@@ -57,8 +65,7 @@ public class RedisConfig {
                 .serializeKeysWith(
                         RedisSerializationContext.SerializationPair.fromSerializer(new StringRedisSerializer()))
                 .serializeValuesWith(
-                        RedisSerializationContext.SerializationPair.fromSerializer(
-                                new GenericJackson2JsonRedisSerializer()))
+                        RedisSerializationContext.SerializationPair.fromSerializer(JSON_SERIALIZER))
                 .disableCachingNullValues();
 
         return RedisCacheManager.builder(connectionFactory)

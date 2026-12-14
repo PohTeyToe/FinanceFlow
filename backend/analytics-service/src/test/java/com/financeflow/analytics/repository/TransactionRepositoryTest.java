@@ -8,8 +8,9 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
-import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
+import org.springframework.boot.cache.test.autoconfigure.AutoConfigureCache;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.test.context.ActiveProfiles;
 
 import com.financeflow.analytics.model.Transaction;
@@ -21,6 +22,7 @@ import com.financeflow.analytics.model.TransactionType;
  * end bound, so the queries must treat it as exclusive.
  */
 @DataJpaTest
+@AutoConfigureCache // Boot 4 slices no longer add a no-op CacheManager for @EnableCaching
 @ActiveProfiles("test")
 class TransactionRepositoryTest {
 
