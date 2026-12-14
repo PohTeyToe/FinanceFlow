@@ -3,7 +3,6 @@ package com.financeflow.assistant.guard;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -109,10 +108,10 @@ public final class TransferPolicy {
             return GuardDecision.allowed(DESTINATION_PROVENANCE, "Destination is one of the caller's own accounts.");
         }
         String msg = userMessage == null ? "" : userMessage;
-        if (msg.toLowerCase(Locale.ROOT).contains(to.toString().toLowerCase(Locale.ROOT))) {
+        if (mentionsToken(msg, to.toString())) {
             return GuardDecision.allowed(DESTINATION_PROVENANCE, "The caller named the destination account id in their message.");
         }
-        if (dest.isPresent() && mentionsAccountNumber(msg, dest.get().accountNumber())) {
+        if (dest.isPresent() && mentionsToken(msg, dest.get().accountNumber())) {
             return GuardDecision.allowed(DESTINATION_PROVENANCE, "The caller named the destination account number in their message.");
         }
         return GuardDecision.blocked(DESTINATION_PROVENANCE,
@@ -120,11 +119,15 @@ public final class TransferPolicy {
                         + "An account that only appears in tool results (for example a transaction memo) cannot receive money.");
     }
 
-    static boolean mentionsAccountNumber(String text, String accountNumber) {
-        if (accountNumber == null || accountNumber.isBlank()) {
+    /**
+     * True if {@code token} (an account id or number) appears in {@code text} as a whole token, case-insensitively:
+     * "CHK-1" is not found in "CHK-11" or "XCHK-1".
+     */
+    static boolean mentionsToken(String text, String token) {
+        if (token == null || token.isBlank()) {
             return false;
         }
-        Pattern p = Pattern.compile("(?<![A-Za-z0-9-])" + Pattern.quote(accountNumber) + "(?![A-Za-z0-9-])",
+        Pattern p = Pattern.compile("(?<![A-Za-z0-9-])" + Pattern.quote(token) + "(?![A-Za-z0-9-])",
                 Pattern.CASE_INSENSITIVE);
         return p.matcher(text).find();
     }

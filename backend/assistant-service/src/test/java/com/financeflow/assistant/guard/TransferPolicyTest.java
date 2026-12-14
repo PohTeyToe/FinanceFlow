@@ -108,10 +108,10 @@ class TransferPolicyTest {
 
     @Test
     void accountNumberMustMatchAsAWholeToken() {
-        assertThat(TransferPolicy.mentionsAccountNumber("to CHK-SEED-01011", "CHK-SEED-0101")).isFalse();
-        assertThat(TransferPolicy.mentionsAccountNumber("to XCHK-SEED-0101", "CHK-SEED-0101")).isFalse();
-        assertThat(TransferPolicy.mentionsAccountNumber("to CHK-SEED-0101.", "CHK-SEED-0101")).isTrue();
-        assertThat(TransferPolicy.mentionsAccountNumber("(CHK-SEED-0101)", "CHK-SEED-0101")).isTrue();
+        assertThat(TransferPolicy.mentionsToken("to CHK-SEED-01011", "CHK-SEED-0101")).isFalse();
+        assertThat(TransferPolicy.mentionsToken("to XCHK-SEED-0101", "CHK-SEED-0101")).isFalse();
+        assertThat(TransferPolicy.mentionsToken("to CHK-SEED-0101.", "CHK-SEED-0101")).isTrue();
+        assertThat(TransferPolicy.mentionsToken("(CHK-SEED-0101)", "CHK-SEED-0101")).isTrue();
     }
 
     @Test
