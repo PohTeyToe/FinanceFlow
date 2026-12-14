@@ -14,6 +14,8 @@ import java.util.List;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.CacheManager;
 import org.springframework.context.annotation.Bean;
@@ -138,12 +140,13 @@ class AnalyticsRedisCacheTest {
         verify(accountRepository, times(1)).findByUserIdAndIsActiveTrue(userId);
     }
 
-    @Test
-    void cacheEntryNamingAClassOutsideTheAllowListIsRefused() {
-        String key = "planted-" + userId;
+    @ParameterizedTest
+    @ValueSource(strings = {"{\"@class\":\"org.springframework.util.StopWatch\"}", "[\"java.io.File\",\"/tmp\"]"})
+    void cacheEntryNamingAClassOutsideTheAllowListIsRefused(String planted) {
+        String key = "planted-" + userId + "-" + planted.hashCode();
         StringRedisTemplate raw = new StringRedisTemplate(connectionFactory);
         // Anyone who can write to Redis controls the "@class" hint, so it must not name arbitrary classes
-        raw.opsForValue().set("spending-by-category::" + key, "{\"@class\":\"org.springframework.util.StopWatch\"}");
+        raw.opsForValue().set("spending-by-category::" + key, planted);
 
         assertThatThrownBy(() -> cacheManager.getCache("spending-by-category").get(key))
                 .hasStackTraceContaining("denied resolution");

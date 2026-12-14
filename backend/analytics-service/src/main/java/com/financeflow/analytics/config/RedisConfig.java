@@ -24,14 +24,16 @@ public class RedisConfig {
 
     /**
      * JSON values with an "@class" type hint so cached DTOs read back as their own types.
-     * Whoever can write to Redis controls that hint, so it may only name our DTOs and JDK
-     * types (collections, BigDecimal, java.time); anything else fails to read.
+     * Whoever can write to Redis controls that hint, so it may only name our DTOs and the JDK
+     * packages they use (java.util, java.time, java.math); anything else fails to read.
      */
     private static final GenericJacksonJsonRedisSerializer JSON_SERIALIZER =
             GenericJacksonJsonRedisSerializer.builder()
                     .enableDefaultTyping(BasicPolymorphicTypeValidator.builder()
                             .allowIfSubType("com.financeflow.")
-                            .allowIfSubType("java.")
+                            .allowIfSubType("java.util.")
+                            .allowIfSubType("java.time.")
+                            .allowIfSubType("java.math.")
                             .build())
                     .enableSpringCacheNullValueSupport()
                     .build();
