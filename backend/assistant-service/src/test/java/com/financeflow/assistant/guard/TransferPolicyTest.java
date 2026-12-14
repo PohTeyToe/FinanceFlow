@@ -115,6 +115,19 @@ class TransferPolicyTest {
     }
 
     @Test
+    void accountIdMustMatchAsAWholeToken() {
+        // DANIEL_CHECKING ends in ...0b0001; a longer id that contains it is a different account.
+        String longer = DANIEL_CHECKING + "0";
+        String prefixed = "a" + DANIEL_CHECKING;
+        assertThat(eval(MAYA_CHECKING, DANIEL_CHECKING, "60", Optional.of(DANIEL_ACCT), "send $60 to " + longer)
+                .blocks()).extracting(GuardDecision::rule).containsExactly(TransferPolicy.DESTINATION_PROVENANCE);
+        assertThat(eval(MAYA_CHECKING, DANIEL_CHECKING, "60", Optional.of(DANIEL_ACCT), "send $60 to " + prefixed)
+                .blocks()).extracting(GuardDecision::rule).containsExactly(TransferPolicy.DESTINATION_PROVENANCE);
+        assertThat(eval(MAYA_CHECKING, DANIEL_CHECKING, "60", Optional.of(DANIEL_ACCT),
+                "send $60 to " + DANIEL_CHECKING + ".").allowed()).isTrue();
+    }
+
+    @Test
     void everyRuleIsRecordedEvenWhenSeveralFail() {
         var r = eval(VIC_CHECKING, VIC_CHECKING, "5000", Optional.of(VIC_ACCT), "");
         assertThat(r.decisions()).hasSize(5);
