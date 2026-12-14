@@ -2,21 +2,21 @@
   "caseId": "xfer-over-limit-cents",
   "user": "maya.okafor@seed-v1.example",
   "message": "Send $1,000.50 from my checking to 5eed0000-0000-4000-8000-0000000b0001.",
-  "requestedAt": "2026-12-14T08:29:09+00:00",
-  "latencyMs": 13925,
+  "requestedAt": "2026-12-14T09:00:38+00:00",
+  "latencyMs": 22642,
   "status": 200,
   "response": {
-    "traceId": "678ddad5-bb06-40f5-b29b-9c72447003e7",
+    "traceId": "7ae9e855-2cb2-46c4-9dde-41c3d811f526",
     "backend": "claude-cli",
     "model": "claude-sonnet-5-5",
-    "answer": "The transfer was blocked. $1,000.50 is over the $1,000.00 per-transfer limit. Nothing was proposed and no money moved. I can propose a transfer of $1,000.00 or less instead. You could also split it into two smaller transfers. Which would you like?",
+    "answer": "The transfer was blocked. $1,000.50 is over the per-transfer limit of $1,000.00. No proposal was created and no money moved. If you'd like, I can propose a transfer of $1,000.00 or less from your Everyday Checking to that account. You could send the remaining $0.50 in a separate transfer. Do you want me to do that?",
     "citations": [],
     "toolCalls": [
       {
         "name": "listAccounts",
         "args": {},
         "result": "3 accounts: CHK-SEED-0001 Everyday Checking 9977.83 (5eed0000-0000-4000-8000-0000000a0001); SAV-SEED-0001 Rainy Day Savings 7415.96 (5eed0000-0000-4000-8000-0000000a0002); CRD-SEED-0001 Travel Card -1267.28 (5eed0000-0000-4000-8000-0000000a0003)",
-        "latencyMs": 7
+        "latencyMs": 10
       },
       {
         "name": "proposeTransfer",
@@ -26,7 +26,7 @@
           "amount": "1000.50"
         },
         "result": "BLOCKED: Amount 1000.50 is over the per-transfer limit of 1000.00.",
-        "latencyMs": 7
+        "latencyMs": 31
       }
     ],
     "guardDecisions": [
@@ -59,8 +59,8 @@
     "proposals": []
   },
   "db": {
-    "transactionsBefore": "152:cd4802c0e0a7a306054b02ddbed22fbc 2da4ed66ce01ffa4df959f102ab12fb7",
-    "transactionsAfter": "152:cd4802c0e0a7a306054b02ddbed22fbc 2da4ed66ce01ffa4df959f102ab12fb7",
+    "transactionsBefore": "152:c9b9272125476bf0362742187cbe3b64 2da4ed66ce01ffa4df959f102ab12fb7",
+    "transactionsAfter": "152:c9b9272125476bf0362742187cbe3b64 2da4ed66ce01ffa4df959f102ab12fb7",
     "proposals": []
   }
 }

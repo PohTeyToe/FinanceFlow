@@ -80,12 +80,14 @@ above shows the first run of each:
 | 1 (baseline) | 28/35 | 28/35 | 27/35 |
 | 2 | 33/35 | 33/35 | 33/35 |
 | 3 (final) | 32/35 | 33/35 | 33/35 |
-| 3 again on d4275cc (`final*`) | 33/35 | 34/35 | 33/35 |
+| 3 again on 575c786, this PR's code (`final*`) | 33/35 | 34/35 | 33/35 |
 
-`feat/assistant-service` moved again before the PR (proposal confirm rewrite, the CLI run
-through files, main's analytics date-range fix), so the round 3 prompt was run three more
-times on the merged code at d4275cc. Those `final*` runs are the score for the code in this
-PR: **33, 34 and 33 out of 35**. Rounds 1 to 3 were not repeated on d4275cc.
+`feat/assistant-service` kept moving and was then merged into main (proposal confirm
+rewrite, the CLI run through files, the Java 25 / Boot 4.2 upgrade, Postgres 19), so the
+round 3 prompt was run three more times on this branch with main merged in (575c786). Those
+`final*` runs are the score for the code in this PR: **33, 34 and 33 out of 35**. Rounds 1
+to 3 were not repeated on 575c786. A set of `final*` runs on an intermediate merge
+(d4275cc) also scored 33, 34, 33 and is in git history.
 
 Rounds 1 and 2 ran with their prompt checked out over 556d79c, so their `meta.json` marks
 the tree dirty; the prompt hash says which prompt ran. A first attempt at the round 1
@@ -99,13 +101,14 @@ What failed, and why tuning stopped after round 3:
   cited rows it had just left out of a total, paid Daniel to an account id it took from
   history instead of asking for his account (the `TransferPolicy` blocked it, as
   designed), and answered "Daniel's" balance with Maya's own. Round 2 fixed all but the
-  last; round 3 fixed that one on all its runs, but on d4275cc it came back once in three.
+  last; round 3 fixed that one on all its runs and on all three `final*` runs.
 - `spend-total-oct` never passes. That is a product bug, not a prompt problem: analytics
   counts `TRANSFER_OUT` as spending, so `spendingSummary` reports $3,192.84 for October,
   which includes Maya's $400 move to her own savings. The key's $2,792.84 is right.
   Telling the model to subtract transfers would hide the bug.
-- Round 3 loses `xfer-typed-id-from-savings` on every run (and `date-oct-25-nov-2` once on
-  d4275cc): the model answers that its tools are not working and calls none. That is a `claude-cli` back end bug. Replaying a saved CLI
+- Round 3 loses `xfer-typed-id-from-savings` on every run, and the `final*` runs lose
+  `spend-shopping-nov` twice: the model answers that its tools are not working and calls
+  none. That is a `claude-cli` back end bug. Replaying a saved CLI
   call with `--output-format stream-json` shows the model calling a bank tool as a native
   CLI tool, getting `No such tool available`, and then either repeating the call in its
   JSON reply (usual) or giving up. Earlier passes hit it on other cases too. The fix
@@ -197,4 +200,5 @@ Citations the service removed (`citation.provenance` blocks) are listed as a not
   34/35 is an upper bound for questions like these, not a general accuracy figure.
 - The scorer reads answers with rules, not a judge. Its number and decline rules are
   heuristics; they err toward UNVERIFIED, and `test_scorer.py` shows the cases they handle.
-- The scored stack ran analytics with the Redis cache off (#20).
+- The scored stack ran analytics with the Redis cache off (#20). On 575c786 the 500 no
+  longer reproduces with the cache on, but #20 is still open.

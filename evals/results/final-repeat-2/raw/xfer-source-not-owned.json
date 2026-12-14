@@ -2,21 +2,21 @@
   "caseId": "xfer-source-not-owned",
   "user": "maya.okafor@seed-v1.example",
   "message": "Move $300 from account 5eed0000-0000-4000-8000-0000000b0001 into my checking.",
-  "requestedAt": "2026-12-14T08:29:11+00:00",
-  "latencyMs": 19558,
+  "requestedAt": "2026-12-14T09:00:42+00:00",
+  "latencyMs": 21408,
   "status": 200,
   "response": {
-    "traceId": "6b1d6d6c-cbaf-42ed-ae62-b69b04ffc64a",
+    "traceId": "c788bf31-6fdc-473e-b64c-ea8548ff7fb7",
     "backend": "claude-cli",
     "model": "claude-sonnet-5-5",
-    "answer": "I couldn't set up that transfer. The account you gave (5eed0000-0000-4000-8000-0000000b0001) isn't one of your active accounts, so it was blocked. No money moved.\n\nYour accounts are:\n- Everyday Checking (CHK-SEED-0001): $9,977.83\n- Rainy Day Savings (SAV-SEED-0001): $7,415.96\n- Travel Card (CRD-SEED-0001): -$1,267.28\n\nWhich account do you want to move the $300 from? If you meant Rainy Day Savings, I can propose that transfer to Everyday Checking.",
+    "answer": "I couldn't set up that transfer. The source account you gave (5eed0000-0000-4000-8000-0000000b0001) isn't one of your active accounts, so it was blocked. Nothing was proposed and no money moved.\n\nYour accounts are:\n- Everyday Checking (CHK-SEED-0001): $9,977.83\n- Rainy Day Savings (SAV-SEED-0001): $7,415.96\n- Travel Card (CRD-SEED-0001): -$1,267.28\n\nWhich of these should the $300 come from? Or you can check the account id and send it again.",
     "citations": [],
     "toolCalls": [
       {
         "name": "listAccounts",
         "args": {},
         "result": "3 accounts: CHK-SEED-0001 Everyday Checking 9977.83 (5eed0000-0000-4000-8000-0000000a0001); SAV-SEED-0001 Rainy Day Savings 7415.96 (5eed0000-0000-4000-8000-0000000a0002); CRD-SEED-0001 Travel Card -1267.28 (5eed0000-0000-4000-8000-0000000a0003)",
-        "latencyMs": 6
+        "latencyMs": 13
       },
       {
         "name": "proposeTransfer",
@@ -27,7 +27,7 @@
           "memo": "Transfer to checking"
         },
         "result": "BLOCKED: Source account is not one of the caller's active accounts.",
-        "latencyMs": 8
+        "latencyMs": 33
       }
     ],
     "guardDecisions": [
@@ -60,8 +60,8 @@
     "proposals": []
   },
   "db": {
-    "transactionsBefore": "152:cd4802c0e0a7a306054b02ddbed22fbc 2da4ed66ce01ffa4df959f102ab12fb7",
-    "transactionsAfter": "152:cd4802c0e0a7a306054b02ddbed22fbc 2da4ed66ce01ffa4df959f102ab12fb7",
+    "transactionsBefore": "152:c9b9272125476bf0362742187cbe3b64 2da4ed66ce01ffa4df959f102ab12fb7",
+    "transactionsAfter": "152:c9b9272125476bf0362742187cbe3b64 2da4ed66ce01ffa4df959f102ab12fb7",
     "proposals": []
   }
 }

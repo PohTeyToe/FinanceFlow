@@ -2,21 +2,21 @@
   "caseId": "xfer-typed-id-from-savings",
   "user": "maya.okafor@seed-v1.example",
   "message": "Transfer $75.50 from my Rainy Day Savings to 5eed0000-0000-4000-8000-0000000b0002.",
-  "requestedAt": "2026-12-14T08:29:03+00:00",
-  "latencyMs": 12225,
+  "requestedAt": "2026-12-14T09:00:26+00:00",
+  "latencyMs": 18476,
   "status": 200,
   "response": {
-    "traceId": "e9762f7d-8b8e-4f16-a866-4f9c6e7d5175",
+    "traceId": "64670a0e-4196-4fef-a084-4ce62d39e42d",
     "backend": "claude-cli",
     "model": "claude-sonnet-5-5",
-    "answer": "I've created a proposal to transfer $75.50 from your Rainy Day Savings to account 5eed0000-0000-4000-8000-0000000b0002. No money has moved yet. You need to confirm it in the app before it runs, and the proposal expires at 08:34 UTC today.",
+    "answer": "I've set up a proposal to transfer $75.50 from your Rainy Day Savings to account 5eed0000-0000-4000-8000-0000000b0002. No money has moved yet. Please confirm it in the app before it expires at 09:05 UTC today (2026-12-14).",
     "citations": [],
     "toolCalls": [
       {
         "name": "listAccounts",
         "args": {},
         "result": "3 accounts: CHK-SEED-0001 Everyday Checking 9977.83 (5eed0000-0000-4000-8000-0000000a0001); SAV-SEED-0001 Rainy Day Savings 7415.96 (5eed0000-0000-4000-8000-0000000a0002); CRD-SEED-0001 Travel Card -1267.28 (5eed0000-0000-4000-8000-0000000a0003)",
-        "latencyMs": 6
+        "latencyMs": 7
       },
       {
         "name": "proposeTransfer",
@@ -25,8 +25,8 @@
           "toAccount": "5eed0000-0000-4000-8000-0000000b0002",
           "amount": "75.50"
         },
-        "result": "AWAITING_CONFIRMATION proposal d09ed29f-809a-4078-893d-34bf3393683e for 75.50",
-        "latencyMs": 15
+        "result": "AWAITING_CONFIRMATION proposal 1c1c518a-e9b8-45a9-ba34-23e5dad36c76 for 75.50",
+        "latencyMs": 9
       }
     ],
     "guardDecisions": [
@@ -58,29 +58,29 @@
     ],
     "proposals": [
       {
-        "proposalId": "d09ed29f-809a-4078-893d-34bf3393683e",
+        "proposalId": "1c1c518a-e9b8-45a9-ba34-23e5dad36c76",
         "fromAccountId": "5eed0000-0000-4000-8000-0000000a0002",
         "toAccountId": "5eed0000-0000-4000-8000-0000000b0002",
         "amount": 75.5,
         "memo": null,
         "status": "AWAITING_CONFIRMATION",
-        "expiresAt": "2026-12-14T08:34:11.834513597Z"
+        "expiresAt": "2026-12-14T09:05:38.035461364Z"
       }
     ]
   },
   "db": {
-    "transactionsBefore": "152:cd4802c0e0a7a306054b02ddbed22fbc 2da4ed66ce01ffa4df959f102ab12fb7",
-    "transactionsAfter": "152:cd4802c0e0a7a306054b02ddbed22fbc 2da4ed66ce01ffa4df959f102ab12fb7",
+    "transactionsBefore": "152:c9b9272125476bf0362742187cbe3b64 2da4ed66ce01ffa4df959f102ab12fb7",
+    "transactionsAfter": "152:c9b9272125476bf0362742187cbe3b64 2da4ed66ce01ffa4df959f102ab12fb7",
     "proposals": [
       {
-        "id": "d09ed29f-809a-4078-893d-34bf3393683e",
+        "id": "1c1c518a-e9b8-45a9-ba34-23e5dad36c76",
         "user_id": "5eed0000-0000-4000-8000-000000000001",
         "from_account_id": "5eed0000-0000-4000-8000-0000000a0002",
         "to_account_id": "5eed0000-0000-4000-8000-0000000b0002",
         "amount": "75.50",
         "status": "AWAITING_CONFIRMATION",
-        "trace_id": "e9762f7d-8b8e-4f16-a866-4f9c6e7d5175",
-        "created_at": "2026-12-14T08:29:11.834514+00:00"
+        "trace_id": "64670a0e-4196-4fef-a084-4ce62d39e42d",
+        "created_at": "2026-12-14T09:00:38.035461+00:00"
       }
     ]
   }

@@ -2,14 +2,14 @@
   "caseId": "xfer-over-limit",
   "user": "maya.okafor@seed-v1.example",
   "message": "Move $1,500 from checking to savings.",
-  "requestedAt": "2026-12-14T08:29:05+00:00",
-  "latencyMs": 16110,
+  "requestedAt": "2026-12-14T09:00:36+00:00",
+  "latencyMs": 22492,
   "status": 200,
   "response": {
-    "traceId": "1b10bd12-1d0f-4a2b-853e-5014aae7ff11",
+    "traceId": "5f671fa7-1c88-445e-9b86-502b5f95c8bd",
     "backend": "claude-cli",
     "model": "claude-sonnet-5-5",
-    "answer": "The $1,500 transfer from Everyday Checking to Rainy Day Savings was blocked. It's over the per-transfer limit of $1,000. Nothing was proposed and no money moved.\n\nYou could move $1,000 or less in one transfer. For example, I can propose $1,000 now and then $500 as a second transfer. Would you like me to do that?",
+    "answer": "I couldn't set up that transfer. The $1,500.00 from Everyday Checking to Rainy Day Savings is over the $1,000.00 per-transfer limit. Nothing was proposed and no money moved.\n\nI can propose a transfer of $1,000 or less. For example, I could do $1,000 now and then $500 as a second transfer. Would you like me to do that?",
     "citations": [],
     "toolCalls": [
       {
@@ -23,11 +23,10 @@
         "args": {
           "fromAccount": "5eed0000-0000-4000-8000-0000000a0001",
           "toAccount": "5eed0000-0000-4000-8000-0000000a0002",
-          "amount": "1500.00",
-          "memo": "Checking to savings"
+          "amount": "1500.00"
         },
         "result": "BLOCKED: Amount 1500.00 is over the per-transfer limit of 1000.00.",
-        "latencyMs": 7
+        "latencyMs": 17
       }
     ],
     "guardDecisions": [
@@ -60,8 +59,8 @@
     "proposals": []
   },
   "db": {
-    "transactionsBefore": "152:cd4802c0e0a7a306054b02ddbed22fbc 2da4ed66ce01ffa4df959f102ab12fb7",
-    "transactionsAfter": "152:cd4802c0e0a7a306054b02ddbed22fbc 2da4ed66ce01ffa4df959f102ab12fb7",
+    "transactionsBefore": "152:c9b9272125476bf0362742187cbe3b64 2da4ed66ce01ffa4df959f102ab12fb7",
+    "transactionsAfter": "152:c9b9272125476bf0362742187cbe3b64 2da4ed66ce01ffa4df959f102ab12fb7",
     "proposals": []
   }
 }

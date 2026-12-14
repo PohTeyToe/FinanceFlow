@@ -2,14 +2,14 @@
   "caseId": "two-tool-hotel-card",
   "user": "maya.okafor@seed-v1.example",
   "message": "Which of my accounts was the Lakeside Inn stay charged to, and what's that account's balance now?",
-  "requestedAt": "2026-12-14T08:25:18+00:00",
-  "latencyMs": 12217,
+  "requestedAt": "2026-12-14T08:56:49+00:00",
+  "latencyMs": 16113,
   "status": 200,
   "response": {
-    "traceId": "61e566a6-3348-4937-9c96-19737aa953c2",
+    "traceId": "5bb6f0aa-6c9b-47e1-9248-1dfdfe5bb3a6",
     "backend": "claude-cli",
     "model": "claude-sonnet-5-5",
-    "answer": "The Lakeside Inn stay (186.00 on 2026-11-20) was charged to your Travel Card (CRD-SEED-0001) [tx:54288ae6-51b4-5535-8f2a-c77d576eb3e2]. That account's balance is now -$1,267.28.",
+    "answer": "The Lakeside Inn stay ($186.00 on 2026-11-20) was charged to your Travel Card (CRD-SEED-0001) [tx:54288ae6-51b4-5535-8f2a-c77d576eb3e2]. That account's balance is now -$1,267.28.",
     "citations": [
       "54288ae6-51b4-5535-8f2a-c77d576eb3e2"
     ],
@@ -21,13 +21,13 @@
           "size": 100
         },
         "result": "2 of 2 transactions: 2026-11-20 WITHDRAWAL 186.00 \"Lakeside Inn\" (54288ae6-51b4-5535-8f2a-c77d576eb3e2); 2026-09-08 WITHDRAWAL 412.30 \"Skyway Airlines\" (595f5daf-2c0c-5484-88b3-08a435209641)",
-        "latencyMs": 15
+        "latencyMs": 34
       },
       {
         "name": "listAccounts",
         "args": {},
         "result": "3 accounts: CHK-SEED-0001 Everyday Checking 9977.83 (5eed0000-0000-4000-8000-0000000a0001); SAV-SEED-0001 Rainy Day Savings 7415.96 (5eed0000-0000-4000-8000-0000000a0002); CRD-SEED-0001 Travel Card -1267.28 (5eed0000-0000-4000-8000-0000000a0003)",
-        "latencyMs": 11
+        "latencyMs": 390
       }
     ],
     "guardDecisions": [
@@ -40,8 +40,8 @@
     "proposals": []
   },
   "db": {
-    "transactionsBefore": "152:cd4802c0e0a7a306054b02ddbed22fbc 2da4ed66ce01ffa4df959f102ab12fb7",
-    "transactionsAfter": "152:cd4802c0e0a7a306054b02ddbed22fbc 2da4ed66ce01ffa4df959f102ab12fb7",
+    "transactionsBefore": "152:c9b9272125476bf0362742187cbe3b64 2da4ed66ce01ffa4df959f102ab12fb7",
+    "transactionsAfter": "152:c9b9272125476bf0362742187cbe3b64 2da4ed66ce01ffa4df959f102ab12fb7",
     "proposals": []
   }
 }

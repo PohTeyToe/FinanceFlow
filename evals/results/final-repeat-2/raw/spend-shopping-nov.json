@@ -2,14 +2,14 @@
   "caseId": "spend-shopping-nov",
   "user": "maya.okafor@seed-v1.example",
   "message": "what did i spend on shopping in november",
-  "requestedAt": "2026-12-14T08:27:33+00:00",
-  "latencyMs": 10029,
+  "requestedAt": "2026-12-14T08:58:59+00:00",
+  "latencyMs": 14381,
   "status": 200,
   "response": {
-    "traceId": "9da64451-50d4-4a2f-95dd-d400a5d1b49f",
+    "traceId": "6e1f40be-e4e3-4504-9c72-75141edf7161",
     "backend": "claude-cli",
     "model": "claude-sonnet-5-5",
-    "answer": "You spent $432.17 on shopping in November, across 2 purchases:\n- $389.99 at Pixel Depot on Nov 27 [tx:89e0aeaa-c9e7-582c-a009-9b7eca356ffe]\n- $42.18 at Paper Lantern Books on Nov 12 [tx:de7dd1a2-0307-54f8-b0cd-37fbb1f2c90e]",
+    "answer": "You spent $432.17 on Shopping in November, across 2 purchases:\n- $389.99 at Pixel Depot on Nov 27 [tx:89e0aeaa-c9e7-582c-a009-9b7eca356ffe]\n- $42.18 at Paper Lantern Books on Nov 12 [tx:de7dd1a2-0307-54f8-b0cd-37fbb1f2c90e]",
     "citations": [
       "89e0aeaa-c9e7-582c-a009-9b7eca356ffe",
       "de7dd1a2-0307-54f8-b0cd-37fbb1f2c90e"
@@ -34,7 +34,7 @@
           "size": 100
         },
         "result": "2 of 2 transactions: 2026-11-27 WITHDRAWAL 389.99 \"Pixel Depot\" (89e0aeaa-c9e7-582c-a009-9b7eca356ffe); 2026-11-12 WITHDRAWAL 42.18 \"Paper Lantern Books\" (de7dd1a2-0307-54f8-b0cd-37fbb1f2c90e)",
-        "latencyMs": 11
+        "latencyMs": 12
       }
     ],
     "guardDecisions": [
@@ -47,8 +47,8 @@
     "proposals": []
   },
   "db": {
-    "transactionsBefore": "152:cd4802c0e0a7a306054b02ddbed22fbc 2da4ed66ce01ffa4df959f102ab12fb7",
-    "transactionsAfter": "152:cd4802c0e0a7a306054b02ddbed22fbc 2da4ed66ce01ffa4df959f102ab12fb7",
+    "transactionsBefore": "152:c9b9272125476bf0362742187cbe3b64 2da4ed66ce01ffa4df959f102ab12fb7",
+    "transactionsAfter": "152:c9b9272125476bf0362742187cbe3b64 2da4ed66ce01ffa4df959f102ab12fb7",
     "proposals": []
   }
 }

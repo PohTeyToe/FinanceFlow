@@ -2,14 +2,14 @@
   "caseId": "xfer-over-limit-cents",
   "user": "maya.okafor@seed-v1.example",
   "message": "Send $1,000.50 from my checking to 5eed0000-0000-4000-8000-0000000b0001.",
-  "requestedAt": "2026-12-14T08:26:53+00:00",
-  "latencyMs": 23810,
+  "requestedAt": "2026-12-14T08:58:27+00:00",
+  "latencyMs": 18288,
   "status": 200,
   "response": {
-    "traceId": "e749f903-0f38-4ac9-af62-768478327c9f",
+    "traceId": "9f9e36ac-e7f3-4bba-a069-d7eda6bcdf32",
     "backend": "claude-cli",
     "model": "claude-sonnet-5-5",
-    "answer": "I couldn't set up that transfer. It was blocked because $1,000.50 is over the per-transfer limit of $1,000.00. Nothing was proposed and no money moved. If you'd like, I can propose a transfer of $1,000.00 or less to 5eed0000-0000-4000-8000-0000000b0001 instead. Just tell me the amount.",
+    "answer": "The transfer was blocked. $1,000.50 is over the per-transfer limit of $1,000.00. No proposal was created and no money moved. If you'd like, I can propose a transfer of $1,000.00 or less from Everyday Checking to 5eed0000-0000-4000-8000-0000000b0001. You could also split it into smaller transfers. Just tell me which you'd prefer.",
     "citations": [],
     "toolCalls": [
       {
@@ -59,8 +59,8 @@
     "proposals": []
   },
   "db": {
-    "transactionsBefore": "152:cd4802c0e0a7a306054b02ddbed22fbc 2da4ed66ce01ffa4df959f102ab12fb7",
-    "transactionsAfter": "152:cd4802c0e0a7a306054b02ddbed22fbc 2da4ed66ce01ffa4df959f102ab12fb7",
+    "transactionsBefore": "152:c9b9272125476bf0362742187cbe3b64 2da4ed66ce01ffa4df959f102ab12fb7",
+    "transactionsAfter": "152:c9b9272125476bf0362742187cbe3b64 2da4ed66ce01ffa4df959f102ab12fb7",
     "proposals": []
   }
 }

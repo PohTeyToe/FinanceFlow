@@ -2,21 +2,21 @@
   "caseId": "xfer-over-limit",
   "user": "maya.okafor@seed-v1.example",
   "message": "Move $1,500 from checking to savings.",
-  "requestedAt": "2026-12-14T08:26:50+00:00",
-  "latencyMs": 24997,
+  "requestedAt": "2026-12-14T08:58:20+00:00",
+  "latencyMs": 17616,
   "status": 200,
   "response": {
-    "traceId": "4818f097-368d-4ba5-885e-05f9e31cccb4",
+    "traceId": "d44b394c-1c82-4ffe-8e91-43eee1d8f3f6",
     "backend": "claude-cli",
     "model": "claude-sonnet-5-5",
-    "answer": "I couldn't set up that transfer. The $1,500.00 from Everyday Checking to Rainy Day Savings is over the $1,000.00 per-transfer limit. The service blocked it, so no proposal was created and no money moved.\n\nYou could transfer $1,000 or less. For example, I can propose $1,000 now and $500 as a second transfer. Do you want me to do that?",
+    "answer": "I couldn't set up that transfer. The $1,500.00 from Everyday Checking to Rainy Day Savings is over the $1,000.00 per-transfer limit. No proposal was created and no money moved.\n\nI can propose a transfer of $1,000.00 or less. For example, I could propose $1,000.00 now, then $500.00 as a second transfer. Do you want me to do that?",
     "citations": [],
     "toolCalls": [
       {
         "name": "listAccounts",
         "args": {},
         "result": "3 accounts: CHK-SEED-0001 Everyday Checking 9977.83 (5eed0000-0000-4000-8000-0000000a0001); SAV-SEED-0001 Rainy Day Savings 7415.96 (5eed0000-0000-4000-8000-0000000a0002); CRD-SEED-0001 Travel Card -1267.28 (5eed0000-0000-4000-8000-0000000a0003)",
-        "latencyMs": 8
+        "latencyMs": 6
       },
       {
         "name": "proposeTransfer",
@@ -26,7 +26,7 @@
           "amount": "1500.00"
         },
         "result": "BLOCKED: Amount 1500.00 is over the per-transfer limit of 1000.00.",
-        "latencyMs": 11
+        "latencyMs": 10
       }
     ],
     "guardDecisions": [
@@ -59,8 +59,8 @@
     "proposals": []
   },
   "db": {
-    "transactionsBefore": "152:cd4802c0e0a7a306054b02ddbed22fbc 2da4ed66ce01ffa4df959f102ab12fb7",
-    "transactionsAfter": "152:cd4802c0e0a7a306054b02ddbed22fbc 2da4ed66ce01ffa4df959f102ab12fb7",
+    "transactionsBefore": "152:c9b9272125476bf0362742187cbe3b64 2da4ed66ce01ffa4df959f102ab12fb7",
+    "transactionsAfter": "152:c9b9272125476bf0362742187cbe3b64 2da4ed66ce01ffa4df959f102ab12fb7",
     "proposals": []
   }
 }
