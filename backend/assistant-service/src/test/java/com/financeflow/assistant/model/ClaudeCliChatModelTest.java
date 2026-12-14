@@ -120,6 +120,14 @@ class ClaudeCliChatModelTest {
     }
 
     @Test
+    void nonzeroExitIsAnErrorEvenWithValidLookingOutput() throws Exception {
+        respond(1, "{\"type\":\"final\",\"text\":\"looks fine\"}");
+        Files.writeString(dir.resolve("exit-1"), "3");
+        assertThatThrownBy(() -> ChatClient.builder(model).build().prompt().user("hi").call().content())
+                .isInstanceOf(ClaudeCliChatModel.ClaudeCliException.class).hasMessageContaining("exited 3");
+    }
+
+    @Test
     void jsonInResultFieldIsAcceptedWhenStructuredOutputIsMissing() throws Exception {
         Files.writeString(dir.resolve("response-1.json"),
                 "{\"type\":\"result\",\"is_error\":false,\"result\":\"{\\\"type\\\":\\\"final\\\",\\\"text\\\":\\\"hello\\\"}\"}");
