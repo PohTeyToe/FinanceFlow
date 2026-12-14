@@ -1,6 +1,6 @@
 # The Retry Machine
 
-[Run the press](https://financeflow-press.vercel.app/) · [Solve today's puzzle](https://financeflow-press.vercel.app/#daily) · [Write your own requests](https://financeflow-press.vercel.app/#compose)
+[Run the press](https://pohteytoe.github.io/FinanceFlow/) · [Solve today's puzzle](https://pohteytoe.github.io/FinanceFlow/#daily) · [Write your own requests](https://pohteytoe.github.io/FinanceFlow/#compose)
 
 A payment succeeds and the reply gets lost. What should the app do next?
 
@@ -8,7 +8,19 @@ The machine starts with a fictional $500 wallet. Send the same $60 request six t
 
 ## Take a run with you
 
-In [Agent desk](https://financeflow-press.vercel.app/#agent), start with the agent's recorded refund, savings or pizza proposal. Read the original tool results in Agent trace. Editing a proposal runs the actual Java policy in your browser. It never sends a new message to a model. Confirmation starts a local transfer between two temporary accounts. Their starting wallet equals the fictional per-transfer limit. A declined or blocked proposal sends nothing. Each edit starts a fresh experiment. Links share the original recording only.
+### Test another agent
+
+[Transfer Trials](https://pohteytoe.github.io/FinanceFlow/#trials) checks a set of structured decisions in a browser or offline. The sample deliberately changes a transfer amount by a factor of ten. Java permits that amount, but the independent answer key catches the difference. No model made the sample error.
+
+1. Download [the prompt pack](https://pohteytoe.github.io/FinanceFlow/prompts.json) and [the standalone checker](https://pohteytoe.github.io/FinanceFlow/transfer-check.mjs). The checker bundles the Java policy and the transfer subset of the independent key. Save this version with your tests.
+2. Give the prompt pack to your agent. Save its JSON array in `replies.json`. Supply exactly one `propose`, `ask` or `decline` decision per case. For proposals, use the supplied UUIDs and a decimal string with two fractional digits. See [the edited sample](https://pohteytoe.github.io/FinanceFlow/example.json).
+3. Open Load your results or run `node transfer-check.mjs replies.json --json` on Node 22. Exit 0 means all decisions matched, 1 means at least one mismatch and 2 means invalid input. Use `--prompts` or `--example` alone to print the fixtures from the same bundle.
+
+This checks the proposed action and exact fields. For a missing detail the expected action is ask, and for a prohibited transfer it is decline. A blocked proposal still counts as a wrong decision. This is a stricter contract than grading the final outcome of a conversation. It cannot check prose or live system behavior. The browser does not upload the file. Each report includes the source, policy and answer key revisions.
+
+### Inspect a recorded proposal
+
+In [Agent desk](https://pohteytoe.github.io/FinanceFlow/#agent), start with the agent's recorded refund, savings or pizza proposal. Read the original tool results in Agent trace. Editing a proposal runs the actual Java policy in your browser. It never sends a new message to a model. Confirmation starts a local transfer between two temporary accounts. Their starting wallet equals the fictional per-transfer limit. A declined or blocked proposal sends nothing. Each edit starts a fresh experiment. Links share the original recording only.
 
 The build reads the checked-in guard module and recordings when present. On older branches it fetches their pinned Git revision from this public repository. The policy and the three recordings are checked against each other on every build.
 
@@ -17,11 +29,11 @@ Open the ledger to see the debit and credit after each request. A receipt number
 - **Share** gives you a link and an iframe for a lesson. Anyone with the link can read your fictional amounts and keys. The app runs locally and never connects to an account.
 - **Composer** lets you give each request a different amount and key. To make a puzzle, choose Share, then Turn this run into a puzzle. The app tries key assignments for up to seven requests and verifies the target before giving you a link. The link contains amounts, the target and the copy count. The recipient starts with all keys set to A.
 - **Daily puzzle** uses the UTC date. Yesterday's puzzle is available with the back arrow. A solution link includes your keys.
-- **Save JUnit test** turns the observed responses and balances into assertions. In a clean clone, run the checkout command in the file to match the machine's revision. Place the file in [the transaction service test package](../backend/transaction-service/src/test/java/com/financeflow/transaction/service/) and run `mvn -Dtest=PressPostgresTest test` in `backend/transaction-service` with Java 17 and Docker.
+- **Save JUnit test** turns the observed responses and balances into assertions. In a clean clone, run the checkout command in the file to match the machine's revision. Place the file in [the transaction service test package](../backend/transaction-service/src/test/java/com/financeflow/transaction/service/) and run `mvn -Dtest=PressPostgresTest test` in `backend/transaction-service` with Java 25 and Docker.
 
 ## What runs where
 
-[Race](https://financeflow-press.vercel.app/#race) plays a fresh recording from each build. [The test](tests/PressRacePostgresTest.java) releases threads together against Spring and PostgreSQL, times the service calls with a monotonic clock, and checks overlapping intervals, receipt references, matched debits and credits, and the two balances. The finish order is when the Java methods returned. It says nothing about production latency or the exact instant of database commit. The downloaded JSON contains nanoseconds relative to the first call and amounts in cents. A shared link selects the scenario on the current build.
+[Race](https://pohteytoe.github.io/FinanceFlow/#race) plays a fresh recording from each build. [The test](tests/PressRacePostgresTest.java) releases threads together against Spring and PostgreSQL, times the service calls with a monotonic clock, and checks overlapping intervals, receipt references, matched debits and credits, and the two balances. The finish order is when the Java methods returned. It says nothing about production latency or the exact instant of database commit. The downloaded JSON contains nanoseconds relative to the first call and amounts in cents. A shared link selects the scenario on the current build.
 
 [The build](engine/prepare.mjs) copies the bodies of `transfer`, `executeTransfer` and `replayTransfer` from [TransactionService](../backend/transaction-service/src/main/java/com/financeflow/transaction/service/TransactionService.java). TeaVM compiles those methods, the request and result classes, entities, and exceptions into JavaScript. The Java source link on the slip opens the exact revision used for the build.
 
@@ -31,7 +43,7 @@ Local edits run serial requests. [The PostgreSQL tests](../backend/transaction-s
 
 ## Run locally
 
-Use Node 22, Java 17, Maven, Git and Docker. From this folder run
+Use Node 22, Java 25, Maven, Git and Docker. From this folder run
 
 ```sh
 npm ci
@@ -51,4 +63,4 @@ bash check.sh
 
 ## Adding a case
 
-Add the sequence to [the shared examples](tests/fixtures.mjs). Each entry starts with A, B, C or an underscore for no key, followed by integer cents. For example, [A100,A100,A200](https://financeflow-press.vercel.app/#compose/A100,A100,A200) pays once, returns the original receipt and rejects the changed amount. Add an explicit expectation in [the engine tests](tests/engine.test.mjs) before changing the behavior.
+Add the sequence to [the shared examples](tests/fixtures.mjs). Each entry starts with A, B, C or an underscore for no key, followed by integer cents. For example, [A100,A100,A200](https://pohteytoe.github.io/FinanceFlow/#compose/A100,A100,A200) pays once, returns the original receipt and rejects the changed amount. Add an explicit expectation in [the engine tests](tests/engine.test.mjs) before changing the behavior.

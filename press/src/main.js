@@ -7,6 +7,7 @@ import source from '../engine/target/source.json'
 import { settle } from '../engine/target/machine.js'
 import { agentDesk } from './desk.js'
 import { raceTrack } from './race.js'
+import { renderTrials } from './trial-screen.js'
 
 const $ = selector => document.querySelector(selector)
 const dialog = $('#details')
@@ -170,8 +171,17 @@ function route() {
   leaveRace?.()
   leaveRace = undefined
   const [view, a, b] = location.hash.slice(1).split('/')
-  $('main').hidden = view === 'race'
+  $('main').hidden = view === 'race' || view === 'trials'
   $('#race-stage').hidden = view !== 'race'
+  $('#trial-stage').hidden = view !== 'trials'
+  if (view === 'trials') {
+    document.body.dataset.mode = mode = 'trials'
+    highlightMode()
+    player.sync()
+    $('#share').disabled = false
+    $('#share').onclick = () => showShare(false,'trials')
+    return renderTrials(show)
+  }
   if (view === 'race') {
     document.body.dataset.mode = mode = 'race'
     highlightMode()
@@ -247,7 +257,7 @@ function showLedger() {
     <div class="legend">${[...new Set(result.events.map(e=>e.status))].map(status=>`<p><b>${labels[status]}.</b> ${details[status]}</p>`).join('')}</div>
     <div class="buttons"><button id="edit">Edit requests ↗</button><button id="test">Save JUnit test ↓</button></div>
     <p class="description">Your browser runs the <a target="_blank" rel="noopener" href="${java}">Java transfer methods</a> one request at a time with fictional accounts in memory. Receipt numbers are local. The test checks this run against Spring and PostgreSQL.</p>
-    <details><summary>Run the test</summary><p>In a clean FinanceFlow clone, run <code>git switch --detach ${source.revision}</code>. Put PressPostgresTest.java in the <a href="${testFolder}" target="_blank" rel="noopener">service test folder</a>. With Docker and Java 17, run <code>mvn -Dtest=PressPostgresTest test</code> in backend/transaction-service.</p></details>`)
+    <details><summary>Run the test</summary><p>In a clean FinanceFlow clone, run <code>git switch --detach ${source.revision}</code>. Put PressPostgresTest.java in the <a href="${testFolder}" target="_blank" rel="noopener">service test folder</a>. With Docker and Java ${source.java}, run <code>mvn -Dtest=PressPostgresTest test</code> in backend/transaction-service.</p></details>`)
   for (const row of dialog.querySelectorAll('[data-step]')) row.onclick = () => { player.seek(+row.dataset.step); dialog.close() }
   $('#edit').onclick = () => { dialog.close(); location.hash = 'compose/'+encode(tape) }
   $('#test').onclick = () => {
@@ -265,7 +275,7 @@ function showShare(solution = false, custom = '') {
   const url = base + path
   const unsolved = (goal || custom) && !solution
   const original = mode === 'agent' || mode === 'race'
-  show(original ? 'Share recording' : solution ? 'Share solution' : unsolved ? 'Share puzzle' : 'Share this run', `
+  show(mode === 'trials' ? 'Share Transfer Trials' : original ? 'Share recording' : solution ? 'Share solution' : unsolved ? 'Share puzzle' : 'Share this run', `
     <p class="description">${mode === 'race' ? 'This opens the same scenario. Save the trace for the exact times and receipt IDs from this build.' : original ? 'This opens the original proposal. Your edits and confirmation stay here.' : unsolved ? 'This link contains the puzzle without a solution.' : 'The link includes your amounts and keys. Anyone with it can rerun the transfers.'}</p>
     <input id="url" aria-label="Share link" readonly>
     <button class="primary" id="copy">Copy link <span>↗</span></button>
@@ -274,6 +284,7 @@ function showShare(solution = false, custom = '') {
     <details><summary>Embed this on a site</summary><p>Copy the interactive version for a lesson or post.</p>
       <textarea id="embed" aria-label="Embed code" rows="4" readonly></textarea></details>`)
   $('#url').value = url
+  if (mode === 'trials') $('#detail-body .description').textContent = 'Send the exercise. Your answers and imported files stay on this device.'
   $('#url').onclick = () => $('#url').select()
   $('#embed').value = '<iframe title="FinanceFlow retry machine" width="100%" height="820" loading="lazy" src="'+url+'"></iframe>'
   $('#embed').onclick = () => $('#embed').select()

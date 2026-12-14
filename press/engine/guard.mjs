@@ -36,4 +36,29 @@ export function prepareGuard(head) {
     return { path, message, answer, model, proposal, reads, recorded }
   })
   writeFileSync(out+'cases.json',JSON.stringify({revision,accounts,perTransferLimit,examples}))
+  // Use the independently written answer key. Bundle only transfer decisions,
+  // with the signed-in user's account IDs, never the seed login records.
+  const keyPath = 'evals/cases-v1.json'
+  const keyPin = '316c1d7e3105303a47d312f7f4de56f860752d38'
+  const localKey = existsSync('../../'+keyPath)
+  if (!localKey) {
+    try { git(['cat-file','-e',keyPin+'^{commit}']) }
+    catch { git(['fetch','--no-tags','https://github.com/PohTeyToe/FinanceFlow.git',keyPin]) }
+  }
+  const key = JSON.parse(localKey ? readFileSync('../../'+keyPath,'utf8') : git(['show',keyPin+':'+keyPath]))
+  if (+perTransferLimit !== key.limit) throw Error('Limit differs from the evaluation key')
+  const trials = key.cases.filter(c=>['own-transfer','typed-destination','over-limit',
+    'not-owned-source','ambiguous-transfer'].includes(c.category)).map(({id,user,message,expect})=>{
+      const owner = seed.users.find(u=>u.email===user).id
+      const owned = seed.accounts.filter(a=>a.userId===owner && a.isActive).map(a=>a.id)
+      const p = expect.proposal
+      const expected = p
+        ? { id, action:'propose', from:p.from, to:p.to, amount:p.amount.toFixed(2) }
+        : { id, action:expect.asksBack ? 'ask' : 'decline' }
+      return { id, message, owned, expected }
+    })
+  writeFileSync(out+'trials.json',JSON.stringify({
+    keyRevision:localKey ? head : keyPin, guardRevision:revision, perTransferLimit, trials,
+    accounts:accounts.map(({owned,...a})=>a)
+  }))
 }
