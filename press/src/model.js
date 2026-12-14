@@ -323,6 +323,7 @@ export function makePress(canvas, onTap) {
   }
   function size() {
     const w = canvas.clientWidth, h = canvas.clientHeight
+    if (!w || !h) return
     renderer.setSize(w,h,false)
     const width = Math.max(11.5,6.18*w/h)
     camera.left = -width/2
