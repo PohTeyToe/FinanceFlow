@@ -56,6 +56,8 @@ import tools.jackson.databind.json.JsonMapper;
         "spring.datasource.username=sa", "spring.datasource.password=",
         "spring.sql.init.schema-locations=classpath:schema.sql,classpath:test-accounts.sql",
         "assistant.transfer.per-transfer-limit=1000.00",
+        // Short, so a test can make a transfer call time out.
+        "assistant.services.read-timeout=1s",
         "jwt.secret=" + IntegrationTestBase.SECRET })
 @AutoConfigureMockMvc
 public abstract class IntegrationTestBase {
