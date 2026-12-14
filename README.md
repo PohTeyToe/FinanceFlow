@@ -2,7 +2,9 @@
 
 A Spring Boot banking backend I'm turning into a place where an AI assistant can read everything about your money and still can't move a dollar on its own.
 
-**Live:** [The Retry Machine](https://financeflow-press.vercel.app/) runs this repo's real transfer and idempotency code in your browser. Retry a $60 payment six times with and without an idempotency key and watch where the money goes.
+**Live:**
+- [FinanceFlow guard demo](https://financeflow-guard.vercel.app/): watch Claude try to send $900 that a scam note asked for, and the bank's Java check refuse. Then change the amount, the recipient or your own message, and the real `TransferPolicy` code reruns in your browser. The Claude conversations are replays of real recorded runs. ([PR #34](https://github.com/PohTeyToe/FinanceFlow/pull/34), in review)
+- [The Retry Machine](https://financeflow-press.vercel.app/) runs this repo's real transfer and idempotency code in your browser. Retry a $60 payment six times with and without an idempotency key and watch where the money goes.
 
 <sub>The original React app is at [financeflow-landing.vercel.app](https://financeflow-landing.vercel.app). Its backend sits on Render's free tier and is asleep most of the time, so log in only if you're patient. Run it locally instead (below).</sub>
 
