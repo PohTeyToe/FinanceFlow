@@ -10,9 +10,9 @@ body[data-mode=machine] .ticket-header:has(#edit-retry:not([hidden])) .barcode {
 .stubs strong { font-size:clamp(36px,4.1vw,66px); letter-spacing:-.07em; line-height:1.25 }
 .stubs b { font-size:clamp(14px,1.32vw,21px); letter-spacing:-.03em }
 .stubs span { border-top:1px solid #1c1b1644; margin-top:14px; padding-top:14px; font:500 clamp(13px,1.16vw,18px) var(--mono) }
-#returned { border-left:2px dashed var(--ink); background:#a6ecc1 }
-#returned:is([data-result=conflict],[data-result=short]) { background:#ff9674 }
-#returned[data-result=paid] { background:var(--sun) }
+#retry-stub { border-left:2px dashed var(--ink); background:#a6ecc1 }
+#retry-stub:is([data-result=conflict],[data-result=short]) { background:#ff9674 }
+#retry-stub[data-result=paid] { background:var(--sun) }
 .retry-sum { background:var(--ink); color:var(--sheet); padding:10px 24px; border-radius:0 0 16px 16px }
 .retry-sum button { font-size:15px; text-decoration:underline; text-underline-offset:4px; min-height:42px }
 #retry-stage .paper .line { padding:8px 0; border-bottom:1px solid var(--faint) }

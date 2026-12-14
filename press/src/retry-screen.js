@@ -18,7 +18,8 @@ function explain(first, last) {
     case 'conflict': {
       const changed = ['from','to','amount'].filter(k => first[k] !== last[k])
         .map(k => ({from:'source',to:'recipient',amount:'amount'})[k])
-      return `Key A already paid a different transfer. You changed the ${changed.join(' and ')}. Only the first payment stands.`
+      const fields = new Intl.ListFormat('en').format(changed)
+      return `You changed the ${fields} but reused key A. Only the first payment went through.`
     }
     case 'short': return `Key B starts a new payment. ${last.from} has only ${dollars(last.from==='Savings' ? last.savings : last.wallet)} left.`
     case 'paid': return `Key B starts a new payment. Both charges stand, even if the details match.`
@@ -38,7 +39,7 @@ export function renderRetry(code, { show, share, saveTest, java }) {
       <div class="stubs">
         <section><div class="micro">First payment · A</div>
           <strong>${dollars(first.amount)}</strong><b>Checking → Cafe</b><span>#1 · Lunch</span></section>
-        <section id="returned"><div class="micro" id="retry-label"></div>
+        <section id="retry-stub"><div class="micro" id="retry-label"></div>
           <strong id="retry-paid"></strong><b id="retry-route"></b><span id="retry-ref"></span></section>
       </div>
       <div class="line retry-sum"><span id="retry-total"></span><button id="balances">Balances ↗</button></div>
@@ -80,7 +81,7 @@ export function renderRetry(code, { show, share, saveTest, java }) {
     history.replaceState(null,'','#'+run.path)
     $('#retry-title').textContent = {repeat:'Same receipt.', conflict:'Key conflict.', paid:'Paid twice.', short:'Low funds.'}[last.status]
     $('#retry-reason').textContent = explain(first,last)
-    $('#returned').dataset.result = last.status
+    $('#retry-stub').dataset.result = last.status
     $('#retry-label').textContent = 'Retry · '+retry.key
     $('#retry-paid').textContent = dollars(run.total-first.amount)
     $('#retry-route').textContent = last.status==='paid' ? last.from+' → '+last.to : 'No new debit'

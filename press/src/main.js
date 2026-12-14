@@ -3,7 +3,7 @@ import './tools.css'
 import { dollars, parseAmount, burst, run, day, puzzle, challenge, solved, encode, decode, labels, DEFAULT, OPENING, MAX_TRIES } from './tape.js'
 import { transport } from './transport.js'
 import { junit } from './export.js'
-import source from '../engine/target/source.json'
+import source from '../engine/target/source.json' with { type: 'json' }
 import { settle } from '../engine/target/machine.js'
 import { agentDesk } from './desk.js'
 import { raceTrack } from './race.js'
