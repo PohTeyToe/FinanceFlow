@@ -1,9 +1,11 @@
 import fs from 'node:fs';
 import { defineConfig } from '@playwright/test';
+import { BYPASS_STATE } from './e2e/global-setup';
 
 // BASE_URL=https://... runs the suite against a deployed site. Without it the
 // suite builds the app and serves it with `vite preview`, using the dev
 // fixtures (labeled as fixtures) when public/runs/ has no recorded traces.
+// For a protected Vercel preview also set VERCEL_AUTOMATION_BYPASS_SECRET.
 const baseURL = process.env.BASE_URL ?? 'http://localhost:4173';
 const fixtures = !fs.existsSync('public/runs/index.json');
 
@@ -12,7 +14,12 @@ export default defineConfig({
   timeout: 60_000,
   retries: 0,
   reporter: process.env.CI ? [['list'], ['github']] : 'list',
-  use: { baseURL, trace: 'retain-on-failure' },
+  globalSetup: './e2e/global-setup.ts',
+  use: {
+    baseURL,
+    trace: 'retain-on-failure',
+    storageState: process.env.VERCEL_AUTOMATION_BYPASS_SECRET ? BYPASS_STATE : undefined,
+  },
   projects: [
     { name: 'desktop', use: { browserName: 'chromium', viewport: { width: 1440, height: 900 } } },
     {
