@@ -135,6 +135,12 @@ export function renderTrials(show) {
     <a href="./transfer-check.sha256" download>SHA-256 ↓</a></p>
     <p class="description">Give your model the <a href="./prompts.json" download>prompt pack</a>. Save its JSON array as replies.json and run</p>
     <pre class="command">node transfer-check.mjs replies.json --json</pre>
+    <details><summary>Check pull requests on GitHub</summary>
+      <p>Save your model's output as replies.json in your repository. Add the <a href="./example.yml" download>example workflow</a> under .github/workflows. It uses the same checker.</p>
+      <pre class="command">- uses: PohTeyToe/FinanceFlow@gh-pages
+  with:
+    replies: replies.json</pre>
+      <p>For a fixed version, replace gh-pages with the full commit ID from the <a href="https://github.com/PohTeyToe/FinanceFlow/commits/gh-pages/" target="_blank" rel="noopener">release history</a>.</p></details>
     <p class="description">Exit 0 means every decision matched. Exit 1 means a mismatch. Exit 2 means an input error. Commit the checker alongside your test to keep the same version.</p>
     <p class="description">The contract checks one structured action per prompt. It does not grade prose or prove how an agent behaves in a live system. The <a href="./example.json" download>edited example</a> includes a deliberate mismatch.</p>`)
   $('#import').onclick=()=>{
