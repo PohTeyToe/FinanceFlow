@@ -8,7 +8,7 @@ on:
 
 env:
   JAVA_VERSION: '17'
-  NODE_VERSION: '18'
+  NODE_VERSION: '22'
 
 jobs:
   # ===================
@@ -104,6 +104,42 @@ jobs:
       - name: Run linter
         working-directory: ./frontend
         run: npm run lint
+
+  # ===================
+  # FRONTEND E2E
+  # ===================
+  frontend-e2e:
+    name: Frontend E2E (assistant demo)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Install dependencies
+        working-directory: ./frontend
+        run: npm ci
+
+      - name: Install Chromium
+        working-directory: ./frontend
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Playwright tests at desktop and phone sizes
+        working-directory: ./frontend
+        run: npm run test:e2e
+
+      - name: Upload test results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-results
+          path: frontend/test-results
+          retention-days: 7
 
   # ===================
   # FRONTEND BUILD
