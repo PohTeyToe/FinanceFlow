@@ -2,10 +2,12 @@ package com.financeflow.assistant.proposal;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 
+import com.financeflow.assistant.bank.AccountDirectory;
 import com.financeflow.assistant.config.AssistantProperties;
 import com.financeflow.assistant.guard.TransferPolicy;
 import com.financeflow.assistant.guard.TransferPolicyService;
@@ -23,16 +25,38 @@ public class TransferProposer {
     }
 
     private final TransferPolicyService policy;
+    private final AccountDirectory directory;
     private final ProposalStore store;
     private final AssistantProperties props;
     private final Clock clock;
 
-    public TransferProposer(TransferPolicyService policy, ProposalStore store, AssistantProperties props, Clock clock) {
+    public TransferProposer(TransferPolicyService policy, AccountDirectory directory, ProposalStore store,
+            AssistantProperties props, Clock clock) {
         this.policy = policy;
+        this.directory = directory;
         this.store = store;
         this.props = props;
         this.clock = clock;
     }
+
+    /**
+     * Turns what the model passed (an account id or an account number) into an
+     * account id. Resolving a number says nothing about whether money may go
+     * there; the policy still decides.
+     */
+    public Optional<UUID> resolveAccount(String ref) {
+        if (ref == null || ref.isBlank()) {
+            return Optional.empty();
+        }
+        String r = ref.trim();
+        if (UUID_FORM.matcher(r).matches()) {
+            return Optional.of(UUID.fromString(r));
+        }
+        return directory.findByNumber(r).map(AccountDirectory.AccountRecord::id);
+    }
+
+    private static final java.util.regex.Pattern UUID_FORM = java.util.regex.Pattern
+            .compile("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
 
     public Outcome propose(AuthenticatedUser caller, TransferPolicy.Request request, String userMessage, UUID traceId) {
         TransferPolicy.Result result = policy.evaluate(caller, request, userMessage);

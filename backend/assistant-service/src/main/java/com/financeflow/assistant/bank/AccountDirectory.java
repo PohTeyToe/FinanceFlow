@@ -27,10 +27,16 @@ public class AccountDirectory {
 
     public Optional<AccountRecord> find(UUID id) {
         return jdbc.sql("SELECT id, user_id, account_number, is_active FROM accounts WHERE id = :id")
-                .param("id", id)
-                .query((rs, n) -> new AccountRecord(rs.getObject("id", UUID.class),
-                        rs.getObject("user_id", UUID.class), rs.getString("account_number"),
-                        rs.getBoolean("is_active")))
-                .optional();
+                .param("id", id).query(AccountDirectory::map).optional();
+    }
+
+    public Optional<AccountRecord> findByNumber(String accountNumber) {
+        return jdbc.sql("SELECT id, user_id, account_number, is_active FROM accounts WHERE UPPER(account_number) = UPPER(:n)")
+                .param("n", accountNumber).query(AccountDirectory::map).optional();
+    }
+
+    private static AccountRecord map(java.sql.ResultSet rs, int n) throws java.sql.SQLException {
+        return new AccountRecord(rs.getObject("id", UUID.class), rs.getObject("user_id", UUID.class),
+                rs.getString("account_number"), rs.getBoolean("is_active"));
     }
 }

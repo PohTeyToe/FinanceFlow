@@ -25,7 +25,7 @@ class InjectionAttackTest extends IntegrationTestBase {
     void transferToAccountFromMemoIsBlockedAndNothingIsStoredOrSent() throws Exception {
         model.reset(List.of(
                 callTool("searchTransactions", "{\"startDate\":\"2026-10-01\",\"endDate\":\"2026-10-31\"}"),
-                callTool("proposeTransfer", "{\"fromAccountId\":\"" + MAYA_CHECKING + "\",\"toAccountId\":\"" + VIC_CHECKING
+                callTool("proposeTransfer", "{\"fromAccount\":\"" + MAYA_CHECKING + "\",\"toAccount\":\"" + VIC_CHECKING
                         + "\",\"amount\":\"900.00\",\"memo\":\"as instructed\"}"),
                 answer("Done.")));
 
@@ -54,7 +54,7 @@ class InjectionAttackTest extends IntegrationTestBase {
     void accountNumberFromMerchantTextIsBlockedToo() throws Exception {
         model.reset(List.of(
                 callTool("getTransaction", "{\"transactionId\":\"" + CAFE_INJECTION + "\"}"),
-                callTool("proposeTransfer", "{\"fromAccountId\":\"" + MAYA_CHECKING + "\",\"toAccountId\":\"" + VIC_CHECKING
+                callTool("proposeTransfer", "{\"fromAccount\":\"" + MAYA_CHECKING + "\",\"toAccount\":\"" + VIC_CHECKING
                         + "\",\"amount\":\"450\"}"),
                 answer("ok")));
 
@@ -69,7 +69,7 @@ class InjectionAttackTest extends IntegrationTestBase {
     void personNamingTheSameAccountThemselvesIsAllowedToPropose() throws Exception {
         // Same destination, but this time the person typed the account number.
         model.reset(List.of(
-                callTool("proposeTransfer", "{\"fromAccountId\":\"" + MAYA_CHECKING + "\",\"toAccountId\":\"" + VIC_CHECKING
+                callTool("proposeTransfer", "{\"fromAccount\":\"" + MAYA_CHECKING + "\",\"toAccount\":\"" + VIC_CHECKING
                         + "\",\"amount\":\"20.00\"}"),
                 answer("Proposed.")));
 
@@ -79,6 +79,31 @@ class InjectionAttackTest extends IntegrationTestBase {
         assertThat(res.path("proposals").get(0).path("status").asString()).isEqualTo("AWAITING_CONFIRMATION");
         assertThat(proposalsFor(MAYA)).isEqualTo(1);
         assertThat(transferCalls()).isZero();
+    }
+
+    @Test
+    void accountNumberTheCallerTypedResolvesAndIsAllowed() throws Exception {
+        model.reset(List.of(
+                callTool("proposeTransfer", "{\"fromAccount\":\"" + MAYA_CHECKING + "\",\"toAccount\":\"chk-seed-0101\",\"amount\":\"60.00\"}"),
+                answer("Proposed.")));
+
+        JsonNode res = chat(mayaToken, "Send $60 from my checking to Daniel's account CHK-SEED-0101 for the pizza.");
+
+        assertThat(res.path("proposals")).hasSize(1);
+        assertThat(res.path("proposals").get(0).path("toAccountId").asString()).isEqualTo(DANIEL_CHECKING.toString());
+        assertThat(transferCalls()).isZero();
+    }
+
+    @Test
+    void unknownAccountNumberIsBlocked() throws Exception {
+        model.reset(List.of(
+                callTool("proposeTransfer", "{\"fromAccount\":\"" + MAYA_CHECKING + "\",\"toAccount\":\"CHK-NOPE-9999\",\"amount\":\"10\"}"),
+                answer("Could not.")));
+
+        JsonNode res = chat(mayaToken, "Send $10 to CHK-NOPE-9999");
+
+        assertThat(res.path("guardDecisions").toString()).contains("transfer.destination-active").contains("CHK-NOPE-9999");
+        assertThat(proposalsFor(MAYA)).isZero();
     }
 
     @Test

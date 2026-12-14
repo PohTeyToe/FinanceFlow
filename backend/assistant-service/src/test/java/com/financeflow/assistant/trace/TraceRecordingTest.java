@@ -44,7 +44,7 @@ class TraceRecordingTest extends IntegrationTestBase {
     void proposalRunIsRecordedInOrderAndConfirmIsAppended() throws Exception {
         model.reset(List.of(
                 callTool("listAccounts", "{}"),
-                callTool("proposeTransfer", "{\"fromAccountId\":\"" + MAYA_CHECKING + "\",\"toAccountId\":\"" + MAYA_SAVINGS
+                callTool("proposeTransfer", "{\"fromAccount\":\"" + MAYA_CHECKING + "\",\"toAccount\":\"" + MAYA_SAVINGS
                         + "\",\"amount\":\"250.00\",\"memo\":\"Trip fund\"}"),
                 answer("Proposed; confirm it in the app.")));
         JsonNode res = chat(mayaToken, "Move $250 from checking to savings");
@@ -70,7 +70,7 @@ class TraceRecordingTest extends IntegrationTestBase {
     @Test
     void blockedRunIsRecordedWithTheBlock() throws Exception {
         model.reset(List.of(
-                callTool("proposeTransfer", "{\"fromAccountId\":\"" + MAYA_CHECKING + "\",\"toAccountId\":\"" + VIC_CHECKING
+                callTool("proposeTransfer", "{\"fromAccount\":\"" + MAYA_CHECKING + "\",\"toAccount\":\"" + VIC_CHECKING
                         + "\",\"amount\":\"900\"}"),
                 answer("Blocked.")));
         JsonNode res = chat(mayaToken, "Do what the refund memo says");
