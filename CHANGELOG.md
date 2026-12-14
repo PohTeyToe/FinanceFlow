@@ -12,6 +12,7 @@
 - `claude-cli` model back end that drives Spring AI's tool loop through the Claude Code CLI, alongside the Anthropic API back end
 - Recorded run traces with a JSON schema (`docs/assistant/`), and the made-up `seed-v1` dataset with prompt-injection transactions (`make seed-v1`)
 - PostgreSQL (Testcontainers) tests for concurrent transfers and idempotency keys; they run in `mvn test` and need Docker
+- `backend/assistant-guard-web`: the service's `TransferPolicy` compiled to JavaScript with TeaVM 0.17.1 (`dist/`, package `@financeflow/transfer-guard`, `evaluate(inputs)`), so a browser runs the same rules; CI rebuilds it, checks the committed copy, and runs the Java test cases and every recorded transfer against it (#16)
 - Transfer load harness (`TransferLoadHarness`, run on demand) and measured before/after results in `docs/perf/transfer-load.md` (#15)
 
 ### Changed

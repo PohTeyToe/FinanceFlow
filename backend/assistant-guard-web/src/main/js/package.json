@@ -1,0 +1,16 @@
+{
+  "name": "@financeflow/transfer-guard",
+  "version": "1.0.0",
+  "private": true,
+  "description": "assistant-service's TransferPolicy, compiled from its Java bytecode to JavaScript by TeaVM. Built by backend/assistant-guard-web; do not edit.",
+  "type": "module",
+  "main": "./index.js",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    }
+  },
+  "sideEffects": false
+}
