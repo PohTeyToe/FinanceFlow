@@ -28,7 +28,7 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
         WHERE t.accountId = :accountId
         AND t.transactionType IN ('WITHDRAWAL', 'TRANSFER_OUT')
         AND t.status = 'COMPLETED'
-        AND t.createdAt BETWEEN :startDate AND :endDate
+        AND t.createdAt >= :startDate AND t.createdAt < :endDate
         GROUP BY t.category
         ORDER BY SUM(t.amount) DESC
         """)
@@ -49,7 +49,7 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
         WHERE a.userId = :userId
         AND t.transactionType IN ('WITHDRAWAL', 'TRANSFER_OUT')
         AND t.status = 'COMPLETED'
-        AND t.createdAt BETWEEN :startDate AND :endDate
+        AND t.createdAt >= :startDate AND t.createdAt < :endDate
         GROUP BY t.category
         ORDER BY SUM(t.amount) DESC
         """)
@@ -68,7 +68,7 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
         WHERE t.accountId = :accountId
         AND t.transactionType IN ('WITHDRAWAL', 'TRANSFER_OUT')
         AND t.status = 'COMPLETED'
-        AND t.createdAt BETWEEN :startDate AND :endDate
+        AND t.createdAt >= :startDate AND t.createdAt < :endDate
         """)
     BigDecimal getTotalSpendingForAccount(
             @Param("accountId") UUID accountId,
@@ -86,7 +86,7 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
         WHERE a.userId = :userId
         AND t.transactionType IN ('WITHDRAWAL', 'TRANSFER_OUT')
         AND t.status = 'COMPLETED'
-        AND t.createdAt BETWEEN :startDate AND :endDate
+        AND t.createdAt >= :startDate AND t.createdAt < :endDate
         """)
     BigDecimal getTotalSpendingForUser(
             @Param("userId") UUID userId,
@@ -104,7 +104,7 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
         WHERE a.userId = :userId
         AND t.transactionType IN ('DEPOSIT', 'TRANSFER_IN')
         AND t.status = 'COMPLETED'
-        AND t.createdAt BETWEEN :startDate AND :endDate
+        AND t.createdAt >= :startDate AND t.createdAt < :endDate
         """)
     BigDecimal getTotalIncomeForUser(
             @Param("userId") UUID userId,
@@ -167,7 +167,7 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
         WHERE a.userId = :userId
         AND t.transactionType IN ('WITHDRAWAL', 'TRANSFER_OUT')
         AND t.status = 'COMPLETED'
-        AND t.createdAt BETWEEN :startDate AND :endDate
+        AND t.createdAt >= :startDate AND t.createdAt < :endDate
         AND t.category IS NOT NULL
         GROUP BY t.category
         ORDER BY SUM(t.amount) DESC
@@ -190,7 +190,7 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
         FROM Transaction t 
         WHERE t.accountId = :accountId
         AND t.status = 'COMPLETED'
-        AND t.createdAt BETWEEN :startDate AND :endDate
+        AND t.createdAt >= :startDate AND t.createdAt < :endDate
         """)
     Object[] getIncomeVsExpensesForAccount(
             @Param("accountId") UUID accountId,
@@ -210,7 +210,7 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
         JOIN Account a ON t.accountId = a.id
         WHERE a.userId = :userId
         AND t.status = 'COMPLETED'
-        AND t.createdAt BETWEEN :startDate AND :endDate
+        AND t.createdAt >= :startDate AND t.createdAt < :endDate
         """)
     Object[] getIncomeVsExpensesForUser(
             @Param("userId") UUID userId,
