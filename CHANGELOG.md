@@ -3,6 +3,7 @@
 ## [Unreleased] - 2026-12
 
 ### Added
+- [FinanceFlow transfer demo](guard-demo/README.md) with seven recorded assistant conversations and an interactive check that runs the bank’s Java transfer policy in the browser (#16)
 - Assistant service (port 8085, `/api/assistant/**`): a Spring AI chat endpoint whose model reads accounts, transactions and spending through the existing services with the caller's own token (#12)
 - Transfer guardrails: the model can only propose a transfer; a code-only policy (limit, ownership, active destination, destination named by the person) decides, and only the person can confirm, once, within 5 minutes (#13)
 - Citation check that drops any cited transaction id not returned by a tool in the same request
