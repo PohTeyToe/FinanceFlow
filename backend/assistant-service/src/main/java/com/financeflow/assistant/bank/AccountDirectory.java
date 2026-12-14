@@ -16,9 +16,6 @@ import org.springframework.stereotype.Component;
 @Component
 public class AccountDirectory {
 
-    public record AccountRecord(UUID id, UUID userId, String accountNumber, boolean active) {
-    }
-
     private final JdbcClient jdbc;
 
     public AccountDirectory(JdbcClient jdbc) {

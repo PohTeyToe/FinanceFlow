@@ -7,7 +7,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
-import com.financeflow.assistant.bank.AccountDirectory.AccountRecord;
+import com.financeflow.assistant.bank.AccountRecord;
 import com.financeflow.assistant.bank.BankDtos.AccountSummary;
 
 /**
