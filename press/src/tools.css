@@ -1,7 +1,7 @@
 .row { padding: 6px 0; gap: 4px; border-bottom: 1px solid var(--faint) }
 .row:last-of-type { border: none }
 .row .money { padding: 5px; font-size: 16px; gap: 0; letter-spacing: -1.2px }
-.row .money input { width: 5.6ch }
+.row .money input { width: 6.4ch }
 .keys { display: flex; background: #eeeade; border-radius: 6px }
 .row .kbtn { width: clamp(28px,2.25vw,36px); height: 34px; border-radius: 5px; font-size: 15px }
 .row .kbtn[aria-pressed=true] { color: var(--sheet); background: var(--ink) }
@@ -106,6 +106,7 @@ summary { cursor: pointer; color: var(--ink); font-weight: 700 }
   nav a { font-size: 13px }
   .star { width: 14px }
   .row .kbtn { width: 25px }
+  .row .money { padding: 5px 2px }
   .status { font-size: 11px; min-width: 60px }
 }
 @media (prefers-reduced-motion: reduce) {

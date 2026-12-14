@@ -47,6 +47,11 @@ function recompute(focus) {
     composed = tape
   }
   result = run(settle,tape)
+  // Keep an opened run link reproducible after edits, just like puzzle links.
+  if (!goal && location.hash.startsWith('#'+mode+'/')) {
+    const hash = '#'+mode+'/'+encode(tape)
+    if (hash !== location.hash) history.replaceState(null, '', hash)
+  }
   const { paid, copies, total, short } = result
   const tries = count(tape.length, 'try', 'tries')
   const payments = count(paid,'payment')

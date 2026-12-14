@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "engine": "node engine/prepare.mjs && mvn -B -ntp -f engine/pom.xml package",
+    "engine": "node engine/prepare.mjs && mvn -B -ntp -f engine/pom.xml process-classes",
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
     "test": "node --test tests/*.test.mjs",
