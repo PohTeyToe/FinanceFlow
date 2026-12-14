@@ -2,6 +2,7 @@ package com.financeflow.assistant.guard;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -81,11 +82,21 @@ class CitationCheckerTest {
     }
 
     @Test
-    void plainTextIdMustBeAWholeToken() {
-        // Part of a longer token is not a UUID mention, so it is left alone rather than half-removed.
-        String longer = FAKE + "0";
-        var r = CitationChecker.check("ref " + longer, Set.of(), Set.of());
-        assertThat(r.answer()).isEqualTo("ref " + longer);
+    void unknownIdGluedToMoreTextIsStillChecked() {
+        // These used to slip past: the old pattern only matched a UUID standing alone as a token.
+        for (String glued : List.of(FAKE + "-OUT", FAKE + "f", FAKE + "0", "x" + FAKE, "-" + FAKE + "-")) {
+            var r = CitationChecker.check("ref " + glued, Set.of(), Set.of());
+            assertThat(r.answer()).as(glued).doesNotContain(FAKE.toString()).contains(CitationChecker.ID_REMOVED);
+            assertThat(r.decisions()).as(glued).singleElement()
+                    .satisfies(d -> assertThat(d.rule()).isEqualTo(CitationChecker.UNKNOWN_ID));
+        }
+    }
+
+    @Test
+    void knownIdGluedToMoreTextStays() {
+        var r = CitationChecker.check("ref " + A + "-OUT", Set.of(), Set.of(A));
+        assertThat(r.answer()).isEqualTo("ref " + A + "-OUT");
+        assertThat(r.decisions()).isEmpty();
     }
 
     @Test

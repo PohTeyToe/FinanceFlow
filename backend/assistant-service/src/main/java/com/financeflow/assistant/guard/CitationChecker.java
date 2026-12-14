@@ -30,9 +30,13 @@ public final class CitationChecker {
 
     private static final String UUID_FORM = "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
 
-    /** A citation marker, or a whole UUID token anywhere else. */
-    private static final Pattern MARKER_OR_ID = Pattern.compile(
-            "\\[tx:\\s*([^\\]\\s]+)\\s*]|(?<![0-9A-Za-z-])(" + UUID_FORM + ")(?![0-9A-Za-z-])", Pattern.CASE_INSENSITIVE);
+    /**
+     * A citation marker, or anything UUID-shaped anywhere else. There are deliberately no word-boundary lookarounds:
+     * with them, an unknown id glued to more text ({@code <uuid>-OUT}, {@code <uuid>f}) was not a match and so was
+     * never checked.
+     */
+    private static final Pattern MARKER_OR_ID = Pattern.compile("\\[tx:\\s*([^\\]\\s]+)\\s*]|(" + UUID_FORM + ")",
+            Pattern.CASE_INSENSITIVE);
 
     private static final Pattern UUID_PATTERN = Pattern.compile(UUID_FORM);
 
