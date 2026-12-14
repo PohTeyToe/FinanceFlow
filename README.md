@@ -277,6 +277,17 @@ GET /api/analytics/summary               # Account summary (Protected)
 GET /api/analytics/income-vs-expenses    # Income comparison (Protected)
 ```
 
+### Assistant
+
+```http
+POST /api/assistant/chat                  # Ask about your accounts; may propose a transfer (Protected)
+POST /api/assistant/proposals/{id}/confirm  # Run a proposed transfer, once (Protected)
+POST /api/assistant/proposals/{id}/reject   # Drop a proposed transfer (Protected)
+```
+
+The model reads through the existing services and can only propose transfers;
+code decides and the person confirms. See [docs/assistant](docs/assistant/README.md).
+
 ---
 
 ## Tech Stack
