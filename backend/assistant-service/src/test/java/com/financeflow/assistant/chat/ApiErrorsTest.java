@@ -37,4 +37,18 @@ class ApiErrorsTest extends IntegrationTestBase {
         assertThat(body.path("error").asString()).isNotBlank();
         assertThat(body.path("requestId").asString()).matches("[0-9a-f-]{36}");
     }
+
+    @Test
+    void requestDeadlineIs504WithoutDetail() throws Exception {
+        model.reset(List.of(p -> {
+            throw new com.financeflow.assistant.model.RequestDeadline.Exceeded("deadline passed while running the CLI");
+        }));
+
+        var res = mvc.perform(MockMvcRequestBuilders.post("/api/assistant/chat")
+                .header(HttpHeaders.AUTHORIZATION, bearer(mayaToken)).contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("message", "hi")))).andReturn().getResponse();
+
+        assertThat(res.getStatus()).isEqualTo(504);
+        assertThat(res.getContentAsString()).doesNotContain("CLI").contains("requestId");
+    }
 }
