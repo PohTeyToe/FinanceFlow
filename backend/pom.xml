@@ -107,6 +107,22 @@
         </dependency>
     </dependencies>
 
+    <profiles>
+        <!-- assistant-service is Java 25 / Spring Boot 4.2 with its own parent, so it can
+             only build on JDK 25+. It joins the reactor there; the JDK 17 build and the
+             existing service Dockerfiles leave it out. Move it into <modules> above once
+             the rest of backend/ is on Java 25. -->
+        <profile>
+            <id>assistant-service</id>
+            <activation>
+                <jdk>[25,)</jdk>
+            </activation>
+            <modules>
+                <module>assistant-service</module>
+            </modules>
+        </profile>
+    </profiles>
+
     <build>
         <pluginManagement>
             <plugins>
