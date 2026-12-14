@@ -46,6 +46,7 @@ public record RunTrace(UUID id, String title, Instant recordedAt, String backend
     }
 
     @JsonTypeName("proposal")
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     @JsonPropertyOrder({ "proposalId", "fromAccountId", "toAccountId", "amount", "memo", "status", "expiresAt" })
     public record ProposalStep(UUID proposalId, UUID fromAccountId, UUID toAccountId, BigDecimal amount, String memo,
             String status, Instant expiresAt) implements Step {

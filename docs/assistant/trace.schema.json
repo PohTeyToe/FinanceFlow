@@ -34,7 +34,7 @@
         "result": {
           "type": "object",
           "properties": {
-            "status": { "enum": ["CONFIRMED", "REJECTED", "BLOCKED", "FAILED", "EXPIRED", "AWAITING_CONFIRMATION", "CONFIRMING"] },
+            "status": { "enum": ["CONFIRMED", "REJECTED", "BLOCKED", "FAILED", "EXPIRED", "AWAITING_CONFIRMATION", "CONFIRMING", "OUTCOME_UNKNOWN"] },
             "message": { "type": "string" },
             "transaction": { "type": ["object", "null"] }
           },
@@ -73,7 +73,7 @@
         "type": { "const": "guard" },
         "rule": {
           "enum": ["transfer.amount", "transfer.source-owned", "transfer.not-same-account", "transfer.destination-active",
-            "transfer.destination-provenance", "citation.provenance"]
+            "transfer.destination-provenance", "citation.provenance", "citation.missing", "answer.id-provenance"]
         },
         "decision": { "enum": ["ALLOWED", "BLOCKED"] },
         "reason": { "type": "string" }
