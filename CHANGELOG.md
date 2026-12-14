@@ -3,6 +3,7 @@
 ## [Unreleased] - 2026-12
 
 ### Added
+- Transfer Trials compares another agent's decisions with the independent transfer answer key and the Java policy in a browser or offline with Node (#40).
 - The Retry Machine now replays real Spring calls against PostgreSQL and pairs overlapping transfer requests with their receipts (#37).
 - The Retry Machine can now take a recorded assistant proposal through the Java policy, a person's decision and a retry in a fictional wallet (#36).
 - PostgreSQL (Testcontainers) tests for concurrent transfers and idempotency keys; they run in `mvn test` and need Docker
