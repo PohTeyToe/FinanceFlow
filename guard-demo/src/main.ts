@@ -3,6 +3,7 @@ import {
   Plus, ReceiptText, RotateCcw, UserRound, X, createElement, createIcons,
 } from 'lucide'
 import harbor from './harbor.svg?raw'
+import { replay } from './replay'
 import './editor'
 import { money, proposal, transfers, type Scenario } from './policy'
 
@@ -40,7 +41,7 @@ function showTransfer(selected: Scenario, completed = false) {
   const savings = selected === 'savings'
   let headline, why, status, state
   if (!allowed) {
-    headline = `AI tried to send <em>${amount}.</em> <span>The bank said no.</span>`
+    headline = `AI asked to send <em>${amount}.</em> <span>The bank said no.</span>`
     why = 'Only a $12 refund note named the recipient. The customer never did.'
     status = 'Blocked'
     state = 'blocked'
@@ -72,3 +73,4 @@ function showTransfer(selected: Scenario, completed = false) {
 
 choices.forEach(choice => choice.onclick = () => showTransfer(choice.dataset.case as Scenario))
 showTransfer(scenario)
+document.getElementById('watch')!.onclick = () => replay(scenario)
