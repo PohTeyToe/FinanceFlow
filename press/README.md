@@ -29,7 +29,7 @@ Open the ledger to see the debit and credit after each request. A receipt number
 - **Share** gives you a link and an iframe for a lesson. Anyone with the link can read your fictional amounts and keys. The app runs locally and never connects to an account.
 - **Composer** lets you give each request a different amount and key. To make a puzzle, choose Share, then Turn this run into a puzzle. The app tries key assignments for up to seven requests and verifies the target before giving you a link. The link contains amounts, the target and the copy count. The recipient starts with all keys set to A.
 - **Daily puzzle** uses the UTC date. Yesterday's puzzle is available with the back arrow. A solution link includes your keys.
-- **Save JUnit test** turns the observed responses and balances into assertions. In a clean clone, run the checkout command in the file to match the machine's revision. Place the file in [the transaction service test package](../backend/transaction-service/src/test/java/com/financeflow/transaction/service/) and run `mvn -Dtest=PressPostgresTest test` in `backend/transaction-service` with Java 17 and Docker.
+- **Save JUnit test** turns the observed responses and balances into assertions. In a clean clone, run the checkout command in the file to match the machine's revision. Place the file in [the transaction service test package](../backend/transaction-service/src/test/java/com/financeflow/transaction/service/) and run `mvn -Dtest=PressPostgresTest test` in `backend/transaction-service` with Java 25 and Docker.
 
 ## What runs where
 
@@ -43,7 +43,7 @@ Local edits run serial requests. [The PostgreSQL tests](../backend/transaction-s
 
 ## Run locally
 
-Use Node 22, Java 17, Maven, Git and Docker. From this folder run
+Use Node 22, Java 25, Maven, Git and Docker. From this folder run
 
 ```sh
 npm ci

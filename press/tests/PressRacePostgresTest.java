@@ -41,7 +41,7 @@ class PressRacePostgresTest extends PostgresIntegrationTest {
     void capture() throws Exception {
         var races = List.of(recordRace("retry"), recordRace("separate"), recordRace("cross"));
         var target = Path.of("target/press-races.json");
-        new com.fasterxml.jackson.databind.ObjectMapper().writeValue(target.toFile(), races);
+        Files.write(target, new tools.jackson.databind.ObjectMapper().writeValueAsBytes(races));
         assertThat(Files.size(target)).isPositive();
     }
 

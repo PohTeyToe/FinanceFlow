@@ -257,7 +257,7 @@ function showLedger() {
     <div class="legend">${[...new Set(result.events.map(e=>e.status))].map(status=>`<p><b>${labels[status]}.</b> ${details[status]}</p>`).join('')}</div>
     <div class="buttons"><button id="edit">Edit requests ↗</button><button id="test">Save JUnit test ↓</button></div>
     <p class="description">Your browser runs the <a target="_blank" rel="noopener" href="${java}">Java transfer methods</a> one request at a time with fictional accounts in memory. Receipt numbers are local. The test checks this run against Spring and PostgreSQL.</p>
-    <details><summary>Run the test</summary><p>In a clean FinanceFlow clone, run <code>git switch --detach ${source.revision}</code>. Put PressPostgresTest.java in the <a href="${testFolder}" target="_blank" rel="noopener">service test folder</a>. With Docker and Java 17, run <code>mvn -Dtest=PressPostgresTest test</code> in backend/transaction-service.</p></details>`)
+    <details><summary>Run the test</summary><p>In a clean FinanceFlow clone, run <code>git switch --detach ${source.revision}</code>. Put PressPostgresTest.java in the <a href="${testFolder}" target="_blank" rel="noopener">service test folder</a>. With Docker and Java ${source.java}, run <code>mvn -Dtest=PressPostgresTest test</code> in backend/transaction-service.</p></details>`)
   for (const row of dialog.querySelectorAll('[data-step]')) row.onclick = () => { player.seek(+row.dataset.step); dialog.close() }
   $('#edit').onclick = () => { dialog.close(); location.hash = 'compose/'+encode(tape) }
   $('#test').onclick = () => {
