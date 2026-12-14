@@ -129,6 +129,12 @@ class SpendingTotals(unittest.TestCase):
                                   "isn't spending, so I left it out.", [], ["searchTransactions"]))
         self.assertEqual(r["status"], score.PASS, r["reason"])
 
+    def test_incoming_money_the_answer_did_not_count_is_context(self):
+        r = run("date-sep-24-30", raw("You spent $195.80 from September 24 to September 30.\n\nThe $800 rent share "
+                                      "was money coming in, so I didn't count it as spending.", [],
+                                      ["spendingSummary"]))
+        self.assertEqual(r["status"], score.PASS, r["reason"])
+
     def test_larger_figure_in_the_same_sentence_as_the_expected_one_still_competes(self):
         r = run("spend-total-oct", raw("Spending was $2,792.84, or $3,192.84 with the transfer that is not counted.",
                                        [], ["spendingSummary"]))

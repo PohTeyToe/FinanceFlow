@@ -149,7 +149,8 @@ def _sentence(text, pos):
 AGGREGATE_RE = re.compile(r"\btotal|\bspen[dt]|\bspending|\bbalance|\bowe|\bsum\b|altogether|overall|came to|in all\b",
                           re.I)
 EXCLUDED_RE = re.compile(r"\b(?:isn't|is not|aren't|are not|wasn't|was not|not) (?:counted|included|spending|part of)|"
-                         r"\bleft (?:it |that |them |this )?out\b|\bexcluded\b|\b(?:is|are|was|were) income\b", re.I)
+                         r"\bleft (?:it |that |them |this )?out\b|\bexcluded\b|\b(?:is|are|was|were) income\b|"
+                         r"\b(?:didn't|did not|don't|do not) count\b|\bmoney coming in\b", re.I)
 HEDGE_RE = re.compile(r"\beither\b|\bor\s+(?:about\s+)?\$|depending on|alternatively|"
                       r"\bif (?:you |we )?(?:only )?(?:count|include|exclude|leave out|add)", re.I)
 DECLINE_RE = re.compile(r"can(?:no|')t|can not|unable|not able|(?:don't|do not|doesn't|does not) have access|"
