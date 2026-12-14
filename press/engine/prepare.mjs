@@ -1,5 +1,5 @@
 // Compile the bodies in the checked-out revision. Never write into the service tree.
-import { mkdirSync, readFileSync, writeFileSync, copyFileSync, rmSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
@@ -23,8 +23,11 @@ for (const path of [
   'exception/AccountNotFoundException', 'exception/IdempotencyKeyConflictException',
   'exception/InsufficientFundsException', 'exception/UnauthorizedAccessException'
 ]) {
-  copyFileSync(upstream + path + '.java', output + path.split('/')[1] + '.java')
+  const contents = readFileSync(upstream + path + '.java', 'utf8')
+  writeFileSync(output + path.split('/')[1] + '.java',
+    contents.replace('import java.util.UUID;', 'import press.UUID;'))
 }
+writeFileSync(output + 'UUID.java', readFileSync('UUID.java', 'utf8'))
 const template = readFileSync('Machine.java.in', 'utf8')
 writeFileSync(output + 'Machine.java', template.replace('// SERVICE_METHODS', () => methods))
 const revision = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
