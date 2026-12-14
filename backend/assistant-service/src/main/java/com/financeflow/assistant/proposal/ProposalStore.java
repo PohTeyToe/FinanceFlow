@@ -13,8 +13,8 @@ import org.springframework.stereotype.Repository;
 import com.financeflow.assistant.proposal.Proposal.Status;
 
 /**
- * Proposal rows. Every status change is a conditional UPDATE on the current
- * status, so two confirm calls racing each other cannot both win.
+ * Proposal rows. Every status change is a conditional UPDATE on the status it expects, and on the claim id while a
+ * confirm holds a CHECKING claim, so a request that lost its claim cannot change anything.
  */
 @Repository
 public class ProposalStore {
@@ -51,70 +51,78 @@ public class ProposalStore {
     }
 
     /**
-     * Moves an unexpired AWAITING_CONFIRMATION proposal to {@code to}. Returns
-     * false if the proposal was not in that state, which is how single use is
-     * enforced.
+     * The rows a new decision may start from: AWAITING_CONFIRMATION, or a CHECKING claim older than
+     * {@code :staleBefore}. A stale claim is safe to take over because nothing is sent before SENT is written.
      */
-    public boolean claim(UUID id, UUID userId, Status to, Instant now) {
-        return jdbc.sql("""
-                UPDATE transfer_proposals SET status = :to, decided_at = :now
-                WHERE id = :id AND user_id = :userId AND status = 'AWAITING_CONFIRMATION' AND expires_at > :now
-                """)
-                .param("to", to.name()).param("now", ts(now)).param("id", id).param("userId", userId)
+    private static final String OPEN = "(status = 'AWAITING_CONFIRMATION' OR status = 'CHECKING' AND claimed_at < :staleBefore)";
+
+    /**
+     * Claims an open, unexpired proposal for a confirm under {@code claimId}. Returns false if another request has
+     * it, it was decided already, or it expired.
+     */
+    public boolean claim(UUID id, UUID userId, UUID claimId, Instant now, Instant staleBefore) {
+        return jdbc.sql("UPDATE transfer_proposals SET status = 'CHECKING', claim_id = :claim, claimed_at = :now "
+                        + "WHERE id = :id AND user_id = :userId AND expires_at > :now AND " + OPEN)
+                .param("claim", claimId).param("now", ts(now)).param("staleBefore", ts(staleBefore))
+                .param("id", id).param("userId", userId).update() == 1;
+    }
+
+    /** Hands a claim back after a failed policy check, when nothing was sent. False if the claim is no longer ours. */
+    public boolean release(UUID id, UUID claimId) {
+        return jdbc.sql("UPDATE transfer_proposals SET status = 'AWAITING_CONFIRMATION', claim_id = NULL, claimed_at = NULL "
+                        + "WHERE id = :id AND claim_id = :claim AND status = 'CHECKING'")
+                .param("id", id).param("claim", claimId).update() == 1;
+    }
+
+    /** The confirm-time policy blocked it. False if the claim is no longer ours. */
+    public boolean block(UUID id, UUID claimId, String reason, Instant now) {
+        return jdbc.sql("UPDATE transfer_proposals SET status = 'BLOCKED', failure_reason = :reason, decided_at = :now "
+                        + "WHERE id = :id AND claim_id = :claim AND status = 'CHECKING'")
+                .param("reason", truncate(reason)).param("now", ts(now)).param("id", id).param("claim", claimId)
                 .update() == 1;
     }
 
-    public void markExpired(UUID id, Instant now) {
-        jdbc.sql("""
-                UPDATE transfer_proposals SET status = 'EXPIRED', decided_at = :now
-                WHERE id = :id AND status = 'AWAITING_CONFIRMATION' AND expires_at <= :now
-                """).param("now", ts(now)).param("id", id).update();
-    }
-
-    /** Finishes a CONFIRMING proposal. */
-    public void finish(UUID id, Status status, UUID transactionId, String failureReason, Instant now) {
-        jdbc.sql("""
-                UPDATE transfer_proposals SET status = :status, transaction_id = :tx, failure_reason = :reason,
-                    decided_at = :now
-                WHERE id = :id AND status = 'CONFIRMING'
-                """)
-                .param("status", status.name()).param("tx", transactionId).param("reason", truncate(failureReason))
-                .param("now", ts(now)).param("id", id).update();
+    /**
+     * Records that the transfer call is about to be made. Must succeed before anything is sent: false means the
+     * claim is no longer ours, and the caller must send nothing.
+     */
+    public boolean markSent(UUID id, UUID claimId, Instant now) {
+        return jdbc.sql("UPDATE transfer_proposals SET status = 'SENT', sent_at = :now "
+                        + "WHERE id = :id AND claim_id = :claim AND status = 'CHECKING'")
+                .param("now", ts(now)).param("id", id).param("claim", claimId).update() == 1;
     }
 
     /**
-     * Puts a CONFIRMING proposal back to AWAITING_CONFIRMATION. Only for a failure before the transfer call was made,
-     * when nothing can have moved.
+     * transaction-service returned the transfer. Any request may record it, since every send uses the same key and
+     * gets the same transfer. It also replaces FAILED: a 2xx under the proposal's key proves the money moved, so it
+     * wins over a refusal another request got for its own call.
      */
-    public void release(UUID id) {
-        jdbc.sql("UPDATE transfer_proposals SET status = 'AWAITING_CONFIRMATION', decided_at = NULL "
-                + "WHERE id = :id AND status = 'CONFIRMING'").param("id", id).update();
+    public void markConfirmed(UUID id, UUID transactionId, Instant now) {
+        jdbc.sql("UPDATE transfer_proposals SET status = 'CONFIRMED', transaction_id = :tx, failure_reason = NULL, "
+                        + "decided_at = :now WHERE id = :id AND status IN ('SENT', 'FAILED')")
+                .param("tx", transactionId).param("now", ts(now)).param("id", id).update();
     }
 
-    /** Records that the transfer call for a CONFIRMING proposal got no clear answer. */
-    public void markOutcomeUnknown(UUID id, Instant now) {
-        jdbc.sql("UPDATE transfer_proposals SET status = 'OUTCOME_UNKNOWN', decided_at = :now "
-                + "WHERE id = :id AND status = 'CONFIRMING'").param("now", ts(now)).param("id", id).update();
+    /** transaction-service definitely refused the transfer. False if the proposal is no longer SENT. */
+    public boolean markFailed(UUID id, String reason, Instant now) {
+        return jdbc.sql("UPDATE transfer_proposals SET status = 'FAILED', failure_reason = :reason, decided_at = :now "
+                        + "WHERE id = :id AND status = 'SENT'")
+                .param("reason", truncate(reason)).param("now", ts(now)).param("id", id).update() == 1;
     }
 
-    /**
-     * A CONFIRMING claim made before {@code claimedBefore} belongs to a confirm call that died without recording an
-     * outcome (no call can still be waiting on the transfer by then), so its outcome is unknown.
-     */
-    public void markStaleClaimOutcomeUnknown(UUID id, Instant claimedBefore) {
-        jdbc.sql("UPDATE transfer_proposals SET status = 'OUTCOME_UNKNOWN' "
-                + "WHERE id = :id AND status = 'CONFIRMING' AND decided_at <= :before")
-                .param("id", id).param("before", ts(claimedBefore)).update();
-    }
-
-    /** Claims an OUTCOME_UNKNOWN proposal for a confirm retry. Expiry does not apply. */
-    public boolean claimRetry(UUID id, UUID userId, Instant now) {
-        return jdbc.sql("""
-                UPDATE transfer_proposals SET status = 'CONFIRMING', decided_at = :now
-                WHERE id = :id AND user_id = :userId AND status = 'OUTCOME_UNKNOWN'
-                """)
-                .param("now", ts(now)).param("id", id).param("userId", userId)
+    /** Rejects an open, unexpired proposal. False if it is not open (in particular, if it is SENT) or expired. */
+    public boolean reject(UUID id, UUID userId, Instant now, Instant staleBefore) {
+        return jdbc.sql("UPDATE transfer_proposals SET status = 'REJECTED', claim_id = NULL, decided_at = :now "
+                        + "WHERE id = :id AND user_id = :userId AND expires_at > :now AND " + OPEN)
+                .param("now", ts(now)).param("staleBefore", ts(staleBefore)).param("id", id).param("userId", userId)
                 .update() == 1;
+    }
+
+    /** Expires an open proposal whose time is up. Never touches SENT. */
+    public void expire(UUID id, Instant now, Instant staleBefore) {
+        jdbc.sql("UPDATE transfer_proposals SET status = 'EXPIRED', claim_id = NULL, decided_at = :now "
+                        + "WHERE id = :id AND expires_at <= :now AND " + OPEN)
+                .param("now", ts(now)).param("staleBefore", ts(staleBefore)).param("id", id).update();
     }
 
     private static Proposal map(ResultSet rs, int n) throws SQLException {

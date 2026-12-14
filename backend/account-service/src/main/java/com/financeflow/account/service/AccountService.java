@@ -94,13 +94,16 @@ public class AccountService {
         return AccountDto.fromEntity(savedAccount);
     }
 
-    // TODO: implement account soft-delete instead of hard delete
     @Transactional
     public void deactivateAccount(UUID accountId, UUID userId) {
         log.info("Deactivating account {} for user {}", accountId, userId);
-        Account account = findAccountByIdAndUser(accountId, userId);
-        
-        if (!account.getBalance().equals(BigDecimal.ZERO)) {
+        // Locked so a transfer cannot land between the balance check and the close
+        Account account = accountRepository.findByIdAndUserIdForUpdate(accountId, userId)
+                .filter(Account::getIsActive)
+                .orElseThrow(() -> new AccountNotFoundException(accountId));
+
+        // signum, not equals: equals compares scale and 0.00 != 0 (#23)
+        if (account.getBalance().signum() != 0) {
             throw new IllegalArgumentException("Cannot deactivate account with non-zero balance");
         }
         

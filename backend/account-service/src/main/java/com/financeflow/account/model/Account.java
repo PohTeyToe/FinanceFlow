@@ -48,7 +48,10 @@ public class Account {
     @Column(name = "account_name", length = 100)
     private String accountName;
 
-    @Column(nullable = false, precision = 15, scale = 2)
+    // transaction-service owns balance changes. Leaving the column out of this service's
+    // UPDATEs stops a rename or close from writing back a balance it read before a
+    // transfer committed. It is still set on INSERT for the opening deposit.
+    @Column(nullable = false, precision = 15, scale = 2, updatable = false)
     @Builder.Default
     private BigDecimal balance = BigDecimal.ZERO;
 

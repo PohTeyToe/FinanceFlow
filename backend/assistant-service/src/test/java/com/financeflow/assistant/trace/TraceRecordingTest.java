@@ -113,7 +113,7 @@ class TraceRecordingTest extends IntegrationTestBase {
                 .willReturn(com.github.tomakehurst.wiremock.client.WireMock.aResponse().withStatus(503)));
         decide(mayaToken, proposed.path("proposals").get(0).path("proposalId").asString(), "confirm");
         JsonNode unknown = json.readTree(Files.readString(traceDir.resolve(proposed.path("traceId").asString() + ".json")));
-        assertThat(unknown.path("confirm").path("result").path("status").asString()).isEqualTo("OUTCOME_UNKNOWN");
+        assertThat(unknown.path("confirm").path("result").path("status").asString()).isEqualTo("SENT");
         assertThat(schema().validate(unknown)).isEmpty();
     }
 

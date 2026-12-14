@@ -25,7 +25,7 @@ public class TransactionSpecification {
      * @param accountId Optional single account ID (if null, accountIds must be provided)
      * @param accountIds Optional collection of account IDs (used when accountId is null)
      * @param startDate Optional start date filter
-     * @param endDate Optional end date filter
+     * @param endDate Optional exclusive end (start of the day after the last day wanted)
      * @param type Optional transaction type filter
      * @param category Optional category filter
      * @return Specification for filtering transactions
@@ -41,11 +41,15 @@ public class TransactionSpecification {
         return (root, query, criteriaBuilder) -> {
             List<Predicate> predicates = new ArrayList<>();
 
-            // Filter by specific account or list of user's accounts
+            // Scope to one account or to the caller's accounts. With no scope at all the
+            // query matches nothing: an empty id list used to drop the filter and return
+            // every user's transactions (#21).
             if (accountId != null) {
                 predicates.add(criteriaBuilder.equal(root.get("accountId"), accountId));
             } else if (accountIds != null && !accountIds.isEmpty()) {
                 predicates.add(root.get("accountId").in(accountIds));
+            } else {
+                predicates.add(criteriaBuilder.disjunction());
             }
 
             // Optional start date filter
@@ -53,9 +57,9 @@ public class TransactionSpecification {
                 predicates.add(criteriaBuilder.greaterThanOrEqualTo(root.get("createdAt"), startDate));
             }
 
-            // Optional end date filter
+            // Optional end date filter; exclusive, callers pass the start of the day after
             if (endDate != null) {
-                predicates.add(criteriaBuilder.lessThanOrEqualTo(root.get("createdAt"), endDate));
+                predicates.add(criteriaBuilder.lessThan(root.get("createdAt"), endDate));
             }
 
             // Optional transaction type filter
