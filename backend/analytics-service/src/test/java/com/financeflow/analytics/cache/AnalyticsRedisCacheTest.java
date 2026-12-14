@@ -99,7 +99,7 @@ class AnalyticsRedisCacheTest {
     @Test
     void incomeVsExpensesIsServedFromRedis() {
         when(transactionRepository.getIncomeVsExpensesForUser(eq(userId), any(), any()))
-                .thenAnswer(inv -> new Object[] {new BigDecimal("3000.00"), new BigDecimal("1250.75")});
+                .thenReturn(List.<Object[]>of(new Object[] {new BigDecimal("3000.00"), new BigDecimal("1250.75")}));
 
         var first = analyticsService.getIncomeVsExpenses(userId, null, start, end);
         awaitCached("income-vs-expenses");
