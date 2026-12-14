@@ -16,7 +16,20 @@ CREATE TABLE IF NOT EXISTS transfer_proposals (
     failure_reason VARCHAR(500),
     created_at TIMESTAMP WITH TIME ZONE NOT NULL,
     expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
-    decided_at TIMESTAMP WITH TIME ZONE
+    decided_at TIMESTAMP WITH TIME ZONE,
+    -- The confirm request that holds a CHECKING claim, and when it took it.
+    claim_id UUID,
+    claimed_at TIMESTAMP WITH TIME ZONE,
+    -- When the proposal became SENT: the transfer call may have been made from then on.
+    sent_at TIMESTAMP WITH TIME ZONE
 );
+
+-- Databases created before the CHECKING/SENT states. Both old in-flight states may have sent a transfer,
+-- so both become SENT, from which only a same-key confirm retry is possible.
+ALTER TABLE transfer_proposals ADD COLUMN IF NOT EXISTS claim_id UUID;
+ALTER TABLE transfer_proposals ADD COLUMN IF NOT EXISTS claimed_at TIMESTAMP WITH TIME ZONE;
+ALTER TABLE transfer_proposals ADD COLUMN IF NOT EXISTS sent_at TIMESTAMP WITH TIME ZONE;
+UPDATE transfer_proposals SET status = 'SENT', sent_at = COALESCE(sent_at, decided_at, created_at)
+    WHERE status IN ('CONFIRMING', 'OUTCOME_UNKNOWN');
 
 CREATE INDEX IF NOT EXISTS idx_transfer_proposals_user ON transfer_proposals (user_id);
