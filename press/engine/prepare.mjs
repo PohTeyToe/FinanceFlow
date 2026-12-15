@@ -33,6 +33,16 @@ const template = readFileSync('Machine.java.in', 'utf8')
 writeFileSync(output + 'Machine.java', template.replace('// SERVICE_METHODS', () => methods))
 const revision = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
 prepareGuard(revision)
+// Use analytics' actual native query on the paired rows created by the downloaded test.
+const repository = 'backend/analytics-service/src/main/java/com/financeflow/analytics/repository/TransactionRepository.java'
+const analytics = readFileSync('../../'+repository,'utf8').replaceAll('\r\n','\n')
+const select = analytics.match(/String SQL_MONTHLY = """\n([\s\S]*?)""";/)
+const where = analytics.match(/@Query\(value = SQL_MONTHLY \+ "([^"]+)" \+ SQL_MONTHLY_GROUP, nativeQuery = true\)\s+List<Object\[\]> getMonthlyTrendForUser\(/)
+const group = analytics.match(/String SQL_MONTHLY_GROUP = """\n([\s\S]*?)""";/)
+if (!select || !where || !group) throw Error('Review the monthly spending query before exporting tests.')
+writeFileSync('target/monthly.json', JSON.stringify({
+  repository, sql: (select[1] + where[1] + group[1]).replace(/^ {8}/gm,'').trim()
+}))
 const startLine = source.slice(0, start).split('\n').length
 const java = readFileSync('../../backend/pom.xml','utf8').match(/<java\.version>(\d+)<\/java\.version>/)[1]
 writeFileSync('target/source.json', JSON.stringify({
