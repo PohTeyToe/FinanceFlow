@@ -7,8 +7,8 @@
   <title>The Retry Machine · FinanceFlow</title>
   <meta name="description" content="Send one payment six times. Follow the money through FinanceFlow's Java transfer code, then try today's puzzle.">
   <link rel="icon" href="./mark.svg">
-  <script type="module" crossorigin src="./assets/index-DPzMLcNj.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-UIxt9v_F.css">
+  <script type="module" crossorigin src="./assets/index-BEWA7YkG.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-DXnEheeq.css">
 </head>
 <body>
   <header>
@@ -54,6 +54,7 @@
           <div class="line" id="subtotals"></div>
         </div>
         <button class="primary" id="ledger">Open ledger <span>↗</span></button>
+        <a id="track-spending" href="#spending" hidden>What counts as spending? →</a>
         <div class="paper-note">Fictional accounts · <a class="java" href="https://github.com/PohTeyToe/FinanceFlow" target="_blank" rel="noopener">Java source</a></div>
       </section>
       <section class="paper" id="decision" aria-label="Agent desk" hidden></section>
@@ -62,6 +63,7 @@
   <section id="race-stage" aria-label="Payment race" hidden></section>
   <section id="trial-stage" aria-label="Transfer Trials" hidden></section>
   <section id="retry-stage" aria-label="Edit a retry" hidden></section>
+  <section id="spending-stage" aria-label="Track spending" hidden></section>
   <dialog id="details" aria-labelledby="dialog-title">
     <div class="dialog-header">
       <h2 id="dialog-title"></h2>
