@@ -3,6 +3,7 @@ import source from '../engine/target/source.json' with { type: 'json' }
 import { junit } from '../src/export.js'
 import { puzzle, decode, run, day } from '../src/tape.js'
 import { compare, readRetry } from '../src/retry.js'
+import { readSpending, trackSpending } from '../src/spending.js'
 
 const today = puzzle(settle, day())
 const tapes = [
@@ -23,4 +24,10 @@ const edits = [
   '50000-B1-Checking-Cafe-Dinner',
   '50000-A50000-Checking-Cafe-Lunch'
 ].map(code => compare(...readRetry(code)))
-process.stdout.write(junit([...tapes.map(tape => run(settle, tape)), ...edits], source.revision))
+const statements = [
+  readSpending(),
+  readSpending('A40000,B6000,B6000','CCC'),
+  readSpending('A1,A1,A1,_49999,B1','SSCSS'),
+  readSpending('A50001,A12345,A12345,A12345,_1','SCCSC')
+].map(trackSpending)
+process.stdout.write(junit([...tapes.map(tape => run(settle, tape)), ...edits, ...statements], source.revision))

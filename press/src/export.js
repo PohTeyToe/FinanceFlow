@@ -1,17 +1,42 @@
 import { OPENING, encode } from './tape.js'
 import source from '../engine/target/source.json' with { type: 'json' }
+import monthly from '../engine/target/monthly.json' with { type: 'json' }
+
+function spendingCheck() {
+  return `
+    @Autowired org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate jdbc;
+
+    // getMonthlyTrendForUser from ${monthly.repository}
+    private void checkSpending(int expectedCents) {
+        String sql = """
+                ${monthly.sql.replaceAll('\n','\n                ')}
+                """;
+        var params = java.util.Map.of("userId", user, "startDate", new java.sql.Timestamp(0));
+        BigDecimal expenses = BigDecimal.ZERO;
+        for (var month : jdbc.queryForList(sql, params)) {
+            assertThat((BigDecimal) month.get("income")).isZero();
+            expenses = expenses.add((BigDecimal) month.get("expenses"));
+        }
+        assertThat(expenses).isEqualByComparingTo(BigDecimal.valueOf(expectedCents, 2));
+    }
+`
+}
 
 // The browser's observations become explicit assertions for an independent Spring run.
 export function junit(runs, revision) {
   if (!/^[0-9a-f]{40}$/.test(revision)) throw Error('Missing source revision')
-  const cases = runs.map(({ events, path }, i) => {
+  const cases = runs.map(({ events, path, spent }, i) => {
     const calls = events.map(e => {
       const args = [e.amount, e.key === '_' ? null : e.key, e.from === 'Savings' ? 2 : 0,
-        e.to === 'Market' ? 3 : 1, e.note ?? null, e.status, e.ref, e.receiptNote ?? null,
+        e.to === 'Savings' ? 2 : e.to === 'Market' ? 3 : 1, e.note ?? null, e.status, e.ref, e.receiptNote ?? null,
         e.rows, e.wallet, e.till]
-      if (e.savings !== undefined) args.push(e.savings, e.market)
+      if (e.savings !== undefined) args.push(e.savings)
+      if (e.market !== undefined) args.push(e.market)
       return '        send(' + args.map(value => JSON.stringify(value)).join(', ') + ');'
     })
+    if (spent !== undefined) {
+      calls.push('        checkSpending('+spent+');')
+    }
     return `    @Test
     void run${i + 1}() {
         // ${path || encode(events)}
@@ -54,19 +79,23 @@ class PressPostgresTest extends PostgresIntegrationTest {
     private UUID[] ids;
     private int[] entries;
 
-    private UUID create(int cents) {
-        return accounts.save(Account.builder().userId(user).accountType(AccountType.CHECKING)
+    private UUID create(UUID owner, AccountType type, int cents) {
+        return accounts.save(Account.builder().userId(owner).accountType(type)
                 .accountNumber(UUID.randomUUID().toString().substring(0, 19))
                 .balance(BigDecimal.valueOf(cents, 2)).build()).getId();
     }
 
-    // Checking, Cafe and, for edited retries, Savings and Market.
+    // Checking, Cafe, optional Savings and optional Market.
     private void send(int cents, String key, int debit, int credit, String note, String status,
                       int reference, String returnedNote, int rows, int... balances) {
         if (ids == null) {
             ids = new UUID[balances.length];
             entries = new int[balances.length];
-            for (int i = 0; i < ids.length; i++) ids[i] = create(i % 2 == 0 ? ${OPENING} : 0);
+            // In a three-account statement, only the Cafe belongs to someone else.
+            ids[0] = create(user, AccountType.CHECKING, ${OPENING});
+            ids[1] = create(ids.length == 3 ? UUID.randomUUID() : user, AccountType.CHECKING, 0);
+            if (ids.length >= 3) ids[2] = create(user, AccountType.SAVINGS, ids.length == 3 ? 0 : ${OPENING});
+            if (ids.length == 4) ids[3] = create(user, AccountType.CHECKING, 0);
         }
         UUID from = ids[debit], to = ids[credit];
         var request = TransferRequest.builder().fromAccountId(from).toAccountId(to)
@@ -100,7 +129,7 @@ class PressPostgresTest extends PostgresIntegrationTest {
         }
     }
 
-${cases.join('\n\n')}
+${runs.some(run => run.spent !== undefined) ? spendingCheck() : ''}${cases.join('\n\n')}
 }
 `
 }

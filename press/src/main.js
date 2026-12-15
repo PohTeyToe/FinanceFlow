@@ -9,6 +9,7 @@ import { agentDesk } from './desk.js'
 import { raceTrack } from './race.js'
 import { renderTrials } from './trial-screen.js'
 import { renderRetry } from './retry-screen.js'
+import { renderSpending } from './spending-screen.js'
 import { original, retryPath } from './retry.js'
 
 const $ = selector => document.querySelector(selector)
@@ -40,6 +41,7 @@ function recompute(focus) {
   if ($('#notice')) $('#notice').hidden = !invalid
   $('#ledger').disabled = $('#share').disabled = invalid
   $('#edit-retry').hidden = mode !== 'machine' || invalid
+  $('#track-spending').hidden = invalid || !!goal
   if (invalid) {
     $('#total').textContent = '—'
     $('#subtotals').textContent = 'Showing the last valid run.'
@@ -56,6 +58,7 @@ function recompute(focus) {
     composed = tape
   }
   result = run(settle,tape)
+  if (!goal) $('#track-spending').href = '#spending/'+encode(tape)+'/'+'C'.repeat(tape.length)
   // Keep an opened run link reproducible after edits, just like puzzle links.
   if (!goal && location.hash.startsWith('#'+mode+'/')) {
     const hash = '#'+mode+'/'+encode(tape)
@@ -177,15 +180,17 @@ function route() {
   leaveRace?.()
   leaveRace = undefined
   const [view, a, b] = location.hash.slice(1).split('/')
-  $('main').hidden = ['race','trials','retry'].includes(view)
+  $('main').hidden = ['race','trials','retry','spending'].includes(view)
   $('#race-stage').hidden = view !== 'race'
   $('#trial-stage').hidden = view !== 'trials'
   $('#retry-stage').hidden = view !== 'retry'
-  if (view === 'retry') {
-    document.body.dataset.mode = mode = 'retry'
+  $('#spending-stage').hidden = view !== 'spending'
+  if (view === 'retry' || view === 'spending') {
+    document.body.dataset.mode = mode = view
     highlightMode()
     player.sync()
     window.scrollTo(0,0)
+    if (view === 'spending') return renderSpending(a,b,{ share:showShare, saveTest, java })
     return renderRetry(a, { show, share:showShare, saveTest, java })
   }
   if (view === 'trials') {
@@ -240,7 +245,7 @@ function route() {
 
 function highlightMode() {
   for (const a of document.querySelectorAll('nav a')) {
-    if (a.hash === '#'+(mode === 'retry' ? 'machine' : mode)) a.setAttribute('aria-current','page')
+    if (a.hash === '#'+(['retry','spending'].includes(mode) ? 'machine' : mode)) a.setAttribute('aria-current','page')
     else a.removeAttribute('aria-current')
   }
 }
@@ -289,7 +294,7 @@ function showShare(solution = false, custom = '') {
   const base = location.origin + location.pathname + '#'
   const path = custom || (goal ? puzzlePath(solution) : mode+'/'+encode(tape))
   const url = base + path
-  const unsolved = (goal || custom) && !solution && mode !== 'retry'
+  const unsolved = !solution && /^(daily|puzzle)\//.test(path)
   const original = mode === 'agent' || mode === 'race'
   show(mode === 'trials' ? 'Share Transfer Trials' : original ? 'Share recording' : solution ? 'Share solution' : unsolved ? 'Share puzzle' : 'Share this run', `
     <p class="description">${mode === 'race' ? 'This opens the same scenario. Save the trace for the exact times and receipt IDs from this build.' : original ? 'This opens the original proposal. Your edits and confirmation stay here.' : unsolved ? 'This link contains the puzzle without a solution.' : 'The link includes your amounts and keys. Anyone with it can rerun the transfers.'}</p>
@@ -300,6 +305,7 @@ function showShare(solution = false, custom = '') {
     <details><summary>Embed this on a site</summary><p>Copy the interactive version for a lesson or post.</p>
       <textarea id="embed" aria-label="Embed code" rows="4" readonly></textarea></details>`)
   $('#url').value = url
+  if (mode === 'spending') $('#detail-body .description').textContent = 'The link includes every amount, retry key and recipient. Anyone can replay the statement.'
   if (mode === 'retry') $('#detail-body .description').textContent = 'This link repeats both requests with the same fictional accounts, amounts, keys and notes.'
   if (mode === 'trials') $('#detail-body .description').textContent = 'Send the exercise. Your answers and imported files stay on this device.'
   $('#url').onclick = () => $('#url').select()

@@ -25,11 +25,14 @@ public class Machine {
     private final Machine transactionRepository = this;
     private final Machine log = this;
 
-    private Machine(int openingCents, boolean alternateAccounts) {
+    private enum Layout { PAIR, RETRY, SPENDING }
+
+    private Machine(int openingCents, Layout layout) {
         wallet = account(1, openingCents);
         till = account(2, 0);
-        savings = alternateAccounts ? account(3, openingCents) : null;
-        market = alternateAccounts ? account(4, 0) : null;
+        savings = layout == Layout.PAIR ? null : account(3, layout == Layout.RETRY ? openingCents : 0);
+        market = layout == Layout.RETRY ? account(4, 0) : null;
+        if (layout == Layout.SPENDING) till.setUserId(new UUID(0, 2));
     }
 
     private Account account(long id, int cents) {
@@ -91,13 +94,15 @@ public class Machine {
         }
         String line = outcome + "," + cents(wallet.getBalance()) + "," + cents(till.getBalance()) + "," + rows.size();
         if (savings == null) return line;
-        return line + "," + cents(savings.getBalance()) + "," + cents(market.getBalance()) + "," + returnedNote;
+        line += "," + cents(savings.getBalance());
+        if (market == null) return line;
+        return line + "," + cents(market.getBalance()) + "," + returnedNote;
     }
 
     @JSExport
     public static String compareRetry(int openingCents, int firstAmount, int amount, String key,
                                       boolean fromSavings, boolean toMarket, boolean dinner) {
-        Machine m = new Machine(openingCents, true);
+        Machine m = new Machine(openingCents, Layout.RETRY);
         String first = m.attempt(m.wallet, m.till, firstAmount, "A", "Lunch");
         return first + ";" + m.attempt(fromSavings ? m.savings : m.wallet, toMarket ? m.market : m.till,
                 amount, key, dinner ? "Dinner" : "Lunch");
@@ -105,13 +110,24 @@ public class Machine {
 
     @JSExport
     public static String settle(int openingCents, String tape) {
-        Machine machine = new Machine(openingCents, false);
+        return new Machine(openingCents, Layout.PAIR).run(tape, null);
+    }
+
+    @JSExport
+    public static String spending(int openingCents, String tape, String recipients) {
+        return new Machine(openingCents, Layout.SPENDING).run(tape, recipients);
+    }
+
+    private String run(String tape, String recipients) {
         StringBuilder output = new StringBuilder();
+        int index = 0;
         for (String entry : tape.split(",")) {
             if (output.length() > 0) output.append(";");
             int amount = Integer.parseInt(entry.substring(1));
             String key = entry.startsWith("_") ? null : entry.substring(0, 1);
-            output.append(machine.attempt(machine.wallet, machine.till, amount, key, null));
+            Account to = recipients != null && recipients.charAt(index) == 'S' ? savings : till;
+            output.append(attempt(wallet, to, amount, key, null));
+            index++;
         }
         return output.toString();
     }
