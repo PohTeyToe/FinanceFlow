@@ -8,6 +8,12 @@ The machine starts with a fictional $500 wallet. Send the same $60 request six t
 
 ## Take a run with you
 
+### Can a failed payment go through later?
+
+Open [Two wallets](https://pohteytoe.github.io/FinanceFlow/#wallets). Jo tries to pay Sam $60 three times. Jo starts empty. Sam sends Jo $120 after the first try. Both use key A, but each person gets a separate receipt. Jo’s first try failed, the second pays, and the third returns a copy.
+
+Move Sam’s transfer after all three tries. The money arrives, but nothing restarts the failed payment. Move it back and switch off Jo’s key to see two payments go through. Edit both amounts, share the order by link or iframe, or **Save JUnit test** to check the same calls, receipts, ledger counts and balances on PostgreSQL. See the [test instructions below](#inspect-a-recorded-proposal).
+
 ### What counts as spending?
 
 [Open the statement](https://pohteytoe.github.io/FinanceFlow/#spending) or choose **What counts as spending?** on the machine or in Composer to bring your own requests. In the example, $460 leaves Checking. You spent $60 at the Cafe and moved $400 into your own Savings. Change the first recipient to Cafe. Checking still has $40, but now you spent $460.
@@ -64,7 +70,7 @@ Open the ledger to see the debit and credit after each request. A receipt number
 
 [The build](engine/prepare.mjs) copies the bodies of `transfer`, `executeTransfer` and `replayTransfer` from [TransactionService](../backend/transaction-service/src/main/java/com/financeflow/transaction/service/TransactionService.java). TeaVM compiles those methods, the request and result classes, entities, and exceptions into JavaScript. The Java source link on the slip opens the exact revision used for the build.
 
-[The adapter](engine/Machine.java.in) supplies one caller, two active USD accounts (three in Track spending, four in Edit a retry), in-memory repositories, comparable local IDs, sequential receipt numbers and unscoped keys. The machine, composer and statement accept 1 to 10 requests of $0.01 to $999.99. Each edit recomputes the sequence. Only Race replays previously timed transfers. Only Agent desk uses recorded model responses. Nothing connects to a bank.
+[The adapter](engine/Machine.java.in) supplies active USD accounts, in-memory repositories, comparable local IDs and sequential receipt numbers. Two wallets has two callers. The other serial experiments have one. The adapter prefixes keys with a local caller ID. The PostgreSQL tests exercise the service’s actual SHA-256 key scoping. The machine, composer and statement accept 1 to 10 requests of $0.01 to $999.99. Each edit recomputes the sequence. Only Race replays previously timed transfers. Only Agent desk uses recorded model responses. Nothing connects to a bank.
 
 Local edits run serial requests. [The PostgreSQL tests](../backend/transaction-service/src/test/java/com/financeflow/transaction/service/TransferIdempotencyPostgresTest.java) cover concurrent retries and key isolation. This app's [comparison suite](tests/fixtures.mjs) exports observed runs from the browser engine and executes them with the original Spring service against PostgreSQL in a temporary copy.
 

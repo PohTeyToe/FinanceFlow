@@ -26,9 +26,13 @@ function spendingCheck() {
 export function junit(runs, revision) {
   if (!/^[0-9a-f]{40}$/.test(revision)) throw Error('Missing source revision')
   const cases = runs.map(({ events, path, spent }, i) => {
+    const first = events[0]
+    const size = first.market !== undefined ? 4 : first.savings !== undefined ? 3 : 2
+    const outside = spent !== undefined || first.from === 'Sam' || first.from === 'Jo'
     const calls = events.map(e => {
-      const args = [e.amount, e.key === '_' ? null : e.key, e.from === 'Savings' ? 2 : 0,
-        e.to === 'Savings' ? 2 : e.to === 'Market' ? 3 : 1, e.note ?? null, e.status, e.ref, e.receiptNote ?? null,
+      const debit = e.from === 'Savings' ? 2 : e.from === 'Jo' ? 1 : 0
+      const credit = e.to === 'Savings' ? 2 : e.to === 'Market' ? 3 : e.to === 'Sam' ? 0 : 1
+      const args = [e.amount, e.key === '_' ? null : e.key, debit, credit, e.note ?? null, e.status, e.ref, e.receiptNote ?? null,
         e.rows, e.wallet, e.till]
       if (e.savings !== undefined) args.push(e.savings)
       if (e.market !== undefined) args.push(e.market)
@@ -40,6 +44,7 @@ export function junit(runs, revision) {
     return `    @Test
     void run${i + 1}() {
         // ${path || encode(events)}
+        open(${size}, ${outside});
 ${calls.join('\n')}
     }`
   })
@@ -75,6 +80,7 @@ class PressPostgresTest extends PostgresIntegrationTest {
     @Autowired TransactionRepository ledger;
 
     private final UUID user = UUID.randomUUID();
+    private final UUID other = UUID.randomUUID();
     private final List<UUID> receipts = new ArrayList<>();
     private UUID[] ids;
     private int[] entries;
@@ -85,28 +91,29 @@ class PressPostgresTest extends PostgresIntegrationTest {
                 .balance(BigDecimal.valueOf(cents, 2)).build()).getId();
     }
 
-    // Checking, Cafe, optional Savings and optional Market.
+    // Sam and Jo in Two wallets. Otherwise Checking, Cafe, optional Savings and Market.
+    private void open(int size, boolean separateOwners) {
+        ids = new UUID[size];
+        entries = new int[size];
+        ids[0] = create(user, AccountType.CHECKING, ${OPENING});
+        ids[1] = create(separateOwners ? other : user, AccountType.CHECKING, 0);
+        if (size >= 3) ids[2] = create(user, AccountType.SAVINGS, size == 3 ? 0 : ${OPENING});
+        if (size == 4) ids[3] = create(user, AccountType.CHECKING, 0);
+    }
+
     private void send(int cents, String key, int debit, int credit, String note, String status,
                       int reference, String returnedNote, int rows, int... balances) {
-        if (ids == null) {
-            ids = new UUID[balances.length];
-            entries = new int[balances.length];
-            // In a three-account statement, only the Cafe belongs to someone else.
-            ids[0] = create(user, AccountType.CHECKING, ${OPENING});
-            ids[1] = create(ids.length == 3 ? UUID.randomUUID() : user, AccountType.CHECKING, 0);
-            if (ids.length >= 3) ids[2] = create(user, AccountType.SAVINGS, ids.length == 3 ? 0 : ${OPENING});
-            if (ids.length == 4) ids[3] = create(user, AccountType.CHECKING, 0);
-        }
+        UUID caller = debit == 1 ? other : user;
         UUID from = ids[debit], to = ids[credit];
         var request = TransferRequest.builder().fromAccountId(from).toAccountId(to)
                 .amount(BigDecimal.valueOf(cents, 2)).description(note).build();
         switch (status) {
-            case "conflict" -> assertThatThrownBy(() -> service.transfer(request, user, key))
+            case "conflict" -> assertThatThrownBy(() -> service.transfer(request, caller, key))
                     .isInstanceOf(IdempotencyKeyConflictException.class);
-            case "short" -> assertThatThrownBy(() -> service.transfer(request, user, key))
+            case "short" -> assertThatThrownBy(() -> service.transfer(request, caller, key))
                     .isInstanceOf(InsufficientFundsException.class);
             case "paid", "repeat" -> {
-                var receipt = service.transfer(request, user, key);
+                var receipt = service.transfer(request, caller, key);
                 assertThat(receipt.getAmount()).isEqualByComparingTo(request.getAmount());
                 assertThat(receipt.getAccountId()).isEqualTo(from);
                 assertThat(receipt.getRecipientAccountId()).isEqualTo(to);

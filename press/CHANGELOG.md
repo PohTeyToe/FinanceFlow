@@ -2,5 +2,6 @@
 
 ## Unreleased
 
+- Two wallets lets you move an incoming payment between retries, follow both balances and replay the sequence with two callers on PostgreSQL (#61).
 - Track spending separates transfers to your own Savings from Cafe payments. Share the statement or test the balances and monthly spending query on PostgreSQL (#59).
 - Edit a retry compares two requests through Java and lets you share the receipts or save a PostgreSQL test for the exact edits (#54).

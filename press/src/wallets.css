@@ -1,0 +1,65 @@
+#wallets-stage {
+  display:grid; grid-template-columns:minmax(0,1fr) clamp(375px,34vw,476px);
+  gap:5vw; align-items:center; min-height:88svh; padding:32px 0
+}
+#jo-paid { font-size:clamp(44px,6.1vw,96px) }
+#wallet-reason { min-height:2.7em; max-width:32em; font-size:clamp(17px,1.55vw,24px); line-height:1.34; letter-spacing:-.03em; font-weight:550 }
+.wallet-board {
+  --mint:#96edb5; --orange:#ff8759;
+  margin-top:24px; background:var(--ink); color:var(--sheet); padding:clamp(16px,2vw,32px);
+  border-radius:22px; box-shadow:0 6px #a35b1b
+}
+.balances { display:grid; grid-template-columns:1fr 1fr; gap:10px }
+.balances div {
+  position:relative; padding:12px 18px; border-radius:8px; color:var(--ink);
+  font-weight:750; font-size:18px; letter-spacing:-.03em; background:var(--mint)
+}
+.balances div:last-child { background:var(--orange) }
+.balances div::after {
+  content:''; position:absolute; right:14px; top:15px; width:30px; height:12px;
+  background:repeating-linear-gradient(116deg,var(--ink) 0 3px,transparent 3px 6px)
+}
+.balances strong { display:block; font-size:clamp(33px,3.6vw,58px); line-height:1.1; letter-spacing:-.06em }
+.wallet-board table { margin-top:14px; width:100%; font:500 clamp(14px,1.23vw,20px) var(--mono); border-collapse:collapse }
+.wallet-board :is(th,td) { font-weight:500; text-align:left; padding:.6em .5em; border-bottom:1px dashed #fffdf34d }
+.wallet-board thead { font-size:.85em; color:#d2d0c4; text-transform:uppercase }
+.wallet-board :is(th,td):nth-last-child(-n+2) { text-align:right }
+.wallet-board th[scope=row] { color:var(--mint) }
+.wallet-board .incoming { background:#ff875921 }
+.wallet-board .incoming th { color:var(--orange) }
+.wallet-start { margin-top:22px; font-weight:600; letter-spacing:-.02em }
+#wallet-reset { background:var(--sun); padding:11px; border-radius:6px; font-size:14px }
+#when { font-weight:650; font-size:17px; letter-spacing:-.03em }
+#timing { padding:3px; gap:3px; margin-top:12px }
+#timing button { flex:1; min-height:44px; border-radius:5px; font-size:15px }
+#timing [aria-pressed=true] { background:var(--ink); color:var(--sheet) }
+#wallets-stage .buttons a { font-size:14px; font-weight:700 }
+#wallets-stage .paper-note { margin:0 }
+#jo-key { cursor:pointer }
+@media (max-width:1000px) {
+  #wallets-stage { grid-template-columns:minmax(0,1fr) 348px; gap:3vw }
+  .wallet-board :is(th,td) { padding:.6em .2em }
+  .wallet-board table { font-size:13px }
+  #wallets-stage h2 { font-size:24px }
+  #wallets-stage .money { font-size:17px }
+}
+@media (max-width:780px) {
+  #wallets-stage { display:block; padding:14px 0 }
+  #jo-paid { font-size:min(10vw,52px) }
+  #wallet-reason { font-size:15px }
+  .wallet-board { margin-top:12px; padding:12px; border-radius:14px; box-shadow:0 4px #a35b1b }
+  .balances { gap:6px }
+  .balances div { padding:7px 12px; font-size:14px }
+  .balances div::after { height:9px; width:23px; top:12px; right:11px }
+  .balances strong { font-size:28px }
+  .wallet-board table { margin-top:6px; font-size:min(3.25vw,15px); letter-spacing:-.025em }
+  .wallet-board :is(th,td) { padding:.43em .25em }
+  .wallet-start { font-size:14px; margin-top:14px }
+  #timing { margin-top:7px }
+}
+@media (max-width:380px) {
+  #wallets-stage h2 { font-size:21px }
+  #wallets-stage .line, #timing button, #wallets-stage .buttons :is(a,button) { font-size:13px }
+  #wallets-stage .money { padding:6px; font-size:16px }
+  .wallet-board { padding:9px }
+}

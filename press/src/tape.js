@@ -35,13 +35,17 @@ export function decode(text) {
   return text.split(',').map(entry => ({ amount: Number(entry.slice(1)), key: entry[0] }))
 }
 
-export function run(settle, tape) {
+export function settleEvents(settle, tape) {
   const lines = settle(OPENING, encode(tape)).split(';')
   if (lines.length !== tape.length) throw Error('Missing response')
-  const events = lines.map((line, index) => {
+  return lines.map((line, index) => {
     const [status, ref, wallet, till, rows] = line.split(',')
     return { ...tape[index], status, ref: +ref, wallet: +wallet, till: +till, rows: +rows }
   })
+}
+
+export function run(settle, tape) {
+  const events = settleEvents(settle, tape)
   const count = status => events.filter(event => event.status === status).length
   return {
     events, paid: count('paid'), copies: count('repeat'), conflicts: count('conflict'),
