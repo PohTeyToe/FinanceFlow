@@ -12,7 +12,7 @@ import com.financeflow.transaction.dto.*;
 import com.financeflow.transaction.exception.*;
 import com.financeflow.transaction.model.*;
 
-/** Browser adapter. One caller, active USD accounts, strictly serial requests. */
+/** Browser adapter. Active USD accounts, strictly serial requests. */
 public class Machine {
     private static final UUID OWNER = new UUID(0, 1);
     private final Account wallet;
@@ -52,8 +52,10 @@ public class Machine {
         return Optional.ofNullable(keys.get(key));
     }
 
-    // The tape has a single caller. There is no cross-user scope or persistence.
-    private String scopeIdempotencyKey(UUID userId, String key) { return key; }
+    // Local IDs differ only in the low word. PostgreSQL tests exercise the service's SHA-256 keys.
+    private String scopeIdempotencyKey(UUID userId, String key) {
+        return key == null ? null : userId.low() + ":" + key;
+    }
     private String generateReferenceNumber() { return Integer.toString(rows.size() / 2 + 1); }
     private void info(String message, Object... args) {}
     private void warn(String message, Object... args) {}
@@ -83,7 +85,7 @@ public class Machine {
         String outcome;
         String returnedNote = "";
         try {
-            TransactionDto receipt = transfer(request, OWNER, key);
+            TransactionDto receipt = transfer(request, from.getUserId(), key);
             returnedNote = receipt.getDescription();
             outcome = (before == rows.size() ? "repeat" : "paid") + ","
                     + receipt.getReferenceNumber().split("-")[0];
@@ -110,15 +112,22 @@ public class Machine {
 
     @JSExport
     public static String settle(int openingCents, String tape) {
-        return new Machine(openingCents, Layout.PAIR).run(tape, null);
+        return new Machine(openingCents, Layout.PAIR).run(tape, null, -1);
     }
 
     @JSExport
     public static String spending(int openingCents, String tape, String recipients) {
-        return new Machine(openingCents, Layout.SPENDING).run(tape, recipients);
+        return new Machine(openingCents, Layout.SPENDING).run(tape, recipients, -1);
     }
 
-    private String run(String tape, String recipients) {
+    @JSExport
+    public static String exchange(int openingCents, String tape, int fundingIndex) {
+        Machine m = new Machine(openingCents, Layout.PAIR);
+        m.till.setUserId(new UUID(0, 2));
+        return m.run(tape, null, fundingIndex);
+    }
+
+    private String run(String tape, String recipients, int fundingIndex) {
         StringBuilder output = new StringBuilder();
         int index = 0;
         for (String entry : tape.split(",")) {
@@ -126,7 +135,10 @@ public class Machine {
             int amount = Integer.parseInt(entry.substring(1));
             String key = entry.startsWith("_") ? null : entry.substring(0, 1);
             Account to = recipients != null && recipients.charAt(index) == 'S' ? savings : till;
-            output.append(attempt(wallet, to, amount, key, null));
+            // Sam starts with the money. Jo sends in the opposite direction on every attempt.
+            output.append(fundingIndex >= 0 && index != fundingIndex
+                    ? attempt(till, wallet, amount, key, null)
+                    : attempt(wallet, to, amount, key, null));
             index++;
         }
         return output.toString();

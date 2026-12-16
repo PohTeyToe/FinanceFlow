@@ -4,6 +4,7 @@ import { junit } from '../src/export.js'
 import { puzzle, decode, run, day } from '../src/tape.js'
 import { compare, readRetry } from '../src/retry.js'
 import { readSpending, trackSpending } from '../src/spending.js'
+import { readWallets, twoWallets } from '../src/wallets.js'
 
 const today = puzzle(settle, day())
 const tapes = [
@@ -30,4 +31,8 @@ const statements = [
   readSpending('A1,A1,A1,_49999,B1','SSCSS'),
   readSpending('A50001,A12345,A12345,A12345,_1','SCCSC')
 ].map(trackSpending)
-process.stdout.write(junit([...tapes.map(tape => run(settle, tape)), ...edits, ...statements], source.revision))
+const wallets = [
+  'A6000,12000,1', '_6000,12000,1', 'A6000,12000,3', 'A50000,50000,0',
+  'A1,50001,1', 'A101,100,2', '_1,3,0', 'A3999,4000,2'
+].map(code => twoWallets(readWallets(code)))
+process.stdout.write(junit([...tapes.map(tape => run(settle, tape)), ...edits, ...statements, ...wallets], source.revision))
