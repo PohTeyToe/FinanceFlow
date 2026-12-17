@@ -11,8 +11,8 @@ const field = (key,label) => `<div class="line">
 
 function explain({ key, ref, receiptBalance, wallet }) {
   if (!ref) return ['No receipt.', 'Payment '+key+' failed twice. Low funds left the key unused.']
-  if (receiptBalance === wallet) return ['Same balance.', 'No money moved after payment '+key+'. Its copy still shows what you can spend.']
-  return [dollars(receiptBalance-wallet)+' too high.', 'The retry copied receipt #'+ref+' from before payment B. It didn’t put money back.']
+  if (receiptBalance === wallet) return ['Same balance.', 'No money moved between payment '+key+' and its retry. The copy matches the wallet at that point.']
+  return [dollars(receiptBalance-wallet)+' too high.', 'Receipt #'+ref+' shows the balance before payment B. Retrying A returns that old balance.']
 }
 
 export function renderReceipts(code, { share, saveTest, java }) {
