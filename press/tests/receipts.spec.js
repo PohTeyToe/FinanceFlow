@@ -10,6 +10,11 @@ test('spend a copied balance, recover and share the exact four requests', async 
   const controls = page.locator('#receipts-stage :is(input,button,a)')
   const heights = await controls.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().height))
   expect(Math.min(...heights)).toBeGreaterThanOrEqual(44)
+  for (const key of 'ABC') {
+    const input = page.locator('#price-'+key)
+    await input.locator('..').click({position:{x:3,y:3}})
+    await expect(input).toBeFocused()
+  }
   const amounts = page.locator('.readouts strong')
   const outcome = page.locator('#purchase-result')
   const receipt = page.getByRole('button',{name:'Try receipt balance'})

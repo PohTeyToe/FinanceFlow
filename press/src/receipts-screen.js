@@ -4,10 +4,10 @@ import { checkReceipt, readReceipts } from './receipts.js'
 
 const $ = selector => document.querySelector(selector)
 const input = key => $('#price-'+key)
-const field = (key,label) => `<div class="line">
-  <label for="price-${key}">${label}</label>
-  <span class="money">$<input id="price-${key}" inputmode="decimal" autocomplete="off" aria-describedby="price-error"></span>
-</div>`
+const field = (key,label) => `<label class="line">
+  ${label}
+  <span class="money"><span aria-hidden="true">$</span><input id="price-${key}" inputmode="decimal" autocomplete="off" aria-describedby="price-error"></span>
+</label>`
 
 function explain({ key, ref, receiptBalance, wallet }) {
   if (!ref) return ['No receipt.', 'Payment '+key+' failed twice. Low funds left the key unused.']

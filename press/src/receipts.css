@@ -27,7 +27,7 @@
 .balance-case td:last-child { color:#96edb5 }
 #receipt-reset { background:var(--sun); border-radius:6px; padding:12px; font-size:14px }
 #receipts-stage :is(input,button,a) { min-height:44px }
-#receipts-stage .money { padding-block:0 }
+#receipts-stage .money { padding-block:0; cursor:text }
 #receipts-stage .line { margin-top:16px }
 #receipts-stage .keys { gap:3px; padding:3px; margin:16px 0 20px }
 #receipts-stage .keys button { flex:1; border-radius:5px }
