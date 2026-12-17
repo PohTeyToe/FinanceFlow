@@ -39,7 +39,7 @@ test('route the same debit to yourself or the Cafe, then share and export the re
   await page.locator('#spending-test').click()
   const file = await pending
   const java = await readFile(await file.path(),'utf8')
-  expect(java).toContain('send(3999, "C", 0, 2, null, "paid", 3, null, 6, 1, 46000, 3999);')
+  expect(java).toContain('send(3999, "C", 0, 2, null, "paid", 3, null, 1, 6, 1, 46000, 3999);')
   expect(java).toContain('checkSpending(46000);')
   expect(java).toContain('r.user_id <> a.user_id')
   await page.locator('#share-statement').click()

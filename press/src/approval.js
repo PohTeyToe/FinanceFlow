@@ -1,6 +1,7 @@
 import { evaluate } from '../engine/target/guard/index.js'
 import facts from '../engine/target/guard/cases.json' with { type: 'json' }
 import { settle } from '../engine/target/machine.js'
+import { burst, readEvents } from './tape.js'
 
 export const { examples, accounts, revision, perTransferLimit } = facts
 const callerAccountIds = accounts.filter(a => a.owned && a.active).map(a => a.id)
@@ -37,10 +38,7 @@ export function experiment(initial) {
       ref:0, key:'A', wallet:opening, till:0, rows:0}]
     if (sent) {
       const response = settle(opening, Array(sent).fill('A'+amount).join(','))
-      events = response.split(';').map(line=>{
-        const [status,ref,wallet,till,rows] = line.split(',')
-        return {amount,status,key:'A',ref:+ref,wallet:+wallet,till:+till,rows:+rows}
-      })
+      events = readEvents(response, burst({amount,count:sent,reuse:true}))
     }
     return {result, events, sent, opening, last:events.at(-1)}
   }

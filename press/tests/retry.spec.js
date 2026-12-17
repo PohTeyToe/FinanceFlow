@@ -40,7 +40,7 @@ test('edit a retry, inspect the debit and take the exact experiment away', async
   await page.locator('#retry-test').click()
   const download=await pending
   const java=await readFile(await download.path(),'utf8')
-  expect(java).toContain('send(6001, "B", 2, 3, "Dinner", "paid", 2, "Dinner", 4, 44000, 6000, 43999, 6001);')
+  expect(java).toContain('send(6001, "B", 2, 3, "Dinner", "paid", 2, "Dinner", 43999, 4, 44000, 6000, 43999, 6001);')
   await page.locator('#share-retry').click()
   const url=await page.locator('#url').inputValue()
   expect(url).toBe(page.url())

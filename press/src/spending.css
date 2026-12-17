@@ -1,4 +1,4 @@
-#track-spending, #two-wallets { display:block; padding:13px 0 2px; text-align:center; font-size:15px; font-weight:750 }
+#track-spending, #two-wallets, #check-receipt { display:block; padding:13px 0 2px; text-align:center; font-size:15px; font-weight:750 }
 #spending-stage { display:grid; grid-template-columns:minmax(0,1fr) clamp(384px,35vw,500px); align-items:center; min-height:88svh; gap:5vw; padding:32px 0 }
 #spent { font-size:clamp(44px,6vw,96px) }
 #spend-reason { min-height:2.7em; font-size:clamp(17px,1.5vw,24px); font-weight:550; line-height:1.34; letter-spacing:-.03em; max-width:33em }

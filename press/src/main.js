@@ -11,6 +11,7 @@ import { renderTrials } from './trial-screen.js'
 import { renderRetry } from './retry-screen.js'
 import { renderSpending } from './spending-screen.js'
 import { renderWallets } from './wallets-screen.js'
+import { renderReceipts } from './receipts-screen.js'
 import { original, retryPath } from './retry.js'
 
 const $ = selector => document.querySelector(selector)
@@ -43,7 +44,7 @@ function recompute(focus) {
   $('#ledger').disabled = $('#share').disabled = invalid
   $('#edit-retry').hidden = mode !== 'machine' || invalid
   $('#track-spending').hidden = invalid || !!goal
-  $('#two-wallets').hidden = mode !== 'machine'
+  $('#two-wallets').hidden = $('#check-receipt').hidden = mode !== 'machine'
   if (invalid) {
     $('#total').textContent = '—'
     $('#subtotals').textContent = 'Showing the last valid run.'
@@ -176,23 +177,24 @@ function renderEditor() {
   recompute()
 }
 
+const experiments = { receipts:renderReceipts, wallets:renderWallets, retry:renderRetry }
+const machineViews = [...Object.keys(experiments),'spending']
 let leaveRace
 function route() {
   dialog.close()
   leaveRace?.()
   leaveRace = undefined
   const [view, a, b] = location.hash.slice(1).split('/')
-  const stages = ['race','trials','retry','spending','wallets']
+  const stages = ['race','trials',...machineViews]
   $('main').hidden = stages.includes(view)
   for (const name of stages) $(name === 'trials' ? '#trial-stage' : '#'+name+'-stage').hidden = view !== name
-  if (['retry','spending','wallets'].includes(view)) {
+  if (machineViews.includes(view)) {
     document.body.dataset.mode = mode = view
     highlightMode()
     player.sync()
     window.scrollTo(0,0)
-    if (view === 'wallets') return renderWallets(a,{ share:showShare, saveTest, java })
     if (view === 'spending') return renderSpending(a,b,{ share:showShare, saveTest, java })
-    return renderRetry(a, { show, share:showShare, saveTest, java })
+    return experiments[view](a, { show, share:showShare, saveTest, java })
   }
   if (view === 'trials') {
     document.body.dataset.mode = mode = 'trials'
@@ -246,7 +248,7 @@ function route() {
 
 function highlightMode() {
   for (const a of document.querySelectorAll('nav a')) {
-    if (a.hash === '#'+(['retry','spending','wallets'].includes(mode) ? 'machine' : mode)) a.setAttribute('aria-current','page')
+    if (a.hash === '#'+(machineViews.includes(mode) ? 'machine' : mode)) a.setAttribute('aria-current','page')
     else a.removeAttribute('aria-current')
   }
 }
@@ -306,6 +308,7 @@ function showShare(solution = false, custom = '') {
     <details><summary>Embed this on a site</summary><p>Copy the interactive version for a lesson or post.</p>
       <textarea id="embed" aria-label="Embed code" rows="4" readonly></textarea></details>`)
   $('#url').value = url
+  if (mode === 'receipts') $('#detail-body .description').textContent = 'Replay the payments, the chosen retry and the new purchase with the same fictional wallet.'
   if (mode === 'wallets') $('#detail-body .description').textContent = 'Replay both amounts, the order of payments and Jo’s retry key setting.'
   if (mode === 'spending') $('#detail-body .description').textContent = 'The link includes every amount, retry key and recipient. Anyone can replay the statement.'
   if (mode === 'retry') $('#detail-body .description').textContent = 'This link repeats both requests with the same fictional accounts, amounts, keys and notes.'

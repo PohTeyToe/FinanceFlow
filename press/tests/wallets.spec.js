@@ -37,7 +37,7 @@ test('move the incoming payment, compare receipts and replay a shared run', asyn
   await page.locator('#wallet-test').click()
   const java = await readFile(await (await pending).path(),'utf8')
   expect(java).toContain('open(2, true);')
-  expect(java).toContain('send(3999, "A", 1, 0, null, "paid", 2, null, 4, 49999, 1);')
+  expect(java).toContain('send(3999, "A", 1, 0, null, "paid", 2, null, 1, 4, 49999, 1);')
   await page.locator('#share-wallets').click()
   const url = await page.locator('#url').inputValue()
   expect(url).toBe(page.url())

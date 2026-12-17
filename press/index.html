@@ -53,6 +53,7 @@
           <div class="line" id="subtotals"></div>
         </div>
         <button class="primary" id="ledger">Open ledger <span>↗</span></button>
+        <a id="check-receipt" href="#receipts" hidden>Can I spend the receipt balance? →</a>
         <a id="two-wallets" href="#wallets" hidden>Retry with two wallets →</a>
         <a id="track-spending" href="#spending" hidden>What counts as spending? →</a>
         <div class="paper-note">Fictional accounts · <a class="java" href="https://github.com/PohTeyToe/FinanceFlow" target="_blank" rel="noopener">Java source</a></div>
@@ -65,6 +66,7 @@
   <section id="retry-stage" aria-label="Edit a retry" hidden></section>
   <section id="spending-stage" aria-label="Track spending" hidden></section>
   <section id="wallets-stage" aria-label="Two wallets" hidden></section>
+  <section id="receipts-stage" aria-label="Receipt balance" hidden></section>
   <dialog id="details" aria-labelledby="dialog-title">
     <div class="dialog-header">
       <h2 id="dialog-title"></h2>
