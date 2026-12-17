@@ -26,14 +26,15 @@
 .balance-case tbody tr:nth-child(3) { background:#ff865633; color:#ffb18a }
 .balance-case td:last-child { color:#96edb5 }
 #receipt-reset { background:var(--sun); border-radius:6px; padding:12px; font-size:14px }
+#receipts-stage :is(input,button,a) { min-height:44px }
+#receipts-stage .money { padding-block:0 }
 #receipts-stage .line { margin-top:16px }
 #receipts-stage .keys { gap:3px; padding:3px; margin:16px 0 20px }
-#receipts-stage .keys button { flex:1; min-height:44px; border-radius:5px }
+#receipts-stage .keys button { flex:1; border-radius:5px }
 #receipts-stage [aria-pressed=true] { background:var(--ink); color:var(--sheet) }
 .purchase { border-top:2px dashed #afaa98; padding-bottom:18px }
 .purchase .buttons { padding:2px 0 }
-#receipts-stage .buttons button { min-height:44px }
-#receipts-stage .buttons a { font-weight:700; font-size:14px }
+#receipts-stage .buttons a { display:flex; align-items:center; font-weight:700; font-size:14px }
 #receipts-stage .paper-note { margin-top:0 }
 #receipts-stage input[aria-invalid=true] { color:var(--red) }
 #purchase-result { font-size:clamp(19px,1.6vw,24px); letter-spacing:-.04em; font-weight:800 }
@@ -63,6 +64,6 @@
 }
 @media (max-width:380px) {
   #receipts-stage .line { font-size:14px }
-  #receipts-stage .money { padding:6px; font-size:16px }
+  #receipts-stage .money { padding-inline:6px; font-size:16px }
   .balance-case { padding:9px }
 }
