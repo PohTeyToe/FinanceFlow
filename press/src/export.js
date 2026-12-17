@@ -33,7 +33,7 @@ export function junit(runs, revision) {
       const debit = e.from === 'Savings' ? 2 : e.from === 'Jo' ? 1 : 0
       const credit = e.to === 'Savings' ? 2 : e.to === 'Market' ? 3 : e.to === 'Sam' ? 0 : 1
       const args = [e.amount, e.key === '_' ? null : e.key, debit, credit, e.note ?? null, e.status, e.ref, e.receiptNote ?? null,
-        e.rows, e.wallet, e.till]
+        e.receiptBalance, e.rows, e.wallet, e.till]
       if (e.savings !== undefined) args.push(e.savings)
       if (e.market !== undefined) args.push(e.market)
       return '        send(' + args.map(value => JSON.stringify(value)).join(', ') + ');'
@@ -102,7 +102,7 @@ class PressPostgresTest extends PostgresIntegrationTest {
     }
 
     private void send(int cents, String key, int debit, int credit, String note, String status,
-                      int reference, String returnedNote, int rows, int... balances) {
+                      int reference, String returnedNote, Integer receiptCents, int rows, int... balances) {
         UUID caller = debit == 1 ? other : user;
         UUID from = ids[debit], to = ids[credit];
         var request = TransferRequest.builder().fromAccountId(from).toAccountId(to)
@@ -118,6 +118,7 @@ class PressPostgresTest extends PostgresIntegrationTest {
                 assertThat(receipt.getAccountId()).isEqualTo(from);
                 assertThat(receipt.getRecipientAccountId()).isEqualTo(to);
                 assertThat(receipt.getDescription()).isEqualTo(returnedNote);
+                assertThat(receipt.getBalanceAfter()).isEqualByComparingTo(BigDecimal.valueOf(receiptCents, 2));
                 if (status.equals("paid")) {
                     assertThat(receipt.getId()).isNotNull().isNotIn(receipts);
                     receipts.add(receipt.getId());

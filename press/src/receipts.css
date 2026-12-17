@@ -1,0 +1,69 @@
+#receipts-stage {
+  display:grid; grid-template-columns:minmax(0,1fr) clamp(380px,34vw,476px);
+  gap:5vw; align-items:center; min-height:88svh; padding:32px 0
+}
+#receipt-gap { font-size:clamp(42px,5.6vw,92px) }
+#receipt-why { max-width:32em; min-height:2.7em; font-size:clamp(17px,1.55vw,24px); line-height:1.34; letter-spacing:-.03em; font-weight:550 }
+.balance-case {
+  margin-top:24px; background:var(--ink); color:var(--sheet); padding:clamp(16px,2vw,32px);
+  border-radius:22px; box-shadow:0 6px #a35b1b
+}
+.readouts { display:grid; grid-template-columns:1fr 1fr; gap:14px }
+.readouts div {
+  padding:16px 20px; color:var(--ink); font-size:18px; font-weight:750; letter-spacing:-.035em;
+  background:var(--sheet); mask:linear-gradient(black,black) top/100% calc(100% - 6px) no-repeat,
+    conic-gradient(from -45deg at bottom,black 90deg,transparent 0) bottom/12px 7px repeat-x
+}
+.readouts div:last-child {
+  background:#96edb5; border-radius:10px; mask:none; border:5px double var(--ink); padding:11px 15px;
+  box-shadow:0 2px #96edb5,0 4px var(--ink),0 6px #96edb5
+}
+.readouts strong { display:block; font-size:clamp(33px,4vw,62px); letter-spacing:-.065em; line-height:1.16 }
+.balance-case table { width:100%; margin-top:20px; border-collapse:collapse; font:500 clamp(14px,1.2vw,19px) var(--mono) }
+.balance-case :is(th,td) { padding:.65em .45em; text-align:left; font-weight:500; border-bottom:1px dashed #fffdf347 }
+.balance-case :is(th,td):nth-last-child(-n+2) { text-align:right }
+.balance-case thead { font-size:.85em; color:#d2d0c4; text-transform:uppercase }
+.balance-case tbody tr:nth-child(3) { background:#ff865633; color:#ffb18a }
+.balance-case td:last-child { color:#96edb5 }
+#receipt-reset { background:var(--sun); border-radius:6px; padding:12px; font-size:14px }
+#receipts-stage :is(input,button,a) { min-height:44px }
+#receipts-stage .money { padding-block:0; cursor:text }
+#receipts-stage .line { margin-top:16px }
+#receipts-stage .keys { gap:3px; padding:3px; margin:16px 0 20px }
+#receipts-stage .keys button { flex:1; border-radius:5px }
+#receipts-stage [aria-pressed=true] { background:var(--ink); color:var(--sheet) }
+.purchase { border-top:2px dashed #afaa98; padding-bottom:18px }
+.purchase .buttons { padding:2px 0 }
+#receipts-stage .buttons a { display:flex; align-items:center; font-weight:700; font-size:14px }
+#receipts-stage .paper-note { margin-top:0 }
+#receipts-stage input[aria-invalid=true] { color:var(--red) }
+#purchase-result { font-size:clamp(19px,1.6vw,24px); letter-spacing:-.04em; font-weight:800 }
+@media (max-width:1050px) {
+  #receipts-stage { grid-template-columns:minmax(0,1fr) 350px; gap:3vw }
+  .balance-case { padding:12px }
+  .balance-case table { font-size:13px }
+  .balance-case :is(th,td) { padding:.6em .2em }
+  .readouts { gap:8px }
+  .readouts div { font-size:15px; padding:12px }
+  .readouts div:last-child { padding:7px }
+  #receipts-stage .money { font-size:17px }
+  #receipts-stage h2 { font-size:24px }
+}
+@media (max-width:780px) {
+  #receipts-stage { display:block; padding:14px 0 }
+  #receipt-gap { font-size:min(9.6vw,52px) }
+  #receipt-why { font-size:15px }
+  .balance-case { margin-top:12px; border-radius:14px; box-shadow:0 4px #a35b1b }
+  .readouts div { font-size:14px }
+  .readouts strong { font-size:28px }
+  .balance-case table { margin-top:12px; font-size:min(3.1vw,15px); letter-spacing:-.035em }
+  .balance-case :is(th,td) { padding:.46em .16em }
+  #receipts-stage .keys { margin:10px 0 12px }
+  #receipts-stage .line { margin-top:10px }
+  #receipts-stage .buttons :is(a,button) { font-size:min(3.5vw,15px) }
+}
+@media (max-width:380px) {
+  #receipts-stage .line { font-size:14px }
+  #receipts-stage .money { padding-inline:6px; font-size:16px }
+  .balance-case { padding:9px }
+}

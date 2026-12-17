@@ -36,11 +36,20 @@ export function decode(text) {
 }
 
 export function settleEvents(settle, tape) {
-  const lines = settle(OPENING, encode(tape)).split(';')
+  return readEvents(settle(OPENING, encode(tape)), tape)
+}
+
+// A successful response carries a historical balance, independent of the live accounts.
+export function readEvents(response, tape) {
+  const lines = response.split(';')
   if (lines.length !== tape.length) throw Error('Missing response')
   return lines.map((line, index) => {
-    const [status, ref, wallet, till, rows] = line.split(',')
-    return { ...tape[index], status, ref: +ref, wallet: +wallet, till: +till, rows: +rows }
+    const [status, ref, wallet, till, rows, balance, savings, market, note] = line.split(',')
+    const event = { ...tape[index], status, ref:+ref, wallet:+wallet, till:+till, rows:+rows,
+      receiptBalance:balance === '' ? null : +balance }
+    if (savings !== undefined) event.savings = +savings
+    if (market !== undefined) Object.assign(event, { market:+market, receiptNote:note || null })
+    return event
   })
 }
 

@@ -1,5 +1,5 @@
 import { compareRetry } from '../engine/target/machine.js'
-import { DEFAULT, OPENING } from './tape.js'
+import { DEFAULT, OPENING, readEvents } from './tape.js'
 
 export function original(amount = DEFAULT.amount) {
   return { amount, key:'A', from:'Checking', to:'Cafe', note:'Lunch' }
@@ -17,13 +17,9 @@ export function readRetry(code = '') {
 }
 
 export function compare(first, retry) {
-  const lines = compareRetry(OPENING, first.amount, retry.amount, retry.key,
-    retry.from==='Savings', retry.to==='Market', retry.note==='Dinner').split(';')
-  const events = [first,retry].map((request,i) => {
-    const [status,ref,wallet,till,rows,savings,market,receiptNote] = lines[i].split(',')
-    return { ...request, status, ref:+ref, wallet:+wallet, till:+till, rows:+rows,
-      savings:+savings, market:+market, receiptNote:receiptNote || null }
-  })
+  const response = compareRetry(OPENING, first.amount, retry.amount, retry.key,
+    retry.from==='Savings', retry.to==='Market', retry.note==='Dinner')
+  const events = readEvents(response, [first,retry])
   const last = events[1]
   return { events, total:last.till+last.market, path:retryPath(first,retry) }
 }

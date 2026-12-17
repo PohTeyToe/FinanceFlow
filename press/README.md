@@ -8,6 +8,12 @@ The machine starts with a fictional $500 wallet. Send the same $60 request six t
 
 ## Take a run with you
 
+### Can I spend the balance on a receipt?
+
+Open [Balance check](https://pohteytoe.github.io/FinanceFlow/#receipts). Start with $500, pay $60 and then $400. Retry the first payment. Its receipt still says $440, but the wallet has $40. **Try receipt balance** attempts a new purchase for $440. **Try wallet balance** spends the $40 instead. Switch to **Retry B** to copy the more recent receipt.
+
+Each edit replays all four calls from scratch. Change either payment or the purchase, share the run by link or iframe, or **Save JUnit test** for Spring and PostgreSQL. The test checks the returned `balanceAfter` separately from the account balance after each successful call, including copies. See the [test instructions below](#inspect-a-recorded-proposal).
+
 ### Can a failed payment go through later?
 
 Open [Two wallets](https://pohteytoe.github.io/FinanceFlow/#wallets). Jo tries to pay Sam $60 three times. Jo starts empty. Sam sends Jo $120 after the first try. Both use key A, but each person gets a separate receipt. Jo’s first try failed, the second pays, and the third returns a copy.
