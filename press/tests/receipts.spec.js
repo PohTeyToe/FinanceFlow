@@ -29,7 +29,7 @@ test('spend a copied balance, recover and share the exact four requests', async 
   await expect(amounts).toHaveText(['$40','$40'])
   await expect(page.locator('#receipt-why')).toContainText('between payment B and its retry')
   await expect(outcome).toHaveText('$40 paid. $0 left.')
-  const b = page.getByLabel('Payment B',{exact:true})
+  const b = page.getByRole('textbox',{name:'Payment B',exact:true})
   await b.fill('440.01')
   await expect(amounts).toHaveText(['—','$440'])
   await expect(receipt).toBeDisabled()
