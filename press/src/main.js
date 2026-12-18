@@ -12,6 +12,7 @@ import { renderRetry } from './retry-screen.js'
 import { renderSpending } from './spending-screen.js'
 import { renderWallets } from './wallets-screen.js'
 import { renderReceipts } from './receipts-screen.js'
+import { renderComparison } from './compare-screen.js'
 import { original, retryPath } from './retry.js'
 
 const $ = selector => document.querySelector(selector)
@@ -44,7 +45,7 @@ function recompute(focus) {
   $('#ledger').disabled = $('#share').disabled = invalid
   $('#edit-retry').hidden = mode !== 'machine' || invalid
   $('#track-spending').hidden = invalid || !!goal
-  $('#two-wallets').hidden = $('#check-receipt').hidden = mode !== 'machine'
+  $('#compare-cash').hidden = $('#two-wallets').hidden = $('#check-receipt').hidden = mode !== 'machine'
   if (invalid) {
     $('#total').textContent = '—'
     $('#subtotals').textContent = 'Showing the last valid run.'
@@ -177,7 +178,7 @@ function renderEditor() {
   recompute()
 }
 
-const experiments = { receipts:renderReceipts, wallets:renderWallets, retry:renderRetry }
+const experiments = { compare:renderComparison, receipts:renderReceipts, wallets:renderWallets, retry:renderRetry }
 const machineViews = [...Object.keys(experiments),'spending']
 let leaveRace
 function route() {
@@ -285,10 +286,10 @@ function showLedger() {
   $('#test').onclick = () => saveTest(result)
 }
 
-function saveTest(run) {
+function saveTest(...runs) {
   const link = document.createElement('a')
   link.download = 'PressPostgresTest.java'
-  link.href = URL.createObjectURL(new Blob([junit([run],source.revision)], { type:'text/plain;charset=utf-8' }))
+  link.href = URL.createObjectURL(new Blob([junit(runs,source.revision)], { type:'text/plain;charset=utf-8' }))
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 5000)
 }
@@ -308,6 +309,7 @@ function showShare(solution = false, custom = '') {
     <details><summary>Embed this on a site</summary><p>Copy the interactive version for a lesson or post.</p>
       <textarea id="embed" aria-label="Embed code" rows="4" readonly></textarea></details>`)
   $('#url').value = url
+  if (mode === 'compare') $('#detail-body .description').textContent = 'Replay the same amount, attempt count and transfer key setting on three separate wallets.'
   if (mode === 'receipts') $('#detail-body .description').textContent = 'Replay the payments, the chosen retry and the new purchase with the same fictional wallet.'
   if (mode === 'wallets') $('#detail-body .description').textContent = 'Replay both amounts, the order of payments and Jo’s retry key setting.'
   if (mode === 'spending') $('#detail-body .description').textContent = 'The link includes every amount, retry key and recipient. Anyone can replay the statement.'

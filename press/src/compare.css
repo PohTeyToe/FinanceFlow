@@ -1,0 +1,72 @@
+#compare-stage {
+  display:grid; grid-template-columns:minmax(0,1fr) clamp(350px,32vw,460px); gap:4vw;
+  align-items:center; min-height:88svh; padding:30px 0
+}
+#compare-stage h1 { font-size:clamp(44px,6vw,98px) }
+#compare-why { font-size:clamp(17px,1.55vw,24px); letter-spacing:-.03em; line-height:1.34; font-weight:550; max-width:34em; min-height:2.68em }
+.counter {
+  margin-top:24px; border-radius:20px; background:var(--ink); color:var(--sheet);
+  padding:clamp(16px,1.8vw,32px); padding-bottom:8px; box-shadow:0 6px #ae5c14
+}
+.counter-head { display:flex; justify-content:space-between; padding-bottom:14px; font:500 15px var(--mono); color:var(--sun); text-transform:uppercase }
+.operation { border-top:1px dashed #fffdf366; display:grid; grid-template-columns:1.1fr 2.45fr 1fr; gap:10px; align-items:center; padding:22px 0 }
+.operation h2 { font-size:clamp(18px,1.65vw,26px); letter-spacing:-.04em; margin-bottom:5px }
+.operation span { font:500 clamp(12px,1vw,16px) var(--mono); color:#ddd9c8; white-space:nowrap }
+.operation strong { color:#96edb5; text-align:right; font-size:clamp(25px,2.5vw,42px); letter-spacing:-.055em; font-variant-numeric:tabular-nums }
+.operation ol { display:grid; grid-template-columns:repeat(5,1fr); gap:4px; padding:0; margin:0; list-style:none }
+.operation li {
+  display:grid; place-items:center; height:58px; padding:0 2px 5px; background:var(--sheet); color:var(--ink);
+  text-align:center; font:500 clamp(12px,1.08vw,17px)/1.12 var(--mono); letter-spacing:-.05em;
+  mask:linear-gradient(black,black) top/100% calc(100% - 5px) no-repeat,
+    conic-gradient(from -45deg at bottom,black 90deg,transparent 0) bottom/10px 6px repeat-x
+}
+.operation [data-result=repeat] { background:#96edb5 }
+.operation [data-result=short] { background:#ff9674 }
+#compare-stage :is(input,button,a) { min-height:44px }
+#compare-stage .money { padding-block:0; font-size:18px; cursor:text }
+#compare-amount[aria-invalid=true] { color:var(--red) }
+#compare-reset { font-size:14px; background:var(--sun); border-radius:6px; padding:0 12px }
+#compare-stage .keys { padding:3px }
+#compare-stage .keys button { border-radius:5px; padding:0 14px; min-width:54px; font-size:16px }
+#compare-stage [aria-pressed=true] { background:var(--ink); color:var(--sheet) }
+.compare-note { font-size:16px; letter-spacing:-.02em; font-weight:550; margin:16px 0 }
+.step-controls { display:flex; gap:8px; margin-bottom:18px }
+.step-controls button { background:#eeeade; border:2px solid; border-radius:9px; box-shadow:0 3px var(--ink); height:54px; font-size:26px; min-width:54px }
+#compare-next { flex:1; background:#ff7545; font-size:19px; letter-spacing:-.035em; font-weight:850 }
+#compare-stage .buttons a { display:flex; align-items:center; font-size:14px; font-weight:700 }
+#compare-stage .paper-note { margin:0 }
+@media (max-width:1240px) {
+  #compare-stage { gap:3vw }
+  .operation { grid-template-columns:1fr auto; padding:12px 0 }
+  .operation ol { grid-area:2/1/3/3 }
+  .operation h2 { display:inline; margin-right:10px }
+  .operation li { height:38px; font-size:14px }
+}
+@media (max-width:920px) {
+  #compare-stage { grid-template-columns:minmax(0,1fr) 315px }
+  .operation li { font-size:12px }
+  #compare-stage .keys button { padding:0 9px }
+}
+@media (max-width:780px) {
+  #compare-stage { display:block; padding:15px 0 }
+  #compare-stage h1 { font-size:min(10vw,54px) }
+  #compare-why { font-size:15px }
+  .counter { margin-top:12px; padding:12px 14px 4px; border-radius:14px; box-shadow:0 4px #ae5c14 }
+  .counter-head { padding-bottom:8px; font-size:13px }
+  .operation { padding:7px 0; gap:4px }
+  .operation strong { font-size:23px }
+  .operation h2 { font-size:17px; margin-right:6px }
+  .operation span { font-size:11px; letter-spacing:-.055em }
+  .operation li { font-size:min(3.2vw,14px); height:34px }
+  #compare-stage .field { padding:8px 0 }
+  #compare-stage .paper { --pad:16px }
+  .compare-note { font-size:14px; margin:10px 0 }
+}
+@media (max-width:370px) {
+  .operation h2 { font-size:15px }
+  .operation strong { font-size:20px }
+  #compare-stage .line { font-size:14px }
+  #compare-stage .keys button { font-size:14px; min-width:46px }
+  #compare-stage .money { font-size:16px; padding-inline:6px }
+  #compare-stage .buttons :is(a,button) { font-size:12px }
+}
