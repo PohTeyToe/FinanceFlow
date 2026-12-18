@@ -8,19 +8,21 @@ process.chdir(fileURLToPath(new URL('.', import.meta.url)))
 const upstream = '../../backend/transaction-service/src/main/java/com/financeflow/transaction/'
 const service = 'service/TransactionService.java'
 const source = readFileSync(upstream + service, 'utf8').replaceAll('\r\n', '\n')
-const start = source.indexOf('    public TransactionDto transfer(')
+const start = source.indexOf('    public TransactionDto deposit(')
 const end = source.indexOf('    /**', source.indexOf('    private TransactionDto replayTransfer('))
-const methods = source.slice(start, end).trimEnd()
-if (start < 0 || end < start || !methods.includes('private TransactionDto executeTransfer(')
+// The adapter has no Spring container. Keep line numbers aligned with the service.
+const methods = source.slice(start, end).trimEnd().replaceAll('    @Transactional\n','\n')
+if (start < 0 || end < start || !methods.includes('public TransactionDto withdraw(')
+    || !methods.includes('public TransactionDto transfer(') || !methods.includes('private TransactionDto executeTransfer(')
     || !methods.includes('private TransactionDto replayTransfer(') || !methods.endsWith('}')) {
-  throw Error('Transfer methods changed shape. Review the browser adapter.')
+  throw Error('Transaction methods changed shape. Review the browser adapter.')
 }
 const output = 'target/sources/'
 rmSync(output, { recursive: true, force: true })
 mkdirSync(output, { recursive: true })
 for (const path of [
   'model/Account', 'model/AccountType', 'model/Transaction', 'model/TransactionType',
-  'model/TransactionStatus', 'dto/TransferRequest', 'dto/TransactionDto',
+  'model/TransactionStatus', 'dto/TransferRequest', 'dto/TransactionDto', 'dto/DepositRequest', 'dto/WithdrawRequest',
   'exception/AccountNotFoundException', 'exception/IdempotencyKeyConflictException',
   'exception/InsufficientFundsException', 'exception/UnauthorizedAccessException'
 ]) {

@@ -8,6 +8,12 @@ The machine starts with a fictional $500 wallet. Send the same $60 request six t
 
 ## Take a run with you
 
+### Does every retry key work the same way?
+
+Open [Compare retries](https://pohteytoe.github.io/FinanceFlow/#compare). Three separate wallets start at $500 each. Send the same $200 request twice. The transfer leaves $300, the withdrawal leaves $100 and the deposit brings its wallet to $900. Only the [transfer endpoint](../backend/transaction-service/src/main/java/com/financeflow/transaction/controller/TransactionController.java) accepts a retry key.
+
+Choose **Retry all three**. The transfer returns another copy, the withdrawal runs out of funds and the deposit adds another $200. Switch the transfer key off to see which wallet changes. Each edit replays one to five attempts from scratch. Share the comparison by link or iframe, or **Save JUnit test** for three separate PostgreSQL tests. Follow the [test instructions below](#inspect-a-recorded-proposal).
+
 ### Can I spend the balance on a receipt?
 
 Open [Balance check](https://pohteytoe.github.io/FinanceFlow/#receipts). Start with $500, pay $60 and then $400. Retry the first payment. Its receipt still says $440, but the wallet has $40. **Try receipt balance** attempts a new purchase for $440. **Try wallet balance** spends the $40 instead. Switch to **Retry B** to copy the more recent receipt.
@@ -74,7 +80,7 @@ Open the ledger to see the debit and credit after each request. A receipt number
 
 [Race](https://pohteytoe.github.io/FinanceFlow/#race) plays a fresh recording from each build. [The test](tests/PressRacePostgresTest.java) releases threads together against Spring and PostgreSQL, times the service calls with a monotonic clock, and checks overlapping intervals, receipt references, matched debits and credits, and the two balances. The finish order is when the Java methods returned. It says nothing about production latency or the exact instant of database commit. The downloaded JSON contains nanoseconds relative to the first call and amounts in cents. A shared link selects the scenario on the current build.
 
-[The build](engine/prepare.mjs) copies the bodies of `transfer`, `executeTransfer` and `replayTransfer` from [TransactionService](../backend/transaction-service/src/main/java/com/financeflow/transaction/service/TransactionService.java). TeaVM compiles those methods, the request and result classes, entities, and exceptions into JavaScript. The Java source link on the slip opens the exact revision used for the build.
+[The build](engine/prepare.mjs) copies the bodies of `deposit`, `withdraw`, `transfer`, `executeTransfer` and `replayTransfer` from [TransactionService](../backend/transaction-service/src/main/java/com/financeflow/transaction/service/TransactionService.java). TeaVM compiles those methods, the request and result classes, entities, and exceptions into JavaScript. The Java source link on the slip opens the exact revision used for the build.
 
 [The adapter](engine/Machine.java.in) supplies active USD accounts, in-memory repositories, comparable local IDs and sequential receipt numbers. Two wallets has two callers. The other serial experiments have one. The adapter prefixes keys with a local caller ID. The PostgreSQL tests exercise the service’s actual SHA-256 key scoping. The machine, composer and statement accept 1 to 10 requests of $0.01 to $999.99. Each edit recomputes the sequence. Only Race replays previously timed transfers. Only Agent desk uses recorded model responses. Nothing connects to a bank.
 

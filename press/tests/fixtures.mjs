@@ -6,6 +6,7 @@ import { compare, readRetry } from '../src/retry.js'
 import { readSpending, trackSpending } from '../src/spending.js'
 import { readWallets, twoWallets } from '../src/wallets.js'
 import { checkReceipt, readReceipts } from '../src/receipts.js'
+import { compareOperations, readComparison } from '../src/compare.js'
 
 const today = puzzle(settle, day())
 const tapes = [
@@ -40,6 +41,8 @@ const receipts = [
   '6000,40000,A,10000', '6000,40000,A,44000', '6000,40000,B,4000',
   '1,49999,A,1', '6000,44001,A,44000', '6000,44001,B,1', '99999,1,A,1'
 ].map(code => checkReceipt(readReceipts(code)))
+const comparisons = ['A20000,3', '_20000,3', 'A50000,2', 'A99999,5', '_1,1']
+  .flatMap(code => compareOperations(readComparison(code)))
 process.stdout.write(junit([
-  ...tapes.map(tape => run(settle, tape)), ...edits, ...statements, ...wallets, ...receipts
+  ...tapes.map(tape => run(settle, tape)), ...edits, ...statements, ...wallets, ...receipts, ...comparisons
 ], source.revision))
