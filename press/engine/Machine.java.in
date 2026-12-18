@@ -20,6 +20,7 @@ public class Machine {
     private final Account savings;
     private final Account market;
     private final List<Transaction> rows = new ArrayList<>();
+    private int references;
     private final Map<String, Transaction> keys = new HashMap<>();
     private final Machine accountRepository = this;
     private final Machine transactionRepository = this;
@@ -52,11 +53,15 @@ public class Machine {
         return Optional.ofNullable(keys.get(key));
     }
 
+    private Optional<Account> findByIdAndUserIdWithLock(UUID id, UUID userId) {
+        return findByIdWithLock(id).filter(a -> a.getUserId().equals(userId));
+    }
+
     // Local IDs differ only in the low word. PostgreSQL tests exercise the service's SHA-256 keys.
     private String scopeIdempotencyKey(UUID userId, String key) {
         return key == null ? null : userId.low() + ":" + key;
     }
-    private String generateReferenceNumber() { return Integer.toString(rows.size() / 2 + 1); }
+    private String generateReferenceNumber() { return Integer.toString(++references); }
     private void info(String message, Object... args) {}
     private void warn(String message, Object... args) {}
     private void save(Account account) {} // Accounts are held by reference.
@@ -76,6 +81,29 @@ public class Machine {
 
     private static int cents(BigDecimal amount) {
         return amount.movePointRight(2).intValueExact();
+    }
+
+    @JSExport
+    public static String cash(int openingCents, int amount, int attempts, boolean isDeposit) {
+        Machine m = new Machine(openingCents, Layout.PAIR);
+        BigDecimal value = BigDecimal.valueOf(amount, 2);
+        StringBuilder output = new StringBuilder();
+        for (int i = 0; i < attempts; i++) {
+            if (i > 0) output.append(";");
+            String outcome;
+            String balance = "";
+            try {
+                TransactionDto receipt = isDeposit
+                        ? m.deposit(DepositRequest.builder().accountId(m.wallet.getId()).amount(value).build(), OWNER)
+                        : m.withdraw(WithdrawRequest.builder().accountId(m.wallet.getId()).amount(value).build(), OWNER);
+                outcome = "paid," + receipt.getReferenceNumber();
+                balance = Integer.toString(cents(receipt.getBalanceAfter()));
+            } catch (InsufficientFundsException e) {
+                outcome = "short,0";
+            }
+            output.append(outcome + "," + cents(m.wallet.getBalance()) + ",0," + m.rows.size() + "," + balance);
+        }
+        return output.toString();
     }
 
     private String attempt(Account from, Account to, int amount, String key, String note) {

@@ -2,6 +2,37 @@ import { OPENING, encode } from './tape.js'
 import source from '../engine/target/source.json' with { type: 'json' }
 import monthly from '../engine/target/monthly.json' with { type: 'json' }
 
+function cashCheck() {
+  return `
+    private void cash(boolean deposit, int cents, boolean shortFunds, int reference,
+                      Integer receiptCents, int rows, int balance) {
+        var amount = BigDecimal.valueOf(cents, 2);
+        var withdrawal = com.financeflow.transaction.dto.WithdrawRequest.builder()
+                .accountId(ids[0]).amount(amount).build();
+        if (shortFunds) {
+            assertThat(deposit).isFalse();
+            assertThatThrownBy(() -> service.withdraw(withdrawal, user))
+                    .isInstanceOf(InsufficientFundsException.class);
+        } else {
+            var receipt = deposit
+                    ? service.deposit(com.financeflow.transaction.dto.DepositRequest.builder()
+                            .accountId(ids[0]).amount(amount).build(), user)
+                    : service.withdraw(withdrawal, user);
+            assertThat(receipt.getAccountId()).isEqualTo(ids[0]);
+            assertThat(receipt.getTransactionType().name()).isEqualTo(deposit ? "DEPOSIT" : "WITHDRAWAL");
+            assertThat(receipt.getAmount()).isEqualByComparingTo(amount);
+            assertThat(receipt.getBalanceAfter()).isEqualByComparingTo(BigDecimal.valueOf(receiptCents, 2));
+            assertThat(receipt.getId()).isNotNull().isNotIn(receipts);
+            receipts.add(receipt.getId());
+            assertThat(receipts).hasSize(reference);
+        }
+        assertThat(ledger.countByAccountId(ids[0])).isEqualTo(rows);
+        assertThat(accounts.findById(ids[0]).orElseThrow().getBalance())
+                .isEqualByComparingTo(BigDecimal.valueOf(balance, 2));
+    }
+`
+}
+
 function spendingCheck() {
   return `
     @Autowired org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate jdbc;
@@ -25,11 +56,15 @@ function spendingCheck() {
 // The browser's observations become explicit assertions for an independent Spring run.
 export function junit(runs, revision) {
   if (!/^[0-9a-f]{40}$/.test(revision)) throw Error('Missing source revision')
-  const cases = runs.map(({ events, path, spent }, i) => {
+  const cases = runs.map(({ events, path, spent, operation }, i) => {
     const first = events[0]
     const size = first.market !== undefined ? 4 : first.savings !== undefined ? 3 : 2
     const outside = spent !== undefined || first.from === 'Sam' || first.from === 'Jo'
     const calls = events.map(e => {
+      if (operation === 'withdraw' || operation === 'deposit') {
+        const args = [operation === 'deposit', e.amount, e.status === 'short', e.ref, e.receiptBalance, e.rows, e.wallet]
+        return '        cash(' + args.map(value => JSON.stringify(value)).join(', ') + ');'
+      }
       const debit = e.from === 'Savings' ? 2 : e.from === 'Jo' ? 1 : 0
       const credit = e.to === 'Savings' ? 2 : e.to === 'Market' ? 3 : e.to === 'Sam' ? 0 : 1
       const args = [e.amount, e.key === '_' ? null : e.key, debit, credit, e.note ?? null, e.status, e.ref, e.receiptNote ?? null,
@@ -42,7 +77,7 @@ export function junit(runs, revision) {
       calls.push('        checkSpending('+spent+');')
     }
     return `    @Test
-    void run${i + 1}() {
+    void ${operation || 'run'}${i + 1}() {
         // ${path || encode(events)}
         open(${size}, ${outside});
 ${calls.join('\n')}
@@ -137,7 +172,7 @@ class PressPostgresTest extends PostgresIntegrationTest {
         }
     }
 
-${runs.some(run => run.spent !== undefined) ? spendingCheck() : ''}${cases.join('\n\n')}
+${runs.some(run => run.operation === 'deposit' || run.operation === 'withdraw') ? cashCheck() : ''}${runs.some(run => run.spent !== undefined) ? spendingCheck() : ''}${cases.join('\n\n')}
 }
 `
 }
