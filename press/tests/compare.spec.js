@@ -12,6 +12,7 @@ test('retry three operations, isolate the transfer key and reproduce all three w
   const next = page.locator('#compare-next')
   const back = page.getByRole('button',{name:'One fewer attempt'})
   const amount = page.getByRole('textbox',{name:'Amount per try'})
+  await expect(next).toBeInViewport({ratio:1})
   await expect(wallets).toHaveText(['$300','$100','$900'])
   await expect(tries.nth(0).locator('li')).toHaveText(['#1','Copy #1'])
   await next.click()

@@ -20,13 +20,15 @@ function row({ operation, events }) {
 }
 
 function explain([transfer, withdrawal], { count, reuse }) {
-  const sent = transfer.events.at(-1)
-  if (!sent.ref && !transfer.events[0].ref) return 'Only the deposit goes through. The other two wallets start short, so there’s no transfer receipt to copy.'
-  if (count === 1) return 'Suppose the first replies got lost. Retry all three and see which balances change.'
-  if (!reuse) return 'Without a key, each transfer takes money again while funds last. Deposits and withdrawals never take a key.'
-  return 'Key A brings back receipt #1. ' + (withdrawal.events.at(-1).status === 'short'
-    ? 'The withdrawal runs low on funds. The deposit still goes through.'
-    : 'Each withdrawal and deposit moves money again.')
+  if (!transfer.events[0].ref) return 'Only the deposit goes through. The other wallets need more than $500.'
+  if (count === 1) return 'Suppose the replies got lost. Retry all three and see which balances change.'
+  const short = withdrawal.events.at(-1).status === 'short'
+  if (!reuse) return short
+    ? 'Both debits failed this time. The deposit still went through.'
+    : 'Without a key, the transfer takes money again, just like the withdrawal.'
+  return short
+    ? 'Key A returns a copy. The withdrawal fails, but the deposit goes through.'
+    : 'Key A returns a copy. The withdrawal and deposit move money again.'
 }
 
 export function renderComparison(code, { share, saveTest, java }) {
@@ -45,6 +47,10 @@ export function renderComparison(code, { share, saveTest, java }) {
     <div class="paper-shadow">
       <section class="paper" aria-label="Compare settings">
         <div class="ticket-header"><h2>Three wallets</h2><button id="compare-reset">Reset</button></div>
+        <div class="step-controls">
+          <button id="compare-back" aria-label="One fewer attempt">−</button>
+          <button id="compare-next">Retry all three ↻</button>
+        </div>
         <label class="line field">Amount per try
           <span class="money"><span aria-hidden="true">$</span><input id="compare-amount" inputmode="decimal" autocomplete="off" aria-describedby="compare-error"></span>
         </label>
@@ -55,10 +61,6 @@ export function renderComparison(code, { share, saveTest, java }) {
           </div>
         </div>
         <p class="compare-note">Only transfers accept a key. Each wallet numbers its own receipts.</p>
-        <div class="step-controls">
-          <button id="compare-back" aria-label="One fewer attempt">−</button>
-          <button id="compare-next">Retry all three ↻</button>
-        </div>
         <button id="compare-share" class="primary">Share this run <span>↗</span></button>
         <div class="buttons"><a href="${java}" target="_blank" rel="noopener">Java source ↗</a>
           <button id="compare-test">Save JUnit test ↓</button></div>
