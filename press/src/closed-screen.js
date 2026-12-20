@@ -45,7 +45,7 @@ export function renderClosed(code, { share, saveTest, java }) {
         <p class="retry-reply">Jo’s retry gets <strong></strong></p>
         <div class="closed-balances">
           <div>Jo <strong></strong></div>
-          <div id="sam-checking">Sam’s Checking <strong></strong><span class="stamp">Closed</span></div>
+          <div id="sam-checking">Sam’s Checking <strong></strong><span class="stamp" hidden>Closed</span></div>
           <div>Sam’s Savings <strong></strong></div>
         </div>
         <table aria-label="Balances after each request">
@@ -98,6 +98,7 @@ export function renderClosed(code, { share, saveTest, java }) {
     tiles[1].textContent = dollars(last.till)
     tiles[2].textContent = dollars(last.savings)
     $('#sam-checking').classList.toggle('is-closed', run.closed)
+    $('#sam-checking .stamp').hidden = !run.closed
     $('.closed-board tbody').innerHTML = ledger(run)
   }
   for (const b of when) b.onclick = () => { settings.after = +b.value; update() }

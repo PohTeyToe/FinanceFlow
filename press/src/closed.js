@@ -48,7 +48,7 @@ export function explain({ first, retry, total }, { key, after }) {
     return after < 2 ? 'Jo retries before Sam closes Checking, so key A returns receipt #1.'
       : 'Sam’s Checking still had money, so it stayed open and key A returns receipt #1.'
   }
-  if (retry.status === 'paid') return 'Without key A the retry is a new payment, and Sam’s Checking is still open. Jo paid twice.'
+  if (retry.status === 'paid') return 'Without key A the retry is a new payment, and Sam’s Checking was open when Jo retried. Jo paid twice.'
   return 'Jo’s wallet can’t cover a second payment, so the retry fails for low funds.'
 }
 
