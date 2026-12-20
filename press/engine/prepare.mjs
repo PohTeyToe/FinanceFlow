@@ -17,6 +17,17 @@ if (start < 0 || end < start || !methods.includes('public TransactionDto withdra
     || !methods.includes('private TransactionDto replayTransfer(') || !methods.endsWith('}')) {
   throw Error('Transaction methods changed shape. Review the browser adapter.')
 }
+// Closing an account runs account-service's rule against the same in-memory rows.
+const accountService = '../../backend/account-service/src/main/java/com/financeflow/account/service/AccountService.java'
+const accountSource = readFileSync(accountService, 'utf8').replaceAll('\r\n', '\n')
+const closeStart = accountSource.indexOf('    public void deactivateAccount(')
+const closeEnd = accountSource.indexOf('\n    }\n', closeStart) + 6
+const close = accountSource.slice(closeStart, closeEnd)
+if (closeStart < 0 || !close.includes('findByIdAndUserIdForUpdate(accountId, userId)')
+    || !close.includes('.filter(Account::getIsActive)') || !close.includes('getBalance().signum() != 0')
+    || !close.includes('account.setIsActive(false);') || /\bnew (?!AccountNotFoundException|IllegalArgumentException)/.test(close)) {
+  throw Error('Account closing changed shape. Review the browser adapter.')
+}
 const output = 'target/sources/'
 rmSync(output, { recursive: true, force: true })
 mkdirSync(output, { recursive: true })
@@ -32,7 +43,8 @@ for (const path of [
 }
 writeFileSync(output + 'UUID.java', readFileSync('UUID.java', 'utf8'))
 const template = readFileSync('Machine.java.in', 'utf8')
-writeFileSync(output + 'Machine.java', template.replace('// SERVICE_METHODS', () => methods))
+writeFileSync(output + 'Machine.java', template.replace('// SERVICE_METHODS', () => methods)
+  .replace('// ACCOUNT_METHODS', () => close))
 const revision = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
 prepareGuard(revision)
 // Use analytics' actual native query on the paired rows created by the downloaded test.
@@ -48,5 +60,7 @@ writeFileSync('target/monthly.json', JSON.stringify({
 const startLine = source.slice(0, start).split('\n').length
 const java = readFileSync('../../backend/pom.xml','utf8').match(/<java\.version>(\d+)<\/java\.version>/)[1]
 writeFileSync('target/source.json', JSON.stringify({
-  revision, java, startLine, endLine: startLine + methods.split('\n').length - 1
+  revision, java, startLine, endLine: startLine + methods.split('\n').length - 1,
+  closeStart: accountSource.slice(0, closeStart).split('\n').length,
+  closeEnd: accountSource.slice(0, closeEnd).split('\n').length - 1
 }))

@@ -12,9 +12,10 @@ import com.financeflow.transaction.dto.*;
 import com.financeflow.transaction.exception.*;
 import com.financeflow.transaction.model.*;
 
-/** Browser adapter. Active USD accounts, strictly serial requests. */
+/** Browser adapter. USD accounts, strictly serial requests. Only Closed account closes one. */
 public class Machine {
     private static final UUID OWNER = new UUID(0, 1);
+    private static final UUID SAM = new UUID(0, 2);
     private final Account wallet;
     private final Account till;
     private final Account savings;
@@ -26,14 +27,15 @@ public class Machine {
     private final Machine transactionRepository = this;
     private final Machine log = this;
 
-    private enum Layout { PAIR, RETRY, SPENDING }
+    private enum Layout { PAIR, RETRY, SPENDING, CLOSING }
 
     private Machine(int openingCents, Layout layout) {
         wallet = account(1, openingCents);
         till = account(2, 0);
         savings = layout == Layout.PAIR ? null : account(3, layout == Layout.RETRY ? openingCents : 0);
         market = layout == Layout.RETRY ? account(4, 0) : null;
-        if (layout == Layout.SPENDING) till.setUserId(new UUID(0, 2));
+        if (layout == Layout.SPENDING || layout == Layout.CLOSING) till.setUserId(SAM);
+        if (layout == Layout.CLOSING) savings.setUserId(SAM);
     }
 
     private Account account(long id, int cents) {
@@ -41,12 +43,22 @@ public class Machine {
                 .balance(BigDecimal.valueOf(cents, 2)).build();
     }
 
-    private Optional<Account> findByIdWithLock(UUID id) {
+    private Optional<Account> find(UUID id) {
         if (id.equals(wallet.getId())) return Optional.of(wallet);
         if (id.equals(till.getId())) return Optional.of(till);
         if (savings != null && id.equals(savings.getId())) return Optional.of(savings);
         if (market != null && id.equals(market.getId())) return Optional.of(market);
         return Optional.empty();
+    }
+
+    // Like the repository queries: the locked lookups skip closed accounts.
+    private Optional<Account> findByIdWithLock(UUID id) {
+        return find(id).filter(Account::getIsActive);
+    }
+
+    // account-service's lookup before closing keeps closed accounts.
+    private Optional<Account> findByIdAndUserIdForUpdate(UUID id, UUID userId) {
+        return find(id).filter(a -> a.getUserId().equals(userId));
     }
 
     private Optional<Transaction> findByIdempotencyKey(String key) {
@@ -78,6 +90,9 @@ public class Machine {
     }
 
 // SERVICE_METHODS
+
+    // From account-service. The browser runs it on the same accounts as the transfers.
+// ACCOUNT_METHODS
 
     private static int cents(BigDecimal amount) {
         return amount.movePointRight(2).intValueExact();
@@ -123,6 +138,8 @@ public class Machine {
             outcome = "conflict,0";
         } catch (InsufficientFundsException e) {
             outcome = "short,0";
+        } catch (AccountNotFoundException e) {
+            outcome = "missing,0";
         }
         String line = outcome + "," + cents(wallet.getBalance()) + "," + cents(till.getBalance())
                 + "," + rows.size() + "," + receiptBalance;
@@ -139,6 +156,35 @@ public class Machine {
         String first = m.attempt(m.wallet, m.till, firstAmount, "A", "Lunch");
         return first + ";" + m.attempt(fromSavings ? m.savings : m.wallet, toMarket ? m.market : m.till,
                 amount, key, dinner ? "Dinner" : "Lunch");
+    }
+
+    // Jo pays Sam's Checking (A6000 or _6000), Sam moves money to Savings (S6000) or closes Checking (X).
+    @JSExport
+    public static String closing(int openingCents, String tape) {
+        Machine m = new Machine(openingCents, Layout.CLOSING);
+        StringBuilder output = new StringBuilder();
+        for (String entry : tape.split(",")) {
+            if (output.length() > 0) output.append(";");
+            if (entry.equals("X")) {
+                String outcome;
+                try {
+                    m.deactivateAccount(m.till.getId(), SAM);
+                    outcome = "closed,0";
+                } catch (IllegalArgumentException e) {
+                    outcome = "open,0";
+                } catch (AccountNotFoundException e) {
+                    outcome = "missing,0";
+                }
+                output.append(outcome + "," + cents(m.wallet.getBalance()) + "," + cents(m.till.getBalance())
+                        + "," + m.rows.size() + ",," + cents(m.savings.getBalance()));
+                continue;
+            }
+            int amount = Integer.parseInt(entry.substring(1));
+            output.append(entry.startsWith("S")
+                    ? m.attempt(m.till, m.savings, amount, null, null)
+                    : m.attempt(m.wallet, m.till, amount, entry.startsWith("_") ? null : entry.substring(0, 1), null));
+        }
+        return output.toString();
     }
 
     @JSExport
