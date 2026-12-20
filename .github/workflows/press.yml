@@ -9,6 +9,7 @@ on:
       - 'press/**'
       - '.github/workflows/press.yml'
       - 'backend/transaction-service/**'
+      - 'backend/account-service/src/main/java/com/financeflow/account/service/AccountService.java'
       - 'backend/pom.xml'
   push:
     branches: [main]
@@ -20,6 +21,7 @@ on:
       - 'press/**'
       - '.github/workflows/press.yml'
       - 'backend/transaction-service/**'
+      - 'backend/account-service/src/main/java/com/financeflow/account/service/AccountService.java'
       - 'backend/pom.xml'
   schedule:
     - cron: '17 9 * * 2'

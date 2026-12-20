@@ -53,10 +53,45 @@ function spendingCheck() {
 `
 }
 
+function closeCheck() {
+  return `
+    // Closed account: Jo pays Sam's Checking, Sam moves money to Sam's Savings.
+    private void openClosing() {
+        ids = new UUID[] { create(user, AccountType.CHECKING, ${OPENING}),
+                create(other, AccountType.CHECKING, 0), create(other, AccountType.SAVINGS, 0) };
+        entries = new int[3];
+    }
+
+    // The rule from account-service's deactivateAccount: only an account at zero closes.
+    private void close(boolean closes, int rows, int... balances) {
+        Account account = accounts.findById(ids[1]).orElseThrow();
+        assertThat(account.getIsActive()).isTrue();
+        assertThat(account.getBalance().signum() == 0).isEqualTo(closes);
+        if (closes) {
+            account.setIsActive(false);
+            accounts.saveAndFlush(account);
+        }
+        check(rows, balances);
+    }
+`
+}
+
 // The browser's observations become explicit assertions for an independent Spring run.
 export function junit(runs, revision) {
   if (!/^[0-9a-f]{40}$/.test(revision)) throw Error('Missing source revision')
   const cases = runs.map(({ events, path, spent, operation }, i) => {
+    if (operation === 'closed') {
+      const calls = events.map(e => e.close
+        ? '        close(' + [e.status === 'closed', e.rows, e.wallet, e.till, e.savings].join(', ') + ');'
+        : '        send(' + [e.amount, e.key === '_' ? null : e.key, ...e.slots, null, e.status, e.ref, null,
+          e.receiptBalance, e.rows, e.wallet, e.till, e.savings].map(value => JSON.stringify(value)).join(', ') + ');')
+      return `    @Test
+    void closed${i + 1}() {
+        // ${path}
+        openClosing();
+${calls.join('\n')}
+    }`
+    }
     const first = events[0]
     const size = first.market !== undefined ? 4 : first.savings !== undefined ? 3 : 2
     const outside = spent !== undefined || first.from === 'Sam' || first.from === 'Jo'
@@ -101,6 +136,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import com.financeflow.transaction.dto.TransferRequest;
+import com.financeflow.transaction.exception.AccountNotFoundException;
 import com.financeflow.transaction.exception.IdempotencyKeyConflictException;
 import com.financeflow.transaction.exception.InsufficientFundsException;
 import com.financeflow.transaction.model.Account;
@@ -147,6 +183,8 @@ class PressPostgresTest extends PostgresIntegrationTest {
                     .isInstanceOf(IdempotencyKeyConflictException.class);
             case "short" -> assertThatThrownBy(() -> service.transfer(request, caller, key))
                     .isInstanceOf(InsufficientFundsException.class);
+            case "missing" -> assertThatThrownBy(() -> service.transfer(request, caller, key))
+                    .isInstanceOf(AccountNotFoundException.class);
             case "paid", "repeat" -> {
                 var receipt = service.transfer(request, caller, key);
                 assertThat(receipt.getAmount()).isEqualByComparingTo(request.getAmount());
@@ -164,6 +202,10 @@ class PressPostgresTest extends PostgresIntegrationTest {
             }
             default -> throw new AssertionError(status);
         }
+        check(rows, balances);
+    }
+
+    private void check(int rows, int... balances) {
         assertThat(receipts.size() * 2).isEqualTo(rows);
         for (int i = 0; i < ids.length; i++) {
             assertThat(accounts.findById(ids[i]).orElseThrow().getBalance())
@@ -172,7 +214,7 @@ class PressPostgresTest extends PostgresIntegrationTest {
         }
     }
 
-${runs.some(run => run.operation === 'deposit' || run.operation === 'withdraw') ? cashCheck() : ''}${runs.some(run => run.spent !== undefined) ? spendingCheck() : ''}${cases.join('\n\n')}
+${runs.some(run => run.operation === 'deposit' || run.operation === 'withdraw') ? cashCheck() : ''}${runs.some(run => run.spent !== undefined) ? spendingCheck() : ''}${runs.some(run => run.operation === 'closed') ? closeCheck() : ''}${cases.join('\n\n')}
 }
 `
 }

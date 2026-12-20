@@ -7,6 +7,7 @@ import { readSpending, trackSpending } from '../src/spending.js'
 import { readWallets, twoWallets } from '../src/wallets.js'
 import { checkReceipt, readReceipts } from '../src/receipts.js'
 import { compareOperations, readComparison } from '../src/compare.js'
+import { closeAccount, readClosed } from '../src/closed.js'
 
 const today = puzzle(settle, day())
 const tapes = [
@@ -43,6 +44,10 @@ const receipts = [
 ].map(code => checkReceipt(readReceipts(code)))
 const comparisons = ['A20000,3', '_20000,3', 'A50000,2', 'A99999,5', '_1,1']
   .flatMap(code => compareOperations(readComparison(code)))
+const closings = [
+  'A6000,6000,2', 'A6000,6000,1', 'A6000,6000,0', 'B6000,6000,2', 'B6000,6000,0',
+  '_6000,3000,2', 'A50001,1,2', 'A6000,5999,2', 'B25000,25000,1', 'A1,2,2'
+].map(code => closeAccount(readClosed(code)))
 process.stdout.write(junit([
-  ...tapes.map(tape => run(settle, tape)), ...edits, ...statements, ...wallets, ...receipts, ...comparisons
+  ...tapes.map(tape => run(settle, tape)), ...edits, ...statements, ...wallets, ...receipts, ...comparisons, ...closings
 ], source.revision))

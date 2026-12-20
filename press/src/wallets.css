@@ -35,6 +35,7 @@
 #timing [aria-pressed=true] { background:var(--ink); color:var(--sheet) }
 #wallets-stage .buttons a { font-size:14px; font-weight:700 }
 #wallets-stage .paper-note { margin:0 }
+.next-experiment { display:inline-block; margin-top:10px; padding:10px 0; font-weight:750; letter-spacing:-.02em }
 #jo-key { cursor:pointer }
 @media (max-width:1000px) {
   #wallets-stage { grid-template-columns:minmax(0,1fr) 348px; gap:3vw }

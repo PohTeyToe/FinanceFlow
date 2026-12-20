@@ -47,6 +47,7 @@ export function renderWallets(code, { share, saveTest, java }) {
         </table>
       </div>
       <p class="wallet-start">Jo starts at $0. Sam starts at ${dollars(OPENING)}. Sam’s key A is separate from Jo’s.</p>
+      <a class="next-experiment" href="#closed">What if Sam closes the account before Jo retries? →</a>
     </section>
     <div class="paper-shadow">
       <section class="paper" aria-label="Payment settings">

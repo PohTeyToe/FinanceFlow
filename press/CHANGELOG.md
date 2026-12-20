@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Closed account shows a retry that fails after the payment went through because the recipient closed the account. Move the retry, change the key, share the run or replay it on PostgreSQL (#67).
 - Compare retries runs a transfer, withdrawal and deposit on separate wallets. Share the receipts or save a PostgreSQL test for all three (#65).
 - Balance check compares a copied receipt with the wallet, tests a new purchase and exports PostgreSQL assertions for both balances (#63).
 - Two wallets lets you move an incoming payment between retries, follow both balances and replay the sequence with two callers on PostgreSQL (#61).

@@ -26,6 +26,12 @@ Open [Two wallets](https://pohteytoe.github.io/FinanceFlow/#wallets). Jo tries t
 
 Move Sam’s transfer after all three tries. The money arrives, but nothing restarts the failed payment. Move it back and switch off Jo’s key to see two payments go through. Edit both amounts, share the order by link or iframe, or **Save JUnit test** to check the same calls, receipts, ledger counts and balances on PostgreSQL. See the [test instructions below](#inspect-a-recorded-proposal).
 
+### Can a paid retry come back as an error?
+
+Open [Closed account](https://pohteytoe.github.io/FinanceFlow/#closed). Jo pays Sam $60 with key A and the reply is lost. Sam moves the $60 to Savings and closes Checking. Jo’s retry with key A gets Account not found, but Jo already paid. [The transfer](../backend/transaction-service/src/main/java/com/financeflow/transaction/service/TransactionService.java) looks up both accounts before it checks the key, and a closed account isn’t found.
+
+Move the retry before Sam closes Checking to get a copy of receipt #1. Leave a cent in Checking and [the close](../backend/account-service/src/main/java/com/financeflow/account/service/AccountService.java) is refused. Switch the retry to key B or no key to see a second payment, or a closed account that turns it away. Share the run by link or iframe, or **Save JUnit test** to replay the transfers on PostgreSQL. The test closes Checking with the same zero-balance rule, then checks every reply, ledger count and balance. See the [test instructions below](#inspect-a-recorded-proposal).
+
 ### What counts as spending?
 
 [Open the statement](https://pohteytoe.github.io/FinanceFlow/#spending) or choose **What counts as spending?** on the machine or in Composer to bring your own requests. In the example, $460 leaves Checking. You spent $60 at the Cafe and moved $400 into your own Savings. Change the first recipient to Cafe. Checking still has $40, but now you spent $460.
@@ -82,7 +88,7 @@ Open the ledger to see the debit and credit after each request. A receipt number
 
 [The build](engine/prepare.mjs) copies the bodies of `deposit`, `withdraw`, `transfer`, `executeTransfer` and `replayTransfer` from [TransactionService](../backend/transaction-service/src/main/java/com/financeflow/transaction/service/TransactionService.java). TeaVM compiles those methods, the request and result classes, entities, and exceptions into JavaScript. The Java source link on the slip opens the exact revision used for the build.
 
-[The adapter](engine/Machine.java.in) supplies active USD accounts, in-memory repositories, comparable local IDs and sequential receipt numbers. Two wallets has two callers. The other serial experiments have one. The adapter prefixes keys with a local caller ID. The PostgreSQL tests exercise the service’s actual SHA-256 key scoping. The machine, composer and statement accept 1 to 10 requests of $0.01 to $999.99. Each edit recomputes the sequence. Only Race replays previously timed transfers. Only Agent desk uses recorded model responses. Nothing connects to a bank.
+[The adapter](engine/Machine.java.in) supplies USD accounts, in-memory repositories, comparable local IDs and sequential receipt numbers. Two wallets and Closed account have two callers. The other serial experiments have one. Closed account also compiles `deactivateAccount` from AccountService. Like the repository, the adapter’s locked lookups skip a closed account. The adapter prefixes keys with a local caller ID. The PostgreSQL tests exercise the service’s actual SHA-256 key scoping. The machine, composer and statement accept 1 to 10 requests of $0.01 to $999.99. Each edit recomputes the sequence. Only Race replays previously timed transfers. Only Agent desk uses recorded model responses. Nothing connects to a bank.
 
 Local edits run serial requests. [The PostgreSQL tests](../backend/transaction-service/src/test/java/com/financeflow/transaction/service/TransferIdempotencyPostgresTest.java) cover concurrent retries and key isolation. This app's [comparison suite](tests/fixtures.mjs) exports observed runs from the browser engine and executes them with the original Spring service against PostgreSQL in a temporary copy.
 
