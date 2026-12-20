@@ -54,7 +54,7 @@ test('close the recipient account, move the retry and replay a shared run', asyn
   await other.goto(url)
   await expect(other.locator('.closed-balances strong')).toHaveText(['$440','$0.01','$59.99'])
   await other.close()
-  await page.getByRole('button',{name:'Close'}).click()
+  await page.getByRole('button',{name:'Close',exact:true}).click()
   await page.locator('#closed-reset').click()
   await expect(reply).toHaveText('Not found')
   await expect(move).toHaveValue('60')
