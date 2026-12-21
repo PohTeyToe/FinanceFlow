@@ -67,7 +67,7 @@ export function renderPages(code, { share, saveTest, java }) {
     <div class="paper-shadow">
       <section class="paper" aria-label="Statement settings">
         <div class="ticket-header"><h2>Change the retry</h2><button id="pages-reset">Reset</button></div>
-        ${group('pages-when','Jo retries…',{ 0:'Before page 1', 1:'Between', 2:'After page 2' },WHEN)}
+        ${group('pages-when','Jo retries…',Object.fromEntries(WHEN.map((text,i) => [i,text.replace(/ (\S+ ?\d?)$/,' <span>$1</span>')])))}
         ${group('pages-key','The retry uses…',keys)}
         ${group('pages-size','Rows per page',Object.fromEntries(SIZES.map(n => [n,String(n)])),SIZES.map(n => n+' rows per page'))}
         <div class="line field"><label for="p-amount">Jo → Cafe · each try</label>

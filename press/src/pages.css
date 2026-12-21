@@ -77,6 +77,8 @@
   .pages-board :is(th,td) { padding:.43em .25em }
   .pages-start { font-size:14px; margin-top:14px }
   #pages-stage .choice { margin-top:7px }
+  #pages-when button { line-height:1.15 }
+  #pages-when span { display:block }
   #pages-stage .primary { margin-top:12px }
 }
 @media (max-width:380px) {
