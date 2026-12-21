@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Statement pages reads the transaction history two pages at a time while a retry lands. A new row between the pages repeats a row on page 2 and hides the new payment. Share the run or call the history endpoint on PostgreSQL (#69).
 - Closed account shows a retry that fails after the payment went through because the recipient closed the account. Move the retry, change the key, share the run or replay it on PostgreSQL (#67).
 - Compare retries runs a transfer, withdrawal and deposit on separate wallets. Share the receipts or save a PostgreSQL test for all three (#65).
 - Balance check compares a copied receipt with the wallet, tests a new purchase and exports PostgreSQL assertions for both balances (#63).

@@ -28,6 +28,16 @@ if (closeStart < 0 || !close.includes('findByIdAndUserIdForUpdate(accountId, use
     || !close.includes('account.setIsActive(false);') || /\bnew (?!AccountNotFoundException|IllegalArgumentException)/.test(close)) {
   throw Error('Account closing changed shape. Review the browser adapter.')
 }
+// Statement pages model the history query in the browser: offset pages, newest first.
+const listStart = source.indexOf('    public PagedResponse<TransactionDto> listTransactions(')
+const listEnd = source.indexOf('\n    }\n', listStart) + 6
+const list = source.slice(listStart, listEnd)
+const specification = readFileSync(upstream + 'repository/TransactionSpecification.java', 'utf8')
+if (listStart < 0 || !list.includes('PageRequest.of(page, size)') || !list.includes('transactionRepository.findAll(spec, pageable)')
+    || specification.match(/orderBy\(/g)?.length !== 1
+    || !specification.includes('query.orderBy(criteriaBuilder.desc(root.get("createdAt")));')) {
+  throw Error('Transaction history paging changed shape. Review the statement pages model.')
+}
 const output = 'target/sources/'
 rmSync(output, { recursive: true, force: true })
 mkdirSync(output, { recursive: true })
@@ -61,6 +71,8 @@ const startLine = source.slice(0, start).split('\n').length
 const java = readFileSync('../../backend/pom.xml','utf8').match(/<java\.version>(\d+)<\/java\.version>/)[1]
 writeFileSync('target/source.json', JSON.stringify({
   revision, java, startLine, endLine: startLine + methods.split('\n').length - 1,
+  listStart: source.slice(0, listStart).split('\n').length,
+  listEnd: source.slice(0, listEnd).split('\n').length - 1,
   closeStart: accountSource.slice(0, closeStart).split('\n').length,
   closeEnd: accountSource.slice(0, closeEnd).split('\n').length - 1
 }))
