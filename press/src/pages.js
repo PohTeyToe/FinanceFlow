@@ -54,7 +54,7 @@ export function readStatement({ key, amount, after, size }) {
   }
   const cafe = [first, retry].filter(e => e.status === 'paid')
   return {
-    events:[...history, ...steps.filter(step => step.read === undefined)], history, steps, pages, first, retry,
+    events, history, steps, pages, first, retry,
     paid:cafe.length, seen:cafe.filter(e => shown.has(e.ref)).length,
     again:rows.filter(row => pages[1].again.includes(row.ref)),
     // Rows inside the window Jo read but on neither page. Older rows are simply on page 3.

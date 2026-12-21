@@ -191,6 +191,7 @@ public class Machine {
     @JSExport
     public static String statement(int openingCents, String tape, String notes) {
         Machine m = new Machine(openingCents, Layout.PAIR);
+        m.till.setUserId(SAM);
         String[] entries = tape.split(",");
         String[] labels = notes.split(",");
         StringBuilder output = new StringBuilder();

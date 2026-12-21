@@ -80,6 +80,10 @@ function pageCheck() {
   return `
     // Statement pages: the history endpoint's service method, one account, newest first.
     private void readPage(int page, int size, long total, int... references) {
+        // The query orders by created_at alone. Rows with the same time have no defined order.
+        assertThat(ledger.findByAccountIdOrderByCreatedAtDesc(ids[0], org.springframework.data.domain.Pageable.unpaged())
+                .map(com.financeflow.transaction.model.Transaction::getCreatedAt).getContent())
+                .as("each Checking row has its own created_at").doesNotHaveDuplicates();
         var result = service.listTransactions(ids[0], user, page, size, null, null, null, null);
         assertThat(result.getTotalElements()).isEqualTo(total);
         assertThat(result.getContent().stream().map(TransactionDto::getId).toList())

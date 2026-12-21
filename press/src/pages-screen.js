@@ -15,7 +15,7 @@ function card(page) {
     <li class="${row.note === 'Cafe' ? 'cafe' : ''}${page.again.includes(row.ref) ? ' again' : ''}">
       <span>#${row.ref}</span> ${row.note} <b>${dollars(row.amount)}</b>${page.again.includes(row.ref) ? '<em>Again</em>' : ''}
     </li>`).join('')
-  return `<h3>Page ${page.page + 1} <span>· ${page.total} rows</span></h3>
+  return `<h3>Page ${page.page + 1} <span>· ${page.total} total</span></h3>
     ${items ? '<ol>'+items+'</ol>' : '<p class="empty">No rows</p>'}`
 }
 
@@ -62,7 +62,7 @@ export function renderPages(code, { share, saveTest, java }) {
         </table>
       </div>
       <p class="pages-start">Checking starts at ${dollars(OPENING)} and pays ${HISTORY.map(([note,cents]) => note+' '+dollars(cents)).join(', ')}.
-        Jo pays the Cafe with key A and the reply is lost.</p>
+        Jo tries to pay the Cafe with key A and gets no reply.</p>
     </section>
     <div class="paper-shadow">
       <section class="paper" aria-label="Statement settings">
