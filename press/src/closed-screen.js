@@ -54,6 +54,7 @@ export function renderClosed(code, { share, saveTest, java }) {
         </table>
       </div>
       <p class="closed-start">Jo starts at ${dollars(OPENING)}. Sam starts at $0. Jo’s reply to the first try is lost.</p>
+      <a class="next-experiment" href="#pages">Can Jo check the statement before retrying? →</a>
     </section>
     <div class="paper-shadow">
       <section class="paper" aria-label="Retry settings">

@@ -187,6 +187,22 @@ public class Machine {
         return output.toString();
     }
 
+    // Statement pages: Checking pays one outside account. Each entry carries its note.
+    @JSExport
+    public static String statement(int openingCents, String tape, String notes) {
+        Machine m = new Machine(openingCents, Layout.PAIR);
+        m.till.setUserId(SAM);
+        String[] entries = tape.split(",");
+        String[] labels = notes.split(",");
+        StringBuilder output = new StringBuilder();
+        for (int i = 0; i < entries.length; i++) {
+            if (i > 0) output.append(";");
+            String key = entries[i].startsWith("_") ? null : entries[i].substring(0, 1);
+            output.append(m.attempt(m.wallet, m.till, Integer.parseInt(entries[i].substring(1)), key, labels[i]));
+        }
+        return output.toString();
+    }
+
     @JSExport
     public static String settle(int openingCents, String tape) {
         return new Machine(openingCents, Layout.PAIR).run(tape, null, -1);

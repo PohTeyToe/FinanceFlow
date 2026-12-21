@@ -76,10 +76,27 @@ function closeCheck() {
 `
 }
 
+function pageCheck() {
+  return `
+    // Statement pages: the history endpoint's service method, one account, newest first.
+    private void readPage(int page, int size, long total, int... references) {
+        // The query orders by created_at alone. Rows with the same time have no defined order.
+        assertThat(ledger.findByAccountIdOrderByCreatedAtDesc(ids[0], org.springframework.data.domain.Pageable.unpaged())
+                .map(com.financeflow.transaction.model.Transaction::getCreatedAt).getContent())
+                .as("each Checking row has its own created_at").doesNotHaveDuplicates();
+        var result = service.listTransactions(ids[0], user, page, size, null, null, null, null);
+        assertThat(result.getTotalElements()).isEqualTo(total);
+        assertThat(result.getContent().stream().map(TransactionDto::getId).toList())
+                .isEqualTo(java.util.Arrays.stream(references).mapToObj(r -> receipts.get(r - 1)).toList());
+    }
+`
+}
+
 // The browser's observations become explicit assertions for an independent Spring run.
 export function junit(runs, revision) {
   if (!/^[0-9a-f]{40}$/.test(revision)) throw Error('Missing source revision')
-  const cases = runs.map(({ events, path, spent, operation }, i) => {
+  const cases = runs.map((run, i) => {
+    const { events, path, spent, operation } = run
     if (operation === 'closed') {
       const calls = events.map(e => e.close
         ? '        close(' + [e.status === 'closed', e.rows, e.wallet, e.till, e.savings].join(', ') + ');'
@@ -89,6 +106,18 @@ export function junit(runs, revision) {
     void closed${i + 1}() {
         // ${path}
         openClosing();
+${calls.join('\n')}
+    }`
+    }
+    if (operation === 'pages') {
+      const calls = run.history.concat(run.steps).map(e => e.read !== undefined
+        ? '        readPage(' + [e.page.page, run.size, e.page.total, ...e.page.rows.map(r => r.ref)].join(', ') + ');'
+        : '        send(' + [e.amount, e.key === '_' ? null : e.key, 0, 1, e.note, e.status, e.ref, e.note,
+          e.receiptBalance, e.rows, e.wallet, e.till].map(value => JSON.stringify(value)).join(', ') + ');')
+      return `    @Test
+    void pages${i + 1}() {
+        // ${path}
+        open(2, true);
 ${calls.join('\n')}
     }`
     }
@@ -135,6 +164,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
+import com.financeflow.transaction.dto.TransactionDto;
 import com.financeflow.transaction.dto.TransferRequest;
 import com.financeflow.transaction.exception.AccountNotFoundException;
 import com.financeflow.transaction.exception.IdempotencyKeyConflictException;
@@ -214,7 +244,7 @@ class PressPostgresTest extends PostgresIntegrationTest {
         }
     }
 
-${runs.some(run => run.operation === 'deposit' || run.operation === 'withdraw') ? cashCheck() : ''}${runs.some(run => run.spent !== undefined) ? spendingCheck() : ''}${runs.some(run => run.operation === 'closed') ? closeCheck() : ''}${cases.join('\n\n')}
+${runs.some(run => run.operation === 'deposit' || run.operation === 'withdraw') ? cashCheck() : ''}${runs.some(run => run.spent !== undefined) ? spendingCheck() : ''}${runs.some(run => run.operation === 'closed') ? closeCheck() : ''}${runs.some(run => run.operation === 'pages') ? pageCheck() : ''}${cases.join('\n\n')}
 }
 `
 }
