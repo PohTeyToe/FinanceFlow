@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { prepareGuard } from './guard.mjs'
+import { summaryCache } from './cache-guard.mjs'
 
 process.chdir(fileURLToPath(new URL('.', import.meta.url)))
 const upstream = '../../backend/transaction-service/src/main/java/com/financeflow/transaction/'
@@ -73,48 +74,11 @@ writeFileSync('target/monthly.json', JSON.stringify({
 // Cached total: the Dashboard's summary comes from a Redis cache. Read its lifetime from the
 // production RedisConfig and stop if anything can refresh or clear the entry before it expires.
 const analyticsRoot = '../../backend/analytics-service/src/main/java/com/financeflow/analytics/'
-const uncomment = text => text.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')
-const summarySource = readFileSync(analyticsRoot+'service/AnalyticsService.java','utf8').replaceAll('\r\n','\n')
-const summaryAt = /@Cacheable\(\s*value\s*=\s*"account-summary"\s*,\s*key\s*=\s*"#userId"\s*\)\s*public AccountSummaryResponse getAccountSummary\(UUID userId\) \{/.exec(summarySource)
-const summaryStart = summaryAt ? summarySource.lastIndexOf('\n', summaryAt.index) + 1 : -1
-const summaryEnd = summarySource.indexOf('\n    }\n', summaryStart) + 6
-const summary = code(summarySource.slice(summaryStart, summaryEnd))
-const redisSource = readFileSync(analyticsRoot+'config/RedisConfig.java','utf8').replaceAll('\r\n','\n')
-const redis = uncomment(redisSource)
-// The cache manager may only name a default and per-cache configurations.
-const manager = /return RedisCacheManager\.builder\(connectionFactory\)([\s\S]*?)\.build\(\);/.exec(redis)?.[1] ?? ''
-const calls = [...manager.matchAll(/\.(\w+)\(([^)]*)\)/g)].map(([, name, args]) => ({ name, args:args.split(',').map(a => a.trim()) }))
-const registered = calls.filter(c => c.name === 'withCacheConfiguration' && c.args[0] === '"account-summary"')
-const configName = registered.length === 1 ? registered[0].args[1] : calls.find(c => c.name === 'cacheDefaults')?.args[0]
-const chain = configName && new RegExp('RedisCacheConfiguration '+configName+' = RedisCacheConfiguration\\.defaultCacheConfig\\(\\)([^;]*);').exec(redis)?.[1]
-const steps = chain ? [...chain.matchAll(/^\s*\.(\w+)\(/gm)].map(m => m[1]) : []
-const ttl = chain && /\.entryTtl\(Duration\.ofMinutes\((\d+)\)\)/.exec(chain)
-// The timeline needs at least two minutes for its default steps.
-const supported = ttl && +ttl[1] >= 2 && +ttl[1] <= 10
-  && steps.filter(n => n === 'entryTtl').length === 1 && steps.includes('disableCachingNullValues')
-  && steps.every(n => ['entryTtl','serializeKeysWith','serializeValuesWith','disableCachingNullValues'].includes(n))
-  && calls.every(c => ['cacheDefaults','withCacheConfiguration'].includes(c.name))
-  && registered.length <= 1 && (redis.match(/account-summary/g) || []).length === registered.length
-// Nothing else in the backend may write, clear or evict a cache entry.
 const backend = execFileSync('git',['ls-files','--','../../backend/*/src/main/java/**/*.java'],{ encoding:'utf8' }).split('\n').filter(Boolean)
-const own = file => file.endsWith('analytics/config/RedisConfig.java') || file.endsWith('analytics/service/AnalyticsService.java')
-if (!backend.some(own) || !backend.some(file => file.endsWith('transaction/service/TransactionService.java'))) {
-  throw Error('The cache scan found no backend sources.')
-}
-const writers = backend.filter(file => !own(file) && /@Cache(?:Evict|Put|able|Config)|@Caching|CacheManager|getCache\(|\.evict\(|RedisTemplate|account-summary/
-  .test(uncomment(readFileSync(file,'utf8'))))
-if (summaryStart < 0 || !supported || writers.length || /@CacheEvict|@CachePut|@Caching/.test(uncomment(summarySource))
-    || !summary.includes('BigDecimaltotalBalance=accountRepository.getTotalBalanceByUserId(userId);')
-    || !summary.includes('BigDecimalthisMonthSpending=transactionRepository.getTotalSpendingForUser(userId,thisMonthStartInstant,thisMonthEndInstant);')) {
-  throw Error('The Dashboard summary cache changed shape. Review the cached total model.'+(writers.length ? ' Cache use in '+writers.join(', ') : ''))
-}
-const lineOf = (text, index) => text.slice(0, index).split('\n').length
-const configAt = redisSource.indexOf('RedisCacheConfiguration '+configName+' = ')
-writeFileSync('target/cache.json', JSON.stringify({
-  ttlMinutes:+ttl[1], config:configName,
-  serviceStart:lineOf(summarySource, summaryStart), serviceEnd:lineOf(summarySource, summaryEnd),
-  configStart:lineOf(redisSource, configAt), configEnd:lineOf(redisSource, redisSource.indexOf('.build();', redisSource.indexOf('return RedisCacheManager')))
-}))
+writeFileSync('target/cache.json', JSON.stringify(summaryCache(
+  readFileSync(analyticsRoot+'config/RedisConfig.java','utf8'),
+  readFileSync(analyticsRoot+'service/AnalyticsService.java','utf8'),
+  backend.map(path => ({ path, text:readFileSync(path,'utf8') })))))
 const startLine = source.slice(0, start).split('\n').length
 const java = readFileSync('../../backend/pom.xml','utf8').match(/<java\.version>(\d+)<\/java\.version>/)[1]
 writeFileSync('target/source.json', JSON.stringify({

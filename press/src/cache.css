@@ -84,6 +84,7 @@
   .dash-card { padding:10px 10px 32px }
   #cache-stage h2 { font-size:24px }
   #cache-stage .money { font-size:17px }
+  .cache-track .pays i { display:none }
 }
 @media (max-width:780px) {
   #cache-stage { display:block; padding:14px 0 }
