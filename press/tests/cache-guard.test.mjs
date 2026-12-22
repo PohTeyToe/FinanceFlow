@@ -46,6 +46,7 @@ test('any other RedisConfig change stops the build until the model is reviewed',
   refuses(swap(redis, '        return RedisCacheManager', '        summaryConfig = summaryConfig.enableTimeToIdle();\n        return RedisCacheManager'))
   refuses(swap(redis, '        return RedisCacheManager', '        summaryConfig = summaryConfig.entryTtl(Duration.ofMinutes(9));\n        return RedisCacheManager'))
   refuses(swap(redis, registration, '// ' + registration))
+  refuses(swap(redis, registration, '.withCacheConfiguration("account-summary ", summaryConfig)'))
   refuses(swap(redis, '.cacheDefaults(defaultConfig)', '.cacheDefaults(defaultConfig).transactionAware()'))
   const summaryChain = redis.slice(redis.indexOf('RedisCacheConfiguration summaryConfig'))
   refuses(redis.replace(summaryChain, swap(summaryChain, '\n                .disableCachingNullValues();', ';')))
@@ -65,6 +66,16 @@ test('any class that writes or evicts a cache entry stops the build, AnalyticsSe
   refuses(redis, summary, edit(service, '    @Cacheable(value = "monthly-trend"',
     '    @org.springframework.cache.annotation.CacheEvict(value = "account-summary", allEntries = true)\n    @Cacheable(value = "monthly-trend"'))
   refuses(redis, summary, edit(service, evicting, evicting + '\n        redisTemplate.delete("account-summary::" + userId);'))
+  const lettuce = { path:'backend/analytics-service/src/main/java/com/financeflow/analytics/controller/ClearController.java', text:[
+    'package com.financeflow.analytics.controller;',
+    'import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;',
+    'public class ClearController {',
+    '    void clear(LettuceConnectionFactory factory, java.util.UUID userId) {',
+    '        factory.getConnection().keyCommands().del(("account-summary::" + userId).getBytes());',
+    '    }', '}'].join('\n') }
+  refuses(redis, summary, [...files, lettuce])
+  refuses(redis, summary, [...files, { ...lettuce, text:lettuce.text.replace(/^import .*\n/m, '').replace('LettuceConnectionFactory factory', 'Object factory') }])
+  refuses(redis, summary, [...files, { ...lettuce, text:lettuce.text.replace('"account-summary::"', 'NAME').replace('ClearController {', 'ClearController {\n    static final String NAME = "x";') }])
   refuses(redis, summary, files.filter(f => !f.path.endsWith(transfer)))
   refuses(redis, summary, [])
 })

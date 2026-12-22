@@ -1,27 +1,41 @@
 // Read the Dashboard summary cache's lifetime from the production sources. Cached total models
 // one shape: a fixed TTL that reads don't refresh, no cached nulls, and nothing that clears the
 // entry early. Rather than judge each change, the build accepts the reviewed sources only:
-// RedisConfig as reviewed apart from the summary's minutes, and no other cache use anywhere.
+// RedisConfig as reviewed apart from the summary's minutes, and no other cache or Redis use.
 import { createHash } from 'node:crypto'
 
 // Blank comments out but keep their line breaks, so positions still give the source line numbers.
 const uncomment = text => text.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, m => m.replace(/[^\n]/g, ' '))
 const lineOf = (text, index) => text.slice(0, index).split('\n').length
+// Drop whitespace outside string literals; a space inside a cache name still counts.
+const squeeze = text => text.replace(/("(?:[^"\\\n]|\\.)*")|\s+/g, (m, string) => string ?? '')
 const summaryTtl = /(RedisCacheConfigurationsummaryConfig=RedisCacheConfiguration\.defaultCacheConfig\(\)\.entryTtl\(Duration\.ofMinutes\()(\d+)\)/
-// SHA-256 of RedisConfig without comments, imports or whitespace, the summary's minutes as "N".
-export const REVIEWED_REDIS_CONFIG = '7a5327f55747800dbe8a7572c5e9443c447894a3f1d94562eadcf5c1107ef819'
-// Outside RedisConfig, cache use is only switching caching on and AnalyticsService's @Cacheable reads.
-const cacheWord = /[\w.@]*(?:cach|evict|redis)\w*/gi
-const allowed = { '@EnableCaching':'analytics/AnalyticsServiceApplication.java', '@Cacheable':'analytics/service/AnalyticsService.java' }
+// SHA-256 of RedisConfig without comments or whitespace outside strings, the summary's minutes as "N".
+export const REVIEWED_REDIS_CONFIG = '68b011bca8fc0fd1aae58ebc3037ef039d8a670a11f660d92e9283cb87b3d514'
+// Outside RedisConfig, cache use is only switching caching on and AnalyticsService's @Cacheable
+// reads, imports included. The summary's cache name appears once, in its own @Cacheable.
+const cacheWord = /[\w.@]*(?:cach|evict|redis|lettuce|jedis|account-summary)[\w.]*/gi
+const allowed = {
+  'org.springframework.cache.annotation.EnableCaching':'analytics/AnalyticsServiceApplication.java',
+  '@EnableCaching':'analytics/AnalyticsServiceApplication.java',
+  'org.springframework.cache.annotation.Cacheable':'analytics/service/AnalyticsService.java',
+  '@Cacheable':'analytics/service/AnalyticsService.java'
+}
+const cacheUse = (path, text) => {
+  const words = uncomment(text).match(cacheWord) ?? []
+  const named = words.filter(word => word.toLowerCase().includes('account-summary'))
+  return words.some(word => !named.includes(word) && (!allowed[word] || !path.endsWith(allowed[word])))
+    || named.length > (path.endsWith('analytics/service/AnalyticsService.java') ? 1 : 0)
+}
 
 export const fingerprint = redis => {
-  const flat = uncomment(redis).replace(/^\s*import [^;]*;/gm, '').replace(/\s+/g, '')
+  const flat = squeeze(uncomment(redis))
   return createHash('sha256').update(flat.replace(summaryTtl, '$1N)')).digest('hex')
 }
 
 export function summaryCache(redisSource, summarySource, files) {
   const redis = redisSource.replaceAll('\r\n', '\n'), summaryText = uncomment(summarySource.replaceAll('\r\n', '\n'))
-  const ttl = summaryTtl.exec(uncomment(redis).replace(/\s+/g, ''))
+  const ttl = summaryTtl.exec(squeeze(uncomment(redis)))
   const summaryAt = /@Cacheable\(\s*value\s*=\s*"account-summary"\s*,\s*key\s*=\s*"#userId"\s*\)\s*public AccountSummaryResponse getAccountSummary\(UUID userId\) \{/.exec(summaryText)
   const summaryStart = summaryAt ? summaryText.lastIndexOf('\n', summaryAt.index) + 1 : -1
   const summaryEnd = summaryText.indexOf('\n    }\n', summaryStart) + 6
@@ -30,9 +44,7 @@ export function summaryCache(redisSource, summarySource, files) {
   if (!files.some(f => own(f.path)) || !files.some(f => f.path.endsWith('transaction/service/TransactionService.java'))) {
     throw Error('The cache scan found no backend sources.')
   }
-  const writers = files.filter(f => !own(f.path) && (uncomment(f.text).replace(/^\s*import [^;]*;/gm, '').match(cacheWord) ?? [])
-    .some(word => !allowed[word] || !f.path.endsWith(allowed[word])))
-    .map(f => f.path)
+  const writers = files.filter(f => !own(f.path) && cacheUse(f.path, f.text)).map(f => f.path)
   // The timeline needs at least two minutes for its default steps.
   if (fingerprint(redis) !== REVIEWED_REDIS_CONFIG || !ttl || +ttl[2] < 2 || +ttl[2] > 10 || summaryStart < 0 || writers.length
       || !summary.includes('BigDecimaltotalBalance=accountRepository.getTotalBalanceByUserId(userId);')
