@@ -132,3 +132,16 @@ test('the analytics test replays each read, payment and expiry', () => {
   assert.match(skipped, /\/\/ 3:30 Jo retries, no key: not sent, the Dashboard showed the payment/)
   assert.throws(() => cacheJunit([run()], 'main', 3))
 })
+
+test('the analytics test works out expiry itself and refuses a run that disagrees', () => {
+  const r = run()
+  // A browser that treated the 1:30 look as a miss would show the live $440.
+  const fresh = structuredClone(r)
+  Object.assign(fresh.steps[2], { hit:false, written:3, shown:{ ...fresh.steps[2].live } })
+  assert.throws(() => cacheJunit([fresh], 'a'.repeat(40), 3), /disagrees with a 3-minute cache at 1:30/)
+  const value = structuredClone(r)
+  value.steps[2].shown.total = 44000
+  assert.throws(() => cacheJunit([value], 'a'.repeat(40), 3), /at 1:30/)
+  // The same run under a longer lifetime would still hit at 3:30.
+  assert.throws(() => cacheJunit([r], 'a'.repeat(40), 4), /4-minute cache at 3:30/)
+})

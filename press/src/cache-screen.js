@@ -26,8 +26,9 @@ function card(look) {
 
 function track({ steps, entries }) {
   const ticks = Array.from({ length:LAST / 2 + 1 }, (_, m) => `<span style="left:${at(m * 2)}">${m}</span>`).join('')
+  // A band cut short by the end of the timeline has no room for its label.
   const bands = entries.map(e => `<div class="band" style="left:${at(e.written)};width:calc(${at(e.end - e.written)})">
-      <span>${dollars(e.value.total)}</span></div>`).join('')
+      ${e.end - e.written >= 3 ? `<span>${dollars(e.value.total)}</span>` : ''}</div>`).join('')
   const mark = s => `<span class="mark ${s.read ? 'look' : s.status}" style="left:${at(s.at)}">${
     s.read ? s.name.slice(-1) : s.name === 'pay' ? 'P<i>ay</i>' : 'R<i>etry</i>'}</span>`
   return `<div class="lane marks">${steps.filter(s => s.read).map(mark).join('')}</div>
@@ -87,9 +88,9 @@ export function renderCache(code, { share, java }) {
         <div class="ticket-header"><h2>Move the steps</h2><button id="cache-reset">Reset</button></div>
         <div class="cache-steps">${STEPS.map((name,i) => `<div class="line cache-step" data-step="${name}">
             <span id="step-${i}">${NAMES[name]}</span>
-            <button data-move="-1" aria-label="${NAMES[name]} 30 seconds earlier">−</button>
+            <button data-move="-1">−</button>
             <output aria-labelledby="step-${i}"></output>
-            <button data-move="1" aria-label="${NAMES[name]} 30 seconds later">+</button>
+            <button data-move="1">+</button>
           </div>`).join('')}</div>
         ${group('cache-check','Jo retries…',{ 1:'If it looks unpaid', 0:'Always' })}
         ${group('cache-key','The retry uses…',keys)}
@@ -115,7 +116,12 @@ export function renderCache(code, { share, java }) {
     }
     rows.forEach((row, i) => {
       row.querySelector('output').textContent = clock(settings.times[i])
-      for (const b of row.querySelectorAll('button')) b.disabled = !move(settings.times, i, +b.dataset.move)
+      // Name the time the step lands on. Taken slots are skipped.
+      for (const b of row.querySelectorAll('button')) {
+        const next = move(settings.times, i, +b.dataset.move)
+        b.disabled = !next
+        b.setAttribute('aria-label', NAMES[STEPS[i]]+(b.dataset.move === '1' ? ' later' : ' earlier')+(next ? ', to '+clock(next[i]) : ''))
+      }
     })
     const invalid = settings.amount === null
     $('#cache-error').hidden = !invalid

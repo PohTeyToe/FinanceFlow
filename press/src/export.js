@@ -1,6 +1,7 @@
 import { OPENING, encode } from './tape.js'
 import source from '../engine/target/source.json' with { type: 'json' }
 import monthly from '../engine/target/monthly.json' with { type: 'json' }
+import { clock } from './cache.js'
 
 function cashCheck() {
   return `
@@ -254,16 +255,23 @@ ${runs.some(run => run.operation === 'deposit' || run.operation === 'withdraw') 
 // transaction-service. Here they become the rows that service writes.
 export function cacheJunit(runs, revision, ttlMinutes) {
   if (!/^[0-9a-f]{40}$/.test(revision)) throw Error('Missing source revision')
+  // Half-minute slots. Expiry comes from the configured lifetime, not from the browser's run.
+  const lifetime = ttlMinutes * 2
   const cases = runs.map((run, i) => {
-    let saved = null
+    let saved = null, value = null
     const calls = run.steps.map(step => {
-      const at = '        // '+clockOf(step.at)+' '
+      const at = '        // '+clock(step.at)+' '
       if (step.read) {
         const lines = []
-        if (!step.hit && saved !== null) lines.push(at+'the entry saved at '+clockOf(saved)+' expired at '+clockOf(saved + run.ttl), '        expire();')
-        saved = step.written
-        lines.push(at+(step.hit ? 'Redis returns the entry saved at '+clockOf(step.written) : 'no entry, so the summary runs'),
-          '        dashboard(' + [step.hit, step.shown.total, step.shown.spending, step.live.total].join(', ') + ');')
+        const hit = saved !== null && step.at < saved + lifetime
+        if (hit !== step.hit || (hit ? step.shown.total !== value.total || step.shown.spending !== value.spending
+            : step.shown.total !== step.live.total || step.shown.spending !== step.live.spending)) {
+          throw Error('The run disagrees with a '+ttlMinutes+'-minute cache at '+clock(step.at))
+        }
+        if (!hit && saved !== null) lines.push(at+'the entry saved at '+clock(saved)+' expired at '+clock(saved + lifetime), '        expire();')
+        if (!hit) [saved, value] = [step.at, step.shown]
+        lines.push(at+(hit ? 'Redis returns the entry saved at '+clock(saved) : 'no entry, so the summary runs'),
+          '        dashboard(' + [hit, step.shown.total, step.shown.spending, step.live.total].join(', ') + ');')
         return lines.join('\n')
       }
       const who = step.name === 'pay' ? 'Jo pays the Cafe, key A' : 'Jo retries, '+(step.key === '_' ? 'no key' : 'key '+step.key)
@@ -289,6 +297,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.YearMonth;
+import java.time.ZoneOffset;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
@@ -361,6 +371,7 @@ class PressCachePostgresTest {
     @Autowired AccountRepository accounts;
     @Autowired TestEntityManager entities;
     @Autowired LettuceConnectionFactory connection;
+    private StringRedisTemplate redis;
 
     private final UUID jo = UUID.randomUUID();
     private Account checking;
@@ -371,16 +382,18 @@ class PressCachePostgresTest {
         return BigDecimal.valueOf(cents, 2);
     }
 
-    private StringRedisTemplate redis() {
-        return new StringRedisTemplate(connection);
-    }
-
     private String key() {
         return "account-summary::" + jo;
     }
 
+    // getAccountSummary picks YearMonth.now() in the JVM's zone and bounds it in UTC.
+    // Noon on the 1st, UTC, is inside that month in any zone.
+    private static Instant thisMonth() {
+        return YearMonth.now().atDay(1).atTime(12, 0).toInstant(ZoneOffset.UTC);
+    }
+
     private Account account(UUID owner, int cents) {
-        Instant now = Instant.now();
+        Instant now = thisMonth();
         return entities.persistAndFlush(Account.builder().id(UUID.randomUUID()).userId(owner)
                 .accountNumber("ACC-" + UUID.randomUUID().toString().substring(0, 12))
                 .accountType(AccountType.CHECKING).balance(cents(cents)).currency("USD")
@@ -389,15 +402,16 @@ class PressCachePostgresTest {
 
     // Jo's Checking and the Cafe, someone else's account.
     private void open() {
+        redis = new StringRedisTemplate(connection);
         checking = account(jo, ${OPENING});
         cafe = account(UUID.randomUUID(), 0);
-        assertThat(redis().hasKey(key())).isFalse();
+        assertThat(redis.hasKey(key())).isFalse();
     }
 
     // The two rows and balances transaction-service writes for a paid transfer.
     private void pay(int cents, int checkingCents, int cafeCents) {
         receipts++;
-        Instant now = Instant.now();
+        Instant now = thisMonth();
         checking.setBalance(cents(checkingCents));
         cafe.setBalance(cents(cafeCents));
         for (var side : new Account[] { checking, cafe }) {
@@ -413,25 +427,29 @@ class PressCachePostgresTest {
     }
 
     private void dashboard(boolean cached, int totalCents, int spendingCents, int checkingCents) {
-        assertThat(redis().hasKey(key())).as(cached ? "an entry is cached" : "no entry is cached").isEqualTo(cached);
+        assertThat(redis.hasKey(key())).as(cached ? "an entry is cached" : "no entry is cached").isEqualTo(cached);
+        long started = System.nanoTime();
         var summary = analytics.getAccountSummary(jo);
         assertThat(summary.getTotalBalance()).as("Total Balance").isEqualByComparingTo(cents(totalCents));
         assertThat(summary.getThisMonthSpending()).as("Total Expenses").isEqualByComparingTo(cents(spendingCents));
         assertThat(accounts.getTotalBalanceByUserId(jo)).as("Checking").isEqualByComparingTo(cents(checkingCents));
         if (!cached) {
             awaitCached();
-            assertThat(redis().getExpire(key(), TimeUnit.SECONDS)).isBetween(TTL_SECONDS - 10, TTL_SECONDS);
+            // Redis counts the TTL from its write, which happened since started.
+            long elapsed = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started);
+            assertThat(redis.getExpire(key(), TimeUnit.MILLISECONDS))
+                    .isBetween(TTL_SECONDS * 1000 - elapsed - 50, TTL_SECONDS * 1000);
         }
     }
 
     private void expire() {
-        assertThat(redis().delete(key())).isTrue();
+        assertThat(redis.delete(key())).isTrue();
     }
 
     // Spring Data Redis writes on Lettuce in the background, so wait for the new entry.
     private void awaitCached() {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-        while (!redis().hasKey(key())) {
+        while (!redis.hasKey(key())) {
             if (System.nanoTime() > deadline) throw new AssertionError("no summary in Redis after 5 s");
             Thread.onSpinWait();
         }
@@ -441,5 +459,3 @@ ${cases.join('\n\n')}
 }
 `
 }
-
-const clockOf = slot => Math.floor(slot / 2)+':'+(slot % 2 ? '30' : '00')

@@ -2,7 +2,8 @@ name: Retry Machine
 on:
   pull_request:
     paths:
-      - 'backend/analytics-service/src/main/java/com/financeflow/analytics/repository/TransactionRepository.java'
+      - 'backend/analytics-service/**'
+      - 'backend/*/src/main/java/**'
       - 'evals/cases-v1.json'
       - 'backend/assistant-guard-web/**'
       - 'docs/assistant/runs/**'
@@ -14,7 +15,8 @@ on:
   push:
     branches: [main]
     paths:
-      - 'backend/analytics-service/src/main/java/com/financeflow/analytics/repository/TransactionRepository.java'
+      - 'backend/analytics-service/**'
+      - 'backend/*/src/main/java/**'
       - 'evals/cases-v1.json'
       - 'backend/assistant-guard-web/**'
       - 'docs/assistant/runs/**'

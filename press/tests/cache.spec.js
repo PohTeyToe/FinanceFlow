@@ -13,8 +13,8 @@ test('move Dashboard reads around a cached summary and replay a shared run', asy
   const verdict = page.locator('.cache-verdict strong')
   const card = n => page.getByRole('region',{ name:new RegExp('^Dashboard '+n+' at ') })
   const results = page.locator('.cache-board tbody td:nth-child(3)')
-  const later = name => page.getByRole('button',{ name:name+' 30 seconds later' })
-  const earlier = name => page.getByRole('button',{ name:name+' 30 seconds earlier' })
+  const later = name => page.getByRole('button',{ name:new RegExp('^'+name+' later') })
+  const earlier = name => page.getByRole('button',{ name:new RegExp('^'+name+' earlier') })
   const rule = page.getByRole('group',{ name:'Jo retries…' })
   const key = page.getByRole('group',{ name:'The retry uses…' })
   await expect(heading).toHaveText('Jo paid the Cafe twice.')
@@ -29,6 +29,8 @@ test('move Dashboard reads around a cached summary and replay a shared run', asy
   await expect(results).toHaveText(['New $500','Paid #1','Saved $500','Paid #2','New $380'])
   await expect(page.locator('.cache-track .band')).toHaveCount(2)
   await expect(earlier('Dashboard 1')).toBeDisabled()
+  // Dashboard 2 skips the retry at 2:00.
+  await expect(later('Dashboard 2')).toHaveAccessibleName('Dashboard 2 later, to 2:30')
   await expect(later('Jo pays')).toBeDisabled()
 
   // Key A makes the stale Dashboard harmless.
