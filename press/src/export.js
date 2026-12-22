@@ -317,6 +317,8 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
@@ -407,6 +409,14 @@ class PressCachePostgresTest {
     }
 
     // Jo's Checking and the Cafe, someone else's account.
+    // The Dashboard requests /api/analytics/summary. The looks below call the method that serves it.
+    @Test
+    void dashboardRoute() throws NoSuchMethodException {
+        assertThat(AnalyticsController.class.getAnnotation(RequestMapping.class).value()).containsExactly("/api/analytics");
+        assertThat(AnalyticsController.class.getMethod("getAccountSummary", AuthenticatedUser.class)
+                .getAnnotation(GetMapping.class).value()).containsExactly("/summary");
+    }
+
     private void open() {
         redis = new StringRedisTemplate(connection);
         checking = account(jo, ${OPENING});
