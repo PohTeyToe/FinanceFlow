@@ -320,7 +320,9 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
+import com.financeflow.analytics.config.JwtAuthFilter.AuthenticatedUser;
 import com.financeflow.analytics.config.RedisConfig;
+import com.financeflow.analytics.controller.AnalyticsController;
 import com.financeflow.analytics.model.Account;
 import com.financeflow.analytics.model.AccountType;
 import com.financeflow.analytics.model.Transaction;
@@ -339,7 +341,7 @@ import com.financeflow.analytics.repository.AccountRepository;
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ActiveProfiles("test")
-@Import({RedisConfig.class, AnalyticsService.class, PressCachePostgresTest.Redis.class})
+@Import({RedisConfig.class, AnalyticsService.class, AnalyticsController.class, PressCachePostgresTest.Redis.class})
 class PressCachePostgresTest {
     private static final long TTL_SECONDS = ${ttlMinutes * 60};
 
@@ -370,7 +372,7 @@ class PressCachePostgresTest {
         }
     }
 
-    @Autowired AnalyticsService analytics;
+    @Autowired AnalyticsController dashboard;
     @Autowired AccountRepository accounts;
     @Autowired TestEntityManager entities;
     @Autowired LettuceConnectionFactory connection;
@@ -433,7 +435,8 @@ class PressCachePostgresTest {
     private void dashboard(boolean cached, int totalCents, int spendingCents, int checkingCents) {
         assertThat(redis.hasKey(key())).as(cached ? "an entry is cached" : "no entry is cached").isEqualTo(cached);
         long started = System.nanoTime();
-        var summary = analytics.getAccountSummary(jo);
+        // The Dashboard's request: the controller calls the service through Spring's cache proxy.
+        var summary = dashboard.getAccountSummary(new AuthenticatedUser(jo, "jo@example.test")).getBody();
         assertThat(summary.getTotalBalance()).as("Total Balance").isEqualByComparingTo(cents(totalCents));
         assertThat(summary.getThisMonthSpending()).as("Total Expenses").isEqualByComparingTo(cents(spendingCents));
         assertThat(accounts.getTotalBalanceByUserId(jo)).as("Checking").isEqualByComparingTo(cents(checkingCents));

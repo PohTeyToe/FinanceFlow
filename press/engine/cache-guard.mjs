@@ -5,7 +5,7 @@
 import { createHash } from 'node:crypto'
 
 // Java text blocks, strings and char literals, read before comments so "/**" in a string stays text.
-const literal = String.raw`"""[\s\S]*?"""|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'`
+const literal = String.raw`"""(?:[^"\\]|\\[\s\S]|"(?!""))*"""|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'`
 // Blank comments out but keep their line breaks, so positions still give the source line numbers.
 const uncomment = text => text.replace(new RegExp('('+literal+')|/\\*[\\s\\S]*?\\*/|//.*$', 'gm'),
   (m, kept) => kept ?? m.replace(/[^\n]/g, ' '))
@@ -42,7 +42,9 @@ export function summaryCache(redisSource, summarySource, files) {
   const redisText = uncomment(redis), ttl = summaryTtl.exec(squeeze(redisText))
   const summaryAt = /@Cacheable\(\s*value\s*=\s*"account-summary"\s*,\s*key\s*=\s*"#userId"\s*\)\s*public\s+AccountSummaryResponse\s+getAccountSummary\(\s*UUID\s+userId\s*\)\s*\{/.exec(summaryText)
   const summaryStart = summaryAt ? summaryText.lastIndexOf('\n', summaryAt.index) + 1 : -1
-  const summaryEnd = summaryText.indexOf('\n    }\n', summaryStart) + 6
+  const closing = /\n    \}[ \t]*\n/g
+  closing.lastIndex = Math.max(summaryStart, 0)
+  const summaryEnd = (closing.exec(summaryText)?.index ?? -7) + 6
   const summary = summaryText.slice(summaryStart, summaryEnd).replace(/\s+/g, '')
   const own = path => path.endsWith('analytics/config/RedisConfig.java')
   if (!files.some(f => own(f.path)) || !files.some(f => f.path.endsWith('transaction/service/TransactionService.java'))) {
@@ -50,7 +52,7 @@ export function summaryCache(redisSource, summarySource, files) {
   }
   const writers = files.filter(f => !own(f.path) && cacheUse(f.path, f.text)).map(f => f.path)
   // The timeline needs at least two minutes for its default steps.
-  if (fingerprint(redis) !== REVIEWED_REDIS_CONFIG || !ttl || +ttl[2] < 2 || +ttl[2] > 10 || summaryStart < 0 || writers.length
+  if (fingerprint(redis) !== REVIEWED_REDIS_CONFIG || !ttl || +ttl[2] < 2 || +ttl[2] > 10 || summaryStart < 0 || summaryEnd < 0 || writers.length
       || !summary.includes('BigDecimaltotalBalance=accountRepository.getTotalBalanceByUserId(userId);')
       || !summary.includes('BigDecimalthisMonthSpending=transactionRepository.getTotalSpendingForUser(userId,thisMonthStartInstant,thisMonthEndInstant);')) {
     throw Error('The Dashboard summary cache changed shape. Review the cached total model.'+(writers.length ? ' Cache use in '+writers.join(', ') : ''))

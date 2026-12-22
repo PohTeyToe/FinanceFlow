@@ -41,6 +41,10 @@ test('the model follows a new summary lifetime and ignores comments and line bre
   const wrapped = summaryCache(swap(redis, 'RedisCacheConfiguration summaryConfig = ', 'RedisCacheConfiguration\n        summaryConfig =\n '),
     swap(summary, 'public AccountSummaryResponse getAccountSummary(UUID userId) {', 'public AccountSummaryResponse\n    getAccountSummary( UUID userId ) {'), files)
   assert.deepEqual([wrapped.configStart, wrapped.configEnd, wrapped.serviceStart], [80, 96, 153])
+  // A comment or trailing space on the method's closing brace keeps the range.
+  const lines = summary.split('\n'), close = lines.findIndex((l, i) => i > 152 && l === '    }')
+  const marked = lines.map((l, i) => i === close ? l + '  // end of summary' : l).join('\n')
+  assert.equal(summaryCache(redis, marked, files).serviceEnd, 223)
 })
 
 test('any other RedisConfig change stops the build until the model is reviewed', () => {
@@ -86,6 +90,16 @@ test('any class that writes or evicts a cache entry stops the build, AnalyticsSe
     'package com.financeflow.analytics.controller;',
     'public class ReconcileController {',
     '    static final String PATH = "/reconcile/**";',
+    '    @org.springframework.cache.annotation.CacheEvict(value = "spending-by-category", allEntries = true)',
+    '    public void reconcile() {}',
+    '    /** Javadoc. */', '}'].join('\n') }])
+  // An escaped quote inside a text block doesn't end it early.
+  refuses(redis, summary, [...files, { path:lettuce.path, text:[
+    'package com.financeflow.analytics.controller;',
+    'public class NoteController {',
+    '    static final String NOTE = """',
+    '        quote \\""" then /reconcile/**',
+    '        """;',
     '    @org.springframework.cache.annotation.CacheEvict(value = "spending-by-category", allEntries = true)',
     '    public void reconcile() {}',
     '    /** Javadoc. */', '}'].join('\n') }])
