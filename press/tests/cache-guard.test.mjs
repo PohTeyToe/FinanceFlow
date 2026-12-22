@@ -36,6 +36,11 @@ test('the model follows a new summary lifetime and ignores comments and line bre
   assert.equal(summaryCache(swap(redis, ttl3, '.entryTtl(\n Duration.ofMinutes(7) ) // longer'), summary, files).ttlMinutes, 7)
   refuses(swap(redis, ttl3, '.entryTtl(Duration.ofMinutes(1))'))
   refuses(swap(redis, ttl3, '.entryTtl(Duration.ofMinutes(11))'))
+  // Java reads 010 as octal 8.
+  refuses(swap(redis, ttl3, '.entryTtl(Duration.ofMinutes(010))'))
+  const wrapped = summaryCache(swap(redis, 'RedisCacheConfiguration summaryConfig = ', 'RedisCacheConfiguration\n        summaryConfig =\n '),
+    swap(summary, 'public AccountSummaryResponse getAccountSummary(UUID userId) {', 'public AccountSummaryResponse\n    getAccountSummary( UUID userId ) {'), files)
+  assert.deepEqual([wrapped.configStart, wrapped.configEnd, wrapped.serviceStart], [80, 96, 153])
 })
 
 test('any other RedisConfig change stops the build until the model is reviewed', () => {
@@ -76,6 +81,14 @@ test('any class that writes or evicts a cache entry stops the build, AnalyticsSe
   refuses(redis, summary, [...files, lettuce])
   refuses(redis, summary, [...files, { ...lettuce, text:lettuce.text.replace(/^import .*\n/m, '').replace('LettuceConnectionFactory factory', 'Object factory') }])
   refuses(redis, summary, [...files, { ...lettuce, text:lettuce.text.replace('"account-summary::"', 'NAME').replace('ClearController {', 'ClearController {\n    static final String NAME = "x";') }])
+  // "/**" inside a string is not a comment, so the eviction after it still counts.
+  refuses(redis, summary, [...files, { path:lettuce.path, text:[
+    'package com.financeflow.analytics.controller;',
+    'public class ReconcileController {',
+    '    static final String PATH = "/reconcile/**";',
+    '    @org.springframework.cache.annotation.CacheEvict(value = "spending-by-category", allEntries = true)',
+    '    public void reconcile() {}',
+    '    /** Javadoc. */', '}'].join('\n') }])
   refuses(redis, summary, files.filter(f => !f.path.endsWith(transfer)))
   refuses(redis, summary, [])
 })

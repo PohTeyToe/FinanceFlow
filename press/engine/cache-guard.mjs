@@ -4,12 +4,16 @@
 // RedisConfig as reviewed apart from the summary's minutes, and no other cache or Redis use.
 import { createHash } from 'node:crypto'
 
+// Java text blocks, strings and char literals, read before comments so "/**" in a string stays text.
+const literal = String.raw`"""[\s\S]*?"""|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'`
 // Blank comments out but keep their line breaks, so positions still give the source line numbers.
-const uncomment = text => text.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, m => m.replace(/[^\n]/g, ' '))
+const uncomment = text => text.replace(new RegExp('('+literal+')|/\\*[\\s\\S]*?\\*/|//.*$', 'gm'),
+  (m, kept) => kept ?? m.replace(/[^\n]/g, ' '))
 const lineOf = (text, index) => text.slice(0, index).split('\n').length
-// Drop whitespace outside string literals; a space inside a cache name still counts.
-const squeeze = text => text.replace(/("(?:[^"\\\n]|\\.)*")|\s+/g, (m, string) => string ?? '')
-const summaryTtl = /(RedisCacheConfigurationsummaryConfig=RedisCacheConfiguration\.defaultCacheConfig\(\)\.entryTtl\(Duration\.ofMinutes\()(\d+)\)/
+// Drop whitespace outside literals; a space inside a cache name still counts.
+const squeeze = text => text.replace(new RegExp('('+literal+')|\\s+', 'g'), (m, kept) => kept ?? '')
+// Java reads ofMinutes(010) as octal, so only plain decimal minutes count.
+const summaryTtl = /(RedisCacheConfigurationsummaryConfig=RedisCacheConfiguration\.defaultCacheConfig\(\)\.entryTtl\(Duration\.ofMinutes\()([1-9]\d*)\)/
 // SHA-256 of RedisConfig without comments or whitespace outside strings, the summary's minutes as "N".
 export const REVIEWED_REDIS_CONFIG = '68b011bca8fc0fd1aae58ebc3037ef039d8a670a11f660d92e9283cb87b3d514'
 // Outside RedisConfig, cache use is only switching caching on and AnalyticsService's @Cacheable
@@ -35,8 +39,8 @@ export const fingerprint = redis => {
 
 export function summaryCache(redisSource, summarySource, files) {
   const redis = redisSource.replaceAll('\r\n', '\n'), summaryText = uncomment(summarySource.replaceAll('\r\n', '\n'))
-  const ttl = summaryTtl.exec(squeeze(uncomment(redis)))
-  const summaryAt = /@Cacheable\(\s*value\s*=\s*"account-summary"\s*,\s*key\s*=\s*"#userId"\s*\)\s*public AccountSummaryResponse getAccountSummary\(UUID userId\) \{/.exec(summaryText)
+  const redisText = uncomment(redis), ttl = summaryTtl.exec(squeeze(redisText))
+  const summaryAt = /@Cacheable\(\s*value\s*=\s*"account-summary"\s*,\s*key\s*=\s*"#userId"\s*\)\s*public\s+AccountSummaryResponse\s+getAccountSummary\(\s*UUID\s+userId\s*\)\s*\{/.exec(summaryText)
   const summaryStart = summaryAt ? summaryText.lastIndexOf('\n', summaryAt.index) + 1 : -1
   const summaryEnd = summaryText.indexOf('\n    }\n', summaryStart) + 6
   const summary = summaryText.slice(summaryStart, summaryEnd).replace(/\s+/g, '')
@@ -51,10 +55,11 @@ export function summaryCache(redisSource, summarySource, files) {
       || !summary.includes('BigDecimalthisMonthSpending=transactionRepository.getTotalSpendingForUser(userId,thisMonthStartInstant,thisMonthEndInstant);')) {
     throw Error('The Dashboard summary cache changed shape. Review the cached total model.'+(writers.length ? ' Cache use in '+writers.join(', ') : ''))
   }
+  const manager = /return\s+RedisCacheManager[\s\S]*?\.build\(\s*\)\s*;/.exec(redisText)
   return {
     ttlMinutes:+ttl[2], config:'summaryConfig',
     serviceStart:lineOf(summaryText, summaryStart), serviceEnd:lineOf(summaryText, summaryEnd),
-    configStart:lineOf(redis, redis.indexOf('RedisCacheConfiguration summaryConfig = ')),
-    configEnd:lineOf(redis, redis.indexOf('.build();', redis.indexOf('return RedisCacheManager')))
+    configStart:lineOf(redisText, /RedisCacheConfiguration\s+summaryConfig\s*=/.exec(redisText).index),
+    configEnd:lineOf(redisText, manager.index + manager[0].length)
   }
 }
