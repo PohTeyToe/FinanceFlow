@@ -270,6 +270,7 @@ export function cacheJunit(runs, revision, ttlMinutes) {
         }
         if (!hit && saved !== null) lines.push(at+'the entry saved at '+clock(saved)+' expired at '+clock(saved + lifetime), '        expire();')
         if (!hit) [saved, value] = [step.at, step.shown]
+        else lines.push(at+'the entry saved at '+clock(saved)+' has '+(saved + lifetime - step.at) * 30+' s left', '        age('+(saved + lifetime - step.at) * 30+');')
         lines.push(at+(hit ? 'Redis returns the entry saved at '+clock(saved) : 'no entry, so the summary runs'),
           '        dashboard(' + [hit, step.shown.total, step.shown.spending, step.live.total].join(', ') + ');')
         return lines.join('\n')
@@ -331,7 +332,9 @@ import com.financeflow.analytics.repository.AccountRepository;
  * The Dashboard's Total Balance and Total Expenses come from getAccountSummary, cached in Redis
  * per user. Each dashboard() call checks whether Redis holds an entry before the call, then the
  * values the browser showed. The test can't wait out the TTL. It checks the TTL Redis reports
- * for each new entry, and expire() removes the entry where the browser's timeline passes it.
+ * for each new entry. Before a cached look, age() sets the entry's TTL to the time the browser's
+ * timeline leaves it, and the look must not refresh it. expire() removes the entry where the
+ * timeline passes it.
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -377,6 +380,7 @@ class PressCachePostgresTest {
     private Account checking;
     private Account cafe;
     private int receipts;
+    private long leftMillis;
 
     private static BigDecimal cents(int cents) {
         return BigDecimal.valueOf(cents, 2);
@@ -433,13 +437,22 @@ class PressCachePostgresTest {
         assertThat(summary.getTotalBalance()).as("Total Balance").isEqualByComparingTo(cents(totalCents));
         assertThat(summary.getThisMonthSpending()).as("Total Expenses").isEqualByComparingTo(cents(spendingCents));
         assertThat(accounts.getTotalBalanceByUserId(jo)).as("Checking").isEqualByComparingTo(cents(checkingCents));
-        if (!cached) {
+        if (cached) {
+            assertThat(redis.getExpire(key(), TimeUnit.MILLISECONDS)).as("a cached look keeps the entry's lifetime")
+                    .isBetween(leftMillis - 1000, leftMillis);
+        } else {
             awaitCached();
             // Redis counts the TTL from its write, which happened since started.
             long elapsed = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started);
             assertThat(redis.getExpire(key(), TimeUnit.MILLISECONDS))
                     .isBetween(TTL_SECONDS * 1000 - elapsed - 50, TTL_SECONDS * 1000);
         }
+    }
+
+    // Redis keeps the entry for the time left on the browser's timeline.
+    private void age(long secondsLeft) {
+        leftMillis = secondsLeft * 1000;
+        assertThat(redis.expire(key(), leftMillis, TimeUnit.MILLISECONDS)).isTrue();
     }
 
     private void expire() {

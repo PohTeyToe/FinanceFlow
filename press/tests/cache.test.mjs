@@ -123,8 +123,8 @@ test('the analytics test replays each read, payment and expiry', () => {
   assert.match(java, /TTL_SECONDS = 180;/)
   assert.match(java, /@Import\(\{RedisConfig\.class, AnalyticsService\.class/)
   const body = java.slice(java.indexOf('void cache1()'))
-  assert.deepEqual(body.match(/^ {8}(?:open|pay|dashboard|expire)\(.*$/gm).map(l => l.trim()), [
-    'open();', 'dashboard(false, 50000, 0, 50000);', 'pay(6000, 44000, 6000);', 'dashboard(true, 50000, 0, 44000);',
+  assert.deepEqual(body.match(/^ {8}(?:open|pay|age|dashboard|expire)\(.*$/gm).map(l => l.trim()), [
+    'open();', 'dashboard(false, 50000, 0, 50000);', 'pay(6000, 44000, 6000);', 'age(90);', 'dashboard(true, 50000, 0, 44000);',
     'pay(6000, 38000, 12000);', 'expire();', 'dashboard(false, 38000, 12000, 38000);'
   ])
   assert.match(body, /\/\/ 3:30 the entry saved at 0:00 expired at 3:00/)

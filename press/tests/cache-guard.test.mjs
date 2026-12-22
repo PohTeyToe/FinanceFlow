@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { chainCalls, summaryCache } from '../engine/cache-guard.mjs'
+import { summaryCache } from '../engine/cache-guard.mjs'
 
-// Feed the guard the real backend sources, then one changed line at a time.
+// Feed the guard the real backend sources, then one change at a time.
 const root = fileURLToPath(new URL('../../', import.meta.url))
 const analytics = 'backend/analytics-service/src/main/java/com/financeflow/analytics/'
 const read = path => readFileSync(root + path, 'utf8').replaceAll('\r\n', '\n')
@@ -14,8 +14,13 @@ const summary = read(analytics + 'service/AnalyticsService.java')
 const files = execFileSync('git', ['ls-files', '--', 'backend/*/src/main/java/**/*.java'], { cwd:root, encoding:'utf8' })
   .split('\n').filter(Boolean).map(path => ({ path, text:read(path) }))
 const ttl3 = '.entryTtl(Duration.ofMinutes(3))'
+const registration = '.withCacheConfiguration("account-summary", summaryConfig)'
 const swap = (text, from, to) => { assert.ok(text.includes(from), from); return text.replace(from, to) }
 const refuses = (r = redis, s = summary, f = files) => assert.throws(() => summaryCache(r, s, f), /changed shape|no backend sources/)
+const edit = (ending, from, to) => {
+  const i = files.findIndex(f => f.path.endsWith(ending))
+  return files.with(i, { ...files[i], text:swap(files[i].text, from, to) })
+}
 
 test('the production summary cache lives 3 minutes with nothing clearing it', () => {
   assert.ok(files.length > 100)
@@ -24,42 +29,42 @@ test('the production summary cache lives 3 minutes with nothing clearing it', ()
   assert.equal(model.config, 'summaryConfig')
   assert.match(redis.split('\n')[model.configStart - 1], /RedisCacheConfiguration summaryConfig = /)
   assert.match(redis.split('\n')[model.configEnd - 1], /\.build\(\);/)
-  assert.match(summary.split('\n')[model.serviceStart - 1], /@Cacheable/)
+  assert.match(summary.split('\n')[model.serviceStart - 1], /@Cacheable\(value = "account-summary"/)
 })
 
-test('a call chain splits the same way on one line or many', () => {
-  assert.deepEqual(chainCalls('.a(x)\n   .b(f(1, 2), "y").c()'), [
-    { name:'a', args:['x'] }, { name:'b', args:['f(1, 2)', '"y"'] }, { name:'c', args:[''] }])
-  assert.equal(chainCalls('.a(x) + 1'), null)
-  assert.equal(chainCalls('.a(x'), null)
+test('the model follows a new summary lifetime and ignores comments and line breaks', () => {
+  assert.equal(summaryCache(swap(redis, ttl3, '.entryTtl(\n Duration.ofMinutes(7) ) // longer'), summary, files).ttlMinutes, 7)
+  refuses(swap(redis, ttl3, '.entryTtl(Duration.ofMinutes(1))'))
+  refuses(swap(redis, ttl3, '.entryTtl(Duration.ofMinutes(11))'))
 })
 
-test('a refreshed or second lifetime stops the build, inline or on its own line', () => {
+test('any other RedisConfig change stops the build until the model is reviewed', () => {
   refuses(swap(redis, ttl3, ttl3 + '.enableTimeToIdle()'))
   refuses(swap(redis, ttl3, ttl3 + '\n                .enableTimeToIdle()'))
   refuses(swap(redis, ttl3, ttl3 + '.entryTtl(Duration.ofMinutes(9))'))
   refuses(swap(redis, ttl3, '.entryTtl(Duration.ofSeconds(180))'))
-  refuses(swap(redis, ttl3, '.entryTtl(Duration.ofMinutes(1))'))
-})
-
-test('cached nulls, extra manager options and unreadable chains stop the build', () => {
+  refuses(swap(redis, '        return RedisCacheManager', '        summaryConfig = summaryConfig.enableTimeToIdle();\n        return RedisCacheManager'))
+  refuses(swap(redis, '        return RedisCacheManager', '        summaryConfig = summaryConfig.entryTtl(Duration.ofMinutes(9));\n        return RedisCacheManager'))
+  refuses(swap(redis, registration, '// ' + registration))
+  refuses(swap(redis, '.cacheDefaults(defaultConfig)', '.cacheDefaults(defaultConfig).transactionAware()'))
   const summaryChain = redis.slice(redis.indexOf('RedisCacheConfiguration summaryConfig'))
   refuses(redis.replace(summaryChain, swap(summaryChain, '\n                .disableCachingNullValues();', ';')))
-  refuses(swap(redis, '.cacheDefaults(defaultConfig)', '.cacheDefaults(defaultConfig).transactionAware()'))
-  refuses(swap(redis, ttl3, ttl3 + ' /* */ .prefixCacheNameWith("x")'))
 })
 
-test('a commented-out summary falls back to the default lifetime or stops the build', () => {
-  const registration = '.withCacheConfiguration("account-summary", summaryConfig)'
-  assert.equal(summaryCache(swap(redis, registration, '// ' + registration), summary, files).ttlMinutes, 5)
+test('a commented-out @Cacheable stops the build', () => {
   refuses(redis, swap(summary, '@Cacheable(value = "account-summary"', '// @Cacheable(value = "account-summary"'))
 })
 
-test('another class writing or evicting a cache entry stops the build', () => {
-  const transfer = files.findIndex(f => f.path.endsWith('transaction/service/TransactionService.java'))
-  const evicting = files.with(transfer, { ...files[transfer],
-    text:files[transfer].text.replace('public class TransactionService', '@CacheEvict("account-summary")\npublic class TransactionService') })
-  assert.throws(() => summaryCache(redis, summary, evicting), /Cache use in .*TransactionService\.java/)
-  refuses(redis, summary, files.filter((_, i) => i !== transfer))
+test('any class that writes or evicts a cache entry stops the build, AnalyticsService included', () => {
+  const transfer = 'transaction/service/TransactionService.java'
+  assert.throws(() => summaryCache(redis, summary, edit(transfer, 'public class TransactionService', '@CacheEvict("account-summary")\npublic class TransactionService')),
+    /Cache use in .*TransactionService\.java/)
+  const service = analytics.slice('backend/analytics-service/src/main/java/com/financeflow/'.length) + 'service/AnalyticsService.java'
+  const evicting = '    public AccountSummaryResponse getAccountSummary(UUID userId) {'
+  refuses(redis, summary, edit(service, evicting, evicting + '\n        cacheManager.getCache("account-summary").evict(userId);'))
+  refuses(redis, summary, edit(service, '    @Cacheable(value = "monthly-trend"',
+    '    @org.springframework.cache.annotation.CacheEvict(value = "account-summary", allEntries = true)\n    @Cacheable(value = "monthly-trend"'))
+  refuses(redis, summary, edit(service, evicting, evicting + '\n        redisTemplate.delete("account-summary::" + userId);'))
+  refuses(redis, summary, files.filter(f => !f.path.endsWith(transfer)))
   refuses(redis, summary, [])
 })

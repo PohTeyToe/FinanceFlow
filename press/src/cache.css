@@ -84,8 +84,9 @@
   .dash-card { padding:10px 10px 32px }
   #cache-stage h2 { font-size:24px }
   #cache-stage .money { font-size:17px }
-  .cache-track .pays i { display:none }
 }
+/* Pay and Retry half a minute apart need the full desktop track. */
+@media (max-width:1280px) { .cache-track .pays i { display:none } }
 @media (max-width:780px) {
   #cache-stage { display:block; padding:14px 0 }
   #cache-paid { font-size:min(10vw,52px) }
