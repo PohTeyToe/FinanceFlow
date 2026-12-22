@@ -70,6 +70,37 @@ if (!select || !where || !group) throw Error('Review the monthly spending query 
 writeFileSync('target/monthly.json', JSON.stringify({
   repository, sql: (select[1] + where[1] + group[1]).replace(/^ {8}/gm,'').trim()
 }))
+// Cached total: the Dashboard's summary comes from a Redis cache. Read its lifetime from the
+// production RedisConfig and stop if anything can refresh or clear the entry before it expires.
+const analyticsRoot = '../../backend/analytics-service/src/main/java/com/financeflow/analytics/'
+const summarySource = readFileSync(analyticsRoot+'service/AnalyticsService.java','utf8').replaceAll('\r\n','\n')
+const summaryStart = summarySource.indexOf('    @Cacheable(value = "account-summary", key = "#userId")\n    public AccountSummaryResponse getAccountSummary(UUID userId) {')
+const summaryEnd = summarySource.indexOf('\n    }\n', summaryStart) + 6
+const summary = code(summarySource.slice(summaryStart, summaryEnd))
+const redis = readFileSync(analyticsRoot+'config/RedisConfig.java','utf8').replaceAll('\r\n','\n')
+const registered = [...redis.matchAll(/\.withCacheConfiguration\("account-summary", (\w+)\)/g)].map(m => m[1])
+const configName = registered.length === 1 ? registered[0] : /\.cacheDefaults\((\w+)\)/.exec(redis)?.[1]
+const ttl = configName && new RegExp('RedisCacheConfiguration '+configName+' = RedisCacheConfiguration\\.defaultCacheConfig\\(\\)\\s*\\.entryTtl\\(Duration\\.ofMinutes\\((\\d+)\\)\\)').exec(redis)
+// Nothing else in the backend may write, clear or evict a cache.
+const grep = args => { try { return execFileSync('git',args,{ encoding:'utf8', stdio:['ignore','pipe','ignore'] }) }
+  catch (error) { if (error.status === 1) return ''; throw error } }
+const writers = grep(['grep','-l','-E','@CacheEvict|@CachePut|@Caching|CacheManager|getCache\\(|evict|\\.clear\\(\\)|account-summary|RedisTemplate',
+  '--','../../backend/*/src/main/java']).split('\n')
+  .filter(file => file && !file.endsWith('analytics/config/RedisConfig.java') && !file.endsWith('analytics/service/AnalyticsService.java'))
+if (summaryStart < 0 || registered.length > 1 || !ttl || +ttl[1] < 1 || +ttl[1] > 10 || writers.length
+    || /@CacheEvict|@CachePut|@Caching/.test(summarySource) || (redis.match(/account-summary/g) || []).length !== registered.length
+    || !summary.includes('BigDecimaltotalBalance=accountRepository.getTotalBalanceByUserId(userId);')
+    || !summary.includes('BigDecimalthisMonthSpending=transactionRepository.getTotalSpendingForUser(userId,thisMonthStartInstant,thisMonthEndInstant);')
+    || !redis.includes('.disableCachingNullValues()') || !redis.includes('return RedisCacheManager.builder(connectionFactory)')) {
+  throw Error('The Dashboard summary cache changed shape. Review the cached total model.')
+}
+const lineOf = (text, index) => text.slice(0, index).split('\n').length
+const configAt = redis.indexOf('RedisCacheConfiguration '+configName+' = ')
+writeFileSync('target/cache.json', JSON.stringify({
+  ttlMinutes:+ttl[1], config:configName,
+  serviceStart:lineOf(summarySource, summaryStart), serviceEnd:lineOf(summarySource, summaryEnd),
+  configStart:lineOf(redis, configAt), configEnd:lineOf(redis, redis.indexOf('.build();', redis.indexOf('return RedisCacheManager')))
+}))
 const startLine = source.slice(0, start).split('\n').length
 const java = readFileSync('../../backend/pom.xml','utf8').match(/<java\.version>(\d+)<\/java\.version>/)[1]
 writeFileSync('target/source.json', JSON.stringify({
