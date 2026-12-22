@@ -9,6 +9,7 @@ import { checkReceipt, readReceipts } from '../src/receipts.js'
 import { compareOperations, readComparison } from '../src/compare.js'
 import { closeAccount, readClosed } from '../src/closed.js'
 import { readPages, readStatement } from '../src/pages.js'
+import { cacheRuns } from './cache-fixtures.mjs'
 
 const today = puzzle(settle, day())
 const tapes = [
@@ -54,5 +55,5 @@ const pages = [
   'B20000,1,2', 'B30000,1,3', '_40500,1,2', '_40501,1,3', 'A1,0,4', '_99999,2,2'
 ].map(code => readStatement(readPages(code)))
 process.stdout.write(junit([
-  ...tapes.map(tape => run(settle, tape)), ...edits, ...statements, ...wallets, ...receipts, ...comparisons, ...closings, ...pages
+  ...tapes.map(tape => run(settle, tape)), ...edits, ...statements, ...wallets, ...receipts, ...comparisons, ...closings, ...pages, ...cacheRuns
 ], source.revision))

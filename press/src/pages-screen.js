@@ -63,6 +63,7 @@ export function renderPages(code, { share, saveTest, java }) {
       </div>
       <p class="pages-start">Checking starts at ${dollars(OPENING)} and pays ${HISTORY.map(([note,cents]) => note+' '+dollars(cents)).join(', ')}.
         Jo tries to pay the Cafe with key A and gets no reply.</p>
+      <a class="next-experiment" href="#cache">Can Jo check the Dashboard instead? →</a>
     </section>
     <div class="paper-shadow">
       <section class="paper" aria-label="Statement settings">

@@ -12,3 +12,8 @@ node tests/fixtures.mjs > "$tmp/backend/transaction-service/src/test/java/com/fi
 cp tests/PressRacePostgresTest.java "$tmp/backend/transaction-service/src/test/java/com/financeflow/transaction/service/"
 mvn -B -ntp -f "$tmp/backend/transaction-service/pom.xml" -Dtest=PressPostgresTest,PressRacePostgresTest test
 cp "$tmp/backend/transaction-service/target/press-races.json" engine/target/races.json
+# Cached total: the same Dashboard reads against analytics-service, PostgreSQL and Redis.
+mkdir "$tmp/backend/analytics-service"
+cp -R ../backend/analytics-service/{pom.xml,src} "$tmp/backend/analytics-service/"
+node tests/cache-postgres.mjs > "$tmp/backend/analytics-service/src/test/java/com/financeflow/analytics/service/PressCachePostgresTest.java"
+mvn -B -ntp -f "$tmp/backend/analytics-service/pom.xml" -Dtest=PressCachePostgresTest test

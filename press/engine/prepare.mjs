@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { prepareGuard } from './guard.mjs'
+import { summaryCache } from './cache-guard.mjs'
 
 process.chdir(fileURLToPath(new URL('.', import.meta.url)))
 const upstream = '../../backend/transaction-service/src/main/java/com/financeflow/transaction/'
@@ -70,6 +71,14 @@ if (!select || !where || !group) throw Error('Review the monthly spending query 
 writeFileSync('target/monthly.json', JSON.stringify({
   repository, sql: (select[1] + where[1] + group[1]).replace(/^ {8}/gm,'').trim()
 }))
+// Cached total: the Dashboard's summary comes from a Redis cache. Read its lifetime from the
+// production RedisConfig and stop if anything can refresh or clear the entry before it expires.
+const analyticsRoot = '../../backend/analytics-service/src/main/java/com/financeflow/analytics/'
+const backend = execFileSync('git',['ls-files','--','../../backend/*/src/main/java/**/*.java'],{ encoding:'utf8' }).split('\n').filter(Boolean)
+writeFileSync('target/cache.json', JSON.stringify(summaryCache(
+  readFileSync(analyticsRoot+'config/RedisConfig.java','utf8'),
+  readFileSync(analyticsRoot+'service/AnalyticsService.java','utf8'),
+  backend.map(path => ({ path, text:readFileSync(path,'utf8') })))))
 const startLine = source.slice(0, start).split('\n').length
 const java = readFileSync('../../backend/pom.xml','utf8').match(/<java\.version>(\d+)<\/java\.version>/)[1]
 writeFileSync('target/source.json', JSON.stringify({

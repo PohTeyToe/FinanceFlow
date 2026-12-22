@@ -15,6 +15,7 @@ import { renderReceipts } from './receipts-screen.js'
 import { renderComparison } from './compare-screen.js'
 import { renderClosed } from './closed-screen.js'
 import { renderPages } from './pages-screen.js'
+import { renderCache } from './cache-screen.js'
 import { original, retryPath } from './retry.js'
 
 const $ = selector => document.querySelector(selector)
@@ -180,7 +181,7 @@ function renderEditor() {
   recompute()
 }
 
-const experiments = { compare:renderComparison, receipts:renderReceipts, wallets:renderWallets, retry:renderRetry, closed:renderClosed, pages:renderPages }
+const experiments = { compare:renderComparison, receipts:renderReceipts, wallets:renderWallets, retry:renderRetry, closed:renderClosed, pages:renderPages, cache:renderCache }
 const machineViews = [...Object.keys(experiments),'spending']
 let leaveRace
 function route() {
@@ -316,6 +317,7 @@ function showShare(solution = false, custom = '') {
   if (mode === 'wallets') $('#detail-body .description').textContent = 'Replay both amounts, the order of payments and Jo’s retry key setting.'
   if (mode === 'closed') $('#detail-body .description').textContent = 'Replay both amounts, when Jo retries and which key the retry uses.'
   if (mode === 'pages') $('#detail-body .description').textContent = 'Replay the Cafe amount, the retry key, the page size and when Jo retries.'
+  if (mode === 'cache') $('#detail-body .description').textContent = 'Replay the Cafe amount, the retry key and rule, and the time of every step.'
   if (mode === 'spending') $('#detail-body .description').textContent = 'The link includes every amount, retry key and recipient. Anyone can replay the statement.'
   if (mode === 'retry') $('#detail-body .description').textContent = 'This link repeats both requests with the same fictional accounts, amounts, keys and notes.'
   if (mode === 'trials') $('#detail-body .description').textContent = 'Send the exercise. Your answers and imported files stay on this device.'
