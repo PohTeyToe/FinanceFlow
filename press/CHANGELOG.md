@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Signed out lets you write steps for a laptop and a phone and lose a refresh reply. See who gets signed out and which payments went through. Share the run or replay it on auth-service with PostgreSQL (#73).
 - Cached total moves Dashboard looks, a lost-reply payment and its retry along the 3-minute Redis summary cache. A stale Total Balance makes Jo pay twice. Share the run or replay it on analytics-service with PostgreSQL and Redis (#71).
 - Statement pages reads the transaction history two pages at a time while a retry lands. A new row between the pages repeats a row on page 2 and hides the new payment. Share the run or call the history endpoint on PostgreSQL (#69).
 - Closed account shows a retry that fails after the payment went through because the recipient closed the account. Move the retry, change the key, share the run or replay it on PostgreSQL (#67).
