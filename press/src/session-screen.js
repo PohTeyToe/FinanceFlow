@@ -1,6 +1,6 @@
 import './session.css'
 import { dollars } from './tape.js'
-import { ACTIONS, DEVICES, EXAMPLES, LAST, MAX_STEPS, clock, explain, headline, kicked, notable, readSession, trackSession } from './session.js'
+import { ACTIONS, DEVICES, EXAMPLES, LAST, MAX_STEPS, PRICE, clock, explain, headline, kicked, notable, readSession, trackSession } from './session.js'
 import { sessionJunit } from './session-export.js'
 import source from '../engine/target/source.json' with { type: 'json' }
 import auth from '../engine/target/auth.json' with { type: 'json' }
@@ -15,8 +15,8 @@ const icon = { L:'M4 5H20V16H4ZM1 19H23', P:'M7 2H17V22H7ZM11 19H13' }
 const picture = device => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icon[device]}"/></svg>`
 
 const results = {
-  in:step => 'Token #'+step.kept, ok:step => step.paid ? 'Paid #'+step.paid : 'Loaded',
-  swapped:step => (step.paid ? 'Paid #'+step.paid+', ' : '')+'#'+step.held.token+' → #'+step.calls[0].token,
+  in:step => 'Token #'+step.kept, ok:step => step.paid ? 'Paid '+dollars(PRICE) : 'Loaded',
+  swapped:step => step.paid ? 'Paid '+dollars(PRICE) : 'Token #'+step.calls[0].token,
   lost:() => 'Signed out', overlap:() => 'Signed out', refused:() => 'Signed out',
   out:() => 'Signed out', idle:step => step.act === 'p' ? 'Not sent' : 'Sign-in page'
 }
@@ -50,7 +50,7 @@ function lanes({ steps }, chosen) {
     return `<div class="lane"><span class="lane-name">${picture(device)}</span><div class="rail">
       ${bands.map(b => `<i class="band" style="left:${at(b.start)};width:${at(b.end - b.start)}"></i>`).join('')}
       ${steps.map((s, i) => s.device !== device ? '' :
-        `<b class="mark ${s.status}${i === chosen ? ' chosen' : ''}" style="left:${at(s.at)}">${kicked(s) ? '✕' : s.paid ? '$' : s.status === 'out' ? '–' : s.status === 'idle' ? '·' : '✓'}</b>`).join('')}
+        `<b class="mark ${s.status}${i === chosen ? ' chosen' : ''}" style="left:${at(s.at)}">${['lost','refused','overlap'].includes(s.status) ? '✕' : s.paid ? '$' : s.status === 'out' ? '–' : s.status === 'idle' ? '·' : '✓'}</b>`).join('')}
     </div></div>`
   }
   const hours = Array.from({ length:LAST / 4 + 1 }, (_, h) => `<span style="left:${at(h * 4)}">${clock(h * 4)}</span>`).join('')
@@ -89,7 +89,7 @@ export function renderSession(code, { share, java }) {
         <div class="examples" role="group" aria-label="Examples">${Object.keys(EXAMPLES).map(name => `<button>${name}</button>`).join('')}</div>
         <ol class="session-steps"></ol>
         <div class="buttons"><button id="session-remove">− Last</button><button id="session-add">+ Step</button></div>
-        <div class="field"><p id="overlap-label">When two requests need a refresh…</p>
+        <div class="field"><p id="overlap-label">When several requests need a refresh…</p>
           <div role="group" aria-labelledby="overlap-label" class="keys choice" id="session-share">
             <button value="0">Each sends one</button><button value="1">Share one</button></div>
           <p class="overlap-note"></p></div>
@@ -126,9 +126,11 @@ export function renderSession(code, { share, java }) {
       later.disabled = step.at + 1 >= next
       for (const b of row.querySelectorAll('[data-device]')) b.ariaPressed = String(b.dataset.device === step.device)
       const lose = row.querySelector('.lose')
-      lose.disabled = !result.refreshed
-      lose.ariaPressed = String(step.lost && result.refreshed)
-      lose.textContent = !result.refreshed ? 'No refresh' : step.lost ? 'Reply lost' : 'Lose reply'
+      // Only a refresh that worked has a reply worth losing.
+      const answered = result.refreshed && result.status !== 'refused'
+      lose.disabled = !answered
+      lose.ariaPressed = String(step.lost && answered)
+      lose.textContent = !answered ? (result.refreshed ? 'Refused' : 'No refresh') : step.lost ? 'Reply lost' : 'Lose reply'
     })
     paint()
   }

@@ -32,9 +32,9 @@ test('a lost refresh reply signs Jo out before anything is paid', () => {
   assert.equal(kept.steps[1].paid, 1)
 })
 
-test('two requests offer the same token and the second signs Jo out unless they share', () => {
-  const built = run(EXAMPLES['Two at once'])
-  assert.deepEqual(built.steps[1].calls.map(c => [c.op, c.ok]), [['R1',true], ['R1',false]])
+test('three requests offer the same token and the late ones sign Jo out unless they share', () => {
+  const built = run(EXAMPLES['All at once'])
+  assert.deepEqual(built.steps[1].calls.map(c => [c.op, c.ok]), [['R1',true], ['R1',false], ['R1',false]])
   assert.deepEqual(told(built).slice(1), [['10:15','L','overlap',2,0], ['10:30','L','idle',2,0]])
   const shared = run('L5c,L6p,1')
   assert.deepEqual(told(shared).slice(1), [['10:15','L','swapped',2,0], ['10:30','L','ok',2,1]])
@@ -53,10 +53,10 @@ test('two devices take turns signing each other out', () => {
 
 test('signing out leaves the other device paying until its access token runs out', () => {
   const r = run(EXAMPLES['Lost phone'])
-  assert.deepEqual(told(r).slice(3), [['9:45','L','out',0,0], ['10:00','P','ok',0,1], ['10:15','P','refused',0,0]])
-  assert.equal(notable(r), 4)
-  assert.match(explain(r, 4), /already dead\. No service checks that/)
-  assert.match(explain(r, 5), /has no valid one for Jo/)
+  assert.deepEqual(told(r).slice(2), [['9:45','L','out',0,0], ['10:00','P','ok',0,1], ['10:15','P','refused',0,0]])
+  assert.equal(notable(r), 3)
+  assert.match(explain(r, 3), /already dead, but no service looks at it while the access token works\.$/)
+  assert.match(explain(r, 4), /has no valid one for Jo/)
 })
 
 test('a sign-out Jo asked for is no surprise, even when it never arrives', () => {
@@ -92,7 +92,7 @@ test('invalid links fall back to the example', () => {
 })
 
 test('the auth-service test replays each request, refresh and sign-out', () => {
-  const body = sessionJunit([run(), run(EXAMPLES['Two at once'])], 'a'.repeat(40))
+  const body = sessionJunit([run(), run(EXAMPLES['All at once'])], 'a'.repeat(40))
   assert.match(body, /ACCESS_MINUTES = 60;/)
   const calls = body.slice(body.indexOf('void session1()')).match(/^ {8}\w+\(.*?\);/gm).map(l => l.trim())
   assert.deepEqual(calls, [

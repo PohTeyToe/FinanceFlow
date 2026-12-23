@@ -10,14 +10,15 @@ export const MAX_STEPS = 6
 export const PRICE = 6000
 export const DEVICES = { L:'laptop', P:'phone' }
 export const ACTIONS = { p:'Pays the Cafe '+dollars(PRICE), c:'Opens Dashboard', r:'Reloads the page', i:'Signs in', o:'Signs out' }
-// Moving to the Dashboard inside the app asks for the accounts and the summary at once.
+// Moving to the Dashboard inside the app asks for the accounts, the summary and the latest
+// transactions at once. The app already knows the account, so the transactions don't wait.
 // A reload asks who's signed in first, alone.
-export const requests = act => act === 'c' ? 2 : 1
+export const requests = act => act === 'c' ? 3 : 1
 export const EXAMPLES = {
   'Lost reply':'L5px,L6i,L7p,0',
-  'Two at once':'L5c,L6p,0',
+  'All at once':'L5c,L6p,0',
   'Two devices':'P2i,L5p,L6i,P7r,P8i,0',
-  'Lost phone':'P1i,L2i,L3o,P4p,P5p,0'
+  'Lost phone':'P1i,L3o,P4p,P5p,0'
 }
 const DEFAULT = EXAMPLES['Lost reply']
 
@@ -113,14 +114,14 @@ export function explain({ steps, settings }, index) {
     +'Jo signs out on the '+name+' and auth-service revokes the refresh token.'+works
   if (status === 'ok') return 'The '+name+'’s access token is good until '+clock(held.until)+', so '
     +(act === 'p' ? 'the payment goes through.' : 'the page loads.')
-    +(kept === held.token ? '' : ' Its refresh token #'+held.token+' is already dead. No service checks that until the access token runs out.')
+    +(kept === held.token ? '' : ' Its refresh token #'+held.token+' is already dead, but no service looks at it while the access token works.')
   if (status === 'swapped') return expired+'The app trades refresh token #'+held.token+' for #'+swap.token
     +(act === 'p' ? ', then sends the payment again. The first try was turned away at the door, so Jo pays once.'
-      : act === 'c' && settings.share ? '. Both requests wait for that one refresh.' : ' and carries on.')
+      : act === 'c' && settings.share ? '. All three requests wait for that one refresh.' : ' and carries on.')
   if (status === 'lost') return expired+'auth-service swaps refresh token #'+held.token+' for #'+swap.token
     +', but the reply is lost. The app shows the sign-in page. Sending #'+held.token+' again wouldn’t help, because it’s gone.'+unpaid
-  if (status === 'overlap') return expired+'The Dashboard sends two requests at once, so the app offers refresh token #'+held.token
-    +' twice. The first gets #'+swap.token+'. The second is refused, so the app drops both tokens and shows the sign-in page.'
+  if (status === 'overlap') return expired+'The Dashboard sends three requests at once, so the app offers refresh token #'+held.token
+    +' three times. The first gets #'+swap.token+'. The others fail, so the app drops its tokens and shows the sign-in page.'
   return expired+'The app offers refresh token #'+held.token+', but auth-service '
     +(before ? 'only keeps #'+before : 'has no valid one for Jo')+'. The app shows the sign-in page.'+unpaid
 }

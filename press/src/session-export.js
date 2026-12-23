@@ -1,6 +1,6 @@
 import source from '../engine/target/source.json' with { type: 'json' }
 import auth from '../engine/target/auth.json' with { type: 'json' }
-import { ACTIONS, DEVICES, SLOT, clock } from './session.js'
+import { ACTIONS, DEVICES, SLOT, clock, requests } from './session.js'
 
 // Signed out on auth-service: the same sign-ins, requests, refreshes and sign-outs over HTTP,
 // with real JWTs and PostgreSQL. Token numbers follow the order auth-service issues them.
@@ -25,6 +25,7 @@ import java.nio.charset.StandardCharsets;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -71,13 +72,25 @@ import tools.jackson.databind.ObjectMapper;
 class PressSessionPostgresTest {
     private static final long ACCESS_MINUTES = ${auth.accessMinutes};
     private static final long REFRESH_MINUTES = ${auth.refreshMinutes};
+    private static final int OVERLAP = ${requests('c')};
     private static final String PASSWORD = "made-up-password";
     private static final String URL = startPostgres();
 
     // auth-service has no Testcontainers dependency, so this asks Docker directly.
     private static String startPostgres() {
         String id = docker("run", "--rm", "-d", "-e", "POSTGRES_PASSWORD=press", "-p", "127.0.0.1::5432", "postgres:19-alpine");
-        Runtime.getRuntime().addShutdownHook(new Thread(() -> docker("rm", "-f", id)));
+        try {
+            String url = connect(id);
+            Runtime.getRuntime().addShutdownHook(new Thread(() -> docker("rm", "-f", id)));
+            return url;
+        } catch (RuntimeException e) {
+            // This class never finishes loading, so a shutdown hook couldn't call docker().
+            docker("rm", "-f", id);
+            throw e;
+        }
+    }
+
+    private static String connect(String id) {
         String port = docker("port", id, "5432/tcp").lines().findFirst().orElseThrow();
         String url = "jdbc:postgresql://127.0.0.1:" + port.substring(port.lastIndexOf(':') + 1) + "/postgres";
         long deadline = System.nanoTime() + 60_000_000_000L;
@@ -167,19 +180,19 @@ class PressSessionPostgresTest {
         else take(response, next);
     }
 
-    // Two requests offer the same token at the same moment. Exactly one may win. The other
-    // finds no row (401), or finds it and loses it to the winner's delete (500).
+    // The Dashboard's requests offer the same token at the same moment. Exactly one may win. The
+    // others find no row (401), or find it and lose it to the winner's delete (500).
     private void refreshTogether(int number, int next) throws Exception {
         nextSecond();
         var body = Map.of("refreshToken", issued.get(number - 1));
-        var gate = new CyclicBarrier(2);
+        var gate = new CyclicBarrier(OVERLAP);
         Callable<MockHttpServletResponse> offer = () -> {
             gate.await();
             return send("refresh", body);
         };
-        try (var pool = Executors.newFixedThreadPool(2)) {
+        try (var pool = Executors.newFixedThreadPool(OVERLAP)) {
             List<MockHttpServletResponse> replies = new ArrayList<>();
-            for (Future<MockHttpServletResponse> reply : pool.invokeAll(List.of(offer, offer))) replies.add(reply.get());
+            for (Future<MockHttpServletResponse> reply : pool.invokeAll(Collections.nCopies(OVERLAP, offer))) replies.add(reply.get());
             var winners = replies.stream().filter(reply -> reply.getStatus() == 200).toList();
             assertThat(winners).as("winners").hasSize(1);
             assertThat(replies).filteredOn(reply -> reply.getStatus() != 200)
@@ -194,8 +207,9 @@ class PressSessionPostgresTest {
         String access = body.get("accessToken").asString();
         String refresh = body.get("refreshToken").asString();
         assertThat(body.get("expiresIn").asLong()).isEqualTo(ACCESS_MINUTES * 60);
-        assertThat(lifetime(access)).isEqualTo(ACCESS_MINUTES * 60_000);
-        assertThat(lifetime(refresh)).isEqualTo(REFRESH_MINUTES * 60_000);
+        // JwtService reads the clock once for each end, so a second can tick over in between.
+        assertThat(lifetime(access) - ACCESS_MINUTES * 60_000).isIn(0L, 1000L);
+        assertThat(lifetime(refresh) - REFRESH_MINUTES * 60_000).isIn(0L, 1000L);
         assertThat(issued).doesNotContain(refresh).hasSize(number - 1);
         issued.add(refresh);
         lastIssued = System.currentTimeMillis() / 1000;
@@ -252,7 +266,7 @@ function lines(step) {
     if (!swaps.length && act !== 'o') add('request('+left+', true);'+(step.paid ? ' // receipt #'+step.paid : ''))
     if (swaps.length) {
       add('request('+left+', false);')
-      if (swaps.length === 2 && swaps[0].ok) add('refreshTogether('+number+', '+swaps[0].token+');')
+      if (swaps.length > 1 && swaps[0].ok) add('refreshTogether('+number+', '+swaps[0].token+');')
       else for (const swap of swaps) add('refresh('+number+', '+swap.token+');')
       // The reply is lost, so the app still has the old token. It no longer works.
       if (status === 'lost' && swaps.length === 1) add('refresh('+number+', 0); // the reply was lost, and trying again is refused')

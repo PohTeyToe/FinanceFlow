@@ -25,6 +25,10 @@ export function prepareAuth(output) {
   const respond = slice('private AuthResponse generateAuthResponse(', '\n}\n')
   const refreshAt = source.indexOf('    public AuthResponse refreshToken(')
   const refreshEnd = source.indexOf('\n    }\n', refreshAt)
+  // Each method is one transaction, so a refresh can't hand out a token without dropping the old one.
+  for (const name of ['login', 'refreshToken', 'logout']) {
+    if (!new RegExp('@Transactional\\n    public \\w+ '+name+'\\(').test(login.text)) throw Error(name+' is no longer one transaction. Review the session adapter.')
+  }
   // The adapter writes these queries by hand, so they have to say what it does.
   const queries = read('backend/auth-service/src/main/java/com/financeflow/auth/repository/RefreshTokenRepository.java')
   for (const query of [
@@ -34,9 +38,13 @@ export function prepareAuth(output) {
   // Access tokens stand on their signature, type and expiry. Nothing outside auth-service may look one up.
   const others = execFileSync('git', ['ls-files', '--', '../../backend/*/src/main/java/**/*.java'], { encoding:'utf8' })
     .split('\n').filter(path => path && !path.includes('/auth-service/'))
-  const lookups = others.filter(path => /refresh_?token|revoked|(?:deny|block|black)_?list/i.test(
+  const checks = others.filter(path => /\/(?:Jwt\w+|SecurityConfig)\.java$/.test(path))
+  const known = /^(?:JwtService|JwtConfig|RouteConfig|SecretKey|String)$/
+  const asks = checks.filter(path => [...readFileSync(path, 'utf8').matchAll(/^    private (?:final )?([\w<>]+) \w+;/gm)]
+    .some(([, type]) => !known.test(type)))
+  const lookups = others.filter(path => asks.includes(path) || /refresh_?token|revoked|(?:deny|block|black)_?list/i.test(
     readFileSync(path, 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')))
-  if (!others.length || lookups.length) throw Error('Review how access tokens are checked. '+lookups.join(', '))
+  if (!checks.length || lookups.length) throw Error('Review how access tokens are checked. '+lookups.join(', '))
 
   const stub = text => text.replace('import java.util.UUID;', 'import press.UUID;')
     .replace('import java.time.Instant;', 'import press.Instant;')
