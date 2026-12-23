@@ -220,6 +220,12 @@ public class Machine {
         return m.run(tape, null, fundingIndex);
     }
 
+    // Signed out: sign-ins, refreshes and sign-outs on auth-service's own methods.
+    @JSExport
+    public static String authenticate(String tape, int accessMinutes, int refreshMinutes) {
+        return Sessions.run(tape, accessMinutes, refreshMinutes);
+    }
+
     private String run(String tape, String recipients, int fundingIndex) {
         StringBuilder output = new StringBuilder();
         int index = 0;

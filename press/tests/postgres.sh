@@ -12,8 +12,20 @@ node tests/fixtures.mjs > "$tmp/backend/transaction-service/src/test/java/com/fi
 cp tests/PressRacePostgresTest.java "$tmp/backend/transaction-service/src/test/java/com/financeflow/transaction/service/"
 mvn -B -ntp -f "$tmp/backend/transaction-service/pom.xml" -Dtest=PressPostgresTest,PressRacePostgresTest test
 cp "$tmp/backend/transaction-service/target/press-races.json" engine/target/races.json
+# These two share nothing, so they run side by side. The race above ran alone to keep its timing.
+suite() {
+  local service=$1 script=$2 test=$3
+  mkdir "$tmp/backend/$service"
+  cp -R "../backend/$service/"{pom.xml,src} "$tmp/backend/$service/"
+  node "$script" > "$tmp/backend/$service/src/test/java/com/financeflow/${service%-service}/service/$test.java"
+  mvn -B -ntp -f "$tmp/backend/$service/pom.xml" "-Dtest=$test" "${@:4}" test > "$tmp/$service.log" 2>&1
+}
 # Cached total: the same Dashboard reads against analytics-service, PostgreSQL and Redis.
-mkdir "$tmp/backend/analytics-service"
-cp -R ../backend/analytics-service/{pom.xml,src} "$tmp/backend/analytics-service/"
-node tests/cache-postgres.mjs > "$tmp/backend/analytics-service/src/test/java/com/financeflow/analytics/service/PressCachePostgresTest.java"
-mvn -B -ntp -f "$tmp/backend/analytics-service/pom.xml" -Dtest=PressCachePostgresTest test
+suite analytics-service tests/cache-postgres.mjs PressCachePostgresTest & analytics=$!
+# Signed out: the same sign-ins, refreshes and sign-outs against auth-service and PostgreSQL.
+suite auth-service tests/session-postgres.mjs PressSessionPostgresTest -Djunit.jupiter.execution.parallel.enabled=true & auth=$!
+failed=0
+wait "$analytics" || failed=1
+wait "$auth" || failed=1
+cat "$tmp/analytics-service.log" "$tmp/auth-service.log"
+exit "$failed"

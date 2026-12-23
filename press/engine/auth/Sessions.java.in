@@ -1,0 +1,88 @@
+package press;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import com.financeflow.auth.dto.*;
+import com.financeflow.auth.exception.AuthException;
+import com.financeflow.auth.model.*;
+
+/** Browser adapter for auth-service. One person, the right password and strictly serial requests. */
+class Sessions {
+    private record UsernamePasswordAuthenticationToken(String email, String password) {}
+
+    private final User jo = new User(new UUID(0, 1), "jo@example.test");
+    private final List<RefreshToken> rows = new ArrayList<>();
+    private final int accessMinutes;
+    private final int refreshMinutes;
+    private int issued;
+    private final Sessions userRepository = this;
+    private final Sessions refreshTokenRepository = this;
+    private final Sessions jwtService = this;
+    private final Sessions authenticationManager = this;
+
+    private Sessions(int accessMinutes, int refreshMinutes) {
+        this.accessMinutes = accessMinutes;
+        this.refreshMinutes = refreshMinutes;
+    }
+
+    private void authenticate(UsernamePasswordAuthenticationToken credentials) {}
+
+    private Optional<User> findByEmail(String email) {
+        return Optional.of(jo).filter(user -> user.getEmail().equals(email));
+    }
+
+    private Optional<RefreshToken> findByToken(String token) {
+        return rows.stream().filter(row -> row.getToken().equals(token)).findFirst();
+    }
+
+    private void save(RefreshToken row) {
+        if (!rows.contains(row)) rows.add(row);
+    }
+
+    private void revokeAllUserTokens(UUID userId) {
+        rows.stream().filter(row -> row.getUser().getId().equals(userId)).forEach(row -> row.setRevoked(true));
+    }
+
+    private void deleteAllUserTokens(UUID userId) {
+        rows.removeIf(row -> row.getUser().getId().equals(userId));
+    }
+
+    // Numbered instead of signed. The PostgreSQL test uses the service's real JWTs.
+    private String generateAccessToken(User user) { return "access"; }
+    private String generateRefreshToken(User user) { return Integer.toString(++issued); }
+    private String extractEmail(String token) { return jo.getEmail(); }
+    private long getAccessTokenExpiration() { return accessMinutes * 60000L; }
+    private long getRefreshTokenExpiration() { return refreshMinutes * 60000L; }
+
+// AUTH_METHODS
+
+    // Sign in (75I), refresh with token 1 (75R1) or sign out (75O), 75 minutes into the timeline.
+    // Each reply gives the new token, the lifetime of its access token and the one valid row.
+    static String run(String tape, int accessMinutes, int refreshMinutes) {
+        Sessions sessions = new Sessions(accessMinutes, refreshMinutes);
+        StringBuilder output = new StringBuilder();
+        for (String entry : tape.split(",")) {
+            int at = 0;
+            while (Character.isDigit(entry.charAt(at))) at++;
+            Instant.clock = Integer.parseInt(entry.substring(0, at)) * 60000L;
+            if (output.length() > 0) output.append(";");
+            String reply;
+            try {
+                AuthResponse response = switch (entry.charAt(at)) {
+                    case 'I' -> sessions.login(LoginRequest.builder().email("jo@example.test").password("made-up").build());
+                    case 'R' -> sessions.refreshToken(RefreshTokenRequest.builder().refreshToken(entry.substring(at + 1)).build());
+                    default -> null;
+                };
+                if (response == null) sessions.logout(sessions.jo);
+                reply = response == null ? "ok,0,0" : "ok," + response.getRefreshToken() + "," + response.getExpiresIn() / 60;
+            } catch (AuthException e) {
+                reply = "refused,0,0";
+            }
+            List<String> valid = sessions.rows.stream().filter(RefreshToken::isValid).map(RefreshToken::getToken).toList();
+            if (valid.size() > 1) throw new IllegalStateException("More than one valid refresh token");
+            output.append(reply + "," + (valid.isEmpty() ? "0" : valid.get(0)));
+        }
+        return output.toString();
+    }
+}

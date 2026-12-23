@@ -82,6 +82,7 @@ export function renderCache(code, { share, java }) {
       </div>
       <p class="cache-start">Jo has ${dollars(OPENING)} in Checking and pays the Cafe with key A. The reply is lost.
         Each look reloads the Dashboard. Its totals come from a summary Redis keeps for ${minutes}. The Checking line is live.</p>
+      <a class="next-experiment" href="#session">Can a lost reply sign Jo out too? →</a>
     </section>
     <div class="paper-shadow">
       <section class="paper" aria-label="Timeline settings">

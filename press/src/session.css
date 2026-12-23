@@ -1,0 +1,114 @@
+#session-stage {
+  display:grid; grid-template-columns:minmax(0,1fr) clamp(375px,34vw,476px);
+  gap:5vw; align-items:center; min-height:88svh; padding:32px 0
+}
+#session-title { font-size:clamp(44px,5.4vw,84px) }
+#session-title span { display:inline-block; white-space:pre }
+#session-title span + span { margin-left:-.2em }
+#session-reason { min-height:5.4em; max-width:36em; font-size:clamp(17px,1.45vw,22px); line-height:1.34; letter-spacing:-.03em; font-weight:550 }
+#session-stage svg { width:1.15em; height:1.15em; flex-shrink:0; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linejoin:round; stroke-linecap:round }
+.sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
+.session-board {
+  --mint:#96edb5; --orange:#ff8759;
+  margin-top:20px; background:var(--ink); color:var(--sheet); padding:clamp(16px,2vw,32px);
+  border-radius:22px; box-shadow:0 6px #a35b1b
+}
+.holders { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px }
+/* Ticket stubs: a device's number has to match the one auth-service kept. */
+.holder { position:relative; padding:12px 14px; border-radius:8px; background:var(--sheet); color:var(--ink); min-width:0;
+  mask:radial-gradient(circle at 0 50%,transparent 7px,#000 7.5px) left/51% 100% no-repeat,radial-gradient(circle at 100% 50%,transparent 7px,#000 7.5px) right/51% 100% no-repeat }
+.holder h3 { display:flex; align-items:center; gap:6px; margin:0; font-size:clamp(15px,1.2vw,19px); font-weight:800; letter-spacing:-.04em }
+.holder .token { font:800 clamp(34px,3.6vw,56px)/1.05 'DM Sans Variable',Arial,sans-serif; letter-spacing:-.06em }
+.holder p { font:500 clamp(12px,1vw,15px) var(--mono); letter-spacing:-.03em; color:#5d5a4e }
+.holder p.token { color:var(--ink) }
+.holder.keeper { background:var(--sun) }
+.holder.keeper p:not(.token) { color:#4d4522 }
+.holder.dead { background:repeating-linear-gradient(135deg,#ffe2d4 0 8px,#fff1e8 8px 16px) }
+.holder.dead .token { text-decoration:line-through; text-decoration-thickness:4px; color:#b13a12 }
+.holder.empty { background:#d2d0c4 }
+.holder.acting h3 { text-decoration:underline; text-decoration-thickness:3px; text-underline-offset:4px }
+.holder strong { position:absolute; top:11px; right:12px; padding:0 5px; border:2px solid; border-radius:4px; color:#b13a12;
+  font:500 11px/1.5 var(--mono); text-transform:uppercase; transform:rotate(-4deg) }
+.session-lanes { margin:18px 6px 0 0; font:500 12px var(--mono) }
+.session-lanes .lane { display:flex; align-items:center; gap:14px; height:34px }
+.session-lanes .lane-name { width:20px; font-size:17px; display:grid; place-items:center }
+.session-lanes .rail { position:relative; flex:1; height:100%; margin-right:14px }
+.session-lanes .rail::before { content:''; position:absolute; left:0; right:0; top:50%; border-top:2px dotted #fffdf366 }
+.session-lanes .hours { height:20px }
+.session-lanes .hours .rail::before { content:none }
+.session-lanes .hours span:not(.lane-name) { position:absolute; transform:translateX(-50%); color:#d2d0c4 }
+.session-lanes .band { position:absolute; top:12px; height:10px; border-radius:5px; background:#5f9c75 }
+.session-lanes .mark { position:absolute; top:6px; width:22px; height:22px; transform:translateX(-50%); display:grid; place-content:center;
+  border-radius:50%; background:var(--mint); color:var(--ink); font:700 13px var(--mono); transition:transform .16s }
+.session-lanes .mark:is(.lost,.refused,.overlap) { background:var(--orange) }
+.session-lanes .mark:is(.idle,.out) { background:#d2d0c4 }
+.session-lanes .mark.chosen { outline:3px solid var(--sheet); outline-offset:1px; transform:translateX(-50%) scale(1.12); z-index:1 }
+.session-board table { margin-top:10px; width:100%; font:500 clamp(14px,1.1vw,17px) var(--mono); border-collapse:collapse; letter-spacing:-.02em }
+.session-board :is(th,td) { font-weight:500; text-align:left; padding:0 .4em; height:38px; border-bottom:1px dashed #fffdf34d }
+.session-board thead :is(th,td) { height:28px; font-size:.85em; color:#d2d0c4; text-transform:uppercase }
+.session-board :is(th,td):last-child { text-align:right }
+.session-board tbody td:first-child { color:#d2d0c4 }
+.session-board th button { display:flex; align-items:center; gap:8px; width:100%; min-height:36px; text-align:left; color:var(--mint); font-weight:500; text-decoration:underline; text-decoration-color:#96edb566; text-underline-offset:4px }
+.session-board .kicked th button { color:var(--orange); text-decoration-color:#ff875966 }
+.session-board tr:has([aria-pressed=true]) { background:#fffdf321 }
+.session-board tr:has([aria-pressed=true]) th button { text-decoration-color:currentColor }
+.session-board td[data-kind] { color:var(--sheet) }
+.session-board td[data-kind=kicked] { color:var(--orange) }
+.session-board td[data-kind=paid] { color:var(--mint) }
+.session-board td[data-kind=idle] { color:#d2d0c4 }
+.session-start { margin-top:22px; font-weight:600; letter-spacing:-.02em }
+#session-reset { background:var(--sun); padding:11px; border-radius:6px; font-size:14px }
+.examples { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:14px }
+.examples button { min-height:44px; border:1.5px solid var(--ink); border-radius:6px; font-size:15px; letter-spacing:-.02em }
+.examples [aria-pressed=true] { background:var(--sun) }
+.session-steps { list-style:none; margin:10px 0 0; padding:0 }
+.session-steps li { display:grid; grid-template-columns:1fr auto; gap:6px 10px; align-items:center; padding:9px 0; border-bottom:1px dashed #1c1b1640 }
+.session-steps .when { display:flex; align-items:center; justify-content:space-between }
+.session-steps output { font:600 17px var(--mono); letter-spacing:-.03em }
+.session-steps .when button { width:44px; height:40px; border-radius:6px; background:var(--sun); font-size:22px; line-height:1 }
+.session-steps .when button:disabled { background:#e6e2d4; color:#8e8a7c; opacity:1 }
+.session-steps .keys button { width:52px; height:40px; border-radius:5px; font-size:19px; display:grid; place-content:center }
+.session-steps [aria-pressed=true] { background:var(--ink); color:var(--sheet) }
+.session-steps select { height:40px; min-width:0; padding:0 8px; border-radius:6px; background:#eeeade; font-weight:650; font-size:16px; letter-spacing:-.03em }
+.session-steps .lose { height:40px; width:104px; border:1.5px solid var(--ink); border-radius:6px; font-size:14px; letter-spacing:-.02em }
+.session-steps .lose[aria-pressed=true] { background:#c23d16; border-color:#c23d16; color:#fff }
+.session-steps .lose:disabled { border-color:transparent; color:#6d695c; opacity:1; font-weight:500 }
+#session-stage .field { padding:14px 0 }
+#session-stage .field > p { font-weight:650; font-size:16px; letter-spacing:-.03em }
+#session-stage .field > .overlap-note { margin-top:7px; font-size:14px; font-weight:500; color:#565348 }
+#session-stage .choice { padding:3px; gap:3px; margin-top:9px }
+#session-stage .choice button { flex:1; min-height:44px; border-radius:5px; font-size:15px; letter-spacing:-.02em }
+#session-stage .choice [aria-pressed=true] { background:var(--ink); color:var(--sheet) }
+#session-stage .primary { margin-top:12px }
+#session-stage .buttons { flex-wrap:wrap; column-gap:16px }
+#session-stage .buttons button { min-height:40px }
+#session-stage .buttons a { font-size:14px; font-weight:700; padding:8px 0 }
+#session-stage .paper-note { margin:0 }
+@media (max-width:1000px) {
+  #session-stage { grid-template-columns:minmax(0,1fr) 348px; gap:3vw }
+  .session-board table { font-size:12.5px }
+  .session-board :is(th,td) { padding:0 .2em }
+  .holder { padding:10px }
+  .holder strong { position:static; display:inline-block; transform:none }
+}
+@media (max-width:780px) {
+  #session-stage { display:block; padding:14px 0 }
+  #session-title { font-size:min(9.4vw,48px) }
+  #session-reason { min-height:0; font-size:15px }
+  .session-board { margin-top:12px; padding:12px; border-radius:14px; box-shadow:0 4px #a35b1b }
+  .holders { gap:5px }
+  .holder { padding:8px 9px }
+  .holder h3 { font-size:min(3.5vw,15px); gap:4px }
+  .holder .token { font-size:min(9vw,38px) }
+  .holder p { font-size:min(2.75vw,12px) }
+  .holder strong { position:static; display:inline-block; transform:none; font-size:min(2.4vw,10px); padding:0 3px; border-width:1.5px; margin-top:2px }
+  .session-lanes { margin-top:10px }
+  .session-lanes .lane { gap:12px }
+  .session-lanes .mark { top:9px; width:16px; height:16px; font-size:11px }
+  .session-board table { margin-top:4px; font-size:min(3.2vw,14px); letter-spacing:-.04em }
+  .session-board :is(th,td) { padding:0 .2em; height:44px }
+  .session-board th button { min-height:44px; gap:5px }
+  .session-start { font-size:14px; margin-top:14px }
+  .session-steps :is(.when button,.keys button,select,.lose) { height:44px }
+  #session-stage .buttons button { min-height:44px }
+}
