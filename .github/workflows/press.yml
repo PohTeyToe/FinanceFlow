@@ -53,6 +53,8 @@ jobs:
           cache: maven
           cache-dependency-path: |
             backend/pom.xml
+            backend/analytics-service/pom.xml
+            backend/auth-service/pom.xml
             backend/transaction-service/pom.xml
             press/engine/pom.xml
       - uses: actions/setup-node@v4
