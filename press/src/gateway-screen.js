@@ -12,7 +12,8 @@ const fallbackSource = blob('java/com/financeflow/gateway/controller/FallbackCon
 const icons = { phone:'M7 2H17V22H7ZM11 19H13', gate:'M3 12H8M16 12H21M8 12L15 6M8 12V12.1M16 12V12.1', bank:'M3 9L12 3L21 9ZM5 9V18M10 9V18M14 9V18M19 9V18M3 21H21' }
 const icon = name => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[name]}"/></svg>`
 const doing = { closed:['Asking','On'], open:['Not asking','Off'], testing:['Testing','Test'] }
-const said = tap => tap.status === 'ok' ? (paid(tap) ? 'Paid' : 'Copy') : 'Error'
+// The app gets the same success for a copy, so it says the same thing.
+const said = tap => tap.status === 'ok' ? 'Paid' : 'Error'
 const x = t => t / END * 100
 
 // Time runs right. Each tap drops from the phone through the gateway to the bank, waits there
@@ -114,7 +115,7 @@ export function renderGateway(code, { share, java }) {
     run = timedOut(settings)
     chosen = undefined
     history.replaceState(null, '', '#'+run.path)
-    $('#gateway-title').innerHTML = headline(run).replace(/[^.]+\./g, '<span>$&</span>')
+    $('#gateway-title').innerHTML = headline(run).replace(/\d[^.]+\./g, '<span>$&</span>')
     $('.gateway-board tbody').innerHTML = run.taps.map((tap, i) => `<tr>
         <th scope="row"><button data-tap="${i}"><b>${tap.number}</b><span class="sr">Tap ${tap.number} at </span>${clock(tap.at)}</button></th>
         <td data-kind="${tap.status === 'ok' ? 'yes' : 'no'}">${said(tap)} <span>${clock(tap.replied)}</span></td>

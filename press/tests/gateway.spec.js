@@ -36,6 +36,7 @@ test('follow two identical errors, set the delay and replay a shared run', async
   await key.click()
   await expect(title).toHaveText('2 errors. 1 payment.')
   await expect(bank.last()).toHaveText('Copy of #1 0:16')
+  await expect(app.last()).toHaveText('Paid 0:16')
   await key.click()
 
   // A bank that answers inside the limit leaves nothing to guess.
