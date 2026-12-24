@@ -20,7 +20,7 @@ test('follow two identical errors, set the delay and replay a shared run', async
 
   // At the first error the money is still there. Two and a half seconds later it isn't.
   await expect(card('Jo’s phone')).toContainText('Error')
-  await expect(card('Gateway')).toContainText('5 of 5 timed out')
+  await expect(card('Gateway')).toContainText('5/5 timed out')
   await expect(card('Checking')).toContainText('$500')
   await time.focus()
   for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowRight')

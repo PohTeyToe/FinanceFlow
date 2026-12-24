@@ -40,7 +40,7 @@ function diagram(run, chosen) {
   }
   return `<div class="zones">${icon('phone')}${icon('gate')}${icon('bank')}</div>
     <div class="plot">
-      <i class="locked" style="width:${x(run.free)}%"><span>Cafe’s account locked</span></i>
+      <i class="locked" style="width:${x(run.free)}%"><span>Cafe locked</span></i>
       ${bands(run).map(b => `<i class="gate ${b.state}" style="left:${x(b.from)}%;width:${x(b.to - b.from)}%"><span class="long">${doing[b.state][0]}</span><span class="short">${doing[b.state][1]}</span></i>`).join('')}
       <svg viewBox="0 0 ${END} 100" preserveAspectRatio="none">${lines.join('')}</svg>
       ${marks.join('')}<i class="playhead"><span></span></i>
@@ -57,7 +57,7 @@ function moment(run, t) {
     : [said(answered), 'Tap '+answered.number+' at '+clock(answered.replied)]
   const failed = seen.filter(ok => !ok).length
   return {
-    phone, gate:[doing[breaker][0], seen.length ? failed+' of '+seen.length+' timed out' : breaker === 'testing' ? limits.trial+' calls allowed' : 'No answers yet'],
+    phone, gate:[doing[breaker][0], seen.length ? failed+'/'+seen.length+' timed out' : breaker === 'testing' ? limits.trial+' calls allowed' : 'No answers yet'],
     bank:[dollars(checking), t < run.free ? 'Cafe locked' : 'Cafe open'], breaker, seen, error:!waiting && answered && answered.status !== 'ok'
   }
 }
