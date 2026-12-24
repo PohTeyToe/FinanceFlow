@@ -83,7 +83,7 @@ test('two identical errors, and only the first one paid', () => {
   assert.deepEqual([10, 12, 12.5, 16].map(t => frameAt(r, t).checking), [50000, 50000, 44000, 38000])
   assert.deepEqual(frameAt(r, 10).seen, [false, false, false, false, false])
   assert.match(explain(r, r.taps[0]), /gives up at 0:10, but the bank doesn’t\. At 0:12\.5 the transfer pays \$60\. Jo never sees that reply\.$/)
-  assert.match(explain(r, r.taps[1]), /The gateway is shut for 5 seconds because too many payments just timed out, other customers’ included\..*never sent\.$/)
+  assert.match(explain(r, r.taps[1]), /The gateway is shut for 5 seconds because too many payments timed out, other customers’ included\..*never sent\.$/)
   assert.match(explain(r, r.taps[2]), /Tap 1 already paid, so this is another \$60\.$/)
 })
 
@@ -129,6 +129,10 @@ test('the breaker tests the bank with three calls and opens again if they time o
   const before = run('_,29,5,6.7.8.19')
   assert.deepEqual(before.taps.map(t => [t.breaker, t.status]), [['closed','late'], ['closed','late'], ['closed','late'], ['open','refused']])
   assert.match(explain(before, before.taps[3]), /The gateway is shut for 5 seconds because more payments timed out while it tested the bank\./)
+  // A good answer can be the fifth call and shut it, long after the last timeout.
+  const good = run('_,29,2,6.27.29.30')
+  assert.deepEqual(good.taps.map(t => [t.breaker, t.status]), [['closed','late'], ['closed','ok'], ['closed','ok'], ['open','refused']])
+  assert.match(explain(good, good.taps[3]), /because too many payments timed out, other customers’ included\./)
   // A call that times out hands its place in the test back.
   assert.deepEqual([24, 25, 26].map(t => frameAt(again, t).left), [0, 1, 2])
   // Opening again keeps the test's window of three, so a late answer pushes an old one out.
