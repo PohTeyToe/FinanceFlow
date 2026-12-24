@@ -34,11 +34,19 @@ function valid({ key, lock, others, taps }) {
 // Resilience4j's count-based circuit breaker. The release suite runs the same calls through the
 // version the gateway ships.
 export function breaker({ window, minimum, trial, rate }) {
-  let state = 'closed', seen = [], permits = 0
-  const move = next => { state = next; if (next !== 'open') seen = []; permits = trial }
+  let state = 'closed', seen = [], size = window, permits = 0
+  // An open breaker keeps the answers that opened it, in a window of the same size.
+  const move = next => {
+    state = next
+    if (next === 'open') return
+    seen = []
+    size = next === 'testing' ? trial : window
+    permits = trial
+  }
   return {
     get state() { return state },
     get seen() { return [...seen] },
+    get size() { return size },
     // How many more calls a test lets through.
     get left() { return permits },
     allow() { return state === 'closed' || state === 'testing' && permits > 0 && permits-- > 0 },
@@ -46,7 +54,7 @@ export function breaker({ window, minimum, trial, rate }) {
     record(ok) {
       // The time limit cancels the call first, which hands back its place in the test.
       if (!ok && state === 'testing') permits++
-      seen = [...seen, ok].slice(state === 'testing' ? -trial : -window)
+      seen = [...seen, ok].slice(-size)
       if (state === 'open' || seen.length < (state === 'testing' ? trial : minimum)) return
       const failing = seen.filter(good => !good).length / seen.length * 100 >= rate
       if (failing) move('open')
@@ -54,6 +62,10 @@ export function breaker({ window, minimum, trial, rate }) {
     }
   }
 }
+
+// One step for the comparison with Resilience4j.
+export const observe = (gate, step, allowed) =>
+  ({ step, allowed, state:gate.state, calls:gate.seen.length, failed:gate.seen.filter(ok => !ok).length })
 
 // Every tap goes phone, gateway, bank. The Cafe's account row is locked until `free`, so a payment
 // that gets through waits there. The other customers all pay the Cafe at 0:00.
@@ -64,7 +76,7 @@ export function timedOut(settings) {
   const taps = times.map((at, i) => ({ number:i + 1, at }))
   const calls = [...Array.from({ length:others }, () => ({ at:0 })), ...taps]
   let opened = null, arrived = 0
-  const note = (step, allowed) => trace.push({ step, allowed, state:gate.state })
+  const note = (step, allowed) => trace.push(observe(gate, step, allowed))
   const record = ok => {
     const before = gate.state
     gate.record(ok)
@@ -102,7 +114,7 @@ export function timedOut(settings) {
       if (record(true)) opened = t
       note('answer')
     }
-    frames.push({ at:t, breaker:gate.state, seen:gate.seen, left:gate.left })
+    frames.push({ at:t, breaker:gate.state, seen:gate.seen, size:gate.size, left:gate.left })
   }
   // The payments that reached transaction-service, on its Java code.
   const ledger = arrived ? run(settle, Array.from({ length:arrived }, () => ({ key, amount:PRICE }))) : { events:[], paid:0 }

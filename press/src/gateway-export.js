@@ -29,8 +29,11 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.BlockingQueue;
@@ -156,7 +159,7 @@ class PressGatewayPostgresTest extends PostgresIntegrationTest {
             log = new File("target/press-gateway-" + number + ".log");
             var builder = new ProcessBuilder(System.getProperty("java.home") + "/bin/java", "-Xmx256m", "-jar", jar.getPath(), "--server.port=" + port)
                     .redirectErrorStream(true).redirectOutput(log);
-            builder.environment().putAll(java.util.Map.of("SPRING_PROFILES_ACTIVE", "docker", "JWT_SECRET", SECRET,
+            builder.environment().putAll(Map.of("SPRING_PROFILES_ACTIVE", "docker", "JWT_SECRET", SECRET,
                     "TRANSACTION_SERVICE_URL", "http://localhost:" + environment.getProperty("local.server.port"),
                     "ACCOUNT_SERVICE_URL", "http://localhost:9"));
             process = builder.start();
@@ -195,24 +198,24 @@ class PressGatewayPostgresTest extends PostgresIntegrationTest {
         }
     }
 
-    /** "at" is when Jo taps, "breaker" its state just before, "replied" when the app hears back. */
-    private record Tap(double at, String breaker, boolean arrives, int status, double replied, boolean ahead) {
+    /** "at" is when Jo taps, "breaker" its state just before, "replied" when the app hears back and "settled" when the bank is done. */
+    private record Tap(double at, String breaker, boolean arrives, int status, double replied, double settled, boolean ahead) {
         // Its time limit and the breaker's own clock run out in the same second. The time limit goes first.
         Tap early() {
-            return new Tap(at, breaker, arrives, status, replied, true);
+            return new Tap(at, breaker, arrives, status, replied, settled, true);
         }
     }
 
-    private static Tap late(double at, String breaker) {
-        return new Tap(at, breaker, true, 503, at + TIME_LIMIT, false);
+    private static Tap late(double at, String breaker, double settled) {
+        return new Tap(at, breaker, true, 503, at + TIME_LIMIT, settled, false);
     }
 
     private static Tap refused(double at, String breaker) {
-        return new Tap(at, breaker, false, 503, at, false);
+        return new Tap(at, breaker, false, 503, at, Double.MAX_VALUE, false);
     }
 
     private static Tap answered(double at, String breaker, double replied) {
-        return new Tap(at, breaker, true, 201, replied, false);
+        return new Tap(at, breaker, true, 201, replied, replied, false);
     }
 
     private record Reply(int status, JsonNode body, double at, List<String> paidByThen) {}
@@ -229,13 +232,16 @@ class PressGatewayPostgresTest extends PostgresIntegrationTest {
             customers.add(new UUID[] { customer, open(customer, "500.00") });
         }
         var sent = new ArrayList<Sent>();
+        final long start;
+        final double wallClock;
         try (Connection slow = DriverManager.getConnection(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())) {
             slow.setAutoCommit(false);
             try (var lock = slow.prepareStatement("SELECT id FROM accounts WHERE id = ? FOR UPDATE")) {
                 lock.setObject(1, cafe);
                 assertThat(lock.executeQuery().next()).isTrue();
             }
-            long start = System.nanoTime();
+            start = System.nanoTime();
+            wallClock = System.currentTimeMillis() / 1e3;
             var release = CompletableFuture.runAsync(() -> {
                 sleepUntil(start, unlocked);
                 try {
@@ -271,9 +277,14 @@ class PressGatewayPostgresTest extends PostgresIntegrationTest {
         for (int i = 0; i < others; i++) {
             assertThat(sent.get(i).reply().get().status()).as("another customer").isEqualTo(unlocked > TIME_LIMIT ? 503 : 201);
         }
-        List<String> receipts = db.queryForList("SELECT id::text FROM transactions WHERE account_id = ? ORDER BY created_at", String.class, checking);
-        List<String> paid = paidBy(checking, "TRANSFER_OUT");
+        // Each payment names the tap that made it. With one key the first tap to settle pays, and
+        // taps that settle together may go in either order.
+        Map<String, Map<String, Object>> receipts = new HashMap<>();
+        for (var row : db.queryForList("SELECT description, id::text AS id, extract(epoch FROM created_at)::float8 AS at FROM transactions WHERE account_id = ?", checking)) {
+            assertThat(receipts.put((String) row.get("description"), row)).as("one payment a tap").isNull();
+        }
         assertThat(receipts).hasSize(payments);
+        double first = Arrays.stream(taps).mapToDouble(Tap::settled).min().orElseThrow();
         for (int i = 0; i < taps.length; i++) {
             Tap tap = taps[i];
             String name = run + " tap " + (i + 1);
@@ -282,14 +293,19 @@ class PressGatewayPostgresTest extends PostgresIntegrationTest {
             assertThat(reply.at()).as(name + " heard back").isBetween(tap.replied() - 0.25, tap.replied() + SLACK);
             assertThat(ARRIVED.contains(name)).as(name + " reached transaction-service").isEqualTo(tap.arrives());
             if (tap.status() == 201) {
-                assertThat(receipts).contains(reply.body().get("id").asString());
+                var receipt = key == null ? receipts.get(name) : receipts.values().iterator().next();
+                assertThat(reply.body().get("id").asString()).as(name + "'s receipt").isEqualTo(receipt.get("id"));
             } else {
                 assertThat(reply.body().get("message").asString()).isEqualTo(UNAVAILABLE);
                 // An error, and at that moment nothing of this tap in the ledger either way.
                 assertThat(reply.paidByThen()).doesNotContain(name);
             }
             // Without a key, every payment that arrives is a new one.
-            if (key == null) assertThat(paid.contains(name)).as(name + " paid").isEqualTo(tap.arrives());
+            if (key == null) assertThat(receipts.containsKey(name)).as(name + " paid").isEqualTo(tap.arrives());
+            if (receipts.containsKey(name)) {
+                assertThat(key == null || tap.settled() == first).as(name + " is the one that pays").isTrue();
+                assertThat((double) receipts.get(name).get("at") - wallClock).as(name + " paid at").isBetween(tap.settled() - 0.25, tap.settled() + SLACK);
+            }
         }
         assertThat(balance(checking)).isEqualByComparingTo(new BigDecimal("500.00").subtract(PRICE.multiply(BigDecimal.valueOf(payments))));
         assertThat(balance(cafe)).isEqualByComparingTo(PRICE.multiply(BigDecimal.valueOf(others + payments)));
@@ -342,7 +358,7 @@ function testCase(run, i) {
   const over = Math.max(free, ...taps.map(tap => tap.replied), settings.others ? Math.min(TIMEOUT, free) : 0)
   const lines = taps.map((tap, n) => {
     const state = '"'+STATES[tap.breaker]+'"'
-    const call = tap.status === 'late' ? `late(${tap.at}, ${state})` : tap.status === 'refused' ? `refused(${tap.at}, ${state})`
+    const call = tap.status === 'late' ? `late(${tap.at}, ${state}, ${tap.settled})` : tap.status === 'refused' ? `refused(${tap.at}, ${state})`
       : `answered(${tap.at}, ${state}, ${tap.replied})`
     const result = !tap.sent ? 'never sent' : paid(tap) ? 'paid at '+clock(tap.settled) : 'copy of receipt #'+tap.receipt.ref
     return `                ${call}${tap.tied ? '.early()' : ''}${n === taps.length - 1 ? ');' : ','} // ${result}`

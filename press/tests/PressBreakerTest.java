@@ -21,7 +21,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Timed out models Resilience4j in the browser. This runs the same calls through the version and
- * the settings the gateway starts with, and compares every permission and state.
+ * the settings the gateway starts with, and compares every permission, state and count of answers.
  */
 @SpringBootTest(properties = "jwt.secret=cHJlc3MtdGVzdC1vbmx5LXNlY3JldC1wcmVzcy10ZXN0LW9ubHktc2VjcmV0")
 class PressBreakerTest {
@@ -68,6 +68,8 @@ class PressBreakerTest {
                     default -> throw new IllegalStateException(name);
                 }
                 assertThat(breaker.getState()).as(at).isEqualTo(STATES.get(event.get("state").asString()));
+                assertThat(breaker.getMetrics().getNumberOfBufferedCalls()).as(at + ", answers").isEqualTo(event.get("calls").asInt());
+                assertThat(breaker.getMetrics().getNumberOfFailedCalls()).as(at + ", timed out").isEqualTo(event.get("failed").asInt());
                 if (!before.equals(breaker.getState().name())) seen.add(before + " to " + breaker.getState());
             }
             number++;

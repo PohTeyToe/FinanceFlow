@@ -45,11 +45,20 @@ test('the build stops when the gateway or the lock wait stops matching the model
     ['fallback', 'HttpStatus.SERVICE_UNAVAILABLE)', 'HttpStatus.ACCEPTED)'],
     ['page', 'Transfer failed. Please try again.', "' + error.message + '"],
     ['transactions', '@Lock(LockModeType.PESSIMISTIC_WRITE)', '@QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "3000"))'],
-    ['transactions', '    driver-class-name: org.postgresql.Driver', '    driver-class-name: org.postgresql.Driver\n    hikari:\n      maximum-pool-size: 2']
+    ['transactions', '    driver-class-name: org.postgresql.Driver', '    driver-class-name: org.postgresql.Driver\n    hikari:\n      maximum-pool-size: 2'],
+    ['transactions', ':5432/financeflow', ':5432/financeflow?options=-c%20lock_timeout=2000'],
+    ['application', '        failureRateThreshold: 50', '        failureRateThreshold: 50\n        ignoreExceptions:\n          - java.util.concurrent.TimeoutException'],
+    ['profiles', '${TRANSACTION_SERVICE_URL:', '${ACCOUNT_SERVICE_URL:'],
+    ['profiles', '  cloud:\n', '  cloud:\n    circuitbreaker:\n      resilience4j:\n        disable-time-limiter: true\n']
   ]) refuses(edit(name, from, to))
   refuses({ ...files, java:[...files.java, 'class Limits { CircuitBreakerConfig fast; }'] })
   refuses({ ...files, profiles:[...files.profiles, files.profiles[0]+'\nresilience4j:\n  timelimiter:\n'] })
-  // A comment changes nothing.
+  // Harmless edits pass.
+  for (const [name, from, to] of [
+    ['application', '                - name: CircuitBreaker\n                  args:', '                - name: CircuitBreaker\n\n                  args: # both'],
+    ['transactions', '    driver-class-name: org.postgresql.Driver', '    driver-class-name: org.postgresql.Driver\n    hikari:\n      pool-name: payments'],
+  ]) assert.doesNotThrow(() => gatewayLimits(edit(name, from, to)), to)
+  assert.doesNotThrow(() => gatewayLimits({ ...files, profiles:[...files.profiles, 'logging:\n  level:\n    root: WARN\n'] }))
   assert.doesNotThrow(() => gatewayLimits({ ...files, java:[...files.java, '// CircuitBreakerConfig lives in application.yml'] }))
 })
 
@@ -112,6 +121,9 @@ test('the breaker tests the bank with three calls and opens again if they time o
   assert.match(explain(shut, shut.taps[3]), /The payments that tested the bank timed out, so the gateway is shut/)
   // A call that times out hands its place in the test back.
   assert.deepEqual([24, 25, 26].map(t => frameAt(again, t).left), [0, 1, 2])
+  // Opening again keeps the test's window of three, so a late answer pushes an old one out.
+  const { seen, size } = frameAt(run('_,29,5,15.16.17.25'), 29.5)
+  assert.deepEqual([seen, size], [[false, false, true], 3])
   // A time limit that runs out as the breaker starts testing counts while it's still open.
   const tied = run('_,20,4,0.5.16.17')
   assert.deepEqual(tied.taps.map(t => !!t.tied), [false, true, false, false])
@@ -158,8 +170,8 @@ test('the generated test sends the same taps and expects the same replies', () =
   const body = gatewayJunit([run(), run('_,20,4,0.5.16.17')], 'a'.repeat(40))
   assert.match(body, /RUNS = 2;/)
   assert.match(body, /UNAVAILABLE = "Transaction service is temporarily unavailable";/)
-  assert.match(body, /replay\(null, 12\.5, 4, 2, "HALF_OPEN",\n +late\(0, "CLOSED"\), \/\/ paid at 0:12\.5\n +refused\(11, "OPEN"\), \/\/ never sent\n +answered\(16, "HALF_OPEN", 16\)\); \/\/ paid at 0:16\n/)
-  assert.match(body, /late\(5, "CLOSED"\)\.early\(\),/)
+  assert.match(body, /replay\(null, 12\.5, 4, 2, "HALF_OPEN",\n +late\(0, "CLOSED", 12\.5\), \/\/ paid at 0:12\.5\n +refused\(11, "OPEN"\), \/\/ never sent\n +answered\(16, "HALF_OPEN", 16\)\); \/\/ paid at 0:16\n/)
+  assert.match(body, /late\(5, "CLOSED", 20\.5\)\.early\(\),/)
   assert.throws(() => gatewayJunit([run()], 'main'))
   // The suite covers every kind of reply and a breaker that recovers.
   assert.deepEqual([...new Set(gatewayRuns.flatMap(r => r.taps.map(t => t.breaker+' '+t.status)))].sort(),

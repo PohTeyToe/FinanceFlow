@@ -1,11 +1,11 @@
 // Shared Timed out examples: the browser runs them, and the PostgreSQL suite replays them in real
 // time through the gateway and transaction-service.
-import { EXAMPLES, breaker, readGateway, timedOut } from '../src/gateway.js'
+import { EXAMPLES, breaker, observe, readGateway, timedOut } from '../src/gateway.js'
 import limits from '../engine/target/gateway.json' with { type: 'json' }
 
 export const gatewayRuns = [
   ...Object.values(EXAMPLES),
-  '_,20,4,0.5.16.17', 'A,20,5,15.16.17.18', '_,29,5,2.15.16.17', '_,3,5,0.1.4'
+  '_,20,4,0.5.16.17', 'A,20,5,15.16.17.18', '_,29,5,15.16.17.25', '_,3,5,0.1.4'
 ].map(code => timedOut(readGateway(code)))
 
 // A repeatable stream of numbers from 0 to 1.
@@ -35,7 +35,7 @@ export function anyTrace(roll) {
     if (step === 'test') gate.test()
     else if (step === 'call') { allowed = gate.allow(); waiting += +allowed }
     else { waiting--; gate.record(step === 'answer') }
-    trace.push({ step, allowed, state:gate.state })
+    trace.push(observe(gate, step, allowed))
   }
   return trace
 }

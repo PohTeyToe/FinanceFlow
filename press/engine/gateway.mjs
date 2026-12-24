@@ -3,12 +3,13 @@
 const NAME = 'transactionServiceCircuitBreaker'
 const lineOf = (text, index) => text.slice(0, index).split('\n').length
 const stop = why => { throw Error('The gateway changed shape. Review the Timed out model. '+why) }
-const code = text => text.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')
-const settings = yml => yml.replace(/(^|\s)#.*$/gm, '$1')
+// Leave the // in a URL alone.
+const code = text => text.replace(/\/\*[\s\S]*?\*\/|(?<!:)\/\/.*$/gm, '')
+const settings = yml => yml.replace(/(^|\s)#.*$/gm, '$1').replace(/[ \t]+$/gm, '').replace(/\n{2,}/g, '\n')
 
 // The scalar settings of one named instance under resilience4j.<section>.instances.
 function instance(yml, section) {
-  const lines = settings(yml).split('\n')
+  const lines = yml.replace(/(^|\s)#.*$/gm, '$1').split('\n')
   const from = (key, start) => {
     const i = lines.findIndex((line, n) => n >= start && line.trimEnd() === key)
     if (i < 0) stop('No '+key.trim()+' in '+section+'.')
@@ -18,8 +19,8 @@ function instance(yml, section) {
   const values = {}
   for (const line of lines.slice(start + 1)) {
     if (!line.trim()) continue
-    const [, key, value] = /^ {8}(\w+): (\S+)\s*$/.exec(line) ?? []
-    if (!key) break
+    if (!/^ {8}/.test(line)) break
+    const [, key, value] = /^ {8}(\w+): (\S+)\s*$/.exec(line) ?? stop('A list or a nested setting in '+section+'.')
     values[key] = value
   }
   return { start:start + 1, values }
@@ -40,7 +41,7 @@ export function gatewayLimits({ application, profiles, fallback, java, transacti
   if (breaker.values.automaticTransitionFromOpenToHalfOpenEnabled !== 'true') stop('The breaker no longer tests itself.')
   if (/^\s+(?:configs|circuit-breaker-aspect-order|bulkhead|retry|ratelimiter):/m.test(settings(application).split('\nresilience4j:')[1])) stop('Resilience4j has shared settings.')
   const route = `            - id: transaction-service
-              uri: URI
+              uri: BANK
               predicates:
                 - Path=/api/transactions/**
               filters:
@@ -50,16 +51,23 @@ export function gatewayLimits({ application, profiles, fallback, java, transacti
                     fallbackUri: forward:/fallback/transaction
 `
   for (const yml of [application, ...profiles]) {
-    const text = settings(yml).replace(/uri: \S+/g, 'uri: URI').replace(/[ \t]+$/gm, '')
-    if (!text.includes(route+'\n')) stop('The transaction route changed.')
-    if (yml !== application && /^resilience4j:|^\s+default-filters:/m.test(text)) stop('A profile overrides the breaker.')
+    const text = settings(yml).replace(/uri: (?:http:\/\/localhost:8083|\$\{TRANSACTION_SERVICE_URL:http:\/\/[\w-]+:8083\})$/gm, 'uri: BANK')
+    // A profile without routes keeps the ones in application.yml.
+    if (yml === application || /\broutes\b/.test(text)) {
+      const [, after] = text.split(route)
+      if (after === undefined || !/^(?: {12}-| {0,11}\S|$)/.test(after)) stop('The transaction route changed.')
+    }
+    // Spring Cloud's own breaker settings can switch the time limit off.
+    const [spring, breakers = ''] = yml === application ? text.split('\nresilience4j:') : [text]
+    if (/resilience4j|circuit-?breaker:|time-?limiter/i.test(spring.replace(/^ +io\.github\.resilience4j: \w+$/gm, ''))
+      || /disable-?\w*-?limiter/i.test(breakers) || yml !== application && /default-filters:/.test(text)) stop('Another setting changes the breaker.')
     if (/\bRetry\b|response-timeout|connect-timeout|httpclient:/.test(text)) stop('The gateway retries or has another time limit.')
   }
   if (java.some(text => /Customizer|CircuitBreakerConfig|TimeLimiterConfig|CircuitBreakerRegistry/.test(code(text)))) stop('Java code configures the breaker.')
   const [, message] = /transactionServiceFallback\(\) \{\s+log\.warn\([^;]+\);\s+return buildFallbackResponse\("Transaction Service", "([^"\\]+)"\);/.exec(fallback) ?? []
   if (!message || !/ResponseEntity\.status\(HttpStatus\.SERVICE_UNAVAILABLE\)/.test(fallback)) stop('The fallback reply changed.')
   // A payment waits for the account row as long as it takes.
-  if (transactions.some(text => /lock[._]timeout|statement[._]timeout|QueryHint|SKIP LOCKED|NOWAIT|@Transactional\([^)]*timeout|hikari|open-in-view|default-timeout/i.test(code(settings(text))))) stop('Payments no longer wait for a locked account.')
+  if (transactions.some(text => /lock[._]timeout|statement[._]timeout|QueryHint|SKIP LOCKED|NOWAIT|@Transactional\([^)]*timeout|default-timeout|jdbc:\S*\?|max(?:imum)?-?pool-?size|connection-?(?:timeout|init-?sql)|data-?source-?properties/i.test(code(settings(text))))) stop('Payments no longer wait for a locked account.')
   const [, shown] = /catch \{\s+setSnackbar\(\{ open: true, message: '([^']+)', severity: 'error' \}\);/.exec(page) ?? []
   if (!shown) stop('The Transfer page reports failures differently.')
 

@@ -5,7 +5,10 @@ test('follow two identical errors, set the delay and replay a shared run', async
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
   await page.emulateMedia({ reducedMotion:'reduce' })
-  await page.goto('/')
+  // Another experiment's example buttons stay in the page. They must not take over these.
+  await page.goto('/#session')
+  await expect(page.locator('#session-title')).toContainText('sign-out')
+  await page.getByRole('link', { name:'Machine', exact:true }).click()
   await page.getByRole('link', { name:'Does “unavailable” mean I didn’t pay?' }).click()
   await expect(page).toHaveURL(/#gateway\/_,12,4,0\.11\.16$/)
   const title = page.locator('#gateway-title'), reason = page.locator('#gateway-reason')
@@ -27,7 +30,8 @@ test('follow two identical errors, set the delay and replay a shared run', async
   await expect(card('Checking')).toContainText('$440')
   await expect(time).toHaveAttribute('aria-valuetext', /^0:12\.5\. Jo’s phone: Error, Tap 2 at 0:11\. Gateway: Shut/)
 
-  await page.getByRole('button', { name:'Tap 2 at' }).click()
+  // Anywhere on the row works.
+  await bank.nth(1).click()
   await expect(reason).toContainText('It answers at once with the same message, but this payment was never sent.')
   await page.getByRole('button', { name:'Tap 1 at' }).press('Enter')
   await expect(reason).toContainText('Jo never sees that reply.')

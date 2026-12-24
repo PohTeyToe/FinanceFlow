@@ -52,7 +52,7 @@ function diagram(run, chosen) {
 
 // What each side knows at one moment.
 function moment(run, t, chosen) {
-  const { breaker, seen, left, checking } = frameAt(run, t)
+  const { breaker, seen, size, left, checking } = frameAt(run, t)
   const answered = run.taps.filter(tap => tap.replied <= t).sort((a, b) => b.replied - a.replied || (b === chosen) - (a === chosen) || b.number - a.number)[0]
   const sent = run.taps.filter(tap => tap.at <= t).at(-1)
   // The phone shows whatever happened last. A reply beats a tap in the same second.
@@ -62,7 +62,7 @@ function moment(run, t, chosen) {
   const failed = seen.filter(ok => !ok).length
   return {
     phone, gate:[doing[breaker], breaker === 'testing' ? left+' call'+(left === 1 ? '' : 's')+' left' : seen.length ? failed+'/'+seen.length+' timed out' : 'No answers yet'],
-    bank:[dollars(checking), t < run.free ? 'Cafe locked' : 'Cafe open'], breaker, seen, error:!waiting && answered && answered.status !== 'ok'
+    bank:[dollars(checking), t < run.free ? 'Cafe locked' : 'Cafe open'], breaker, seen, size, error:!waiting && answered && answered.status !== 'ok'
   }
 }
 
@@ -90,7 +90,7 @@ export function renderGateway(code, { share, java }) {
         </table>
       </div>
       <p class="gateway-start">Jo has ${dollars(OPENING)} in Checking and pays the Cafe ${dollars(PRICE)} a tap. Something slow holds the Cafe’s account, so payments wait.
-        The gateway gives each one ${TIMEOUT} seconds, then answers with an error. When it has ${limits.minimum} answers and half or more timed out, it shuts for ${limits.wait} seconds. Other customers count too. Then it lets ${limits.trial} payments through to test the bank.</p>
+        The gateway gives each one ${TIMEOUT} seconds, then answers with an error. When it has ${limits.minimum} answers and half or more timed out, it shuts for ${limits.wait} seconds. Other customers count too. Then it tests the bank with ${limits.trial} payments at a time.</p>
       <p class="gateway-start">Whichever error comes back, FinanceFlow’s app tells Jo “${SHOWN}” It doesn’t send a retry key yet.</p>
     </section>
     <div class="paper-shadow">
@@ -126,7 +126,8 @@ export function renderGateway(code, { share, java }) {
         <th scope="row"><button data-tap="${i}"><b aria-hidden="true">${tap.number}</b><span class="sr">Tap ${tap.number} at </span>${clock(tap.at)}</button></th>
         <td data-kind="${tap.status === 'ok' ? 'yes' : 'no'}">${said(tap)} <span>${clock(tap.replied)}</span></td>
         <td data-kind="${!tap.sent ? 'never' : paid(tap) ? 'yes' : 'copy'}">${!tap.sent ? 'Never sent' : (paid(tap) ? 'Paid '+dollars(PRICE) : 'Copy of #'+tap.receipt.ref)+` <span>${clock(tap.settled)}</span>`}</td></tr>`).join('')
-    for (const b of document.querySelectorAll('[data-tap]')) b.onclick = () => follow(run.taps[+b.dataset.tap])
+    // The button is there for the keyboard. The whole row takes a tap.
+    ;[...$('.gateway-board tbody').rows].forEach((row, i) => { row.onclick = () => follow(run.taps[i]) })
     for (const [id, value, text] of [['lock', settings.lock, run.free+' s'], ['others', settings.others, settings.others]]) {
       const input = $('#gateway-'+id)
       input.value = value
@@ -137,7 +138,7 @@ export function renderGateway(code, { share, java }) {
     $('#gateway-key').setAttribute('aria-checked', String(settings.key === 'A'))
     $('#gateway-remove').disabled = settings.taps.length === 1
     $('#gateway-add').disabled = settings.taps.length === MAX_TAPS || settings.taps.at(-1) === LAST
-    for (const b of $('.examples').children) b.ariaPressed = String('gateway/'+EXAMPLES[b.textContent] === run.path)
+    for (const b of $('#gateway-stage .examples').children) b.ariaPressed = String('gateway/'+EXAMPLES[b.textContent] === run.path)
     settings.taps.forEach((at, i) => {
       const row = list.children[i], [earlier, later] = row.querySelectorAll('[data-move]')
       row.querySelector('output').textContent = clock(at)
@@ -154,7 +155,7 @@ export function renderGateway(code, { share, java }) {
   }
   function seek(t) {
     now = t
-    const { phone, gate, bank, breaker, seen, error } = moment(run, t, chosen)
+    const { phone, gate, bank, breaker, seen, size, error } = moment(run, t, chosen)
     time.value = t
     time.style.setProperty('--used', x(t)+'%')
     time.setAttribute('aria-valuetext', `${clock(t)}. Jo’s phone: ${phone.join(', ')}. Gateway: ${gate.join(', ')}. Checking: ${bank.join(', ')}.`)
@@ -162,7 +163,7 @@ export function renderGateway(code, { share, java }) {
     $('.playhead span').textContent = clock(t)
     const card = (name, title, [big, small], kind, extra = '') => `<section class="${kind}" aria-label="${title} at ${clock(t)}"><h3>${icon(name)}${title}</h3><p class="big">${big}</p><p>${small}</p>${extra}</section>`
     $('.moment').innerHTML = card('phone', 'Jo’s phone', phone, error ? 'bad' : '')
-      +card('gate', 'Gateway', gate, breaker, `<div class="pips" aria-hidden="true">${Array.from({ length:limits.window }, (_, i) => `<i class="${seen[i] === undefined ? '' : seen[i] ? 'yes' : 'no'}"></i>`).join('')}</div>`)
+      +card('gate', 'Gateway', gate, breaker, `<div class="pips" aria-hidden="true">${Array.from({ length:size }, (_, i) => `<i class="${seen[i] === undefined ? '' : seen[i] ? 'yes' : 'no'}"></i>`).join('')}</div>`)
       +card('bank', 'Checking', bank, '')
   }
   // Choosing a tap again goes back to the whole run.
@@ -194,7 +195,7 @@ export function renderGateway(code, { share, java }) {
   $('#gateway-lock').oninput = e => { settings.lock = +e.target.value; update() }
   $('#gateway-others').oninput = e => { settings.others = +e.target.value; update() }
   $('#gateway-key').onclick = () => { settings.key = settings.key === 'A' ? '_' : 'A'; update() }
-  for (const b of $('.examples').children) b.onclick = () => load(EXAMPLES[b.textContent])
+  for (const b of $('#gateway-stage .examples').children) b.onclick = () => load(EXAMPLES[b.textContent])
   $('#gateway-reset').onclick = () => load()
   $('#gateway-add').onclick = () => {
     settings.taps.push(Math.min(settings.taps.at(-1) + 3, LAST))

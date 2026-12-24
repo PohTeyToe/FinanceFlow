@@ -54,6 +54,7 @@
 .gateway-board table { margin-top:12px; width:100%; font:500 clamp(14px,1.1vw,17px) var(--mono); border-collapse:collapse; letter-spacing:-.03em }
 .gateway-board :is(th,td) { font-weight:500; text-align:left; padding:0 .4em; height:42px; border-bottom:1px dashed #fffdf34d }
 .gateway-board thead th { height:28px; font-size:.85em; color:#d2d0c4; text-transform:uppercase }
+.gateway-board tbody tr { cursor:pointer }
 .gateway-board tbody th button { display:flex; align-items:center; gap:9px; width:100%; min-height:40px; font-weight:500; text-decoration:underline; text-decoration-color:#fffdf366; text-underline-offset:4px }
 .gateway-board tbody th b { width:22px; height:22px; border-radius:6px; background:var(--sheet); color:var(--ink); display:grid; place-content:center; font-size:14px }
 .gateway-board td span { color:#d2d0c4; margin-left:.3em }
