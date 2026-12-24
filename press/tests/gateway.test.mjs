@@ -49,10 +49,16 @@ test('the build stops when the gateway or the lock wait stops matching the model
     ['transactions', ':5432/financeflow', ':5432/financeflow?options=-c%20lock_timeout=2000'],
     ['application', '        failureRateThreshold: 50', '        failureRateThreshold: 50\n        ignoreExceptions:\n          - java.util.concurrent.TimeoutException'],
     ['profiles', '${TRANSACTION_SERVICE_URL:', '${ACCOUNT_SERVICE_URL:'],
+    ['profiles', '${TRANSACTION_SERVICE_URL:http://transaction-service:', '${TRANSACTION_SERVICE_URL:http://account-service:'],
+    ['application', 'Path=/api/auth/**', 'Path=/api/**'],
+    ['application', '                - Path=/api/auth/**', '                - Method=POST'],
+    ['application', '\nlogging:', '\nspring.cloud.circuitbreaker.resilience4j.enabled: false\nlogging:'],
     ['profiles', '  cloud:\n', '  cloud:\n    circuitbreaker:\n      resilience4j:\n        disable-time-limiter: true\n']
   ]) refuses(edit(name, from, to))
   refuses({ ...files, java:[...files.java, 'class Limits { CircuitBreakerConfig fast; }'] })
   refuses({ ...files, profiles:[...files.profiles, files.profiles[0]+'\nresilience4j:\n  timelimiter:\n'] })
+  const spaced = gatewayLimits(edit('application', '        failureRateThreshold: 50', '\n        # half\n        failureRateThreshold: 50'))
+  assert.match(edit('application', '        failureRateThreshold: 50', '\n        # half\n        failureRateThreshold: 50').application.split('\n')[spaced.breakerEnd - 1], /failureRateThreshold/)
   // Harmless edits pass.
   for (const [name, from, to] of [
     ['application', '                - name: CircuitBreaker\n                  args:', '                - name: CircuitBreaker\n\n                  args: # both'],
@@ -77,7 +83,7 @@ test('two identical errors, and only the first one paid', () => {
   assert.deepEqual([10, 12, 12.5, 16].map(t => frameAt(r, t).checking), [50000, 50000, 44000, 38000])
   assert.deepEqual(frameAt(r, 10).seen, [false, false, false, false, false])
   assert.match(explain(r, r.taps[0]), /gives up at 0:10, but the bank doesn’t\. At 0:12\.5 the transfer pays \$60\. Jo never sees that reply\.$/)
-  assert.match(explain(r, r.taps[1]), /Too many payments just timed out, other customers’ included, so the gateway is shut for 5 seconds\..*never sent\.$/)
+  assert.match(explain(r, r.taps[1]), /Too many payments just timed out, other customers’ included, so it’s shut for 5 seconds\..*never sent\.$/)
   assert.match(explain(r, r.taps[2]), /Tap 1 already paid, so this is another \$60\.$/)
 })
 
@@ -111,14 +117,18 @@ test('the breaker tests the bank with three calls and opens again if they time o
   // Jo's tap at 0:18 is the fourth, one more than the test allows.
   const r = run('_,20,5,15.16.17.18')
   assert.deepEqual(r.taps.map(t => [t.breaker, t.status]), [['testing','ok'], ['testing','ok'], ['testing','ok'], ['testing','refused']])
-  assert.match(explain(r, r.taps[3]), /only lets 3 payments through to test the bank, and those places are taken/)
+  assert.match(explain(r, r.taps[3]), /only lets a few payments through to test the bank, and every place is taken/)
   assert.deepEqual([15, 16, 17].map(t => frameAt(r, t).left), [2, 1, 0])
   assert.equal(frameAt(r, 20.5).breaker, 'closed')
   const again = run('_,29,5,15.16.17')
   assert.equal(frameAt(again, 27).breaker, 'open')
   assert.equal(again.payments, 3)
   const shut = run('_,29,5,15.16.17.28')
-  assert.match(explain(shut, shut.taps[3]), /The payments that tested the bank timed out, so the gateway is shut/)
+  assert.match(explain(shut, shut.taps[3]), /More payments timed out while the gateway tested the bank, so it’s shut/)
+  // Payments sent before the first shutdown can time out during the test, with no test payment sent.
+  const before = run('_,29,5,6.7.8.19')
+  assert.deepEqual(before.taps.map(t => [t.breaker, t.status]), [['closed','late'], ['closed','late'], ['closed','late'], ['open','refused']])
+  assert.match(explain(before, before.taps[3]), /More payments timed out while the gateway tested the bank, so it’s shut/)
   // A call that times out hands its place in the test back.
   assert.deepEqual([24, 25, 26].map(t => frameAt(again, t).left), [0, 1, 2])
   // Opening again keeps the test's window of three, so a late answer pushes an old one out.

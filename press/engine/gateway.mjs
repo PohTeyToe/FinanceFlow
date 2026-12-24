@@ -17,13 +17,15 @@ function instance(yml, section) {
   }
   const start = from('      '+NAME+':', from('    instances:', from('  '+section+':', from('resilience4j:', 0))))
   const values = {}
-  for (const line of lines.slice(start + 1)) {
-    if (!line.trim()) continue
+  let end = start
+  for (const [i, line] of lines.entries()) {
+    if (i <= start || !line.trim()) continue
     if (!/^ {8}/.test(line)) break
     const [, key, value] = /^ {8}(\w+): (\S+)\s*$/.exec(line) ?? stop('A list or a nested setting in '+section+'.')
     values[key] = value
+    end = i
   }
-  return { start:start + 1, values }
+  return { start:start + 1, end:end + 1, values }
 }
 
 function whole(values, key, suffix = '') {
@@ -51,16 +53,19 @@ export function gatewayLimits({ application, profiles, fallback, java, transacti
                     fallbackUri: forward:/fallback/transaction
 `
   for (const yml of [application, ...profiles]) {
-    const text = settings(yml).replace(/uri: (?:http:\/\/localhost:8083|\$\{TRANSACTION_SERVICE_URL:http:\/\/[\w-]+:8083\})$/gm, 'uri: BANK')
+    const text = settings(yml).replace(/uri: (?:http:\/\/localhost:8083|\$\{TRANSACTION_SERVICE_URL:http:\/\/(?:localhost|transaction-service):8083\})$/gm, 'uri: BANK')
     // A profile without routes keeps the ones in application.yml.
     if (yml === application || /\broutes\b/.test(text)) {
       const [, after] = text.split(route)
       if (after === undefined || !/^(?: {12}-| {0,11}\S|$)/.test(after)) stop('The transaction route changed.')
+      // Every other route keeps to its own part of the API, so none takes the payments first.
+      const paths = [...text.matchAll(/^ {12}- id: .+\n {14}uri: .+\n {14}predicates:\n {16}- Path=\/api\/([a-z]+)\/\*\*$/gm)].map(([, name]) => name)
+      if (paths.length !== text.match(/^ *- id:/gm).length || paths.filter(name => name === 'transactions').length !== 1) stop('Another route may take the payments.')
     }
     // Spring Cloud's own breaker settings can switch the time limit off.
     const [spring, breakers = ''] = yml === application ? text.split('\nresilience4j:') : [text]
     if (/resilience4j|circuit-?breaker:|time-?limiter/i.test(spring.replace(/^ +io\.github\.resilience4j: \w+$/gm, ''))
-      || /disable-?\w*-?limiter/i.test(breakers) || yml !== application && /default-filters:/.test(text)) stop('Another setting changes the breaker.')
+      || /disable-?\w*-?limiter|^(?:spring|resilience4j)\b/im.test(breakers) || yml !== application && /default-filters:/.test(text)) stop('Another setting changes the breaker.')
     if (/\bRetry\b|response-timeout|connect-timeout|httpclient:/.test(text)) stop('The gateway retries or has another time limit.')
   }
   if (java.some(text => /Customizer|CircuitBreakerConfig|TimeLimiterConfig|CircuitBreakerRegistry/.test(code(text)))) stop('Java code configures the breaker.')
@@ -83,7 +88,7 @@ export function gatewayLimits({ application, profiles, fallback, java, transacti
   const handler = fallback.indexOf('    @RequestMapping(value = "/transaction"')
   return {
     ...limits, message, shown,
-    breakerStart:breaker.start, breakerEnd:breaker.start + Object.keys(breaker.values).length,
+    breakerStart:breaker.start, breakerEnd:breaker.end,
     fallbackStart:lineOf(fallback, handler), fallbackEnd:lineOf(fallback, fallback.indexOf('\n    }\n', handler)) + 1
   }
 }

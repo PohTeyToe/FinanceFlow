@@ -90,7 +90,7 @@ export function renderGateway(code, { share, java }) {
         </table>
       </div>
       <p class="gateway-start">Jo has ${dollars(OPENING)} in Checking and pays the Cafe ${dollars(PRICE)} a tap. Something slow holds the Cafe’s account, so payments wait.
-        The gateway gives each one ${TIMEOUT} seconds, then answers with an error. When it has ${limits.minimum} answers and half or more timed out, it shuts for ${limits.wait} seconds. Other customers count too. Then it tests the bank with ${limits.trial} payments at a time.</p>
+        The gateway gives each one ${TIMEOUT} seconds, then answers with an error. When it has ${limits.minimum} answers and half or more timed out, it shuts for ${limits.wait} seconds. Other customers count too. Then it tests the bank with ${limits.trial} payments, and each timeout makes room for one more.</p>
       <p class="gateway-start">Whichever error comes back, FinanceFlow’s app tells Jo “${SHOWN}” It doesn’t send a retry key yet.</p>
     </section>
     <div class="paper-shadow">
