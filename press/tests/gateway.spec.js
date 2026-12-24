@@ -16,7 +16,7 @@ test('follow two identical errors, set the delay and replay a shared run', async
   await expect(title).toHaveText('2 errors. 2 payments.')
   await expect(app).toHaveText(['Error 0:10','Error 0:11','Paid 0:16'])
   await expect(bank).toHaveText(['Paid $60 0:12.5','Never sent','Paid $60 0:16'])
-  await expect(reason).toContainText('Tap 1 paid anyway. Tap 2 never reached the bank.')
+  await expect(reason).toContainText('Tap 1 paid anyway. Tap 2 never reached the bank, because the gateway had shut.')
 
   // At the first error the money is still there. Two and a half seconds later it isn't.
   await expect(card('Jo’s phone')).toContainText('Error')
