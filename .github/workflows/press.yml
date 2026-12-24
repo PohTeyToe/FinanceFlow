@@ -4,8 +4,10 @@ on:
     paths:
       - 'backend/analytics-service/**'
       - 'backend/auth-service/**'
+      - 'backend/api-gateway/**'
       - 'frontend/src/services/**'
       - 'frontend/src/context/AuthContext.tsx'
+      - 'frontend/src/pages/Transfer.tsx'
       - 'backend/*/src/main/java/**'
       - 'evals/cases-v1.json'
       - 'backend/assistant-guard-web/**'
@@ -20,8 +22,10 @@ on:
     paths:
       - 'backend/analytics-service/**'
       - 'backend/auth-service/**'
+      - 'backend/api-gateway/**'
       - 'frontend/src/services/**'
       - 'frontend/src/context/AuthContext.tsx'
+      - 'frontend/src/pages/Transfer.tsx'
       - 'backend/*/src/main/java/**'
       - 'evals/cases-v1.json'
       - 'backend/assistant-guard-web/**'
@@ -54,6 +58,7 @@ jobs:
           cache-dependency-path: |
             backend/pom.xml
             backend/analytics-service/pom.xml
+            backend/api-gateway/pom.xml
             backend/auth-service/pom.xml
             backend/transaction-service/pom.xml
             press/engine/pom.xml

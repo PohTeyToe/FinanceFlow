@@ -1,0 +1,106 @@
+#gateway-stage {
+  display:grid; grid-template-columns:minmax(0,1fr) clamp(375px,32vw,456px);
+  gap:5vw; align-items:center; min-height:88svh; padding:32px 0
+}
+#gateway-title { font-size:clamp(44px,5.8vw,92px) }
+#gateway-title span { display:inline-block; white-space:pre }
+#gateway-title span + span { margin-left:-.2em }
+#gateway-reason { min-height:4.1em; max-width:37em; font-size:clamp(17px,1.45vw,22px); line-height:1.34; letter-spacing:-.03em; font-weight:550 }
+#gateway-stage .icon { width:1.25em; height:1.25em; flex-shrink:0; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linejoin:round; stroke-linecap:round }
+.gateway-board {
+  --mint:#96edb5; --orange:#ff8759; --plot:clamp(250px,34svh,350px); --side:34px;
+  margin-top:20px; background:var(--ink); color:var(--sheet); padding:clamp(16px,2vw,30px);
+  border-radius:22px; box-shadow:0 6px #a35b1b
+}
+.gateway-board :focus-visible { outline-color:var(--sun) }
+.trace { display:flex; height:var(--plot) }
+.zones { position:relative; width:var(--side); font-size:18px; color:#d2d0c4 }
+.zones svg { position:absolute; left:0; transform:translateY(-50%) }
+.zones svg:nth-child(1) { top:14% } .zones svg:nth-child(2) { top:42.5% } .zones svg:nth-child(3) { top:80% }
+.plot { position:relative; flex:1; margin-right:10px }
+.plot svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible }
+.plot path { fill:none; stroke-width:2.5; stroke-linejoin:round; stroke-linecap:round; vector-effect:non-scaling-stroke }
+.plot .other { stroke:#fffdf359; stroke-width:1.5 }
+.plot .sent { stroke:var(--sheet) } .plot .good { stroke:var(--mint) } .plot .bad { stroke:var(--orange) }
+.plot .unheard { stroke:#d2d0c4; stroke-dasharray:3 6 }
+.plot path.chosen { stroke-width:5 }
+/* The gateway is a bar across the board. It breaks where the gateway stops asking. */
+.plot .gate { position:absolute; top:35%; height:15%; display:grid; place-content:center; overflow:hidden; background:#3c7a56; font:500 clamp(12px,1vw,15px) var(--mono); font-style:normal; letter-spacing:-.03em }
+.plot .gate span { white-space:nowrap }
+.plot .gate .short { display:none }
+.plot .gate.open { background:repeating-linear-gradient(135deg,#c23d16 0 9px,#a93210 9px 18px) }
+.plot .gate.testing { background:var(--sun); color:var(--ink) }
+.plot .locked { position:absolute; left:0; top:60%; bottom:0; background:repeating-linear-gradient(135deg,#fffdf31f 0 5px,transparent 5px 11px); border-right:2px solid var(--sun); font-style:normal }
+.plot .locked span { position:absolute; left:2px; bottom:calc(100% + 1px); font:500 12px/1.3 var(--mono); letter-spacing:-.03em; color:var(--sun); white-space:nowrap }
+.plot b { position:absolute; width:22px; height:22px; margin:-11px 0 0 -11px; display:grid; place-content:center; border-radius:50%; font:700 13px/1 var(--mono); color:var(--ink) }
+.plot .tap { background:var(--sheet); border-radius:6px }
+.plot .yes,.plot .coin { background:var(--mint) } .plot .no { background:var(--orange) } .plot .copy { background:#d2d0c4 }
+.plot b.chosen { outline:3px solid var(--sheet); outline-offset:1px; z-index:2 }
+.plot .playhead { position:absolute; top:-2%; bottom:-6px; width:0; border-left:2px solid #ff6235; z-index:1; font-style:normal }
+.plot .playhead span { position:absolute; top:100%; left:-1px; transform:translateX(-50%); padding:1px 5px; border-radius:4px; background:#ff6235; color:var(--ink); font:600 13px/1.4 var(--mono); letter-spacing:-.03em }
+.scrub { display:flex; align-items:center; margin:18px 0 8px }
+.scrub .range { flex:1; width:auto; margin:0 -2px 0 calc(var(--side) - 12px) }
+.scrub .range::-webkit-slider-runnable-track { background:linear-gradient(90deg,var(--sheet) var(--used),#fffdf340 var(--used)) }
+.scrub .range::-moz-range-track { background:linear-gradient(90deg,var(--sheet) var(--used),#fffdf340 var(--used)) }
+.moment { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px }
+.moment section { padding:11px 14px 12px; border-radius:8px; background:var(--sheet); color:var(--ink); min-width:0 }
+.moment h3 { display:flex; align-items:center; gap:6px; margin:0; font-size:clamp(14px,1.1vw,17px); font-weight:800; letter-spacing:-.04em }
+.moment p { font:500 clamp(12px,.95vw,14px) var(--mono); letter-spacing:-.04em; color:#565348 }
+.moment .big { font:800 clamp(24px,2.3vw,38px)/1.15 'DM Sans Variable',Arial,sans-serif; letter-spacing:-.06em; color:var(--ink); white-space:nowrap }
+.moment .bad,.moment .open { background:#ffe2d4 } .moment .testing { background:var(--sun) } .moment .testing p { color:#4d4522 }
+.moment .bad .big,.moment .open .big { color:#b13a12 }
+.pips { display:flex; gap:3px; margin-top:7px }
+.pips i { flex:1; max-width:14px; height:7px; border-radius:2px; background:#1c1b1626 }
+.pips .yes { background:#127953 } .pips .no { background:#c23d16 }
+.gateway-board table { margin-top:12px; width:100%; font:500 clamp(14px,1.1vw,17px) var(--mono); border-collapse:collapse; letter-spacing:-.03em }
+.gateway-board :is(th,td) { font-weight:500; text-align:left; padding:0 .4em; height:42px; border-bottom:1px dashed #fffdf34d }
+.gateway-board thead th { height:28px; font-size:.85em; color:#d2d0c4; text-transform:uppercase }
+.gateway-board tbody th button { display:flex; align-items:center; gap:9px; width:100%; min-height:40px; font-weight:500; text-decoration:underline; text-decoration-color:#fffdf366; text-underline-offset:4px }
+.gateway-board tbody th b { width:22px; height:22px; border-radius:6px; background:var(--sheet); color:var(--ink); display:grid; place-content:center; font-size:14px }
+.gateway-board td span { color:#d2d0c4; margin-left:.3em }
+.gateway-board td[data-kind=yes] { color:var(--mint) } .gateway-board td[data-kind=no] { color:var(--orange) }
+.gateway-board tr:has([aria-pressed=true]) { background:#fffdf321 }
+.gateway-start { margin-top:22px; font-weight:600; letter-spacing:-.02em; max-width:50em; line-height:1.4 }
+#gateway-reset { background:var(--sun); padding:11px; border-radius:6px; font-size:14px }
+#gateway-stage .field { padding:14px 0 8px }
+#gateway-stage .field output { white-space:nowrap }
+.taps { list-style:none; margin:0; padding:4px 0 0 }
+.taps li { display:flex; align-items:center; gap:6px; padding:5px 0; font-weight:650; font-size:17px; letter-spacing:-.035em }
+.taps span { flex:1 }
+.taps output { width:4.6ch; text-align:center; font:600 17px var(--mono); letter-spacing:-.03em }
+.taps button { width:44px; height:40px; border-radius:6px; background:var(--sun); font-size:22px; line-height:1 }
+.taps button:disabled { background:#e6e2d4; color:#8e8a7c; opacity:1 }
+.gateway-key { padding:12px 0 16px; border-top:1px solid var(--faint) }
+#gateway-stage .buttons { flex-wrap:wrap; column-gap:16px }
+#gateway-stage .buttons button { min-height:40px }
+#gateway-stage .buttons a { font-size:14px; font-weight:700; padding:8px 0 }
+#gateway-stage .paper-note { margin:0 }
+@media (max-width:1000px) {
+  #gateway-stage { grid-template-columns:minmax(0,1fr) 348px; gap:3vw }
+  .gateway-board table { font-size:12.5px }
+  .moment section { padding:9px }
+  .plot .gate .long { display:none } .plot .gate .short { display:inline }
+}
+@media (max-width:780px) {
+  #gateway-stage { display:block; padding:14px 0 }
+  #gateway-title { font-size:min(10.4vw,54px) }
+  #gateway-reason { min-height:0; font-size:15px }
+  .gateway-board { --side:26px; --plot:236px; margin-top:12px; padding:14px 12px 10px; border-radius:14px; box-shadow:0 4px #a35b1b }
+  .zones { font-size:15px }
+  .plot { margin-right:8px }
+  .plot b { width:16px; height:16px; margin:-8px 0 0 -8px; font-size:11px }
+  .plot .tap { border-radius:5px }
+  .plot .locked span { font-size:11px }
+  .moment { gap:5px }
+  .moment section { padding:8px }
+  .moment h3 { font-size:min(3.4vw,14px); gap:3px }
+  .moment .big { font-size:min(5.4vw,24px) }
+  .moment p:not(.big) { font-size:min(2.7vw,12px) }
+  .pips { gap:2px }
+  .gateway-board table { margin-top:6px; font-size:min(3.4vw,14px); letter-spacing:-.05em }
+  .gateway-board :is(th,td) { padding:0 .15em; height:44px }
+  .gateway-board tbody th button { min-height:44px; gap:6px }
+  .gateway-start { font-size:14px; margin-top:14px }
+  .taps button { height:44px }
+  #gateway-stage .buttons :is(button,a) { min-height:44px; display:flex; align-items:center }
+}

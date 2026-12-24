@@ -1,0 +1,163 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { gatewayLimits } from '../engine/gateway.mjs'
+import { gatewayFiles } from '../engine/gateway-files.mjs'
+import limits from '../engine/target/gateway.json' with { type: 'json' }
+import { EXAMPLES, LAST, MAX_TAPS, bands, breaker, clock, explain, frameAt, headline, readGateway, summary, timedOut } from '../src/gateway.js'
+import { gatewayJunit } from '../src/gateway-export.js'
+import { anyRun, dice, gatewayRuns } from './gateway-fixtures.mjs'
+
+const run = code => timedOut(readGateway(code))
+const told = r => r.taps.map(t => [clock(t.at), t.breaker, t.status, clock(t.replied), t.receipt?.status ?? null])
+const files = gatewayFiles()
+
+test('the limits and both messages come from FinanceFlow’s own files', () => {
+  const { breakerStart, breakerEnd, fallbackStart, fallbackEnd, ...rest } = limits
+  assert.deepEqual(rest, { timeout:10, wait:5, window:10, minimum:5, trial:3, rate:50,
+    message:'Transaction service is temporarily unavailable', shown:'Transfer failed. Please try again.' })
+  const yml = files.application.split('\n')
+  assert.match(yml[breakerStart - 1], /transactionServiceCircuitBreaker:/)
+  assert.match(yml[breakerEnd - 1], /failureRateThreshold: 50/)
+  assert.match(files.fallback.split('\n')[fallbackStart - 1], /@RequestMapping\(value = "\/transaction"/)
+  assert.equal(files.fallback.split('\n')[fallbackEnd - 1], '    }')
+  assert.equal(files.profiles.length, 2)
+})
+
+test('the build stops when the gateway or the lock wait stops matching the model', () => {
+  const edit = (name, from, to) => {
+    const change = text => { assert.ok(text.includes(from), from); return text.replaceAll(from, to) }
+    const value = files[name]
+    return { ...files, [name]:Array.isArray(value) ? value.map(t => t.includes(from) ? change(t) : t) : change(value) }
+  }
+  assert.equal(gatewayLimits(edit('application', 'timeoutDuration: 10s', 'timeoutDuration: 8s # quicker')).timeout, 8)
+  assert.equal(gatewayLimits(edit('application', 'minimumNumberOfCalls: 5', 'minimumNumberOfCalls: 4')).minimum, 4)
+  const refuses = changed => assert.throws(() => gatewayLimits(changed), /gateway changed shape/)
+  for (const [name, from, to] of [
+    ['application', 'timeoutDuration: 10s', 'timeoutDuration: 500ms'],
+    ['application', 'timeoutDuration: 10s', 'timeoutDuration: 40s'],
+    ['application', 'waitDurationInOpenState: 5s', 'waitDurationInOpenState: 60s'],
+    ['application', 'automaticTransitionFromOpenToHalfOpenEnabled: true', 'automaticTransitionFromOpenToHalfOpenEnabled: false'],
+    ['application', '        slidingWindowSize: 10', '        slidingWindowType: TIME_BASED\n        slidingWindowSize: 10'],
+    ['application', '    instances:', '    configs:\n      default:\n        slidingWindowSize: 3\n    instances:'],
+    ['application', '                    fallbackUri: forward:/fallback/transaction', '                    fallbackUri: forward:/fallback/transaction\n                - name: Retry'],
+    ['profiles', '                    fallbackUri: forward:/fallback/transaction', '                    fallbackUri: forward:/fallback/transaction\n                    statusCodes: 500'],
+    ['fallback', 'Transaction service is temporarily unavailable', 'Payment may still go through" + "'],
+    ['fallback', 'HttpStatus.SERVICE_UNAVAILABLE)', 'HttpStatus.ACCEPTED)'],
+    ['page', 'Transfer failed. Please try again.', "' + error.message + '"],
+    ['transactions', '@Lock(LockModeType.PESSIMISTIC_WRITE)', '@QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "3000"))'],
+    ['transactions', '    driver-class-name: org.postgresql.Driver', '    driver-class-name: org.postgresql.Driver\n    hikari:\n      maximum-pool-size: 2']
+  ]) refuses(edit(name, from, to))
+  refuses({ ...files, java:[...files.java, 'class Limits { CircuitBreakerConfig fast; }'] })
+  refuses({ ...files, profiles:[...files.profiles, files.profiles[0]+'\nresilience4j:\n  timelimiter:\n'] })
+  // A comment changes nothing.
+  assert.doesNotThrow(() => gatewayLimits({ ...files, java:[...files.java, '// CircuitBreakerConfig lives in application.yml'] }))
+})
+
+test('two identical errors, and only the first one paid', () => {
+  const r = run()
+  assert.equal(r.path, 'gateway/'+EXAMPLES['Same words'])
+  assert.deepEqual(told(r), [
+    ['0:00', 'closed', 'late', '0:10', 'paid'],
+    ['0:11', 'open', 'refused', '0:11', null],
+    ['0:16', 'testing', 'ok', '0:16', 'paid']
+  ])
+  assert.equal(headline(r), '2 errors. 2 payments.')
+  assert.equal(summary(r), 'Taps 1 and 2 say “Transaction service is temporarily unavailable.” Tap 1 paid anyway. Tap 2 never reached the bank.')
+  assert.deepEqual(bands(r), [{ state:'closed', from:0, to:10 }, { state:'open', from:10, to:15 }, { state:'testing', from:15, to:31 }])
+  // At the error nothing has left Checking yet.
+  assert.deepEqual([10, 12, 12.5, 16].map(t => frameAt(r, t).checking), [50000, 50000, 44000, 38000])
+  assert.deepEqual(frameAt(r, 10).seen, [false, false, false, false, false])
+  assert.match(explain(r, r.taps[0]), /gives up at 0:10, but the bank doesn’t\. At 0:12\.5 the transfer pays \$60\. Jo never sees that reply\.$/)
+  assert.match(explain(r, r.taps[1]), /stopped asking the bank for 5 seconds.*never sent\.$/)
+  assert.match(explain(r, r.taps[2]), /Tap 1 already paid, so this is another \$60\.$/)
+})
+
+test('one key turns the later payment into a copy', () => {
+  const r = run(EXAMPLES['One key'])
+  assert.equal(headline(r), '2 errors. 1 payment.')
+  assert.equal(r.taps[2].receipt.status, 'repeat')
+  assert.equal(r.taps[2].receipt.ref, r.taps[0].receipt.ref)
+  assert.match(summary(r), /With one key, Jo paid once\.$/)
+  // Even when two taps time out, the bank runs both and pays one.
+  const both = run('A,20,0,0.2')
+  assert.equal(headline(both), '2 errors. 1 payment.')
+  assert.match(summary(both), /Tap 1 paid anyway\. Tap 2 reached the bank, where key A turned it into a copy\./)
+  assert.match(explain(both, both.taps[1]), /finds key A already used and returns receipt #1, so nothing more is paid/)
+})
+
+test('other customers can close the gateway before Jo pays', () => {
+  const r = run(EXAMPLES['Never sent'])
+  assert.deepEqual(told(r).map(t => t[2]), ['refused','refused','ok'])
+  assert.equal(headline(r), '2 errors. 1 payment.')
+  assert.equal(summary(r), 'Taps 1 and 2 say “Transaction service is temporarily unavailable.” Taps 1 and 2 never reached the bank.')
+  const slow = run(EXAMPLES['Slow bank'])
+  assert.deepEqual(told(slow).map(t => t.slice(1)), [['closed','late','0:10','paid'], ['closed','ok','0:12.5','paid']])
+  assert.equal(headline(slow), '1 error. 2 payments.')
+  // Four slow calls are one short of the minimum.
+  assert.equal(run('_,12,4,11').errors, 0)
+  assert.equal(run('_,12,5,11').errors, 1)
+})
+
+test('the breaker tests the bank with three calls and opens again if they time out', () => {
+  // Jo's tap at 0:18 is the fourth, one more than the test allows.
+  const r = run('_,20,5,15.16.17.18')
+  assert.deepEqual(r.taps.map(t => [t.breaker, t.status]), [['testing','ok'], ['testing','ok'], ['testing','ok'], ['testing','refused']])
+  assert.match(explain(r, r.taps[3]), /letting 3 calls through to test the bank, and this isn’t one of them/)
+  assert.equal(frameAt(r, 20.5).breaker, 'closed')
+  const again = run('_,29,5,15.16.17')
+  assert.equal(frameAt(again, 27).breaker, 'open')
+  assert.equal(again.payments, 3)
+  // A time limit that runs out as the breaker starts testing counts while it's still open.
+  const tied = run('_,20,4,0.5.16.17')
+  assert.deepEqual(tied.taps.map(t => !!t.tied), [false, true, false, false])
+  assert.deepEqual(frameAt(tied, 15).seen, [])
+})
+
+test('a mostly healthy window stays closed', () => {
+  const gate = breaker(limits)
+  for (const ok of [true, true, true, false, false]) gate.record(ok)
+  assert.equal(gate.state, 'closed')
+  gate.record(false)
+  assert.equal(gate.state, 'open')
+  assert.equal(gate.allow(), false)
+  gate.test()
+  assert.deepEqual([gate.allow(), gate.allow(), gate.allow(), gate.allow()], [true, true, true, false])
+})
+
+test('any run keeps the replies, the ledger and the link consistent', () => {
+  const roll = dice(12)
+  for (let i = 0; i < 1500; i++) {
+    const r = anyRun(roll), code = r.path.slice('gateway/'.length)
+    assert.deepEqual(readGateway(code), r.settings)
+    const sent = r.taps.filter(t => t.sent)
+    assert.equal(r.payments, r.settings.key === 'A' ? Math.min(1, sent.length) : sent.length, code)
+    assert.equal(r.frames.at(-1).checking, 50000 - 6000 * r.payments)
+    for (const tap of r.taps) {
+      assert.ok(tap.replied - tap.at <= limits.timeout && tap.replied >= tap.at)
+      assert.equal(tap.status === 'late', tap.sent && tap.settled - tap.at > limits.timeout)
+      assert.equal(tap.sent, tap.status !== 'refused')
+      assert.ok(!/undefined|null|NaN/.test(explain(r, tap)+summary(r)+headline(r)), code)
+    }
+  }
+})
+
+test('invalid links fall back to the example', () => {
+  for (const code of ['', '_', '_,12,4', 'B,12,4,0', '_,30,4,0', '_,12,6,0', '_,12,4,31', '_,12,4,5.5', '_,12,4,6.5', '_,12,4,', '_,12,4,0.1.2.3.4']) {
+    assert.deepEqual(readGateway(code), readGateway(), code)
+  }
+  assert.equal(readGateway('A,0,0,'+LAST).taps[0], LAST)
+  assert.throws(() => timedOut({ key:'A', lock:1, others:0, taps:Array.from({ length:MAX_TAPS + 1 }, (_, i) => i) }))
+})
+
+test('the generated test sends the same taps and expects the same replies', () => {
+  const body = gatewayJunit([run(), run('_,20,4,0.5.16.17')], 'a'.repeat(40))
+  assert.match(body, /RUNS = 2;/)
+  assert.match(body, /UNAVAILABLE = "Transaction service is temporarily unavailable";/)
+  assert.match(body, /replay\(null, 12\.5, 4, 2, "HALF_OPEN",\n +late\(0, "CLOSED"\), \/\/ paid at 0:12\.5\n +refused\(11, "OPEN"\), \/\/ never sent\n +answered\(16, "HALF_OPEN", 16\)\); \/\/ paid at 0:16\n/)
+  assert.match(body, /late\(5, "CLOSED"\)\.early\(\),/)
+  assert.throws(() => gatewayJunit([run()], 'main'))
+  // The suite covers every kind of reply and a breaker that recovers.
+  assert.deepEqual([...new Set(gatewayRuns.flatMap(r => r.taps.map(t => t.breaker+' '+t.status)))].sort(),
+    ['closed late','closed ok','open refused','testing ok','testing refused'])
+  assert.ok(gatewayRuns.some(r => bands(r).map(b => b.state).join() === 'closed,open,testing,closed'))
+})

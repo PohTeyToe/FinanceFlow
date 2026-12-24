@@ -1,0 +1,81 @@
+// Timed out models the gateway's circuit breaker in JavaScript. Read its limits and message from
+// the gateway's own files, and stop if anything the model leaves out starts to matter.
+const NAME = 'transactionServiceCircuitBreaker'
+const lineOf = (text, index) => text.slice(0, index).split('\n').length
+const stop = why => { throw Error('The gateway changed shape. Review the Timed out model. '+why) }
+const code = text => text.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')
+const settings = yml => yml.replace(/(^|\s)#.*$/gm, '$1')
+
+// The scalar settings of one named instance under resilience4j.<section>.instances.
+function instance(yml, section) {
+  const lines = settings(yml).split('\n')
+  const from = (key, start) => {
+    const i = lines.findIndex((line, n) => n >= start && line.trimEnd() === key)
+    if (i < 0) stop('No '+key.trim()+' in '+section+'.')
+    return i
+  }
+  const start = from('      '+NAME+':', from('    instances:', from('  '+section+':', from('resilience4j:', 0))))
+  const values = {}
+  for (const line of lines.slice(start + 1)) {
+    if (!line.trim()) continue
+    const [, key, value] = /^ {8}(\w+): (\S+)\s*$/.exec(line) ?? []
+    if (!key) break
+    values[key] = value
+  }
+  return { start:start + 1, values }
+}
+
+function whole(values, key, suffix = '') {
+  const [, number] = new RegExp('^([1-9]\\d*)'+suffix+'$').exec(values[key] ?? '') ?? []
+  return number ? +number : stop(key+' is '+values[key]+'.')
+}
+
+// files.application, files.profiles, files.fallback, files.java, files.transactions, files.page
+export function gatewayLimits({ application, profiles, fallback, java, transactions, page }) {
+  const breaker = instance(application, 'circuitbreaker'), limiter = instance(application, 'timelimiter')
+  const known = ['slidingWindowSize','minimumNumberOfCalls','permittedNumberOfCallsInHalfOpenState',
+    'automaticTransitionFromOpenToHalfOpenEnabled','waitDurationInOpenState','failureRateThreshold']
+  if (Object.keys(breaker.values).sort().join() !== [...known].sort().join()) stop('The breaker has other settings.')
+  if (Object.keys(limiter.values).join() !== 'timeoutDuration') stop('The time limit has other settings.')
+  if (breaker.values.automaticTransitionFromOpenToHalfOpenEnabled !== 'true') stop('The breaker no longer tests itself.')
+  if (/^\s+(?:configs|circuit-breaker-aspect-order|bulkhead|retry|ratelimiter):/m.test(settings(application).split('\nresilience4j:')[1])) stop('Resilience4j has shared settings.')
+  const route = `            - id: transaction-service
+              uri: URI
+              predicates:
+                - Path=/api/transactions/**
+              filters:
+                - name: CircuitBreaker
+                  args:
+                    name: ${NAME}
+                    fallbackUri: forward:/fallback/transaction
+`
+  for (const yml of [application, ...profiles]) {
+    const text = settings(yml).replace(/uri: \S+/g, 'uri: URI').replace(/[ \t]+$/gm, '')
+    if (!text.includes(route+'\n')) stop('The transaction route changed.')
+    if (yml !== application && /^resilience4j:|^\s+default-filters:/m.test(text)) stop('A profile overrides the breaker.')
+    if (/\bRetry\b|response-timeout|connect-timeout|httpclient:/.test(text)) stop('The gateway retries or has another time limit.')
+  }
+  if (java.some(text => /Customizer|CircuitBreakerConfig|TimeLimiterConfig|CircuitBreakerRegistry/.test(code(text)))) stop('Java code configures the breaker.')
+  const [, message] = /transactionServiceFallback\(\) \{\s+log\.warn\([^;]+\);\s+return buildFallbackResponse\("Transaction Service", "([^"\\]+)"\);/.exec(fallback) ?? []
+  if (!message || !/ResponseEntity\.status\(HttpStatus\.SERVICE_UNAVAILABLE\)/.test(fallback)) stop('The fallback reply changed.')
+  // A payment waits for the account row as long as it takes.
+  if (transactions.some(text => /lock[._]timeout|statement[._]timeout|QueryHint|SKIP LOCKED|NOWAIT|@Transactional\([^)]*timeout|hikari|open-in-view|default-timeout/i.test(code(settings(text))))) stop('Payments no longer wait for a locked account.')
+  const [, shown] = /catch \{\s+setSnackbar\(\{ open: true, message: '([^']+)', severity: 'error' \}\);/.exec(page) ?? []
+  if (!shown) stop('The Transfer page reports failures differently.')
+
+  const limits = {
+    timeout:whole(limiter.values, 'timeoutDuration', 's'), wait:whole(breaker.values, 'waitDurationInOpenState', 's'),
+    window:whole(breaker.values, 'slidingWindowSize'), minimum:whole(breaker.values, 'minimumNumberOfCalls'),
+    trial:whole(breaker.values, 'permittedNumberOfCallsInHalfOpenState'), rate:whole(breaker.values, 'failureRateThreshold')
+  }
+  // The timeline is 30 seconds long and holds nine calls.
+  if (limits.timeout < 3 || limits.timeout > 15 || limits.wait > 10 || limits.minimum > 9 || limits.minimum > limits.window || limits.rate > 100) {
+    stop('The limits no longer fit the timeline.')
+  }
+  const handler = fallback.indexOf('    @RequestMapping(value = "/transaction"')
+  return {
+    ...limits, message, shown,
+    breakerStart:breaker.start, breakerEnd:breaker.start + Object.keys(breaker.values).length,
+    fallbackStart:lineOf(fallback, handler), fallbackEnd:lineOf(fallback, fallback.indexOf('\n    }\n', handler)) + 1
+  }
+}
