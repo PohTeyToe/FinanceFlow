@@ -158,6 +158,6 @@ test('the generated test sends the same taps and expects the same replies', () =
   assert.throws(() => gatewayJunit([run()], 'main'))
   // The suite covers every kind of reply and a breaker that recovers.
   assert.deepEqual([...new Set(gatewayRuns.flatMap(r => r.taps.map(t => t.breaker+' '+t.status)))].sort(),
-    ['closed late','closed ok','open refused','testing ok','testing refused'])
+    ['closed late','closed ok','open refused','testing late','testing ok','testing refused'])
   assert.ok(gatewayRuns.some(r => bands(r).map(b => b.state).join() === 'closed,open,testing,closed'))
 })

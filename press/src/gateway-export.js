@@ -187,7 +187,7 @@ class PressGatewayPostgresTest extends PostgresIntegrationTest {
     }
 
     /** "at" is when Jo taps, "breaker" its state just before, "replied" when the app hears back. */
-    private record Tap(double at, String breaker, boolean arrives, int status, double replied, boolean early) {
+    private record Tap(double at, String breaker, boolean arrives, int status, double replied, boolean ahead) {
         // Its time limit and the breaker's own clock run out in the same second. The time limit goes first.
         Tap early() {
             return new Tap(at, breaker, arrives, status, replied, true);
@@ -241,7 +241,7 @@ class PressGatewayPostgresTest extends PostgresIntegrationTest {
             }
             for (int i = 0; i < taps.length; i++) {
                 Tap tap = taps[i];
-                sleepUntil(start, tap.early() ? tap.at() - 0.2 : tap.at());
+                sleepUntil(start, tap.ahead() ? tap.at() - 0.2 : tap.at());
                 // Everything due by now has happened, so a tap never races the second it lands in.
                 for (Sent call : sent) if (call.due() <= tap.at()) call.reply().get(2, TimeUnit.SECONDS);
                 gateway.waitFor(tap.breaker(), "before tap " + (i + 1));
