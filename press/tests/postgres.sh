@@ -12,7 +12,7 @@ node tests/fixtures.mjs > "$tmp/backend/transaction-service/src/test/java/com/fi
 cp tests/PressRacePostgresTest.java "$tmp/backend/transaction-service/src/test/java/com/financeflow/transaction/service/"
 mvn -B -ntp -f "$tmp/backend/transaction-service/pom.xml" -Dtest=PressPostgresTest,PressRacePostgresTest test
 cp "$tmp/backend/transaction-service/target/press-races.json" engine/target/races.json
-# These two share nothing, so they run side by side. The race above ran alone to keep its timing.
+# These share nothing, so they run side by side. The race above ran alone to keep its timing.
 suite() {
   local service=$1 script=$2 test=$3
   mkdir "$tmp/backend/$service"
@@ -24,8 +24,28 @@ suite() {
 suite analytics-service tests/cache-postgres.mjs PressCachePostgresTest & analytics=$!
 # Signed out: the same sign-ins, refreshes and sign-outs against auth-service and PostgreSQL.
 suite auth-service tests/session-postgres.mjs PressSessionPostgresTest -Djunit.jupiter.execution.parallel.enabled=true & auth=$!
+# Timed out: compare the breaker model with the gateway's Resilience4j and package the gateway,
+# then replay the examples in real time through it, transaction-service and PostgreSQL.
+gateway_suite() {
+  local gateway="$tmp/backend/api-gateway" service="$tmp/gateway/transaction-service"
+  mkdir -p "$gateway/src/test/java/com/financeflow/gateway" "$gateway/src/test/resources" "$tmp/gateway"
+  cp ../backend/api-gateway/pom.xml "$gateway/"
+  cp -R ../backend/api-gateway/src/main "$gateway/src/"
+  cp tests/PressBreakerTest.java "$gateway/src/test/java/com/financeflow/gateway/"
+  node tests/breaker-traces.mjs > "$gateway/src/test/resources/press-breaker.json"
+  mvn -B -ntp -f "$gateway/pom.xml" -Dtest=PressBreakerTest package || return
+  cp ../backend/pom.xml "$tmp/gateway/"
+  mkdir "$service"
+  cp -R ../backend/transaction-service/{pom.xml,src} "$service/"
+  node tests/gateway-postgres.mjs > "$service/src/test/java/com/financeflow/transaction/service/PressGatewayPostgresTest.java"
+  mvn -B -ntp -f "$service/pom.xml" -Dtest=PressGatewayPostgresTest "-Dpress.gateway=$gateway/target/api-gateway-1.0.0-SNAPSHOT.jar" \
+    -Djunit.jupiter.execution.parallel.enabled=true -Djunit.jupiter.execution.parallel.config.strategy=fixed \
+    -Djunit.jupiter.execution.parallel.config.fixed.parallelism=16 test
+}
+gateway_suite > "$tmp/gateway.log" 2>&1 & gateway=$!
 failed=0
 wait "$analytics" || failed=1
 wait "$auth" || failed=1
-cat "$tmp/analytics-service.log" "$tmp/auth-service.log"
+wait "$gateway" || failed=1
+cat "$tmp/analytics-service.log" "$tmp/auth-service.log" "$tmp/gateway.log"
 exit "$failed"

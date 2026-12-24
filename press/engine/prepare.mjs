@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url'
 import { prepareGuard } from './guard.mjs'
 import { summaryCache } from './cache-guard.mjs'
 import { prepareAuth } from './auth.mjs'
+import { gatewayLimits } from './gateway.mjs'
+import { gatewayFiles } from './gateway-files.mjs'
 
 process.chdir(fileURLToPath(new URL('.', import.meta.url)))
 const upstream = '../../backend/transaction-service/src/main/java/com/financeflow/transaction/'
@@ -81,6 +83,8 @@ writeFileSync('target/cache.json', JSON.stringify(summaryCache(
   readFileSync(analyticsRoot+'config/RedisConfig.java','utf8'),
   readFileSync(analyticsRoot+'service/AnalyticsService.java','utf8'),
   backend.map(path => ({ path, text:readFileSync(path,'utf8') })))))
+// Timed out: how long the gateway waits for a payment, and when it stops asking.
+writeFileSync('target/gateway.json', JSON.stringify(gatewayLimits(gatewayFiles())))
 const startLine = source.slice(0, start).split('\n').length
 const java = readFileSync('../../backend/pom.xml','utf8').match(/<java\.version>(\d+)<\/java\.version>/)[1]
 writeFileSync('target/source.json', JSON.stringify({
