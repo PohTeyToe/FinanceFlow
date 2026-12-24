@@ -136,8 +136,8 @@ class PressGatewayPostgresTest extends PostgresIntegrationTest {
     @AfterAll
     void stopGateways() throws Exception {
         workers.shutdown();
-        for (Gateway gateway : started) gateway.process.destroy();
-        for (Gateway gateway : started) if (!gateway.process.waitFor(10, TimeUnit.SECONDS)) gateway.process.destroyForcibly();
+        // They keep nothing worth a graceful shutdown.
+        for (Gateway gateway : started) gateway.process.destroyForcibly().waitFor();
     }
 
     private class Gateway {

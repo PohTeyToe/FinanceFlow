@@ -62,7 +62,7 @@ test('two identical errors, and only the first one paid', () => {
     ['0:16', 'testing', 'ok', '0:16', 'paid']
   ])
   assert.equal(headline(r), '2 errors. 2 payments.')
-  assert.equal(summary(r), 'Taps 1 and 2 say “Transaction service is temporarily unavailable.” Tap 1 paid anyway. Tap 2 never reached the bank.')
+  assert.equal(summary(r), 'Taps 1 and 2 get “Transaction service is temporarily unavailable.” Tap 1 paid anyway. Tap 2 never reached the bank.')
   assert.deepEqual(bands(r), [{ state:'closed', from:0, to:10 }, { state:'open', from:10, to:15 }, { state:'testing', from:15, to:31 }])
   // At the error nothing has left Checking yet.
   assert.deepEqual([10, 12, 12.5, 16].map(t => frameAt(r, t).checking), [50000, 50000, 44000, 38000])
@@ -81,15 +81,15 @@ test('one key turns the later payment into a copy', () => {
   // Even when two taps time out, the bank runs both and pays one.
   const both = run('A,20,0,0.2')
   assert.equal(headline(both), '2 errors. 1 payment.')
-  assert.match(summary(both), /Tap 1 paid anyway\. Tap 2 reached the bank, where key A turned it into a copy\./)
-  assert.match(explain(both, both.taps[1]), /finds key A already used and returns receipt #1, so nothing more is paid/)
+  assert.match(summary(both), /Tap 1 paid anyway\. Tap 2 reached the bank, where the retry key turned it into a copy\./)
+  assert.match(explain(both, both.taps[1]), /finds the retry key already used and returns receipt #1, so nothing more is paid/)
 })
 
 test('other customers can close the gateway before Jo pays', () => {
   const r = run(EXAMPLES['Never sent'])
   assert.deepEqual(told(r).map(t => t[2]), ['refused','refused','ok'])
   assert.equal(headline(r), '2 errors. 1 payment.')
-  assert.equal(summary(r), 'Taps 1 and 2 say “Transaction service is temporarily unavailable.” Taps 1 and 2 never reached the bank.')
+  assert.equal(summary(r), 'Taps 1 and 2 get “Transaction service is temporarily unavailable.” They never reached the bank.')
   const slow = run(EXAMPLES['Slow bank'])
   assert.deepEqual(told(slow).map(t => t.slice(1)), [['closed','late','0:10','paid'], ['closed','ok','0:12.5','paid']])
   assert.equal(headline(slow), '1 error. 2 payments.')

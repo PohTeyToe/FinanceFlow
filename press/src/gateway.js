@@ -137,11 +137,12 @@ export function summary({ taps, payments, settings }) {
   const failed = taps.filter(tap => tap.status !== 'ok')
   const landed = failed.filter(paid), copies = failed.filter(tap => tap.sent && !paid(tap)), unsent = failed.filter(tap => !tap.sent)
   if (!failed.length) return payments > 1 ? 'Every tap got an answer in time, and each one paid.'
-    : taps.length > 1 ? 'Every tap got an answer in time. Key A made the others copies of the first receipt.' : 'The bank answered in time, so Jo knows the payment went through.'
-  const parts = [list(failed)+(failed.length === 1 ? ' says' : ' say')+' “'+MESSAGE+'.”']
-  if (landed.length) parts.push(list(landed)+' paid anyway.')
-  if (copies.length) parts.push(list(copies)+' reached the bank, where key A turned '+(copies.length === 1 ? 'it into a copy.' : 'them into copies.'))
-  if (unsent.length) parts.push(list(unsent)+' never reached the bank.')
+    : taps.length > 1 ? 'Every tap got an answer in time. The retry key made the others copies of the first receipt.' : 'The bank answered in time, so Jo knows the payment went through.'
+  const who = some => some.length < failed.length ? list(some) : some.length === 1 ? 'It' : 'They'
+  const parts = [list(failed)+(failed.length === 1 ? ' gets' : ' get')+' “'+MESSAGE+'.”']
+  if (landed.length) parts.push(who(landed)+' paid anyway.')
+  if (copies.length) parts.push(who(copies)+' reached the bank, where the retry key turned '+(copies.length === 1 ? 'it into a copy.' : 'them into copies.'))
+  if (unsent.length) parts.push(who(unsent)+' never reached the bank.')
   if (settings.key === 'A' && taps.length > 1 && payments) parts.push('With one key, Jo paid once.')
   return parts.join(' ')
 }
@@ -153,7 +154,7 @@ export function explain({ taps, free, settings }, tap) {
     ? 'Too many calls just timed out, so the gateway has stopped asking the bank for '+WAIT+' seconds. '
     : 'The gateway is letting '+limits.trial+' calls through to test the bank, and this isn’t one of them. ')
     +'It answers at once with the same message, but this payment was never sent.'
-  const landed = paid(tap) ? 'pays '+dollars(PRICE) : 'finds key A already used and returns receipt #'+tap.receipt.ref+', so nothing more is paid'
+  const landed = paid(tap) ? 'pays '+dollars(PRICE) : 'finds the retry key already used and returns receipt #'+tap.receipt.ref+', so nothing more is paid'
   if (tap.status === 'late') return start+'The payment reaches the bank and waits for the Cafe’s account. The gateway gives up at '+clock(tap.replied)
     +', but the bank doesn’t. At '+clock(free)+' the transfer '+landed+'. Jo never sees that reply.'
   return start+(tap.at < free ? 'The payment waits for the Cafe’s account until '+clock(free)+', inside the '+TIMEOUT+' seconds. It ' : 'The Cafe’s account is free, so the bank answers at once. The transfer ')
