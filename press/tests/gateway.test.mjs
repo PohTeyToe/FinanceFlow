@@ -62,13 +62,13 @@ test('two identical errors, and only the first one paid', () => {
     ['0:16', 'testing', 'ok', '0:16', 'paid']
   ])
   assert.equal(headline(r), '2 errors. 2 payments.')
-  assert.equal(summary(r), 'Taps 1 and 2 get “Transaction service is temporarily unavailable.” Tap 1 paid anyway. Tap 2 never reached the bank.')
+  assert.equal(summary(r), 'Jo taps Pay 3 times. Taps 1 and 2 get “Transaction service is temporarily unavailable.” Tap 1 paid anyway. Tap 2 never reached the bank, because the gateway had shut.')
   assert.deepEqual(bands(r), [{ state:'closed', from:0, to:10 }, { state:'open', from:10, to:15 }, { state:'testing', from:15, to:31 }])
   // At the error nothing has left Checking yet.
   assert.deepEqual([10, 12, 12.5, 16].map(t => frameAt(r, t).checking), [50000, 50000, 44000, 38000])
   assert.deepEqual(frameAt(r, 10).seen, [false, false, false, false, false])
   assert.match(explain(r, r.taps[0]), /gives up at 0:10, but the bank doesn’t\. At 0:12\.5 the transfer pays \$60\. Jo never sees that reply\.$/)
-  assert.match(explain(r, r.taps[1]), /stopped asking the bank for 5 seconds.*never sent\.$/)
+  assert.match(explain(r, r.taps[1]), /Too many payments just timed out, other customers’ included, so the gateway is shut for 5 seconds\..*never sent\.$/)
   assert.match(explain(r, r.taps[2]), /Tap 1 already paid, so this is another \$60\.$/)
 })
 
@@ -89,7 +89,7 @@ test('other customers can close the gateway before Jo pays', () => {
   const r = run(EXAMPLES['Never sent'])
   assert.deepEqual(told(r).map(t => t[2]), ['refused','refused','ok'])
   assert.equal(headline(r), '2 errors. 1 payment.')
-  assert.equal(summary(r), 'Taps 1 and 2 get “Transaction service is temporarily unavailable.” They never reached the bank.')
+  assert.equal(summary(r), 'Jo taps Pay 3 times. Taps 1 and 2 get “Transaction service is temporarily unavailable.” They never reached the bank, because the gateway had shut.')
   const slow = run(EXAMPLES['Slow bank'])
   assert.deepEqual(told(slow).map(t => t.slice(1)), [['closed','late','0:10','paid'], ['closed','ok','0:12.5','paid']])
   assert.equal(headline(slow), '1 error. 2 payments.')
@@ -102,11 +102,16 @@ test('the breaker tests the bank with three calls and opens again if they time o
   // Jo's tap at 0:18 is the fourth, one more than the test allows.
   const r = run('_,20,5,15.16.17.18')
   assert.deepEqual(r.taps.map(t => [t.breaker, t.status]), [['testing','ok'], ['testing','ok'], ['testing','ok'], ['testing','refused']])
-  assert.match(explain(r, r.taps[3]), /letting 3 calls through to test the bank, and this isn’t one of them/)
+  assert.match(explain(r, r.taps[3]), /only lets 3 payments through to test the bank, and those places are taken/)
+  assert.deepEqual([15, 16, 17].map(t => frameAt(r, t).left), [2, 1, 0])
   assert.equal(frameAt(r, 20.5).breaker, 'closed')
   const again = run('_,29,5,15.16.17')
   assert.equal(frameAt(again, 27).breaker, 'open')
   assert.equal(again.payments, 3)
+  const shut = run('_,29,5,15.16.17.28')
+  assert.match(explain(shut, shut.taps[3]), /The payments that tested the bank timed out, so the gateway is shut/)
+  // A call that times out hands its place in the test back.
+  assert.deepEqual([24, 25, 26].map(t => frameAt(again, t).left), [0, 1, 2])
   // A time limit that runs out as the breaker starts testing counts while it's still open.
   const tied = run('_,20,4,0.5.16.17')
   assert.deepEqual(tied.taps.map(t => !!t.tied), [false, true, false, false])

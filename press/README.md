@@ -57,9 +57,9 @@ Open [Timed out](https://pohteytoe.github.io/FinanceFlow/#gateway). Something sl
 Every request passes FinanceFlow's gateway, and [its settings](../backend/api-gateway/src/main/resources/application.yml) cause both errors:
 
 - It waits 10 seconds for transaction-service. After that it answers 503, but the transfer keeps running and pays when the account is free.
-- Once at least 5 of the last 10 calls are in and half of them timed out, it stops asking for 5 seconds and answers 503 at once. Then it lets 3 calls through to test the bank. The count covers every customer, so other people's slow payments can turn Jo away.
+- Once it has at least 5 answers and half or more of the last 10 timed out, it shuts for 5 seconds and answers 503 at once. Then it lets 3 calls through to test the bank. The count covers every customer. In this run four other customers' slow payments help shut it, and that turns Jo's second tap away.
 
-[The reply](../backend/api-gateway/src/main/java/com/financeflow/gateway/controller/FallbackController.java) is the same in both cases, and the [Transfer page](../frontend/src/pages/Transfer.tsx) shows "Transfer failed. Please try again." for either. Switch on **Same retry key on every tap** and Jo pays once, whichever errors came back.
+[The reply](../backend/api-gateway/src/main/java/com/financeflow/gateway/controller/FallbackController.java) is the same in both cases, and the [Transfer page](../frontend/src/pages/Transfer.tsx) shows "Transfer failed. Please try again." for either. The app sends no retry key. Switch on **Same retry key on every tap** and Jo pays at most once, whichever errors come back.
 
 Drag the time to see what the phone, the gateway and Checking show at that moment. Tap a row to follow one payment. Change how long the account stays locked, how many other customers pay at 0:00, and when Jo taps. A tap in the same second as a time limit counts as after it.
 

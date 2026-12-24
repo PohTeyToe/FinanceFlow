@@ -25,12 +25,15 @@ test('follow two identical errors, set the delay and replay a shared run', async
   await time.focus()
   for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowRight')
   await expect(card('Checking')).toContainText('$440')
-  await expect(time).toHaveAttribute('aria-valuetext', /^0:12\.5\. Jo’s phone: Error, Tap 2 at 0:11\. Gateway: Not asking/)
+  await expect(time).toHaveAttribute('aria-valuetext', /^0:12\.5\. Jo’s phone: Error, Tap 2 at 0:11\. Gateway: Shut/)
 
   await page.getByRole('button', { name:'Tap 2 at' }).click()
   await expect(reason).toContainText('It answers at once with the same message, but this payment was never sent.')
   await page.getByRole('button', { name:'Tap 1 at' }).press('Enter')
   await expect(reason).toContainText('Jo never sees that reply.')
+  // The same tap again goes back to the whole run.
+  await page.getByRole('button', { name:'Tap 1 at' }).press('Enter')
+  await expect(reason).toContainText('Tap 1 paid anyway.')
 
   const key = page.getByRole('switch', { name:'Same retry key on every tap' })
   await key.click()
@@ -47,6 +50,19 @@ test('follow two identical errors, set the delay and replay a shared run', async
   await expect(bank).toHaveText(['Never sent','Never sent','Paid $60 0:16'])
   await page.getByRole('slider', { name:'Others paying at 0:00' }).fill('4')
   await expect(app.first()).toHaveText('Paid 0:12.5')
+
+  // The cards follow the last thing that happened, and count the places left in a test.
+  const visit = async code => { await page.evaluate(hash => { location.hash = hash }, 'gateway/'+code) }
+  await visit('_,12,0,0.5')
+  await expect(card('Jo’s phone')).toContainText('Tap 1 at 0:10')
+  await visit('_,29,5,15.16.17.18')
+  await page.getByRole('button', { name:'Tap 4 at' }).click()
+  await expect(card('Gateway')).toContainText('0 calls left')
+  await expect(card('Jo’s phone')).toContainText('Tap 4 at 0:18')
+  await expect(page.locator('.plot .no')).toHaveCount(4)
+  const tops = await page.locator('.plot .no').evaluateAll(marks => marks.map(mark => mark.getBoundingClientRect().top))
+  expect(new Set(tops).size).toBe(4)
+  if (page.viewportSize().width < 500) await expect(page.locator('.gateway-result')).toHaveText('4 errors. 3 payments.')
 
   await page.getByRole('button', { name:'Slow bank' }).click()
   await expect(title).toHaveText('1 error. 2 payments.')

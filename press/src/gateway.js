@@ -39,6 +39,8 @@ export function breaker({ window, minimum, trial, rate }) {
   return {
     get state() { return state },
     get seen() { return [...seen] },
+    // How many more calls a test lets through.
+    get left() { return permits },
     allow() { return state === 'closed' || state === 'testing' && permits > 0 && permits-- > 0 },
     test() { move('testing') },
     record(ok) {
@@ -100,7 +102,7 @@ export function timedOut(settings) {
       if (record(true)) opened = t
       note('answer')
     }
-    frames.push({ at:t, breaker:gate.state, seen:gate.seen })
+    frames.push({ at:t, breaker:gate.state, seen:gate.seen, left:gate.left })
   }
   // The payments that reached transaction-service, on its Java code.
   const ledger = arrived ? run(settle, Array.from({ length:arrived }, () => ({ key, amount:PRICE }))) : { events:[], paid:0 }
@@ -134,25 +136,28 @@ export const headline = ({ errors, payments }) => count(errors, 'error')+'. '+co
 const list = taps => (taps.length === 1 ? 'Tap ' : 'Taps ')+taps.map(tap => tap.number).join(' and ').replace(/ and (?=.* and )/g, ', ')
 
 export function summary({ taps, payments, settings }) {
+  const taken = taps.length > 1 ? 'Jo taps Pay '+taps.length+' times. ' : 'Jo taps Pay once. '
   const failed = taps.filter(tap => tap.status !== 'ok')
   const landed = failed.filter(paid), copies = failed.filter(tap => tap.sent && !paid(tap)), unsent = failed.filter(tap => !tap.sent)
-  if (!failed.length) return payments > 1 ? 'Every tap got an answer in time, and each one paid.'
-    : taps.length > 1 ? 'Every tap got an answer in time. The retry key made the others copies of the first receipt.' : 'The bank answered in time, so Jo knows the payment went through.'
+  if (!failed.length) return taken+(payments > 1 ? 'Every tap got an answer in time, and each one paid.'
+    : taps.length > 1 ? 'Every tap got an answer in time. The retry key made the others copies of the first receipt.' : 'The bank answered in time, so Jo knows the payment went through.')
   const who = some => some.length < failed.length ? list(some) : some.length === 1 ? 'It' : 'They'
   const parts = [list(failed)+(failed.length === 1 ? ' gets' : ' get')+' “'+MESSAGE+'.”']
   if (landed.length) parts.push(who(landed)+' paid anyway.')
   if (copies.length) parts.push(who(copies)+' reached the bank, where the retry key turned '+(copies.length === 1 ? 'it into a copy.' : 'them into copies.'))
-  if (unsent.length) parts.push(who(unsent)+' never reached the bank.')
+  if (unsent.length) parts.push(who(unsent)+' never reached the bank'+(unsent.every(tap => tap.breaker === 'open') ? ', because the gateway had shut.' : '.'))
   if (settings.key === 'A' && taps.length > 1 && payments) parts.push('With one key, Jo paid once.')
-  return parts.join(' ')
+  return taken+parts.join(' ')
 }
 
-export function explain({ taps, free, settings }, tap) {
+export function explain({ taps, free, frames }, tap) {
   const start = 'Jo taps Pay at '+clock(tap.at)+'. '
   const earlier = taps.find(other => other.number < tap.number && paid(other))
-  if (tap.status === 'refused') return start+(tap.breaker === 'open'
-    ? 'Too many calls just timed out, so the gateway has stopped asking the bank for '+WAIT+' seconds. '
-    : 'The gateway is letting '+limits.trial+' calls through to test the bank, and this isn’t one of them. ')
+  // Jo's taps alone can't shut it the first time. The other customers' payments count too.
+  const again = frames.some(frame => frame.at < tap.at && frame.breaker === 'testing')
+  if (tap.status === 'refused') return start+(tap.breaker !== 'open'
+    ? 'The gateway only lets '+limits.trial+' payments through to test the bank, and those places are taken. '
+    : (again ? 'The payments that tested the bank timed out' : 'Too many payments just timed out, other customers’ included')+', so the gateway is shut for '+WAIT+' seconds. ')
     +'It answers at once with the same message, but this payment was never sent.'
   const landed = paid(tap) ? 'pays '+dollars(PRICE) : 'finds the retry key already used and returns receipt #'+tap.receipt.ref+', so nothing more is paid'
   if (tap.status === 'late') return start+'The payment reaches the bank and waits for the Cafe’s account. The gateway gives up at '+clock(tap.replied)

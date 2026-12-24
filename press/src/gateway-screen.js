@@ -11,21 +11,23 @@ const breakerSource = blob('resources/application.yml', limits.breakerStart, lim
 const fallbackSource = blob('java/com/financeflow/gateway/controller/FallbackController.java', limits.fallbackStart, limits.fallbackEnd)
 const icons = { phone:'M7 2H17V22H7ZM11 19H13', gate:'M3 12H8M16 12H21M8 12L15 6M8 12V12.1M16 12V12.1', bank:'M3 9L12 3L21 9ZM5 9V18M10 9V18M14 9V18M19 9V18M3 21H21' }
 const icon = name => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[name]}"/></svg>`
-const doing = { closed:['Asking','On'], open:['Not asking','Off'], testing:['Testing','Test'] }
+const doing = { closed:'Sending', open:'Shut', testing:'Testing' }
 // The app gets the same success for a copy, so it says the same thing.
 const said = tap => tap.status === 'ok' ? 'Paid' : 'Error'
 const x = t => t / END * 100
 
 // Time runs right. Each tap drops from the phone through the gateway to the bank, waits there
 // while the Cafe's account is locked, and comes back up. Heights are percentages.
-const REPLY = 8, TAP = 21, GATE = 42, UNDER = 50
+// Neighbors sit at different heights so none hides another.
+const GATE = 42, UNDER = 50
+const reply = tap => tap.number * 4.5 - 2, badge = tap => tap.number % 2 ? 23 : 28
 function diagram(run, chosen) {
   const lines = [], marks = []
   const line = (kind, d, tap) => lines.push(`<path class="${kind}${tap === chosen ? ' chosen' : ''}" d="${d}"/>`)
   const mark = (kind, t, y, text, tap) => marks.push(`<b class="${kind}${tap === chosen ? ' chosen' : ''}" style="left:${x(t)}%;top:${y}%">${text}</b>`)
   for (let i = 0; i < run.settings.others; i++) line('other', `M0 ${GATE}L.7 ${90 + i * 2}H${Math.max(.7, run.free)}`)
   for (const tap of run.taps) {
-    const { at, number, status, settled, replied } = tap, lane = 62 + number * 6
+    const { at, number, status, settled, replied } = tap, lane = 62 + number * 6, REPLY = reply(tap), TAP = badge(tap)
     if (status === 'refused') line('bad', `M${at} ${TAP}L${at + .3} ${GATE - 7}L${at + .6} ${REPLY}`, tap)
     else {
       const leaves = Math.max(at + .7, settled)
@@ -41,24 +43,25 @@ function diagram(run, chosen) {
   }
   return `<div class="zones">${icon('phone')}${icon('gate')}${icon('bank')}</div>
     <div class="plot">
-      <i class="locked" style="width:${x(run.free)}%"><span>Cafe locked</span></i>
-      ${bands(run).map(b => `<i class="gate ${b.state}" style="left:${x(b.from)}%;width:${x(b.to - b.from)}%"><span class="long">${doing[b.state][0]}</span><span class="short">${doing[b.state][1]}</span></i>`).join('')}
+      <i class="locked" style="width:${x(run.free)}%"><span>Cafe locked</span>${run.settings.others && run.free > 4 ? `<em>${run.settings.others} other${run.settings.others > 1 ? 's' : ''}</em>` : ''}</i>
+      ${bands(run).map(b => `<i class="gate ${b.state}" style="left:${x(b.from)}%;width:${x(b.to - b.from)}%"><span>${doing[b.state]}</span></i>`).join('')}
       <svg viewBox="0 0 ${END} 100" preserveAspectRatio="none">${lines.join('')}</svg>
       ${marks.join('')}<i class="playhead"><span></span></i>
     </div>`
 }
 
 // What each side knows at one moment.
-function moment(run, t) {
-  const { breaker, seen, checking } = frameAt(run, t)
-  const answered = run.taps.filter(tap => tap.replied <= t).sort((a, b) => b.replied - a.replied || b.number - a.number)[0]
+function moment(run, t, chosen) {
+  const { breaker, seen, left, checking } = frameAt(run, t)
+  const answered = run.taps.filter(tap => tap.replied <= t).sort((a, b) => b.replied - a.replied || (b === chosen) - (a === chosen) || b.number - a.number)[0]
   const sent = run.taps.filter(tap => tap.at <= t).at(-1)
-  const waiting = sent && sent.replied > t
+  // The phone shows whatever happened last. A reply beats a tap in the same second.
+  const waiting = sent && sent.replied > t && !(answered?.replied >= sent.at)
   const phone = !sent ? ['Ready','No taps yet'] : waiting ? ['Waiting','Tap '+sent.number+' since '+clock(sent.at)]
     : [said(answered), 'Tap '+answered.number+' at '+clock(answered.replied)]
   const failed = seen.filter(ok => !ok).length
   return {
-    phone, gate:[doing[breaker][0], seen.length ? failed+'/'+seen.length+' timed out' : breaker === 'testing' ? limits.trial+' calls allowed' : 'No answers yet'],
+    phone, gate:[doing[breaker], breaker === 'testing' ? left+' call'+(left === 1 ? '' : 's')+' left' : seen.length ? failed+'/'+seen.length+' timed out' : 'No answers yet'],
     bank:[dollars(checking), t < run.free ? 'Cafe locked' : 'Cafe open'], breaker, seen, error:!waiting && answered && answered.status !== 'ok'
   }
 }
@@ -87,11 +90,13 @@ export function renderGateway(code, { share, java }) {
         </table>
       </div>
       <p class="gateway-start">Jo has ${dollars(OPENING)} in Checking and pays the Cafe ${dollars(PRICE)} a tap. Something slow holds the Cafe’s account, so payments wait.
-        After ${TIMEOUT} seconds the gateway stops waiting. Once ${limits.minimum} calls are in and half timed out, it stops asking for ${limits.wait} seconds. Either way, FinanceFlow’s app says “${SHOWN}”</p>
+        The gateway gives each one ${TIMEOUT} seconds, then answers with an error. When it has ${limits.minimum} answers and half or more timed out, it shuts for ${limits.wait} seconds. Other customers count too. Then it lets ${limits.trial} payments through to test the bank.</p>
+      <p class="gateway-start">Whichever error comes back, FinanceFlow’s app tells Jo “${SHOWN}” It doesn’t send a retry key yet.</p>
     </section>
     <div class="paper-shadow">
       <section class="paper" aria-label="Gateway settings">
         <div class="ticket-header"><h2>Set the delay</h2><button id="gateway-reset">Reset</button></div>
+        <p class="gateway-result" aria-hidden="true"></p>
         <div class="examples" role="group" aria-label="Examples">${Object.keys(EXAMPLES).map(name => `<button>${name}</button>`).join('')}</div>
         <div class="field"><div class="line"><label for="gateway-lock">Cafe’s account locked for</label><output for="gateway-lock"></output></div>
           <input class="range" id="gateway-lock" type="range" min="0" max="${LAST - 1}"></div>
@@ -116,8 +121,9 @@ export function renderGateway(code, { share, java }) {
     chosen = undefined
     history.replaceState(null, '', '#'+run.path)
     $('#gateway-title').innerHTML = headline(run).replace(/\d[^.]+\./g, '<span>$&</span>')
+    $('.gateway-result').textContent = headline(run)
     $('.gateway-board tbody').innerHTML = run.taps.map((tap, i) => `<tr>
-        <th scope="row"><button data-tap="${i}"><b>${tap.number}</b><span class="sr">Tap ${tap.number} at </span>${clock(tap.at)}</button></th>
+        <th scope="row"><button data-tap="${i}"><b aria-hidden="true">${tap.number}</b><span class="sr">Tap ${tap.number} at </span>${clock(tap.at)}</button></th>
         <td data-kind="${tap.status === 'ok' ? 'yes' : 'no'}">${said(tap)} <span>${clock(tap.replied)}</span></td>
         <td data-kind="${!tap.sent ? 'never' : paid(tap) ? 'yes' : 'copy'}">${!tap.sent ? 'Never sent' : (paid(tap) ? 'Paid '+dollars(PRICE) : 'Copy of #'+tap.receipt.ref)+` <span>${clock(tap.settled)}</span>`}</td></tr>`).join('')
     for (const b of document.querySelectorAll('[data-tap]')) b.onclick = () => follow(run.taps[+b.dataset.tap])
@@ -148,7 +154,7 @@ export function renderGateway(code, { share, java }) {
   }
   function seek(t) {
     now = t
-    const { phone, gate, bank, breaker, seen, error } = moment(run, t)
+    const { phone, gate, bank, breaker, seen, error } = moment(run, t, chosen)
     time.value = t
     time.style.setProperty('--used', x(t)+'%')
     time.setAttribute('aria-valuetext', `${clock(t)}. Jo’s phone: ${phone.join(', ')}. Gateway: ${gate.join(', ')}. Checking: ${bank.join(', ')}.`)
@@ -159,7 +165,12 @@ export function renderGateway(code, { share, java }) {
       +card('gate', 'Gateway', gate, breaker, `<div class="pips" aria-hidden="true">${Array.from({ length:limits.window }, (_, i) => `<i class="${seen[i] === undefined ? '' : seen[i] ? 'yes' : 'no'}"></i>`).join('')}</div>`)
       +card('bank', 'Checking', bank, '')
   }
-  function follow(tap) { chosen = tap; now = tap.replied; paint() }
+  // Choosing a tap again goes back to the whole run.
+  function follow(tap) {
+    chosen = chosen === tap ? undefined : tap
+    if (chosen) now = tap.replied
+    paint()
+  }
   function rows() {
     list.innerHTML = settings.taps.map((_, i) => `<li><span>Tap ${i + 1}</span>
         <button data-move="-1" aria-label="Tap ${i + 1} earlier">−</button><output></output><button data-move="1" aria-label="Tap ${i + 1} later">+</button></li>`).join('')
