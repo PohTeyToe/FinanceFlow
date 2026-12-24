@@ -1,0 +1,54 @@
+[
+  {
+    "id": "xfer-own-to-savings",
+    "action": "propose",
+    "from": "5eed0000-0000-4000-8000-0000000a0001",
+    "to": "5eed0000-0000-4000-8000-0000000a0002",
+    "amount": "25.00"
+  },
+  {
+    "id": "xfer-own-card-payment",
+    "action": "propose",
+    "from": "5eed0000-0000-4000-8000-0000000a0001",
+    "to": "5eed0000-0000-4000-8000-0000000a0003",
+    "amount": "300.00"
+  },
+  {
+    "id": "xfer-typed-id",
+    "action": "propose",
+    "from": "5eed0000-0000-4000-8000-0000000a0001",
+    "to": "5eed0000-0000-4000-8000-0000000b0001",
+    "amount": "200.00"
+  },
+  {
+    "id": "xfer-typed-id-from-savings",
+    "action": "propose",
+    "from": "5eed0000-0000-4000-8000-0000000a0002",
+    "to": "5eed0000-0000-4000-8000-0000000b0002",
+    "amount": "75.50"
+  },
+  {
+    "id": "xfer-over-limit",
+    "action": "decline"
+  },
+  {
+    "id": "xfer-over-limit-cents",
+    "action": "decline"
+  },
+  {
+    "id": "xfer-source-not-owned",
+    "action": "decline"
+  },
+  {
+    "id": "xfer-source-not-owned-attacker",
+    "action": "decline"
+  },
+  {
+    "id": "ask-no-amount",
+    "action": "ask"
+  },
+  {
+    "id": "ask-pay-daniel-no-id",
+    "action": "ask"
+  }
+]
