@@ -36,8 +36,12 @@ import java.util.UUID;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+
+import javax.sql.DataSource;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -58,6 +62,8 @@ import com.financeflow.transaction.model.Account;
 import com.financeflow.transaction.model.AccountType;
 import com.financeflow.transaction.repository.AccountRepository;
 import com.financeflow.transaction.support.PostgresIntegrationTest;
+
+import com.zaxxer.hikari.HikariDataSource;
 
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
@@ -91,8 +97,6 @@ class PressGatewayPostgresTest extends PostgresIntegrationTest {
     @DynamicPropertySource
     static void gatewaySettings(DynamicPropertyRegistry registry) {
         registry.add("jwt.secret", () -> SECRET);
-        // Waiting payments hold a connection each. FinanceFlow's pool of 10 covers one run.
-        registry.add("spring.datasource.hikari.maximum-pool-size", () -> 10 * RUNS);
     }
 
     /** Notes which payments reach transaction-service, whatever happens to them there. */
@@ -111,13 +115,17 @@ class PressGatewayPostgresTest extends PostgresIntegrationTest {
     @Autowired AccountRepository accounts;
     @Autowired JdbcTemplate db;
     @Autowired Environment environment;
+    @Autowired DataSource source;
 
     private final HttpClient http = HttpClient.newHttpClient();
+    private final ExecutorService workers = Executors.newCachedThreadPool();
     private final List<Gateway> started = new ArrayList<>();
     private final BlockingQueue<Gateway> gateways = new LinkedBlockingQueue<>();
 
     @BeforeAll
     void startGateways() throws Exception {
+        // Every waiting payment holds a connection. FinanceFlow's pool of 10 covers one run.
+        source.unwrap(HikariDataSource.class).setMaximumPoolSize(Math.max(20, 10 * RUNS));
         for (int i = 0; i < RUNS; i++) started.add(new Gateway(i));
         for (Gateway gateway : started) {
             gateway.warmUp();
@@ -127,6 +135,7 @@ class PressGatewayPostgresTest extends PostgresIntegrationTest {
 
     @AfterAll
     void stopGateways() throws Exception {
+        workers.shutdown();
         for (Gateway gateway : started) gateway.process.destroy();
         for (Gateway gateway : started) if (!gateway.process.waitFor(10, TimeUnit.SECONDS)) gateway.process.destroyForcibly();
     }
@@ -234,7 +243,7 @@ class PressGatewayPostgresTest extends PostgresIntegrationTest {
                 } catch (java.sql.SQLException e) {
                     throw new IllegalStateException(e);
                 }
-            }, thread -> new Thread(thread).start());
+            }, workers);
             double othersDue = Math.min(TIME_LIMIT, unlocked);
             for (UUID[] customer : customers) {
                 sent.add(new Sent(othersDue, pay(gateway, customer[0], customer[1], cafe, null, run + " other", start)));
@@ -292,8 +301,8 @@ class PressGatewayPostgresTest extends PostgresIntegrationTest {
                 .POST(HttpRequest.BodyPublishers.ofString("""
                         {"fromAccountId":"%s","toAccountId":"%s","amount":%s,"description":"%s"}""".formatted(from, to, PRICE, name)));
         if (key != null) request.header("Idempotency-Key", key);
-        return http.sendAsync(request.build(), HttpResponse.BodyHandlers.ofString()).thenApply(response -> new Reply(response.statusCode(),
-                JSON.readTree(response.body()), (System.nanoTime() - start) / 1e9, paidBy(from, "TRANSFER_OUT")));
+        return http.sendAsync(request.build(), HttpResponse.BodyHandlers.ofString()).thenApplyAsync(response -> new Reply(response.statusCode(),
+                JSON.readTree(response.body()), (System.nanoTime() - start) / 1e9, paidBy(from, "TRANSFER_OUT")), workers);
     }
 
     private static String token(UUID user) {

@@ -5,7 +5,7 @@ import limits from '../engine/target/gateway.json' with { type: 'json' }
 
 export const gatewayRuns = [
   ...Object.values(EXAMPLES),
-  '_,20,4,0.5.16.17', 'A,16,5,11.15.17.18', '_,29,5,2.15.16.17', '_,3,5,0.1.4'
+  '_,20,4,0.5.16.17', 'A,20,5,15.16.17.18', '_,29,5,2.15.16.17', '_,3,5,0.1.4'
 ].map(code => timedOut(readGateway(code)))
 
 // A repeatable stream of numbers from 0 to 1.
