@@ -169,7 +169,7 @@ export function explain({ taps, free, frames }, tap) {
   const again = frames.some(frame => frame.at < tap.at && frame.breaker === 'testing')
   if (tap.status === 'refused') return start+(tap.breaker !== 'open'
     ? 'The gateway only lets a few payments through to test the bank, and every place is taken. '
-    : (again ? 'More payments timed out while the gateway tested the bank' : 'Too many payments just timed out, other customers’ included')+', so it’s shut for '+WAIT+' seconds. ')
+    : 'The gateway is shut for '+WAIT+' seconds because '+(again ? 'more payments timed out while it tested the bank. ' : 'too many payments just timed out, other customers’ included. '))
     +'It answers at once with the same message, but this payment was never sent.'
   const landed = paid(tap) ? 'pays '+dollars(PRICE) : 'finds the retry key already used and returns receipt #'+tap.receipt.ref+', so nothing more is paid'
   if (tap.status === 'late') return start+'The payment reaches the bank and waits for the Cafe’s account. The gateway gives up at '+clock(tap.replied)

@@ -83,7 +83,7 @@ test('two identical errors, and only the first one paid', () => {
   assert.deepEqual([10, 12, 12.5, 16].map(t => frameAt(r, t).checking), [50000, 50000, 44000, 38000])
   assert.deepEqual(frameAt(r, 10).seen, [false, false, false, false, false])
   assert.match(explain(r, r.taps[0]), /gives up at 0:10, but the bank doesn’t\. At 0:12\.5 the transfer pays \$60\. Jo never sees that reply\.$/)
-  assert.match(explain(r, r.taps[1]), /Too many payments just timed out, other customers’ included, so it’s shut for 5 seconds\..*never sent\.$/)
+  assert.match(explain(r, r.taps[1]), /The gateway is shut for 5 seconds because too many payments just timed out, other customers’ included\..*never sent\.$/)
   assert.match(explain(r, r.taps[2]), /Tap 1 already paid, so this is another \$60\.$/)
 })
 
@@ -124,11 +124,11 @@ test('the breaker tests the bank with three calls and opens again if they time o
   assert.equal(frameAt(again, 27).breaker, 'open')
   assert.equal(again.payments, 3)
   const shut = run('_,29,5,15.16.17.28')
-  assert.match(explain(shut, shut.taps[3]), /More payments timed out while the gateway tested the bank, so it’s shut/)
+  assert.match(explain(shut, shut.taps[3]), /The gateway is shut for 5 seconds because more payments timed out while it tested the bank\./)
   // Payments sent before the first shutdown can time out during the test, with no test payment sent.
   const before = run('_,29,5,6.7.8.19')
   assert.deepEqual(before.taps.map(t => [t.breaker, t.status]), [['closed','late'], ['closed','late'], ['closed','late'], ['open','refused']])
-  assert.match(explain(before, before.taps[3]), /More payments timed out while the gateway tested the bank, so it’s shut/)
+  assert.match(explain(before, before.taps[3]), /The gateway is shut for 5 seconds because more payments timed out while it tested the bank\./)
   // A call that times out hands its place in the test back.
   assert.deepEqual([24, 25, 26].map(t => frameAt(again, t).left), [0, 1, 2])
   // Opening again keeps the test's window of three, so a late answer pushes an old one out.
