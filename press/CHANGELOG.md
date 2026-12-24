@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Timed out names the gateway when it explains why it turned a payment away (#75).
 - Timed out puts FinanceFlow's gateway between Jo and a slow bank. Two taps get the same "unavailable" error, and only one of them paid. Set the delay, the other customers, the taps and the retry key. Share the run or replay it in real time through the gateway, transaction-service and PostgreSQL (#75).
 - Signed out lets you write steps for a laptop and a phone and lose a refresh reply. See who gets signed out and which payments went through. Share the run or replay it on auth-service with PostgreSQL (#73).
 - Cached total moves Dashboard looks, a lost-reply payment and its retry along the 3-minute Redis summary cache. A stale Total Balance makes Jo pay twice. Share the run or replay it on analytics-service with PostgreSQL and Redis (#71).
