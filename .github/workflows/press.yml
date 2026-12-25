@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'backend/analytics-service/**'
+      - 'backend/assistant-service/**'
+      - 'backend/init-db.sql'
       - 'backend/auth-service/**'
       - 'backend/api-gateway/**'
       - 'frontend/src/services/**'
@@ -21,6 +23,8 @@ on:
     branches: [main]
     paths:
       - 'backend/analytics-service/**'
+      - 'backend/assistant-service/**'
+      - 'backend/init-db.sql'
       - 'backend/auth-service/**'
       - 'backend/api-gateway/**'
       - 'frontend/src/services/**'
@@ -59,6 +63,7 @@ jobs:
             backend/pom.xml
             backend/analytics-service/pom.xml
             backend/api-gateway/pom.xml
+            backend/assistant-service/pom.xml
             backend/auth-service/pom.xml
             backend/transaction-service/pom.xml
             press/engine/pom.xml

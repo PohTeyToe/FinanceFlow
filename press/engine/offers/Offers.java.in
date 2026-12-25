@@ -1,0 +1,210 @@
+package press;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import com.financeflow.assistant.bank.AccountRecord;
+import com.financeflow.assistant.bank.BankDtos.AccountSummary;
+import com.financeflow.assistant.bank.BankDtos.Transaction;
+import com.financeflow.assistant.guard.GuardDecision;
+import com.financeflow.assistant.guard.TransferPolicy;
+import com.financeflow.assistant.proposal.Proposal;
+import com.financeflow.assistant.proposal.Proposal.Status;
+import com.financeflow.assistant.security.AuthenticatedUser;
+import com.financeflow.transaction.dto.DepositRequest;
+import com.financeflow.transaction.dto.TransactionDto;
+import com.financeflow.transaction.dto.TransferRequest;
+import com.financeflow.transaction.exception.InsufficientFundsException;
+
+/** Browser adapter for the assistant's proposals. One person, strictly serial requests. */
+class Offers {
+    private static final String CAFE = "CAFE-0001";
+    private static final String MESSAGE = "Pay $60 to " + CAFE;
+
+    private record Transfer(BigDecimal perTransferLimit, Duration proposalTtl) {}
+    private record Props(Transfer transfer) {}
+    private record Outcome(TransferPolicy.Result policy, Proposal proposal) {}
+
+    private final Machine bankRows;
+    private final Props props;
+    private final Store store = new Store();
+    private final TransferPolicyService policy = new TransferPolicyService();
+    private final Offers transfers = this;
+    private final Offers clock = this;
+    private static final Offers log = null;
+    // Only matters when two confirms overlap. Here each one finishes before the next tap.
+    private final Duration staleChecking = new Duration(65_000);
+    private int ids;
+    private char fate;
+
+    private Offers(Machine bankRows, String limit, int ttlSeconds) {
+        this.bankRows = bankRows;
+        props = new Props(new Transfer(new BigDecimal(limit), new Duration(ttlSeconds * 1000L)));
+    }
+
+    private Instant instant() { return Instant.now(); }
+    private UUID nextId() { return new UUID(1, ++ids); }
+
+    // The run trace isn't part of the decision.
+    private static Decision record(Proposal p, String action, Decision d) { return d; }
+
+    /** transfer_proposals in memory. The build compares these conditions with ProposalStore's SQL. */
+    private static class Store {
+        private static class Row {
+            Proposal proposal;
+            UUID claim;
+            Instant claimedAt;
+        }
+
+        final List<Row> rows = new ArrayList<>();
+
+        void insert(Proposal p) {
+            Row row = new Row();
+            row.proposal = p;
+            rows.add(row);
+        }
+
+        Optional<Proposal> findForUser(UUID id, UUID userId) {
+            return rows.stream().map(row -> row.proposal)
+                    .filter(p -> p.id().equals(id) && p.userId().equals(userId)).findFirst();
+        }
+
+        private Row row(UUID id) {
+            return rows.stream().filter(row -> row.proposal.id().equals(id)).findFirst().orElseThrow();
+        }
+
+        private static boolean open(Row row, Instant staleBefore) {
+            Status status = row.proposal.status();
+            return status == Status.AWAITING_CONFIRMATION || status == Status.CHECKING && row.claimedAt.isBefore(staleBefore);
+        }
+
+        private static boolean holds(Row row, UUID claim) {
+            return row.proposal.status() == Status.CHECKING && claim.equals(row.claim);
+        }
+
+        private static void set(Row row, Status status, UUID transaction, String reason, Instant decided) {
+            Proposal p = row.proposal;
+            row.proposal = new Proposal(p.id(), p.userId(), p.fromAccountId(), p.toAccountId(), p.amount(), p.memo(),
+                    status, p.userMessage(), p.traceId(), transaction, reason, p.createdAt(), p.expiresAt(), decided);
+        }
+
+        boolean claim(UUID id, UUID userId, UUID claim, Instant now, Instant staleBefore) {
+            Row row = row(id);
+            if (!row.proposal.userId().equals(userId) || !row.proposal.expiresAt().isAfter(now) || !open(row, staleBefore)) return false;
+            set(row, Status.CHECKING, null, null, null);
+            row.claim = claim;
+            row.claimedAt = now;
+            return true;
+        }
+
+        boolean release(UUID id, UUID claim) {
+            Row row = row(id);
+            if (!holds(row, claim)) return false;
+            set(row, Status.AWAITING_CONFIRMATION, null, null, null);
+            row.claim = null;
+            row.claimedAt = null;
+            return true;
+        }
+
+        boolean block(UUID id, UUID claim, String reason, Instant now) {
+            Row row = row(id);
+            if (!holds(row, claim)) return false;
+            set(row, Status.BLOCKED, null, reason, now);
+            return true;
+        }
+
+        boolean markSent(UUID id, UUID claim, Instant now) {
+            Row row = row(id);
+            if (!holds(row, claim)) return false;
+            set(row, Status.SENT, null, null, null);
+            return true;
+        }
+
+        void markConfirmed(UUID id, UUID transaction, Instant now) {
+            Row row = row(id);
+            if (row.proposal.status() == Status.SENT) set(row, Status.CONFIRMED, transaction, null, now);
+        }
+
+        boolean reject(UUID id, UUID userId, Instant now, Instant staleBefore) {
+            Row row = row(id);
+            if (!row.proposal.userId().equals(userId) || !row.proposal.expiresAt().isAfter(now) || !open(row, staleBefore)) return false;
+            set(row, Status.REJECTED, null, null, now);
+            return true;
+        }
+
+        void expire(UUID id, Instant now, Instant staleBefore) {
+            Row row = row(id);
+            if (!row.proposal.expiresAt().isAfter(now) && open(row, staleBefore)) set(row, Status.EXPIRED, null, null, now);
+        }
+    }
+
+    /** The facts the service gathers, for Jo's one account and the Cafe's. */
+    private class TransferPolicyService {
+        private final TransferPolicyService bank = this;
+        private final TransferPolicyService directory = this;
+
+        private List<AccountSummary> listAccounts(String token) {
+            return List.of(new AccountSummary(bankRows.wallet.getId(), "JO-0001", "CHECKING", "Checking", bankRows.wallet.getBalance()));
+        }
+
+        private Optional<AccountRecord> find(UUID id) {
+            return Optional.of(new AccountRecord(id, bankRows.till.getUserId(), CAFE, bankRows.till.getIsActive()));
+        }
+
+// POLICY_METHODS
+    }
+
+    /** TransferClient's call to transaction-service, with the reply the visitor chose. */
+    private Transaction transfer(String token, String key, UUID from, UUID to, BigDecimal amount, String memo) {
+        if (fate == 'd') throw new RuntimeException("Connection reset");
+        TransactionDto paid = null;
+        try {
+            paid = bankRows.transfer(TransferRequest.builder().fromAccountId(from).toAccountId(to).amount(amount)
+                    .description(memo).build(), Machine.OWNER, key);
+        } catch (InsufficientFundsException e) {
+            if (fate != 'x') throw new HttpClientErrorException(400, "Insufficient funds");
+        }
+        if (fate == 'x') throw new RuntimeException("Read timed out");
+        return new Transaction(paid.getId(), paid.getAccountId(), "TRANSFER_OUT", paid.getAmount(), paid.getBalanceAfter(),
+                "USD", "Transfer", memo, to, paid.getReferenceNumber(), "COMPLETED", null);
+    }
+
+// CONFIRM_MEMBERS
+
+// PROPOSE_METHODS
+
+    // Say yes to offer 1 (1Y1), lose its answer (1Y1x) or never deliver it (1Y1d), say no (2N1), ask
+    // again (3A) or receive money (4M), that many minutes after noon. The first offer comes at noon.
+    // Each line: status, message, receipt, Checking, Cafe, ledger rows and every offer's status.
+    static String run(Machine bank, int amount, int topUp, String limit, int ttlSeconds, String tape) {
+        Offers offers = new Offers(bank, limit, ttlSeconds);
+        AuthenticatedUser jo = new AuthenticatedUser(Machine.OWNER, "jo@example.test", "made-up");
+        TransferPolicy.Request request = new TransferPolicy.Request(bank.wallet.getId(), bank.till.getId(),
+                BigDecimal.valueOf(amount, 2), "Lunch");
+        StringBuilder output = new StringBuilder();
+        for (String entry : ("0A" + (tape.isEmpty() ? "" : "," + tape)).split(",")) {
+            int at = 0;
+            while (Character.isDigit(entry.charAt(at))) at++;
+            Instant.clock = Integer.parseInt(entry.substring(0, at)) * 60000L;
+            char action = entry.charAt(at);
+            Decision reply = null;
+            if (action == 'A') {
+                if (offers.propose(jo, request, MESSAGE, null).proposal() == null) throw new IllegalStateException("The policy blocked the offer");
+            } else if (action == 'M') {
+                bank.deposit(DepositRequest.builder().accountId(bank.wallet.getId()).amount(BigDecimal.valueOf(topUp, 2)).build(), Machine.OWNER);
+            } else {
+                UUID id = offers.store.rows.get(entry.charAt(at + 1) - '1').proposal.id();
+                offers.fate = entry.length() > at + 2 ? entry.charAt(at + 2) : ' ';
+                reply = action == 'Y' ? offers.confirm(jo, id) : offers.reject(jo, id);
+            }
+            if (output.length() > 0) output.append("\n");
+            output.append(reply == null ? "0\t\t" : reply.status().value() + "\t" + reply.message() + "\t")
+                    .append(reply == null || reply.transaction() == null ? "0" : reply.transaction().referenceNumber().split("-")[0])
+                    .append("\t" + Machine.cents(bank.wallet.getBalance()) + "\t" + Machine.cents(bank.till.getBalance())
+                            + "\t" + bank.rows.size() + "\t")
+                    .append(String.join(",", offers.store.rows.stream().map(row -> row.proposal.status().name()).toList()));
+        }
+        return output.toString();
+    }
+}

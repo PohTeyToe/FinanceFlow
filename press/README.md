@@ -72,6 +72,28 @@ mvn -pl api-gateway -DskipTests package
 mvn -pl transaction-service -Dtest=PressGatewayPostgresTest test
 ```
 
+### Can I take back a yes to the AI?
+
+Open [Second thoughts](https://pohteytoe.github.io/FinanceFlow/#confirm). FinanceFlow's assistant can't move money. It makes an offer, and a person says yes or no. Jo says yes to paying the Cafe $60, the bank's answer gets lost, and a minute later Jo says no. FinanceFlow turns the no away. The Cafe already has the money.
+
+Say yes or no yourself. Pick whether the next yes is answered, loses its answer or never arrives, then ask for another offer, wait or add money. Tap a step to go back and try something else. Four examples start you off:
+
+- **Too late** is the run above. [`confirm`](../backend/assistant-service/src/main/java/com/financeflow/assistant/proposal/ProposalConfirmationService.java) marks the offer Sent before it calls the bank. From then on it can only end in Paid.
+- **Yes again** sends the same offer under the same retry key, so the bank returns a copy and Jo pays once.
+- **Two offers** asks the assistant again after the lost answer. The new offer has its own key, so a yes to it pays the Cafe a second time.
+- **Money later** starts with $40. The bank refuses the yes, but the offer stays Sent. Jo can't say no to it, the 5 minutes no longer apply, and another yes pays once $100 arrives.
+
+FinanceFlow has no screen for this yet, so the buttons stand in for its confirm and reject endpoints. No model runs. The replay makes the same offer each time, and each tap takes a minute, longer than the 30 seconds the assistant waits for the bank. Two taps never overlap. FinanceFlow writes Expired when someone answers a late offer. The card shows it as soon as the time is up.
+
+The browser runs the Java `propose`, `confirm` and `reject` bodies, the transfer policy and the transfers. It keeps the offers in memory. [The build](engine/offers.mjs) compares that store's conditions with the SQL in [ProposalStore](../backend/assistant-service/src/main/java/com/financeflow/assistant/proposal/ProposalStore.java), reads the time limits from the assistant's settings and stops if they no longer fit.
+
+Share the run by link or iframe, or **Save JUnit test** for assistant-service. A scripted model makes each offer through the real chat endpoint and tool. Every yes and no goes through the confirm and reject endpoints. transaction-service runs in its own process, both share one PostgreSQL with the production schema, and WireMock holds a reply past the read timeout or cuts the line. WireMock also answers for account-service. The test checks each status and message, every offer's stored state, which calls reached the line and under which key, the receipts and both balances. It moves the assistant's clock, so it doesn't wait for an offer to run out. Place the file in `backend/assistant-service/src/test/java/com/financeflow/assistant/proposal/`. With Java 25 and Docker, run this in `backend`:
+
+```sh
+mvn -pl transaction-service -DskipTests package
+mvn -pl assistant-service -Dtest=PressConfirmPostgresTest test
+```
+
 ### Can a lost reply sign me out?
 
 Open [Signed out](https://pohteytoe.github.io/FinanceFlow/#session). Jo signs in on the laptop at 9:00 and pays the Cafe $60 at 10:15. The access token ran out at 10:00, so the app trades refresh token #1 for a new pair first, and that reply is lost. Jo lands on the sign-in page. The payment never reached the transfer code, so paying again after signing in pays once.
@@ -143,7 +165,7 @@ Open the ledger to see the debit and credit after each request. A receipt number
 
 [The build](engine/prepare.mjs) copies the bodies of `deposit`, `withdraw`, `transfer`, `executeTransfer` and `replayTransfer` from [TransactionService](../backend/transaction-service/src/main/java/com/financeflow/transaction/service/TransactionService.java). TeaVM compiles those methods, the request and result classes, entities, and exceptions into JavaScript. The Java source link on the slip opens the exact revision used for the build.
 
-[The adapter](engine/Machine.java.in) supplies USD accounts, in-memory repositories, comparable local IDs and sequential receipt numbers. Two wallets and Closed account have two callers. The other serial experiments have one. Statement pages orders Checking's rows newest first in JavaScript; [the build](engine/prepare.mjs) stops if the history query's order or paging changes. Cached total models the summary's Redis entry in JavaScript; [the build](engine/cache-guard.mjs) reads its lifetime from RedisConfig. Closed account also compiles `deactivateAccount` from AccountService. Timed out models the gateway's circuit breaker and time limit in JavaScript. Signed out compiles `login`, `refreshToken` and `logout` from AuthService with numbered tokens and [a clock the timeline sets](engine/auth/Instant.java). Like the repository, the adapter’s locked lookups skip a closed account. The adapter prefixes keys with a local caller ID. The PostgreSQL tests exercise the service’s actual SHA-256 key scoping. The machine, composer and statement accept 1 to 10 requests of $0.01 to $999.99. Each edit recomputes the sequence. Only Race replays previously timed transfers. Only Agent desk uses recorded model responses. Nothing connects to a bank.
+[The adapter](engine/Machine.java.in) supplies USD accounts, in-memory repositories, comparable local IDs and sequential receipt numbers. Two wallets and Closed account have two callers. The other serial experiments have one. Statement pages orders Checking's rows newest first in JavaScript; [the build](engine/prepare.mjs) stops if the history query's order or paging changes. Cached total models the summary's Redis entry in JavaScript; [the build](engine/cache-guard.mjs) reads its lifetime from RedisConfig. Closed account also compiles `deactivateAccount` from AccountService. Timed out models the gateway's circuit breaker and time limit in JavaScript. Signed out compiles `login`, `refreshToken` and `logout` from AuthService with numbered tokens and [a clock the timeline sets](engine/auth/Instant.java). Second thoughts compiles the assistant's proposal methods and its policy with an in-memory store. Like the repository, the adapter’s locked lookups skip a closed account. The adapter prefixes keys with a local caller ID. The PostgreSQL tests exercise the service’s actual SHA-256 key scoping. The machine, composer and statement accept 1 to 10 requests of $0.01 to $999.99. Each edit recomputes the sequence. Only Race replays previously timed transfers. Only Agent desk uses recorded model responses. Nothing connects to a bank.
 
 Local edits run serial requests. [The PostgreSQL tests](../backend/transaction-service/src/test/java/com/financeflow/transaction/service/TransferIdempotencyPostgresTest.java) cover concurrent retries and key isolation. This app's [comparison suite](tests/fixtures.mjs) exports observed runs from the browser engine and executes them with the original Spring service against PostgreSQL in a temporary copy.
 

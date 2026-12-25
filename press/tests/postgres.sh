@@ -43,9 +43,22 @@ gateway_suite() {
     -Djunit.jupiter.execution.parallel.config.fixed.parallelism=16 test
 }
 gateway_suite > "$tmp/gateway.log" 2>&1 & gateway=$!
+# Second thoughts: the same yes and no through assistant-service, a line that loses replies,
+# transaction-service in its own process and one PostgreSQL behind both.
+assistant_suite() {
+  local bank="$tmp/backend/transaction-service" service="$tmp/backend/assistant-service"
+  mvn -B -ntp -f "$bank/pom.xml" -DskipTests package || return
+  mkdir "$service"
+  cp -R ../backend/assistant-service/{pom.xml,src} "$service/"
+  node tests/offers-postgres.mjs > "$service/src/test/java/com/financeflow/assistant/proposal/PressConfirmPostgresTest.java"
+  mvn -B -ntp -f "$service/pom.xml" -Dtest=PressConfirmPostgresTest "-Dpress.bank=$bank/target/transaction-service-1.0.0-SNAPSHOT.jar" \
+    "-Dpress.schema=$(cd ../backend && pwd)/init-db.sql" test
+}
+assistant_suite > "$tmp/assistant.log" 2>&1 & assistant=$!
 failed=0
 wait "$analytics" || failed=1
 wait "$auth" || failed=1
 wait "$gateway" || failed=1
-cat "$tmp/analytics-service.log" "$tmp/auth-service.log" "$tmp/gateway.log"
+wait "$assistant" || failed=1
+cat "$tmp/analytics-service.log" "$tmp/auth-service.log" "$tmp/gateway.log" "$tmp/assistant.log"
 exit "$failed"

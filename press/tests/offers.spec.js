@@ -1,0 +1,90 @@
+import { test, expect } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
+
+test('answer the assistant’s offers, lose the bank’s reply and replay a shared run', async ({ page, context }) => {
+  const errors = []
+  page.on('pageerror', error => errors.push(error.message))
+  await page.emulateMedia({ reducedMotion:'reduce' })
+  await page.goto('/')
+  await page.getByRole('link', { name:'Can I take back a yes to the AI?' }).click()
+  await expect(page).toHaveURL(/#confirm\/500,y1x,n1$/)
+  const title = page.locator('#offers-title'), reason = page.locator('#offers-reason')
+  const bank = page.getByRole('region', { name:'The bank' }), app = page.getByRole('region', { name:'Jo’s app' })
+  const offer = n => app.getByRole('region', { name:'Offer #'+n })
+  const button = name => page.getByRole('button', { name, exact:true })
+  const results = page.locator('.offer-steps em')
+  await expect(title).toHaveText('Jo said no. Paid anyway.')
+  await expect(results).toHaveText(['Offer #1','No answer','Too late'])
+  await expect(offer(1)).toContainText('Sent')
+  await expect(app).toContainText('409 The transfer was sent, but transaction-service did not give a clear answer')
+  await expect(bank).toContainText('$440')
+
+  // The same offer returns a copy. A new one pays again.
+  await button('Yes to offer #1').click()
+  await expect(title).toHaveText('Another yes. Just a copy.')
+  await expect(bank).toContainText('Copy of #1')
+  await expect(offer(1)).toContainText('Paid')
+  await button('Ask again').click()
+  await button('Yes to offer #2').press('Enter')
+  await expect(title).toHaveText('Jo paid twice.')
+  await expect(bank.getByRole('listitem')).toHaveText(['Receipt #1Offer #1','Receipt #2Offer #2'])
+  await expect(page).toHaveURL(/#confirm\/500,y1x,n1,y1,a,y2$/)
+
+  // Go back to the first offer and say no before anything was sent.
+  await page.locator('.offer-steps button').first().click()
+  await expect(title).toHaveText('The AI made an offer.')
+  await button('No to offer #1').click()
+  await expect(title).toHaveText('Jo said no. Not paid.')
+  await expect(page).toHaveURL(/#confirm\/500,n1$/)
+  await button('Undo').click()
+  await expect(page).toHaveURL(/#confirm\/500,y1x,n1,y1,a,y2$/)
+
+  // A request that never arrives gets the same words, and nothing is paid.
+  await button('Start over').click()
+  await button('Never arrives').click()
+  await button('Yes to offer #1').click()
+  await expect(title).toHaveText('Jo said yes. No answer.')
+  await expect(bank).toContainText('Never asked')
+  await expect(bank).toContainText('No payments')
+  await button('No to offer #1').click()
+  await expect(title).toHaveText('Jo said no. Turned away.')
+
+  // A refused yes outlives its five minutes.
+  await button('Money later').click()
+  await expect(results).toHaveText(['Offer #1','Low funds','Too late','–','+$100','Paid $60'])
+  await expect(reason).toContainText('The 5 minutes were up at 12:05')
+  await button('$500').click()
+  await expect(results.nth(1)).toHaveText('Paid $60')
+  await button('$40').click()
+
+  await page.getByRole('button', { name:'Share this run' }).click()
+  const url = await page.locator('#url').inputValue()
+  expect(url).toMatch(/#confirm\/40,y1,n1,w,m,y1$/)
+  await expect(page.locator('#embed')).toHaveValue(new RegExp(url.replace(/[?]/g, '\\?')))
+  await page.keyboard.press('Escape')
+  const shared = await context.newPage()
+  await shared.goto(url)
+  await expect(shared.locator('.offer-steps em').last()).toHaveText('Paid $60')
+  await shared.close()
+
+  const saved = page.waitForEvent('download')
+  await button('Save JUnit test ↓').click()
+  const file = await saved
+  expect(file.suggestedFilename()).toBe('PressConfirmPostgresTest.java')
+  expect(await readFile(await file.path(), 'utf8')).toContain('// confirm/40,y1,n1,w,m,y1')
+
+  // Eight steps is the most.
+  await button('Wait 5 min').click()
+  await button('Wait 5 min').click()
+  await button('Yes to offer #1').click()
+  await expect(button('Yes to offer #1')).toBeDisabled()
+  await expect(button('Undo')).toBeFocused()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+  expect(errors).toEqual([])
+})
+
+test('Agent desk leads to Second thoughts', async ({ page }) => {
+  await page.goto('/#agent/savings')
+  await page.getByRole('link', { name:'Can I take back a yes?' }).click()
+  await expect(page.locator('#offers-title')).toHaveText('Jo said no. Paid anyway.')
+})

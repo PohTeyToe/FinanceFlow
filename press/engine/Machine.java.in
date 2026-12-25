@@ -14,13 +14,13 @@ import com.financeflow.transaction.model.*;
 
 /** Browser adapter. USD accounts, strictly serial requests. Only Closed account closes one. */
 public class Machine {
-    private static final UUID OWNER = new UUID(0, 1);
+    static final UUID OWNER = new UUID(0, 1);
     private static final UUID SAM = new UUID(0, 2);
-    private final Account wallet;
-    private final Account till;
+    final Account wallet;
+    final Account till;
     private final Account savings;
     private final Account market;
-    private final List<Transaction> rows = new ArrayList<>();
+    final List<Transaction> rows = new ArrayList<>();
     private int references;
     private final Map<String, Transaction> keys = new HashMap<>();
     private final Machine accountRepository = this;
@@ -94,7 +94,7 @@ public class Machine {
     // From account-service. The browser runs it on the same accounts as the transfers.
 // ACCOUNT_METHODS
 
-    private static int cents(BigDecimal amount) {
+    static int cents(BigDecimal amount) {
         return amount.movePointRight(2).intValueExact();
     }
 
@@ -224,6 +224,14 @@ public class Machine {
     @JSExport
     public static String authenticate(String tape, int accessMinutes, int refreshMinutes) {
         return Sessions.run(tape, accessMinutes, refreshMinutes);
+    }
+
+    // Second thoughts: the assistant offers to pay the Cafe and Jo answers.
+    @JSExport
+    public static String decide(int openingCents, int amount, int topUp, String limit, int ttlSeconds, String tape) {
+        Machine m = new Machine(openingCents, Layout.PAIR);
+        m.till.setUserId(SAM);
+        return Offers.run(m, amount, topUp, limit, ttlSeconds, tape);
     }
 
     private String run(String tape, String recipients, int fundingIndex) {

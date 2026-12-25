@@ -18,6 +18,7 @@ import { renderPages } from './pages-screen.js'
 import { renderCache } from './cache-screen.js'
 import { renderSession } from './session-screen.js'
 import { renderGateway } from './gateway-screen.js'
+import { renderOffers } from './offers-screen.js'
 import { original, retryPath } from './retry.js'
 
 const $ = selector => document.querySelector(selector)
@@ -50,7 +51,7 @@ function recompute(focus) {
   $('#ledger').disabled = $('#share').disabled = invalid
   $('#edit-retry').hidden = mode !== 'machine' || invalid
   $('#track-spending').hidden = invalid || !!goal
-  $('#compare-cash').hidden = $('#two-wallets').hidden = $('#check-receipt').hidden = $('#signed-out').hidden = $('#timed-out').hidden = mode !== 'machine'
+  $('#compare-cash').hidden = $('#two-wallets').hidden = $('#check-receipt').hidden = $('#signed-out').hidden = $('#timed-out').hidden = $('#second-thoughts').hidden = mode !== 'machine'
   if (invalid) {
     $('#total').textContent = '—'
     $('#subtotals').textContent = 'Showing the last valid run.'
@@ -183,7 +184,7 @@ function renderEditor() {
   recompute()
 }
 
-const experiments = { compare:renderComparison, receipts:renderReceipts, wallets:renderWallets, retry:renderRetry, closed:renderClosed, pages:renderPages, cache:renderCache, session:renderSession, gateway:renderGateway }
+const experiments = { compare:renderComparison, receipts:renderReceipts, wallets:renderWallets, retry:renderRetry, closed:renderClosed, pages:renderPages, cache:renderCache, session:renderSession, gateway:renderGateway, confirm:renderOffers }
 const machineViews = [...Object.keys(experiments),'spending']
 let leaveRace
 function route() {
@@ -322,6 +323,7 @@ function showShare(solution = false, custom = '') {
   if (mode === 'cache') $('#detail-body .description').textContent = 'Replay the Cafe amount, the retry key and rule, and the time of every step.'
   if (mode === 'session') $('#detail-body .description').textContent = 'Replay every step on both devices, the lost replies and the refresh setting.'
   if (mode === 'gateway') $('#detail-body .description').textContent = 'Replay the delay, the other customers, every tap and the retry key setting.'
+  if (mode === 'confirm') $('#detail-body .description').textContent = 'Replay every yes and no, what happened to the bank’s answers and the starting balance.'
   if (mode === 'spending') $('#detail-body .description').textContent = 'The link includes every amount, retry key and recipient. Anyone can replay the statement.'
   if (mode === 'retry') $('#detail-body .description').textContent = 'This link repeats both requests with the same fictional accounts, amounts, keys and notes.'
   if (mode === 'trials') $('#detail-body .description').textContent = 'Send the exercise. Your answers and imported files stay on this device.'
