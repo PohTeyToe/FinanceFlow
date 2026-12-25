@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { prepareGuard } from './guard.mjs'
 import { summaryCache } from './cache-guard.mjs'
 import { prepareAuth } from './auth.mjs'
+import { prepareOffers } from './offers.mjs'
 import { gatewayLimits } from './gateway.mjs'
 import { gatewayFiles } from './gateway-files.mjs'
 
@@ -65,6 +66,7 @@ writeFileSync(output + 'Machine.java', template.replace('// SERVICE_METHODS', ()
 const revision = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
 prepareGuard(revision)
 prepareAuth(output)
+prepareOffers(output)
 // Use analytics' actual native query on the paired rows created by the downloaded test.
 const repository = 'backend/analytics-service/src/main/java/com/financeflow/analytics/repository/TransactionRepository.java'
 const analytics = readFileSync('../../'+repository,'utf8').replaceAll('\r\n','\n')

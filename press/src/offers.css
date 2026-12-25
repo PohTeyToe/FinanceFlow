@@ -1,0 +1,118 @@
+#confirm-stage {
+  display:grid; grid-template-columns:minmax(0,1fr) clamp(345px,29vw,440px);
+  gap:4vw; align-items:start; min-height:88svh; padding:32px 0
+}
+#offers-title { font-size:clamp(44px,5.2vw,84px) }
+#offers-title span { display:inline-block }
+#offers-reason { min-height:4.1em; max-width:38em; font-size:clamp(17px,1.45vw,22px); line-height:1.34; letter-spacing:-.03em; font-weight:550 }
+.offers-board {
+  --mint:#96edb5; --orange:#ff8759;
+  display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); gap:14px 20px; margin-top:18px;
+  background:var(--ink); color:var(--sheet); padding:clamp(16px,2vw,28px); border-radius:22px; box-shadow:0 6px #a35b1b
+}
+.offers-board :focus-visible { outline-color:var(--sun) }
+.offers-board h2 { font-size:clamp(17px,1.4vw,21px); letter-spacing:-.045em }
+.next-answer { grid-column:1/-1; display:flex; align-items:center; gap:16px }
+.next-answer p { font-weight:700; letter-spacing:-.03em; white-space:nowrap }
+.next-answer .choice { flex:1; padding:3px; gap:3px; background:#fffdf324 }
+.next-answer button { flex:1; min-height:42px; border-radius:5px; font-size:15px; letter-spacing:-.02em }
+.next-answer button:hover { background:#fffdf32e }
+.next-answer [aria-pressed=true], .next-answer [aria-pressed=true]:hover { background:var(--mint); color:var(--ink) }
+.next-answer [value=x][aria-pressed=true], .next-answer [value=d][aria-pressed=true] { background:var(--orange) }
+.phone { background:#eeeade; color:var(--ink); border-radius:16px; padding:14px }
+.phone :focus-visible { outline-color:#2056b6 }
+.offer-list { display:grid; gap:8px; margin-top:10px }
+/* A ticket with a stub for each answer. The No stub tears off once the offer is sent. */
+.offer { position:relative; display:grid; grid-template-columns:1fr auto; background:var(--sheet); border-radius:9px; overflow:hidden }
+.offer-line { padding:9px 0 0 14px; font-size:15px; line-height:1.25; font-weight:600; letter-spacing:-.03em }
+.offer-line span { font:500 12px var(--mono); letter-spacing:-.04em }
+.offer-line b { font-size:25px; font-weight:850; letter-spacing:-.065em }
+.offer-state { padding:14px 14px 0 8px; text-align:right; font:500 12px/1.3 var(--mono); letter-spacing:-.04em; color:#565348 }
+.offer-state strong { display:block; font:800 16px/1.2 'DM Sans Variable',Arial,sans-serif; letter-spacing:-.04em; color:var(--ink) }
+.offer-keys { grid-column:1/-1; display:grid; grid-template-columns:1fr 1fr; margin-top:10px; border-top:2px dashed #afaa98 }
+.offer-keys button { min-height:50px; font-size:20px; font-weight:850; letter-spacing:-.04em }
+.offer-keys button:first-child { background:#90e6a9 }
+.offer-keys button:last-child { border-left:2px dashed #afaa98; background:var(--sun) }
+.offer-keys button:hover:not(:disabled) { filter:brightness(.94) }
+.offer[data-state=SENT] .offer-keys button:last-child, .offer:is([data-state=CONFIRMED],[data-state=REJECTED],[data-state=EXPIRED]) .offer-keys button {
+  background:repeating-linear-gradient(135deg,#dcd8c9 0 7px,#eeeade 7px 14px); color:#565348; text-decoration:line-through; text-decoration-thickness:2px }
+.offer[data-state=SENT] .offer-state strong { color:#ad3617 }
+.offer[data-state=CONFIRMED] .offer-state strong { color:#156445 }
+.offer:is([data-state=REJECTED],[data-state=EXPIRED]) .offer-line { color:#6d695c }
+.reply p { margin-top:8px; padding:9px 11px; border-left:3px solid var(--ink); background:#fffdf3b3; font:500 12px/1.42 var(--mono); letter-spacing:-.045em; color:#48463c }
+.reply b { display:block; font-weight:700; color:var(--ink) }
+.nudges { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:10px }
+.offers-how { margin-top:10px; font-weight:750; letter-spacing:-.03em; font-size:clamp(15px,1.2vw,18px) }
+.nudges button { min-height:44px; border:1.5px solid var(--ink); border-radius:7px; font-size:14px; letter-spacing:-.03em }
+.nudges button:hover:not(:disabled) { background:#ffe695 }
+.bank-side { min-width:0; padding:14px 0 0 }
+.wire { margin-top:10px; min-height:76px; display:grid; align-content:center; border-block:1px dashed #fffdf34d; padding:8px 0; font:500 13px var(--mono); letter-spacing:-.04em }
+.wire .quiet { color:#d2d0c4 }
+.wire .lane { display:grid; grid-template-columns:5.8em 1fr 7.4em; align-items:center; gap:8px; height:28px }
+.wire .lane span:last-child { text-align:right }
+.wire i { position:relative; height:2px; background:repeating-linear-gradient(90deg,#fffdf380 0 5px,transparent 5px 9px) }
+.wire i b { position:absolute; top:50%; left:100%; width:18px; height:13px; transform:translate(-100%,-50%); border-radius:2px; background:var(--mint); color:var(--ink); display:grid; place-content:center; font:800 12px/1 var(--mono) }
+.wire .back i b { left:0; transform:translate(0,-50%) }
+.wire i.cut b { left:50%; transform:translate(-50%,-50%); background:var(--orange); height:18px; border-radius:50% }
+.totals { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:14px; font-size:15px; font-weight:600; letter-spacing:-.03em; color:#d2d0c4 }
+.totals b { display:block; font-size:clamp(30px,2.9vw,46px); line-height:1.1; font-weight:850; letter-spacing:-.07em; color:var(--sheet) }
+.till ul { list-style:none; margin:12px 0 0; padding:0; font:500 13px var(--mono); letter-spacing:-.03em }
+.till li { display:flex; justify-content:space-between; padding:7px 10px; margin-top:4px; border-radius:4px; background:var(--mint); color:var(--ink) }
+.till li.none { background:none; border:1px dashed #fffdf366; color:#d2d0c4 }
+.offers-start { margin-top:22px; max-width:52em; font-weight:600; letter-spacing:-.02em }
+#offers-undo { background:var(--sun); padding:11px 14px; border-radius:6px; font-size:14px }
+.offer-steps { list-style:none; margin:12px 0 0; padding:0 }
+.offer-steps button { display:grid; grid-template-columns:3.2em 1fr auto; align-items:center; gap:8px; width:100%; min-height:44px; padding:0 8px; text-align:left; border-bottom:1px dashed #1c1b1640; letter-spacing:-.03em }
+.offer-steps button:hover { background:#ffe695 }
+.offer-steps span, .offer-steps em { font:500 13.5px var(--mono); letter-spacing:-.04em }
+.offer-steps [aria-pressed=true] { background:var(--ink); color:var(--sheet) }
+.offer-steps .later { color:#6d695c }
+.offer-foot { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:56px }
+.offer-foot button { min-height:44px; white-space:nowrap; font-size:14px; text-decoration:underline; text-underline-offset:4px }
+.offer-note { font-size:14px; line-height:1.3; font-weight:500; color:#565348 }
+#confirm-stage .field { padding:12px 0 }
+#confirm-stage .field > p { font-weight:650; font-size:16px; letter-spacing:-.03em }
+#confirm-stage .field .choice { padding:3px; gap:3px; margin-top:8px }
+#confirm-stage .field .choice button { flex:1; min-height:44px; border-radius:5px; font-size:16px }
+#confirm-stage .field [aria-pressed=true] { background:var(--ink); color:var(--sheet) }
+#confirm-stage .primary { margin-top:14px }
+#confirm-stage .buttons { flex-wrap:wrap; column-gap:16px }
+#confirm-stage .buttons button { min-height:40px }
+#confirm-stage .buttons a { font-size:14px; font-weight:700; padding:8px 0 }
+#confirm-stage .paper-note { margin:0 }
+@media (prefers-reduced-motion:no-preference) {
+  .wire .there b, .wire .cut b { animation:post-out .45s ease-out }
+  .wire .back i b { animation:post-back .45s .35s ease-out backwards }
+  @keyframes post-out { from { left:0; transform:translate(0,-50%) } }
+  @keyframes post-back { from { left:100%; transform:translate(-100%,-50%) } }
+}
+@media (max-width:1100px) {
+  #confirm-stage { grid-template-columns:minmax(0,1fr) 320px; gap:2.4vw }
+  .offers-board { grid-template-columns:minmax(0,1fr) }
+  .next-answer { display:block }
+  .next-answer .choice { margin-top:8px }
+}
+@media (max-width:780px) {
+  #confirm-stage { display:block; padding:14px 0 }
+  #offers-title { font-size:min(9.35vw,50px); min-height:2.08em; margin-bottom:4px }
+  #offers-reason { min-height:5.4em; font-size:15px }
+  .offers-board { margin-top:12px; padding:12px; gap:10px; border-radius:14px; box-shadow:0 4px #a35b1b }
+  .next-answer p { font-size:15px }
+  .next-answer .choice { margin-top:6px }
+  .next-answer button { min-height:44px; font-size:min(3.9vw,16px) }
+  .phone { padding:11px; border-radius:11px }
+  /* Keep both balances in view while a thumb is on Yes. */
+  .bank-side { display:contents }
+  .offers-board > .next-answer { order:1 }
+  .phone { order:2 }
+  .bank-side h2 { order:3; margin-top:4px }
+  .wire { order:4; margin-top:0 }
+  .till { order:5 }
+  .totals { margin:0; font-size:14px }
+  .totals p { display:flex; align-items:baseline; gap:7px }
+  .totals b { font-size:28px }
+  .till ul { margin-top:0 }
+  .offers-how { margin-top:6px }
+  .offers-start { font-size:14px; margin-top:14px }
+  #confirm-stage .buttons button { min-height:44px }
+}

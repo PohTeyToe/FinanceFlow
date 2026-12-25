@@ -1,6 +1,6 @@
 body[data-mode=trials] { --sun:#ff9674; background:var(--sun); box-shadow:0 0 0 100vmax var(--sun) }
 #trial-stage { display:grid; grid-template-columns:minmax(0,1fr) clamp(340px,30vw,430px); gap:5vw; padding:40px 0; align-items:center; min-height:88svh }
-.try-model { display:block; text-align:center; font-weight:700; font-size:14px; margin-top:10px }
+.try-model, .take-back { display:block; text-align:center; font-weight:700; font-size:14px; margin-top:10px }
 #trial-stage a { font-weight:700 }
 #finding { font-size:clamp(46px,5vw,80px); line-height:1; max-width:13em }
 #strip { margin:28px 0 0; display:grid; grid-template-columns:repeat(10,1fr); gap:5px }
