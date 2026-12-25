@@ -83,7 +83,7 @@ Say yes or no yourself. Pick whether the next yes is answered, loses its answer 
 - **Two offers** asks the assistant again after the lost answer. The new offer has its own key, so a yes to it pays the Cafe a second time.
 - **Money later** starts with $40. The bank refuses the yes, but the offer stays Sent. Jo can't say no to it, the 5 minutes no longer apply, and another yes pays once $100 arrives.
 
-FinanceFlow has no screen for this yet, so the buttons stand in for its confirm and reject endpoints. No model runs. The replay makes the same offer each time, and each tap takes a minute, longer than the 30 seconds the assistant waits for the bank. Two taps never overlap. FinanceFlow writes Expired when someone answers a late offer. The card shows it as soon as the time is up.
+FinanceFlow has no screen for this yet, so the buttons stand in for its confirm and reject endpoints. No model runs. The replay makes the same offer each time, and each tap takes a minute, longer than the 30 seconds the assistant waits for the bank. Two taps never overlap. FinanceFlow writes Expired when someone answers a late offer. The card shows it as soon as the time is up. The replies are FinanceFlow's own words, except that a refusal shortens the bank's JSON error to its reason.
 
 The browser runs the Java `propose`, `confirm` and `reject` bodies, the transfer policy and the transfers. It keeps the offers in memory. [The build](engine/offers.mjs) compares that store's conditions with the SQL in [ProposalStore](../backend/assistant-service/src/main/java/com/financeflow/assistant/proposal/ProposalStore.java), reads the time limits from the assistant's settings and stops if they no longer fit.
 

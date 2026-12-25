@@ -40,21 +40,22 @@
 .offer[data-state=CONFIRMED] .offer-state strong { color:#156445 }
 .offer:is([data-state=REJECTED],[data-state=EXPIRED]) .offer-line { color:#6d695c }
 .reply p { margin-top:8px; padding:9px 11px; border-left:3px solid var(--ink); background:#fffdf3b3; font:500 12px/1.42 var(--mono); letter-spacing:-.045em; color:#48463c }
-.reply b { font-weight:700; color:var(--ink) }
+.reply b { display:block; font-weight:700; color:var(--ink) }
 .nudges { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:10px }
+.offers-how { margin-top:10px; font-weight:750; letter-spacing:-.03em; font-size:clamp(15px,1.2vw,18px) }
 .nudges button { min-height:44px; border:1.5px solid var(--ink); border-radius:7px; font-size:14px; letter-spacing:-.03em }
 .nudges button:hover:not(:disabled) { background:#ffe695 }
 .bank-side { min-width:0; padding:14px 0 0 }
 .wire { margin-top:10px; min-height:76px; display:grid; align-content:center; border-block:1px dashed #fffdf34d; padding:8px 0; font:500 13px var(--mono); letter-spacing:-.04em }
 .wire .quiet { color:#d2d0c4 }
-.wire .lane { display:grid; grid-template-columns:5.2em 1fr 7.4em; align-items:center; gap:8px; height:28px }
+.wire .lane { display:grid; grid-template-columns:5.8em 1fr 7.4em; align-items:center; gap:8px; height:28px }
 .wire .lane span:last-child { text-align:right }
 .wire i { position:relative; height:2px; background:repeating-linear-gradient(90deg,#fffdf380 0 5px,transparent 5px 9px) }
 .wire i b { position:absolute; top:50%; left:100%; width:18px; height:13px; transform:translate(-100%,-50%); border-radius:2px; background:var(--mint); color:var(--ink); display:grid; place-content:center; font:800 12px/1 var(--mono) }
 .wire .back i b { left:0; transform:translate(0,-50%) }
 .wire i.cut b { left:50%; transform:translate(-50%,-50%); background:var(--orange); height:18px; border-radius:50% }
-.till .totals { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:14px; font-size:15px; font-weight:600; letter-spacing:-.03em; color:#d2d0c4 }
-.till .totals b { display:block; font-size:clamp(30px,2.9vw,46px); line-height:1.1; font-weight:850; letter-spacing:-.07em; color:var(--sheet) }
+.totals { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:14px; font-size:15px; font-weight:600; letter-spacing:-.03em; color:#d2d0c4 }
+.totals b { display:block; font-size:clamp(30px,2.9vw,46px); line-height:1.1; font-weight:850; letter-spacing:-.07em; color:var(--sheet) }
 .till ul { list-style:none; margin:12px 0 0; padding:0; font:500 13px var(--mono); letter-spacing:-.03em }
 .till li { display:flex; justify-content:space-between; padding:7px 10px; margin-top:4px; border-radius:4px; background:var(--mint); color:var(--ink) }
 .till li.none { background:none; border:1px dashed #fffdf366; color:#d2d0c4 }
@@ -93,14 +94,25 @@
 }
 @media (max-width:780px) {
   #confirm-stage { display:block; padding:14px 0 }
-  #offers-title { font-size:min(9.35vw,50px); min-height:2.08em }
+  #offers-title { font-size:min(9.35vw,50px); min-height:2.08em; margin-bottom:4px }
   #offers-reason { min-height:5.4em; font-size:15px }
   .offers-board { margin-top:12px; padding:12px; gap:10px; border-radius:14px; box-shadow:0 4px #a35b1b }
   .next-answer p { font-size:15px }
   .next-answer .choice { margin-top:6px }
   .next-answer button { min-height:44px; font-size:min(3.9vw,16px) }
   .phone { padding:11px; border-radius:11px }
-  .bank-side { padding-top:4px }
+  /* Keep both balances in view while a thumb is on Yes. */
+  .bank-side { display:contents }
+  .offers-board > .next-answer { order:1 }
+  .phone { order:2 }
+  .bank-side h2 { order:3; margin-top:4px }
+  .wire { order:4; margin-top:0 }
+  .till { order:5 }
+  .totals { margin:0; font-size:14px }
+  .totals p { display:flex; align-items:baseline; gap:7px }
+  .totals b { font-size:28px }
+  .till ul { margin-top:0 }
+  .offers-how { margin-top:6px }
   .offers-start { font-size:14px; margin-top:14px }
   #confirm-stage .buttons button { min-height:44px }
 }

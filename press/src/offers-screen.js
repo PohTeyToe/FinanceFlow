@@ -8,7 +8,7 @@ import facts from '../engine/target/offers.json' with { type: 'json' }
 const $ = selector => document.querySelector(selector)
 const blob = (from, to) => 'https://github.com/PohTeyToe/FinanceFlow/blob/'+source.revision+'/'+facts.service+'#L'+from+'-L'+to
 const states = {
-  AWAITING_CONFIRMATION:o => ['Waiting', 'Until '+clock(o.until)], SENT:() => ['Sent', 'Can’t say no now'],
+  AWAITING_CONFIRMATION:o => ['Waiting', 'Runs out '+clock(o.until)], SENT:() => ['Sent', 'Can’t say no now'],
   CONFIRMED:() => ['Paid', 'Finished'], REJECTED:() => ['Closed', 'Jo said no'], EXPIRED:o => ['Ran out', 'At '+clock(o.until)]
 }
 const actions = { y:s => 'Yes to #'+s.offer, n:s => 'No to #'+s.offer, a:s => s.offer === 1 ? 'Assistant offers' : 'Jo asks again', m:() => 'Money arrives', w:() => 'Jo waits' }
@@ -20,7 +20,7 @@ function card(offer, full) {
       <p class="offer-state"><strong>${word}</strong> <span>${note}</span></p>
       <div class="offer-keys">
         <button data-act="y${offer.number}" aria-label="Yes to offer #${offer.number}" ${full ? 'disabled' : ''}>Yes</button>
-        <button data-act="n${offer.number}" aria-label="No to offer #${offer.number}" ${full ? 'disabled' : ''}>No</button>
+        <button data-act="n${offer.number}" aria-label="No to offer #${offer.number}" ${offer.state === 'AWAITING_CONFIRMATION' ? '' : 'aria-description="Won’t count now"'} ${full ? 'disabled' : ''}>No</button>
       </div>
     </section>`
 }
@@ -28,19 +28,18 @@ function card(offer, full) {
 // The last call between FinanceFlow and the bank.
 function wire(step) {
   if (step.op !== 'y' || step.bank === 'none') {
-    return `<p class="quiet">FinanceFlow didn’t call the bank.</p>`
+    return `<p class="quiet">${step.op === 'n' ? 'A no never goes to the bank.' : step.op === 'y' ? 'FinanceFlow didn’t call the bank.' : 'Nothing sent this time.'}</p>`
   }
   const got = step.bank !== 'never', back = step.answer !== 'x'
   const said = { paid:'Paid', copy:'Copy of #'+step.receipt, short:'Low funds' }[step.bank]
   return `<p class="lane"><span>Yes #${step.offer}</span><i class="${got ? 'there' : 'cut'}"><b>${got ? '' : '✕'}</b></i><span>${got ? 'Arrived' : 'Lost'}</span></p>
-    <p class="lane back">${got ? `<span>${back ? 'Heard' : 'Lost'}</span><i class="${back ? 'there' : 'cut'}"><b>${back ? '' : '✕'}</b></i><span>${said}</span>`
+    <p class="lane back">${got ? `<span>${back ? 'Heard' : 'Not heard'}</span><i class="${back ? 'there' : 'cut'}"><b>${back ? '' : '✕'}</b></i><span>${said}</span>`
       : '<span>–</span><i></i><span>Never asked</span>'}</p>`
 }
 
 function bank(run, step) {
   const receipts = run.paidBy.slice(0, step.payments)
-  return `<div class="totals"><p>Checking <b>${dollars(step.checking)}</b></p><p>Cafe <b>${dollars(step.cafe)}</b></p></div>
-    <ul aria-label="Receipts">${receipts.map((offer, i) => `<li>Receipt #${i + 1}<span>Offer #${offer}</span></li>`).join('') || '<li class="none">No payments</li>'}</ul>`
+  return `<ul aria-label="Receipts">${receipts.map((offer, i) => `<li>Receipt #${i + 1}<span>Offer #${offer}</span></li>`).join('') || '<li class="none">No payments</li>'}</ul>`
 }
 
 function download(run) {
@@ -59,19 +58,19 @@ export function renderOffers(code, { share, java }) {
       <div class="eyebrow">Second thoughts · AI offer</div>
       <h1 id="offers-title" aria-live="polite"></h1>
       <p id="offers-reason" aria-live="polite"></p>
+      <p class="offers-how">The AI can only make an offer. You answer for Jo. Tap Yes or No.</p>
       <div class="offers-board">
-        <div class="next-answer"><p id="answer-label">Jo’s next yes</p>
+        <div class="next-answer"><p id="answer-label">Next time Jo says yes</p>
           <div role="group" aria-labelledby="answer-label" class="keys choice">${Object.entries(ANSWERS).map(([value, text]) => `<button value="${value}">${text}</button>`).join('')}</div></div>
         <div class="phone" role="region" aria-label="Jo’s app"><h2>Jo’s app</h2>
+          <div class="nudges"><button data-act="a">Ask again</button><button data-act="w">Wait ${TTL} min</button><button data-act="m">Add ${dollars(TOP_UP)}</button></div>
           <div class="offer-list"></div>
           <div class="reply"></div>
-          <div class="nudges"><button data-act="a">Ask again</button><button data-act="w">Wait ${TTL} min</button><button data-act="m">Add ${dollars(TOP_UP)}</button></div>
         </div>
         <div class="bank-side" role="region" aria-label="The bank"><h2>The bank</h2>
-          <div class="wire"></div><div class="till"></div></div>
+          <div class="wire"></div><div class="totals"></div><div class="till"></div></div>
       </div>
-      <p class="offers-start">The assistant can’t move money. It makes an offer, and Jo’s yes sends it to the bank. No model runs here, so every offer is the same.
-        FinanceFlow has no screen for this yet. The buttons stand in for its confirm and reject calls.</p>
+      <p class="offers-start">No model runs here, so every offer is the same. FinanceFlow has no screen for this yet. The buttons stand in for its confirm and reject calls.</p>
     </section>
     <div class="paper-shadow">
       <section class="paper" aria-label="What happened">
@@ -108,19 +107,23 @@ export function renderOffers(code, { share, java }) {
     $('#offers-reason').textContent = explain(run, chosen)
     $('.offer-list').innerHTML = step.offers.map(offer => card(offer, full)).join('')
     $('.wire').innerHTML = wire(step)
+    $('.totals').innerHTML = `<p>Checking <b>${dollars(step.checking)}</b></p><p>Cafe <b>${dollars(step.cafe)}</b></p>`
     $('.till').innerHTML = bank(run, step)
-    $('.reply').innerHTML = step.message ? `<p><b>${step.status}</b> <span></span></p>` : ''
+    $('.reply').innerHTML = step.message ? `<p><b>FinanceFlow on offer #${step.offer} · ${step.status}</b><span></span></p>` : ''
     if (step.message) $('.reply span').textContent = step.message
     for (const b of document.querySelectorAll('[data-act]')) b.onclick = () => act(b.dataset.act)
     for (const b of $('.nudges').children) b.disabled = full || b.dataset.act === 'a' && step.offers.length === MAX_OFFERS
-    for (const b of $('.next-answer .choice').children) b.ariaPressed = String(b.value === answer)
     for (const b of document.querySelectorAll('[data-step]')) {
       b.ariaPressed = String(+b.dataset.step === chosen)
       b.classList.toggle('later', +b.dataset.step > chosen)
     }
     $('.offer-note').textContent = full ? 'That’s '+MAX_STEPS+' steps. Tap an earlier one to go on from there.'
       : chosen < run.steps.length - 1 ? 'You’re at '+clock(step.at)+'. Your next tap replaces what came after.' : 'Tap a step to go back to it.'
-    if (held) (document.querySelector(`[data-act="${held}"]:not(:disabled)`) ?? $('#offers-undo')).focus({ preventScroll:true })
+    if (held) (document.querySelector(`[data-act="${held}"]:not(:disabled)`) ?? $('.offer-steps [aria-pressed=true]')).focus({ preventScroll:true })
+  }
+  function choose(value) {
+    answer = value
+    for (const b of $('.next-answer .choice').children) b.ariaPressed = String(b.value === answer)
   }
   function change(next, index) {
     past.push({ settings, chosen })
@@ -131,18 +134,22 @@ export function renderOffers(code, { share, java }) {
     const step = name[0] === 'y' && answer !== 'r' ? name+answer : name
     change({ ...settings, steps:[...settings.steps.slice(0, chosen), step] })
   }
-  for (const b of $('.next-answer .choice').children) b.onclick = () => { answer = b.value; paint() }
-  for (const b of $('.examples').children) b.onclick = () => { answer = 'r'; change(readOffers(EXAMPLES[b.textContent])) }
-  for (const b of $('#offers-opening').children) b.onclick = () => change({ ...settings, opening:+b.value }, chosen)
-  $('#offers-clear').onclick = () => change({ ...settings, steps:[] })
+  for (const b of $('.next-answer .choice').children) b.onclick = () => choose(b.value)
+  for (const b of $('.examples').children) b.onclick = () => { choose('r'); change(readOffers(EXAMPLES[b.textContent])) }
+  for (const b of $('#offers-opening').children) b.onclick = () => { if (+b.value !== settings.opening) change({ ...settings, opening:+b.value }, chosen) }
+  $('#offers-clear').onclick = () => {
+    change({ ...settings, steps:[] })
+    $('.offer-steps button').focus({ preventScroll:true })
+  }
   $('#offers-undo').onclick = () => {
     const last = past.pop()
     settings = last.settings
     update(last.chosen)
-    if ($('#offers-undo').disabled) $('[data-act]').focus({ preventScroll:true })
+    if ($('#offers-undo').disabled) $('.offer-steps [aria-pressed=true]').focus({ preventScroll:true })
   }
   $('#share').disabled = false
   $('#share').onclick = $('#share-offers').onclick = () => share(false, run.path)
   $('#offers-test').onclick = () => download(run)
+  choose(answer)
   update()
 }

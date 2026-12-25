@@ -32,7 +32,6 @@ class Offers {
     private final TransferPolicyService policy = new TransferPolicyService();
     private final Offers transfers = this;
     private final Offers clock = this;
-    private static final Offers log = null;
     // Only matters when two confirms overlap. Here each one finishes before the next tap.
     private final Duration staleChecking = new Duration(65_000);
     private int ids;
@@ -163,7 +162,8 @@ class Offers {
             paid = bankRows.transfer(TransferRequest.builder().fromAccountId(from).toAccountId(to).amount(amount)
                     .description(memo).build(), Machine.OWNER, key);
         } catch (InsufficientFundsException e) {
-            if (fate != 'x') throw new HttpClientErrorException(400, "Insufficient funds");
+            // The real reply carries the bank's whole JSON error here.
+            if (fate != 'x') throw new HttpClientErrorException(400, "Insufficient funds…");
         }
         if (fate == 'x') throw new RuntimeException("Read timed out");
         return new Transaction(paid.getId(), paid.getAccountId(), "TRANSFER_OUT", paid.getAmount(), paid.getBalanceAfter(),
@@ -176,7 +176,7 @@ class Offers {
 
     // Say yes to offer 1 (1Y1), lose its answer (1Y1x) or never deliver it (1Y1d), say no (2N1), ask
     // again (3A) or receive money (4M), that many minutes after noon. The first offer comes at noon.
-    // Each line: status, message, receipt, Checking, Cafe, ledger rows and every offer's status.
+    // Each line: status, message, receipt, Checking, Cafe and every offer's status.
     static String run(Machine bank, int amount, int topUp, String limit, int ttlSeconds, String tape) {
         Offers offers = new Offers(bank, limit, ttlSeconds);
         AuthenticatedUser jo = new AuthenticatedUser(Machine.OWNER, "jo@example.test", "made-up");
@@ -202,7 +202,7 @@ class Offers {
             output.append(reply == null ? "0\t\t" : reply.status().value() + "\t" + reply.message() + "\t")
                     .append(reply == null || reply.transaction() == null ? "0" : reply.transaction().referenceNumber().split("-")[0])
                     .append("\t" + Machine.cents(bank.wallet.getBalance()) + "\t" + Machine.cents(bank.till.getBalance())
-                            + "\t" + bank.rows.size() + "\t")
+                            + "\t")
                     .append(String.join(",", offers.store.rows.stream().map(row -> row.proposal.status().name()).toList()));
         }
         return output.toString();

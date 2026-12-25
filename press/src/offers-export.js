@@ -196,10 +196,10 @@ class PressConfirmPostgresTest extends IntegrationTestBase {
         at(minutes);
         Reply reply = decide(mayaToken, offers.get(offer - 1), action);
         assertThat(reply.status()).as(action + " at minute " + minutes).isEqualTo(status);
-        // The browser shortens transaction-service's JSON to its reason.
-        assertThat(reply.body().path("message").asString().replaceFirst("\\\\(400 \\\\{.*?\\"message\\":\\"Insufficient funds[^}]*}\\\\)", "(400 Insufficient funds)"))
+        // The browser shortens transaction-service's JSON to its reason and an ellipsis.
+        assertThat(reply.body().path("message").asString().replaceFirst("\\\\(400 \\\\{.*?\\"message\\":\\"Insufficient funds[^}]*}\\\\)", "(400 Insufficient funds…)"))
                 .isEqualTo(message);
-        // Only an answered yes reaches the bank, and always under its offer's own key.
+        // A yes FinanceFlow doesn't turn away makes one call, always under its offer's own key.
         for (int i = 0; i < offers.size(); i++) {
             assertThat(BANK.findAll(postRequestedFor(urlPathEqualTo("/api/transactions/transfer"))
                     .withHeader("Idempotency-Key", equalTo(offers.get(i).toString())))).as("calls for offer " + (i + 1)).hasSize(calls.get(i));

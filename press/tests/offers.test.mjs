@@ -75,6 +75,13 @@ test('every short run keeps its offers, payments, words and link consistent', ()
   for (const state of ['n200REJECTED','n409SENT','n409CONFIRMED','n409REJECTED','n410EXPIRED','y200CONFIRMED','y409CONFIRMED','y409REJECTED','y410EXPIRED','y422SENT','y502SENT']) assert.ok(seen.has(state), state)
 })
 
+test('a new offer only promises what a yes would find', () => {
+  assert.match(explain(run('40,a'), 1), /Offer #1 is still open too\.$/)
+  assert.match(explain(run('500,a,a'), 2), /Offer #1 and #2 are still open too\.$/)
+  assert.doesNotMatch(explain(run('500,y1,a'), 2), /still open/)
+  assert.match(explain(run('500,m,m,m,m,a'), 5), /new payment\. Offer #1 ran out\.$/)
+})
+
 test('invalid links fall back to the example', () => {
   for (const code of ['', 'x', '60', '500,y2', '500,y1z', '500,n1x', '500,z', '500,a,a,a', '500,y4', '500,,y1', '0500x,y1',
     '500,'+Array(MAX_STEPS + 1).fill('w').join(',')]) assert.deepEqual(readOffers(code), readOffers(), code)
@@ -100,7 +107,7 @@ test('the build stops when the rules the browser copies change', () => {
       ['AND user_id = :userId")', '")']],
     client:[['idempotencyKey);', 'null);']], yml:[['proposal-ttl: 5m', 'proposal-ttl: 0s'], ['  transfer:\n', '  transfer:\n    read-timeout: 90s\n']],
     properties:[['"30s"', '"90s"']], errors:[['HttpStatus.BAD_REQUEST, ex.getMessage()', 'HttpStatus.PAYMENT_REQUIRED, ex.getMessage()']],
-    service:[['public Decision confirm(', 'public Decision approve(']], proposer:[['public Outcome propose(', 'public Outcome offer(']]
+    service:[['public Decision confirm(', 'public Decision approve('], ['/** Makes the transfer call', '/** Sends the transfer call']], proposer:[['public Outcome propose(', 'public Outcome offer(']]
   }
   for (const [name, changes] of Object.entries(edits)) for (const [from, to] of changes) {
     assert.ok(files[name].includes(from), name+': '+from)

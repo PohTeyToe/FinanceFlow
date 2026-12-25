@@ -61,10 +61,10 @@ export function readOffers(files) {
   const propose = fixIds(slice(files.proposer, '    public Outcome propose(', '\n}\n', 'Propose'))
   // Nothing is logged in the browser, and the slices must not reach past what the adapter supplies.
   const quiet = text => text.replace(/^ +log\.(?:info|warn)\([\s\S]*?\);\n/gm, '')
-  const line = text => files.service.slice(0, files.service.indexOf(text)).split('\n').length
+  const line = text => slice(files.service, 'package ', text, 'Confirm and reject').split('\n').length
   return {
     members:quiet(members), evaluate:quiet(evaluate), propose,
-    facts:{ ttlMinutes:ttl / 60, limit, waitSeconds:wait[1], service, confirmStart:line('    public Decision confirm('),
+    facts:{ ttlMinutes:ttl / 60, limit, service, confirmStart:line('    public Decision confirm('),
       confirmEnd:line('    /** Makes the transfer call') - 2, rejectStart:line('    public Decision reject('), rejectEnd:line('    /**\n     * Why this request could not') - 2 }
   }
 }

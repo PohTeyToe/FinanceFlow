@@ -16,7 +16,7 @@ test('answer the assistant’s offers, lose the bank’s reply and replay a shar
   await expect(title).toHaveText('Jo said no. Paid anyway.')
   await expect(results).toHaveText(['Offer #1','No answer','Too late'])
   await expect(offer(1)).toContainText('Sent')
-  await expect(app).toContainText('409 The transfer was sent, but transaction-service did not give a clear answer')
+  await expect(app).toContainText('FinanceFlow on offer #1 · 409The transfer was sent, but transaction-service did not give a clear answer')
   await expect(bank).toContainText('$440')
 
   // The same offer returns a copy. A new one pays again.
@@ -24,7 +24,10 @@ test('answer the assistant’s offers, lose the bank’s reply and replay a shar
   await expect(title).toHaveText('Another yes. Just a copy.')
   await expect(bank).toContainText('Copy of #1')
   await expect(offer(1)).toContainText('Paid')
+  const row = await button('Ask again').boundingBox()
   await button('Ask again').click()
+  // The buttons above the offers stay put, so a second tap lands on the same one.
+  expect((await button('Ask again').boundingBox()).y).toBeCloseTo(row.y, 0)
   await button('Yes to offer #2').press('Enter')
   await expect(title).toHaveText('Jo paid twice.')
   await expect(bank.getByRole('listitem')).toHaveText(['Receipt #1Offer #1','Receipt #2Offer #2'])
@@ -41,13 +44,14 @@ test('answer the assistant’s offers, lose the bank’s reply and replay a shar
 
   // A request that never arrives gets the same words, and nothing is paid.
   await button('Start over').click()
+  await expect(page.locator('.offer-steps button').first()).toBeFocused()
   await button('Never arrives').click()
   await button('Yes to offer #1').click()
   await expect(title).toHaveText('Jo said yes. No answer.')
   await expect(bank).toContainText('Never asked')
   await expect(bank).toContainText('No payments')
   await button('No to offer #1').click()
-  await expect(title).toHaveText('Jo said no. Turned away.')
+  await expect(title).toHaveText('Jo said no. Didn’t count.')
 
   // A refused yes outlives its five minutes.
   await button('Money later').click()
@@ -78,7 +82,13 @@ test('answer the assistant’s offers, lose the bank’s reply and replay a shar
   await button('Wait 5 min').click()
   await button('Yes to offer #1').click()
   await expect(button('Yes to offer #1')).toBeDisabled()
-  await expect(button('Undo')).toBeFocused()
+  await expect(page.locator('.offer-steps button').last()).toBeFocused()
+
+  // Undoing back to a full run leaves focus on a step.
+  await page.reload()
+  await button('$500').click()
+  await button('Undo').press('Enter')
+  await expect(page.locator('.offer-steps button').last()).toBeFocused()
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
   expect(errors).toEqual([])
 })
