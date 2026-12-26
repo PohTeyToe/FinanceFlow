@@ -1,4 +1,4 @@
-#track-spending, #signed-out, #timed-out, #second-thoughts, #two-wallets, #check-receipt, #compare-cash { display:block; padding:13px 0 2px; text-align:center; font-size:15px; font-weight:750 }
+#track-spending, #signed-out, #timed-out, #second-thoughts, #month-end, #two-wallets, #check-receipt, #compare-cash { display:block; padding:13px 0 2px; text-align:center; font-size:15px; font-weight:750 }
 #compare-cash { min-height:44px; padding-block:12px }
 #spending-stage { display:grid; grid-template-columns:minmax(0,1fr) clamp(384px,35vw,500px); align-items:center; min-height:88svh; gap:5vw; padding:32px 0 }
 #spent { font-size:clamp(44px,6vw,96px) }

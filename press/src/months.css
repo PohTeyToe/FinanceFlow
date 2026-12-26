@@ -1,0 +1,112 @@
+#month-stage {
+  display:grid; grid-template-columns:minmax(0,1fr) clamp(345px,29vw,440px);
+  gap:4vw; align-items:start; min-height:88svh; padding:32px 0
+}
+#month-stage > p { font-weight:650 }
+#month-title { font-size:clamp(44px,5.2vw,84px) }
+#month-title span { display:inline-block }
+#month-reason { min-height:4.1em; max-width:40em; font-size:clamp(17px,1.45vw,22px); line-height:1.34; letter-spacing:-.03em; font-weight:550 }
+.month-board {
+  --mint:#96edb5; --orange:#ff8759; --side:9.6em;
+  margin-top:18px; background:var(--ink); color:var(--sheet); padding:clamp(16px,2vw,28px);
+  border-radius:22px; box-shadow:0 6px #a35b1b
+}
+.month-board :focus-visible { outline-color:var(--sun) }
+/* Three paper strips, torn at each clock's midnight. The rails line up with the slider thumbs. */
+.calendar { display:grid; grid-template-columns:var(--side) minmax(0,1fr); row-gap:7px; align-items:center; padding-right:52px; font-size:15px }
+.cal-name { font-weight:750; letter-spacing:-.03em }
+.cal-row { padding:0 12px 0 64px }
+.cal-rail { position:relative; height:42px }
+.cal-rail i { position:absolute; inset:0 auto 0 0; overflow:hidden; font-style:normal; font-weight:800; letter-spacing:-.04em; color:var(--ink); display:flex; align-items:center }
+.cal-rail .december { left:-12px; margin-right:-12px; padding-left:12px; background:var(--sheet); border-radius:7px 0 0 7px; box-sizing:content-box }
+.cal-rail .january { right:-12px; background:var(--sun); border-radius:0 7px 7px 0; border-left:3px dashed var(--ink); justify-content:flex-end; padding-right:12px }
+.cal-rail .moved { background:repeating-linear-gradient(135deg,var(--orange) 0 6px,transparent 6px 12px) }
+.cal-rail b { position:absolute; top:50%; width:24px; height:24px; transform:translate(-50%,-50%); display:grid; place-content:center;
+  border-radius:50%; border:2px solid var(--ink); font:700 13px/1 var(--mono); color:var(--ink); background:var(--mint) }
+.cal-rail b::before { content:''; position:absolute; left:50%; top:-20px; height:18px; border-left:2px solid var(--ink) }
+.cal-row:nth-child(2) b::before { display:none }
+.cal-rail b.other { background:var(--orange); border-radius:5px }
+.cal-rail b.copy { background:#d2d0c4 }
+.cal-rail b.eye { width:0; height:100%; border:0; border-left:2px dotted var(--ink); border-radius:0; background:none; opacity:.75 }
+.cal-rail b.eye::before { display:none }
+.cal-row.hours .cal-rail { height:18px }
+.hours span { position:absolute; transform:translateX(-50%); font:500 12px var(--mono); letter-spacing:-.04em; color:#d2d0c4; white-space:nowrap }
+.slides { margin-top:12px; border-top:1px dashed #fffdf34d; padding-top:8px }
+.slide { display:grid; grid-template-columns:var(--side) 44px minmax(0,1fr) 44px; align-items:center; column-gap:8px; min-height:50px; letter-spacing:-.03em }
+.slide label { grid-area:1/1; align-self:end; font-weight:750; font-size:15px; line-height:1.2 }
+.slide output { grid-area:2/1; align-self:start; font:600 16px/1.2 var(--mono); letter-spacing:-.05em; color:var(--mint); white-space:nowrap }
+.slide output small { font-size:12px; font-weight:500; color:#d2d0c4 }
+.slide :is(button,input) { grid-row:1/3 }
+.slide button { width:44px; height:44px; border-radius:7px; font-size:22px; line-height:1; background:#fffdf324 }
+.slide button:hover:not(:disabled) { background:#fffdf33d }
+.slide .range { margin:0; height:44px; --used:0% }
+.slide .range::-webkit-slider-runnable-track { background:#fffdf34d }
+.slide .range::-moz-range-track { background:#fffdf34d }
+.looks { margin-top:16px; font-size:clamp(17px,1.4vw,21px); letter-spacing:-.045em }
+.screens { display:grid; grid-template-columns:1.12fr 1fr 1fr; gap:10px; margin-top:10px }
+.screen { display:flex; flex-direction:column; min-width:0; min-height:176px; padding:12px 14px; border-radius:9px; background:var(--sheet); color:var(--ink) }
+.screen.off { box-shadow:inset 0 0 0 3px var(--orange) }
+.screen h3 { margin:0; font:500 12px var(--mono); letter-spacing:-.03em; color:#5d5a4e }
+.screen .verdict { margin-top:auto; padding-top:8px; font-size:14px; line-height:1.25; font-weight:650; letter-spacing:-.03em; color:#156445 }
+.screen .verdict:first-letter { font-weight:800 }
+.screen.off .verdict { color:#a8330f }
+.screen:first-child .verdict { color:#5d5a4e }
+.listed, .bars { list-style:none; margin:8px 0 0; padding:0 }
+.listed li { display:flex; justify-content:space-between; gap:6px; padding:6px 0; border-bottom:1px dashed #1c1b1640; font-weight:700; letter-spacing:-.03em }
+.listed small { display:block; font:500 11.5px var(--mono); letter-spacing:-.06em; color:#5d5a4e }
+.listed b { font:600 14px var(--mono); letter-spacing:-.05em; color:#ad3617 }
+.figure { margin-top:10px; font-weight:600; font-size:14px; letter-spacing:-.03em }
+.figure b { display:block; font-size:clamp(27px,2.4vw,38px); line-height:1.15; font-weight:850; letter-spacing:-.065em }
+.figure em { font:500 12px var(--mono); letter-spacing:-.05em }
+.bars { flex:1; display:flex; align-items:flex-end; justify-content:center; gap:16px }
+.bars li { display:grid; justify-items:center; align-content:end; width:62px; height:96px; font:600 13px var(--mono); letter-spacing:-.04em }
+.bars i { width:36px; min-height:2px; order:1; background:var(--ink); border-radius:4px 4px 0 0 }
+.bars span { order:2; font-weight:500; font-size:12px; border-top:2px solid var(--ink); width:100%; text-align:center; padding-top:2px }
+.month-start { margin-top:22px; max-width:52em; font-weight:600; letter-spacing:-.02em }
+#month-stage .field { padding:14px 0 }
+#month-stage .field > p { font-weight:650; font-size:16px; letter-spacing:-.03em }
+#month-stage .field > .ends { margin-top:6px; font-size:14px; line-height:1.3; font-weight:500; color:#565348; min-height:2.6em }
+#month-zone { min-width:0; flex:1; max-width:220px; height:44px; padding:0 10px; border-radius:7px; background:#eeeade; font-weight:650; font-size:17px; letter-spacing:-.03em }
+#month-own { min-height:44px; font-size:14px; text-decoration:underline; text-underline-offset:4px }
+#month-stage .choice { padding:3px; gap:3px; margin-top:8px }
+#month-stage .choice button { flex:1; min-height:44px; border-radius:5px; font-size:16px }
+#month-stage .choice [aria-pressed=true] { background:var(--ink); color:var(--sheet) }
+#month-stage .primary { margin-top:16px }
+#month-stage .buttons { flex-wrap:wrap; column-gap:16px }
+#month-stage .buttons a { font-size:14px; font-weight:700; padding:8px 0 }
+#month-stage .buttons button { min-height:40px }
+#month-stage .paper-note { margin:0 }
+@media (max-width:1100px) {
+  #month-stage { grid-template-columns:minmax(0,1fr) 320px; gap:2.4vw }
+  .month-board { --side:7.4em }
+  .screens { grid-template-columns:1fr 1fr }
+  .screen:first-child { grid-column:1/-1; min-height:0 }
+}
+@media (max-width:780px) {
+  #month-stage { display:block; padding:14px 0 }
+  #month-title { font-size:min(9.35vw,50px); min-height:2.08em; margin-bottom:4px }
+  #month-reason { min-height:6.7em; font-size:15px }
+  .month-board { margin-top:12px; padding:12px; border-radius:14px; box-shadow:0 4px #a35b1b }
+  .calendar { display:block; padding:0 }
+  .cal-row { padding:0 12px; margin:2px 0 7px }
+  .cal-row.hours { margin:0 }
+  .cal-name { font-size:13px }
+  .cal-rail { height:32px }
+  .cal-rail i { font-size:14px }
+  .cal-rail b { width:22px; height:22px }
+  .cal-rail b::before { top:-31px; height:29px; border-color:#fffdf38c }
+  .hours span { font-size:10.5px }
+  .hours span:last-child { transform:translateX(-70%) }
+  .slides { margin-top:6px; padding-top:4px }
+  .slide { grid-template-columns:auto 1fr 44px 44px; column-gap:7px; padding:4px 0; border-bottom:1px dashed #fffdf333 }
+  .slide label { grid-area:1/1; align-self:center }
+  .slide output { grid-area:1/2; align-self:center }
+  .slide button { grid-row:1; grid-column:3 }
+  .slide button:last-child { grid-column:4 }
+  .slide input { grid-area:2/1/3/5 }
+  .screens { gap:7px }
+  .screen { padding:10px; min-height:158px }
+  .screen .verdict { font-size:13px }
+  .month-start { font-size:14px; margin-top:14px }
+  #month-stage .buttons button { min-height:44px }
+}
