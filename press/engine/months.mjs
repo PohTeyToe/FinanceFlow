@@ -30,7 +30,7 @@ const PERIOD = "AND t.status = 'COMPLETED' AND t.createdAt >= :startDate AND t.c
 const MONTHLY = 'SELECT EXTRACT(YEAR FROM t.created_at) as year, EXTRACT(MONTH FROM t.created_at) as month, COALESCE(SUM('
 const GROUP = `String SQL_MONTHLY_GROUP = """ AND t.status = 'COMPLETED' AND t.created_at >= :startDate GROUP BY EXTRACT(YEAR FROM t.created_at), EXTRACT(MONTH FROM t.created_at) ORDER BY year DESC, month DESC """;`
 // Anything that could move the server or its database session off the container's clock.
-const zoneSetting = /time_?zone(?!\.)|\bTZ\b|set\s+time\s+zone|at\s+time\s+zone|\bClock\b|ZoneOffset|systemDefault/i
+const zoneSetting = /time_?zone|\bTZ\b|set\s+time\s+zone|at\s+time\s+zone|\bClock\b|ZoneOffset|systemDefault/i
 
 export function monthMethods(files) {
   const { service, repository } = files
