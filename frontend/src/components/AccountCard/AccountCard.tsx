@@ -4,7 +4,6 @@ import {
   AccountBalance as CheckingIcon,
   Savings as SavingsIcon,
   CreditCard as CreditIcon,
-  TrendingUp as InvestmentIcon,
 } from '@mui/icons-material';
 import { useState } from 'react';
 import type { Account, AccountType } from '../../types';
@@ -31,11 +30,6 @@ const accountTypeConfig: Record<AccountType, { icon: React.ReactNode; color: str
     icon: <CreditIcon />,
     color: '#ef4444',
     gradient: 'linear-gradient(135deg, #ef4444 0%, #f87171 100%)',
-  },
-  INVESTMENT: {
-    icon: <InvestmentIcon />,
-    color: '#7c3aed',
-    gradient: 'linear-gradient(135deg, #7c3aed 0%, #8b5cf6 100%)',
   },
 };
 
@@ -69,10 +63,10 @@ export default function AccountCard({ account, onClick, onEdit, onDelete }: Acco
     onDelete?.();
   };
 
-  const formatCurrency = (amount: number, currency: string) => {
+  const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
-      currency: currency || 'USD',
+      currency: 'USD',
     }).format(amount);
   };
 
@@ -126,7 +120,7 @@ export default function AccountCard({ account, onClick, onEdit, onDelete }: Acco
         </Typography>
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mt: 2 }}>
           <Typography variant="h5" fontWeight={700}>
-            {formatCurrency(account.balance, account.currency)}
+            {formatCurrency(account.balance)}
           </Typography>
           <Chip
             label={account.accountType}
@@ -138,14 +132,6 @@ export default function AccountCard({ account, onClick, onEdit, onDelete }: Acco
             }}
           />
         </Box>
-        {!account.isActive && (
-          <Chip
-            label="Inactive"
-            size="small"
-            color="error"
-            sx={{ mt: 1 }}
-          />
-        )}
       </CardContent>
     </Card>
   );

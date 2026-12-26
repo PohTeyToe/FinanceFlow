@@ -28,9 +28,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           const userData = await authService.getCurrentUser();
           setUser(userData);
         } catch (error) {
-          // Token is invalid, clear it
-          localStorage.removeItem('accessToken');
-          localStorage.removeItem('refreshToken');
+          // api.ts clears a session the server refuses. If the server is only down, keep it.
         }
       }
       setIsLoading(false);

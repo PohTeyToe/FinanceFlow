@@ -18,6 +18,7 @@ import {
   AccountBalance as LogoIcon,
 } from '@mui/icons-material';
 import { useAuth } from '../hooks/useAuth';
+import { describeError } from '../services/api';
 import type { LoginRequest } from '../types';
 
 export default function Login() {
@@ -49,7 +50,7 @@ export default function Login() {
       await login(formData);
       navigate(from, { replace: true });
     } catch (err) {
-      setError('Invalid email or password. Please try again.');
+      setError(describeError(err, "We couldn't sign you in. Please try again."));
     } finally {
       setIsLoading(false);
     }

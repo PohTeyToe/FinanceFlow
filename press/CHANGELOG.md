@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Timed out, Cached total and Signed out match FinanceFlow's new Transfer page. Timed out sends one retry key per form and keeps the old double payment as **Before Dec 25**. Cached total is labelled as how the Dashboard worked before December 25, 2026. In Signed out, a lost refresh reply reads as no answer and the next try signs Jo out (#87).
 - Second thoughts lets you answer the AI assistant's payment offers while the bank's replies get lost. A no after a yes comes too late, and asking again can pay twice. Share the run or replay it through assistant-service, transaction-service and PostgreSQL (#78).
 - Timed out names the gateway when it explains why it turned a payment away (#75).
 - Timed out puts FinanceFlow's gateway between Jo and a slow bank. Two taps get the same "unavailable" error, and only one of them paid. Set the delay, the other customers, the taps and the retry key. Share the run or replay it in real time through the gateway, transaction-service and PostgreSQL (#75).

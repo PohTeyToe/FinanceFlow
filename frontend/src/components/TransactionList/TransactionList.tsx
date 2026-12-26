@@ -33,10 +33,15 @@ const transactionConfig: Record<TransactionType, { icon: React.ReactNode; color:
     color: '#ef4444',
     label: 'Withdrawal',
   },
-  TRANSFER: {
+  TRANSFER_IN: {
     icon: <TransferIcon />,
     color: '#2563eb',
-    label: 'Transfer',
+    label: 'Transfer in',
+  },
+  TRANSFER_OUT: {
+    icon: <TransferIcon />,
+    color: '#2563eb',
+    label: 'Transfer out',
   },
 };
 
@@ -47,9 +52,11 @@ const defaultTransactionConfig = {
   label: 'Transaction',
 };
 
+const isMoneyIn = (type: TransactionType) => type === 'DEPOSIT' || type === 'TRANSFER_IN';
+
 export default function TransactionList({ transactions, showDate = true }: TransactionListProps) {
   const formatCurrency = (amount: number, currency: string, type: TransactionType) => {
-    const sign = type === 'DEPOSIT' ? '+' : '-';
+    const sign = isMoneyIn(type) ? '+' : '-';
     return `${sign}${new Intl.NumberFormat('en-US', {
       style: 'currency',
       currency: currency || 'USD',
@@ -67,7 +74,7 @@ export default function TransactionList({ transactions, showDate = true }: Trans
   return (
     <List disablePadding>
       {transactions.map((transaction, index) => {
-        const config = transactionConfig[transaction.type] || defaultTransactionConfig;
+        const config = transactionConfig[transaction.transactionType] || defaultTransactionConfig;
         return (
           <Box key={transaction.id}>
             <ListItem
@@ -88,7 +95,7 @@ export default function TransactionList({ transactions, showDate = true }: Trans
               </ListItemAvatar>
               <ListItemText
                 primary={
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', columnGap: 1 }}>
                     <Typography variant="body1" fontWeight={500}>
                       {transaction.description || config.label}
                     </Typography>
@@ -107,15 +114,15 @@ export default function TransactionList({ transactions, showDate = true }: Trans
                     : transaction.referenceNumber
                 }
               />
-              <Box sx={{ textAlign: 'right' }}>
+              <Box sx={{ textAlign: 'right', flexShrink: 0, ml: 2 }}>
                 <Typography
                   variant="body1"
                   fontWeight={600}
                   sx={{
-                    color: transaction.type === 'DEPOSIT' ? 'success.main' : 'error.main',
+                    color: isMoneyIn(transaction.transactionType) ? 'success.main' : 'error.main',
                   }}
                 >
-                  {formatCurrency(transaction.amount, transaction.currency, transaction.type)}
+                  {formatCurrency(transaction.amount, transaction.currency, transaction.transactionType)}
                 </Typography>
                 <Chip
                   label={transaction.status}

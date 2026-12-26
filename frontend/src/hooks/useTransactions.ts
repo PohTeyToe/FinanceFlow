@@ -6,11 +6,10 @@ export function useTransactions(filters?: TransactionFilters) {
   return useQuery({
     queryKey: ['transactions', filters],
     queryFn: () => transactionService.getTransactions(filters),
-    enabled: !!filters?.accountId, // Only fetch when accountId is provided
   });
 }
 
-export function useTransaction(id: number) {
+export function useTransaction(id: string) {
   return useQuery({
     queryKey: ['transactions', id],
     queryFn: () => transactionService.getTransaction(id),
@@ -48,7 +47,8 @@ export function useTransfer() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (data: TransferRequest) => transactionService.transfer(data),
+    mutationFn: ({ data, idempotencyKey }: { data: TransferRequest; idempotencyKey: string }) =>
+      transactionService.transfer(data, idempotencyKey),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['transactions'] });
       queryClient.invalidateQueries({ queryKey: ['accounts'] });

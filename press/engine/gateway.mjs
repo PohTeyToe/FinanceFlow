@@ -33,8 +33,8 @@ function whole(values, key, suffix = '') {
   return number ? +number : stop(key+' is '+values[key]+'.')
 }
 
-// files.application, files.profiles, files.fallback, files.java, files.transactions, files.page
-export function gatewayLimits({ application, profiles, fallback, java, transactions, page }) {
+// files.application, files.profiles, files.fallback, files.java, files.transactions, files.page, files.client
+export function gatewayLimits({ application, profiles, fallback, java, transactions, page, client }) {
   const breaker = instance(application, 'circuitbreaker'), limiter = instance(application, 'timelimiter')
   const known = ['slidingWindowSize','minimumNumberOfCalls','permittedNumberOfCallsInHalfOpenState',
     'automaticTransitionFromOpenToHalfOpenEnabled','waitDurationInOpenState','failureRateThreshold']
@@ -73,14 +73,20 @@ export function gatewayLimits({ application, profiles, fallback, java, transacti
   if (!message || !/ResponseEntity\.status\(HttpStatus\.SERVICE_UNAVAILABLE\)/.test(fallback)) stop('The fallback reply changed.')
   // A payment waits for the account row as long as it takes.
   if (transactions.some(text => /lock[._]timeout|statement[._]timeout|QueryHint|SKIP LOCKED|NOWAIT|@Transactional\([^)]*timeout|default-timeout|jdbc:\S*\?|max(?:imum)?-?pool-?size|connection-?(?:timeout|init-?sql)|data-?source-?properties/i.test(code(settings(text))))) stop('Payments no longer wait for a locked account.')
-  const [, shown] = /catch \{\s+setSnackbar\(\{ open: true, message: '([^']+)', severity: 'error' \}\);/.exec(page) ?? []
-  if (!shown) stop('The Transfer page reports failures differently.')
+  const [, shown] = /if \(gotNoAnswer\(err\)\) \{\s+setError\("([^"\\]+)"\);/.exec(page) ?? []
+  if (!shown || !client.includes('return !axios.isAxiosError(error) || !error.response || error.response.status >= 500;')) stop('The Transfer page reports failures differently.')
+  // Pressing again on the same form sends the same key.
+  if (!/if \(lastSent\.current\?\.form !== form\) \{\s+lastSent\.current = \{ form, key: newKey\(\) \};\s+\}/.test(page)
+    || !page.includes('mutateAsync({ data: formData, idempotencyKey: lastSent.current.key })')) stop('The Transfer page picks its retry key differently.')
 
   const limits = {
     timeout:whole(limiter.values, 'timeoutDuration', 's'), wait:whole(breaker.values, 'waitDurationInOpenState', 's'),
     window:whole(breaker.values, 'slidingWindowSize'), minimum:whole(breaker.values, 'minimumNumberOfCalls'),
     trial:whole(breaker.values, 'permittedNumberOfCallsInHalfOpenState'), rate:whole(breaker.values, 'failureRateThreshold')
   }
+  // The app has to outwait the gateway to hear its answer.
+  const patience = /^const TIMEOUT_MS = ([\d_]+);$/m.exec(client)?.[1].replaceAll('_', '')
+  if (!(patience > limits.timeout * 1000) || !/axios\.create\(\{[^}]*\n  timeout: TIMEOUT_MS,/.test(client)) stop('The app gives up before the gateway answers.')
   // The timeline is 30 seconds long and holds nine calls.
   if (limits.timeout < 3 || limits.timeout > 15 || limits.wait > 10 || limits.minimum > 9 || limits.minimum > limits.window || limits.rate > 100) {
     stop('The limits no longer fit the timeline.')

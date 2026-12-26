@@ -17,7 +17,7 @@ const picture = device => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="
 const results = {
   in:step => 'Token #'+step.kept, ok:step => step.paid ? 'Paid '+dollars(PRICE) : 'Loaded',
   swapped:step => step.paid ? 'Paid '+dollars(PRICE) : 'Token #'+step.calls[0].token,
-  lost:() => 'Signed out', overlap:() => 'Signed out', refused:() => 'Signed out',
+  lost:step => step.act === 'p' ? 'No answer' : step.act === 'r' ? 'Sign-in page' : 'Signed out', overlap:() => 'Signed out', refused:() => 'Signed out',
   out:() => 'Signed out', idle:step => step.act === 'p' ? 'Not sent' : 'Sign-in page'
 }
 
@@ -29,7 +29,7 @@ function holders(step) {
     return `<section class="holder${dead ? ' dead' : ''}${held ? '' : ' empty'}${step.device === device ? ' acting' : ''}" aria-label="${names[device]} at ${clock(step.at)}">
         <h3>${picture(device)}${names[device]}</h3>
         <p class="token">${held ? '#'+held.token : '–'}</p>
-        <p>${!held ? 'Sign-in page' : (live ? 'Works until ' : 'Ran out ')+clock(held.until)}</p>
+        <p>${!held || held.shut ? 'Sign-in page' : (live ? 'Works until ' : 'Ran out ')+clock(held.until)}</p>
         ${dead ? '<strong>Dead token</strong>' : ''}
       </section>`
   }

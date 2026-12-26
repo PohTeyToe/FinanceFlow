@@ -9,6 +9,7 @@ import {
   Legend,
 } from 'recharts';
 import { Box, Typography, useTheme } from '@mui/material';
+import { formatTick } from './formatTick';
 import type { IncomeVsExpenses } from '../../types';
 
 interface IncomeExpensesChartProps {
@@ -36,7 +37,7 @@ export default function IncomeExpensesChart({ data }: IncomeExpensesChartProps) 
 
   return (
     <ResponsiveContainer width="100%" height={350}>
-      <AreaChart data={data} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
+      <AreaChart data={data} margin={{ top: 20, right: 10, left: 0, bottom: 5 }}>
         <defs>
           <linearGradient id="incomeGradient" x1="0" y1="0" x2="0" y2="1">
             <stop offset="5%" stopColor="#10b981" stopOpacity={0.3} />
@@ -56,7 +57,7 @@ export default function IncomeExpensesChart({ data }: IncomeExpensesChartProps) 
         <YAxis
           stroke={theme.palette.text.secondary}
           fontSize={12}
-          tickFormatter={(value) => `$${(value / 1000).toFixed(0)}k`}
+          tickFormatter={formatTick}
         />
         <Tooltip
           formatter={(value: number) => formatCurrency(value)}

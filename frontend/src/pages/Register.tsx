@@ -19,6 +19,7 @@ import {
   AccountBalance as LogoIcon,
 } from '@mui/icons-material';
 import { useAuth } from '../hooks/useAuth';
+import { describeError } from '../services/api';
 import type { RegisterRequest } from '../types';
 
 interface FormErrors {
@@ -98,7 +99,7 @@ export default function Register() {
       await register(registerData);
       navigate('/dashboard', { replace: true });
     } catch (err) {
-      setError('Registration failed. Email may already be in use.');
+      setError(describeError(err, "We couldn't create the account. Please try again."));
     } finally {
       setIsLoading(false);
     }

@@ -34,13 +34,11 @@ export default function SpendingPieChart({ data }: SpendingPieChartProps) {
           data={data}
           cx="50%"
           cy="50%"
-          innerRadius={60}
-          outerRadius={120}
+          innerRadius="45%"
+          outerRadius="90%"
           paddingAngle={2}
           dataKey="amount"
           nameKey="category"
-          label={({ category, percentage }) => `${category}: ${percentage.toFixed(1)}%`}
-          labelLine={false}
         >
           {data.map((_, index) => (
             <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
@@ -56,9 +54,11 @@ export default function SpendingPieChart({ data }: SpendingPieChartProps) {
         />
         <Legend
           verticalAlign="bottom"
-          height={36}
-          formatter={(value) => (
-            <span style={{ color: theme.palette.text.primary }}>{value}</span>
+          wrapperStyle={{ paddingTop: 16 }}
+          formatter={(category, _entry, index) => (
+            <span style={{ color: theme.palette.text.primary }}>
+              {category} {data[index].percentage.toFixed(1)}%
+            </span>
           )}
         />
       </PieChart>

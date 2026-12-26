@@ -2,13 +2,13 @@ import { useQuery } from '@tanstack/react-query';
 import analyticsService from '../services/analyticsService';
 
 interface SpendingByCategoryParams {
-  accountId?: number;
+  accountId?: string;
   startDate?: string;
   endDate?: string;
 }
 
 interface MonthlyTrendParams {
-  accountId?: number;
+  accountId?: string;
   months?: number;
 }
 

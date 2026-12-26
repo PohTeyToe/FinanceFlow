@@ -9,6 +9,7 @@ import {
   ResponsiveContainer,
 } from 'recharts';
 import { Box, Typography, useTheme } from '@mui/material';
+import { formatTick } from './formatTick';
 import type { MonthlyTrend } from '../../types';
 
 interface MonthlyTrendChartProps {
@@ -42,7 +43,7 @@ export default function MonthlyTrendChart({ data }: MonthlyTrendChartProps) {
 
   return (
     <ResponsiveContainer width="100%" height={350}>
-      <BarChart data={chartData} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
+      <BarChart data={chartData} margin={{ top: 20, right: 10, left: 0, bottom: 5 }}>
         <CartesianGrid strokeDasharray="3 3" stroke={theme.palette.divider} />
         <XAxis
           dataKey="name"
@@ -52,7 +53,7 @@ export default function MonthlyTrendChart({ data }: MonthlyTrendChartProps) {
         <YAxis
           stroke={theme.palette.text.secondary}
           fontSize={12}
-          tickFormatter={(value) => `$${(value / 1000).toFixed(0)}k`}
+          tickFormatter={formatTick}
         />
         <Tooltip
           formatter={(value: number) => formatCurrency(value)}
