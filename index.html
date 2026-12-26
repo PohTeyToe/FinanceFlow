@@ -7,8 +7,8 @@
   <title>The Retry Machine · FinanceFlow</title>
   <meta name="description" content="Send one payment six times. Follow the money through FinanceFlow's Java transfer code, then try today's puzzle.">
   <link rel="icon" href="./mark.svg">
-  <script type="module" crossorigin src="./assets/index-DKRIn1RO.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-BmqqBnHF.css">
+  <script type="module" crossorigin src="./assets/index-B2PgqPkM.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-CsXlSYwI.css">
 </head>
 <body>
   <header>
@@ -60,6 +60,7 @@
         <a id="timed-out" href="#gateway" hidden>Does “unavailable” mean I didn’t pay? →</a>
         <a id="second-thoughts" href="#confirm" hidden>Can I take back a yes to the AI? →</a>
         <a id="signed-out" href="#session" hidden>Can a lost reply sign me out? →</a>
+        <a id="month-end" href="#month" hidden>Which month did I pay in? →</a>
         <a id="track-spending" href="#spending" hidden>What counts as spending? →</a>
         <div class="paper-note">Fictional accounts · <a class="java" href="https://github.com/PohTeyToe/FinanceFlow" target="_blank" rel="noopener">Java source</a></div>
       </section>
@@ -79,6 +80,7 @@
   <section id="session-stage" aria-label="Signed out" hidden></section>
   <section id="gateway-stage" aria-label="Timed out" hidden></section>
   <section id="confirm-stage" aria-label="Second thoughts" hidden></section>
+  <section id="month-stage" aria-label="Month end" hidden></section>
   <dialog id="details" aria-labelledby="dialog-title">
     <div class="dialog-header">
       <h2 id="dialog-title"></h2>
