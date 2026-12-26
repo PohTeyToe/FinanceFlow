@@ -51,7 +51,7 @@ function recompute(focus) {
   $('#ledger').disabled = $('#share').disabled = invalid
   $('#edit-retry').hidden = mode !== 'machine' || invalid
   $('#track-spending').hidden = invalid || !!goal
-  $('#compare-cash').hidden = $('#two-wallets').hidden = $('#check-receipt').hidden = $('#signed-out').hidden = $('#timed-out').hidden = $('#second-thoughts').hidden = mode !== 'machine'
+  $('#compare-cash').hidden = $('#two-wallets').hidden = $('#check-receipt').hidden = $('#signed-out').hidden = $('#timed-out').hidden = $('#second-thoughts').hidden = $('#month-end').hidden = mode !== 'machine'
   if (invalid) {
     $('#total').textContent = '—'
     $('#subtotals').textContent = 'Showing the last valid run.'
@@ -184,7 +184,21 @@ function renderEditor() {
   recompute()
 }
 
-const experiments = { compare:renderComparison, receipts:renderReceipts, wallets:renderWallets, retry:renderRetry, closed:renderClosed, pages:renderPages, cache:renderCache, session:renderSession, gateway:renderGateway, confirm:renderOffers }
+// Month end brings its own calendar code, so it loads when someone opens it.
+async function openMonths(code, tools) {
+  $('#share').disabled = true
+  if (!$('#month-stage').childElementCount) $('#month-stage').innerHTML = '<p role="status">Loading the calendar…</p>'
+  const asked = location.hash
+  try {
+    const { renderMonths } = await import('./months-screen.js')
+    if (location.hash === asked) renderMonths(code, tools)
+  } catch (error) {
+    console.error(error)
+    if (location.hash === asked) $('#month-stage').innerHTML = '<p role="status">The calendar didn’t load. Reload the page to try again.</p>'
+  }
+}
+
+const experiments = { compare:renderComparison, receipts:renderReceipts, wallets:renderWallets, retry:renderRetry, closed:renderClosed, pages:renderPages, cache:renderCache, session:renderSession, gateway:renderGateway, confirm:renderOffers, month:openMonths }
 const machineViews = [...Object.keys(experiments),'spending']
 let leaveRace
 function route() {
@@ -324,11 +338,12 @@ function showShare(solution = false, custom = '') {
   if (mode === 'session') $('#detail-body .description').textContent = 'Replay every step on both devices, the lost replies and the refresh setting.'
   if (mode === 'gateway') $('#detail-body .description').textContent = 'Replay the delay, the other customers, every tap and the retry key setting.'
   if (mode === 'confirm') $('#detail-body .description').textContent = 'Replay every yes and no, what happened to the bank’s answers and the starting balance.'
+  if (mode === 'month') $('#detail-body .description').textContent = 'Replay the city, the server’s clock, the retry and the time of every step.'
   if (mode === 'spending') $('#detail-body .description').textContent = 'The link includes every amount, retry key and recipient. Anyone can replay the statement.'
   if (mode === 'retry') $('#detail-body .description').textContent = 'This link repeats both requests with the same fictional accounts, amounts, keys and notes.'
   if (mode === 'trials') $('#detail-body .description').textContent = 'Send the exercise. Your answers and imported files stay on this device.'
   $('#url').onclick = () => $('#url').select()
-  $('#embed').value = '<iframe title="FinanceFlow retry machine" width="100%" height="820" loading="lazy" src="'+url+'"></iframe>'
+  $('#embed').value = '<iframe title="FinanceFlow retry machine" width="100%" height="'+(mode === 'month' ? 1400 : 820)+'" loading="lazy" src="'+url+'"></iframe>'
   $('#embed').onclick = () => $('#embed').select()
   $('#copy').onclick = async () => {
     try {

@@ -22,6 +22,17 @@ suite() {
 }
 # Cached total: the same Dashboard reads against analytics-service, PostgreSQL and Redis.
 suite analytics-service tests/cache-postgres.mjs PressCachePostgresTest & analytics=$!
+# Month end: the same payments around New Year, with the server's clock in each time zone. A checkout
+# of its own, because the test changes the JVM's time zone.
+month_suite() {
+  local service="$tmp/months/analytics-service"
+  mkdir -p "$service"
+  cp ../backend/pom.xml "$tmp/months/"
+  cp -R ../backend/analytics-service/{pom.xml,src} "$service/"
+  node tests/months-postgres.mjs > "$service/src/test/java/com/financeflow/analytics/service/PressMonthPostgresTest.java"
+  mvn -B -ntp -f "$service/pom.xml" -Dtest=PressMonthPostgresTest test
+}
+month_suite > "$tmp/months.log" 2>&1 & months=$!
 # Signed out: the same sign-ins, refreshes and sign-outs against auth-service and PostgreSQL.
 suite auth-service tests/session-postgres.mjs PressSessionPostgresTest -Djunit.jupiter.execution.parallel.enabled=true & auth=$!
 # Timed out: compare the breaker model with the gateway's Resilience4j and package the gateway,
@@ -57,8 +68,9 @@ assistant_suite() {
 assistant_suite > "$tmp/assistant.log" 2>&1 & assistant=$!
 failed=0
 wait "$analytics" || failed=1
+wait "$months" || failed=1
 wait "$auth" || failed=1
 wait "$gateway" || failed=1
 wait "$assistant" || failed=1
-cat "$tmp/analytics-service.log" "$tmp/auth-service.log" "$tmp/gateway.log" "$tmp/assistant.log"
+cat "$tmp/analytics-service.log" "$tmp/months.log" "$tmp/auth-service.log" "$tmp/gateway.log" "$tmp/assistant.log"
 exit "$failed"

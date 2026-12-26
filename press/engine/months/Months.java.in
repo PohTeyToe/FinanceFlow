@@ -1,0 +1,124 @@
+package press;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.function.Predicate;
+import org.teavm.jso.JSExport;
+import com.financeflow.analytics.dto.*;
+import com.financeflow.transaction.model.*;
+
+/** Browser adapter for analytics-service's monthly figures, on the rows the Java transfers wrote. */
+public class Months {
+    private final Machine bank;
+    // YearMonth.now() and LocalDate.now() read the server's clock in the server's zone.
+    private final Clock clock;
+    private final Months accountRepository = this;
+    private final Months transactionRepository = this;
+
+    private Months(Machine bank, Clock clock) {
+        this.bank = bank;
+        this.clock = clock;
+        bank.wallet.setAccountType(AccountType.CHECKING);
+    }
+
+    private UUID owner(UUID accountId) {
+        return accountId.equals(bank.wallet.getId()) ? bank.wallet.getUserId() : bank.till.getUserId();
+    }
+
+    private List<Account> findByUserIdAndIsActiveTrue(UUID userId) {
+        return List.of(bank.wallet);
+    }
+
+    private BigDecimal getTotalBalanceByUserId(UUID userId) {
+        return bank.wallet.getBalance();
+    }
+
+    // The queries' SPENDING and INCOME rules. The build checks their text.
+    private static boolean outgoing(Transaction row) {
+        return row.getTransactionType() == TransactionType.TRANSFER_OUT;
+    }
+
+    private BigDecimal total(UUID userId, boolean spending, Predicate<Instant> period) {
+        return bank.rows.stream().filter(row -> owner(row.getAccountId()).equals(userId)
+                        && !owner(row.getRecipientAccountId()).equals(userId)
+                        && outgoing(row) == spending && period.test(row.getCreatedAt()))
+                .map(Transaction::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    private BigDecimal getTotalSpendingForUser(UUID userId, Instant start, Instant end) {
+        return total(userId, true, at -> !at.isBefore(start) && at.isBefore(end));
+    }
+
+    private BigDecimal getTotalIncomeForUser(UUID userId, Instant start, Instant end) {
+        return total(userId, false, at -> !at.isBefore(start) && at.isBefore(end));
+    }
+
+    private String getTopSpendingCategoryForUser(UUID userId, Instant start, Instant end) {
+        return getTotalSpendingForUser(userId, start, end).signum() == 0 ? null : "Transfer";
+    }
+
+    // SQL_MONTHLY groups with EXTRACT, which reads created_at in the database session's zone.
+    // The PostgreSQL driver sets that to the server's zone. Newest month first.
+    private List<Object[]> getMonthlyTrendForUser(UUID userId, Instant start) {
+        Map<YearMonth, Object[]> months = new TreeMap<>((a, b) -> b.compareTo(a));
+        for (Transaction row : bank.rows) {
+            if (!owner(row.getAccountId()).equals(userId) || row.getCreatedAt().isBefore(start)) continue;
+            YearMonth month = YearMonth.from(row.getCreatedAt().atZone(clock.getZone()));
+            months.computeIfAbsent(month, m -> {
+                Predicate<Instant> within = at -> !at.isBefore(start) && YearMonth.from(at.atZone(clock.getZone())).equals(m);
+                return new Object[] { m.getYear(), m.getMonthValue(), total(userId, false, within), total(userId, true, within) };
+            });
+        }
+        return new ArrayList<>(months.values());
+    }
+
+    // Jo looks at every account at once.
+    private List<Object[]> getMonthlyTrendForAccount(UUID accountId, Instant start) {
+        throw new UnsupportedOperationException();
+    }
+
+    private void verifyAccountOwnership(UUID accountId, UUID userId) {
+        throw new UnsupportedOperationException();
+    }
+
+// ANALYTICS_METHODS
+
+    // Jo pays the Cafe at each time, then opens the Dashboard and the monthly chart.
+    // Times are minutes since 1970. The reply gives the transfers, the Dashboard and the chart.
+    @JSExport
+    public static String months(int openingCents, String tape, String times, int look, int serverOffset) {
+        Machine bank = Machine.cafe(openingCents);
+        StringBuilder output = new StringBuilder();
+        String[] entries = tape.split(",");
+        String[] minutes = times.split(",");
+        for (int i = 0; i < entries.length; i++) {
+            if (i > 0) output.append(";");
+            int before = bank.rows.size();
+            output.append(bank.pay(entries[i]));
+            Instant at = Instant.ofEpochSecond(Integer.parseInt(minutes[i]) * 60L);
+            for (int row = before; row < bank.rows.size(); row++) bank.rows.get(row).setCreatedAt(at);
+        }
+        Months months = new Months(bank, Clock.fixed(Instant.ofEpochSecond(look * 60L), ZoneOffset.ofTotalSeconds(serverOffset * 60)));
+        AccountSummaryResponse summary = months.getAccountSummary(Machine.OWNER);
+        output.append("|" + YearMonth.now(months.clock) + "," + Machine.cents(summary.getThisMonthSpending())
+                + "," + summary.getComparedToLastMonth().toPlainString() + "|");
+        String separator = "";
+        for (MonthlyData month : months.getMonthlyTrend(Machine.OWNER, null, null).getMonths()) {
+            output.append(separator + month.getMonth() + "," + Machine.cents(month.getExpenses()));
+            separator = ";";
+        }
+        return output.toString();
+    }
+
+    public static void main(String[] args) {}
+}

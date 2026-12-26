@@ -55,14 +55,26 @@
         <version>${teavm.version}</version>
         <executions>
           <execution>
+            <id>machine</id>
             <goals><goal>compile</goal></goals>
             <phase>process-classes</phase>
+            <configuration>
+              <mainClass>press.Machine</mainClass>
+              <targetFileName>machine.js</targetFileName>
+            </configuration>
+          </execution>
+          <execution>
+            <id>months</id>
+            <goals><goal>compile</goal></goals>
+            <phase>process-classes</phase>
+            <configuration>
+              <mainClass>press.Months</mainClass>
+              <targetFileName>months.js</targetFileName>
+            </configuration>
           </execution>
         </executions>
         <configuration>
-          <mainClass>press.Machine</mainClass>
           <targetDirectory>${project.build.directory}</targetDirectory>
-          <targetFileName>machine.js</targetFileName>
           <jsModuleType>ES2015</jsModuleType>
           <optimizationLevel>SIMPLE</optimizationLevel>
           <minifying>true</minifying>

@@ -234,6 +234,17 @@ public class Machine {
         return Offers.run(m, amount, topUp, limit, ttlSeconds, tape);
     }
 
+    // Month end has its own compiled file, so the page loads java.time only when it's needed.
+    static Machine cafe(int openingCents) {
+        Machine m = new Machine(openingCents, Layout.PAIR);
+        m.till.setUserId(SAM);
+        return m;
+    }
+
+    String pay(String entry) {
+        return attempt(wallet, till, Integer.parseInt(entry.substring(1)), entry.startsWith("_") ? null : entry.substring(0, 1), null);
+    }
+
     private String run(String tape, String recipients, int fundingIndex) {
         StringBuilder output = new StringBuilder();
         int index = 0;
