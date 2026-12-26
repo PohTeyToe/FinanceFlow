@@ -14,7 +14,7 @@ const files = gatewayFiles()
 test('the limits and both messages come from FinanceFlow’s own files', () => {
   const { breakerStart, breakerEnd, fallbackStart, fallbackEnd, ...rest } = limits
   assert.deepEqual(rest, { timeout:10, wait:5, window:10, minimum:5, trial:3, rate:50,
-    message:'Transaction service is temporarily unavailable', shown:'Transfer failed. Please try again.' })
+    message:'Transaction service is temporarily unavailable', shown:'The bank didn\'t answer, so this transfer may already have gone through. You can safely press Confirm Transfer again: it won\'t be made twice.' })
   const yml = files.application.split('\n')
   assert.match(yml[breakerStart - 1], /transactionServiceCircuitBreaker:/)
   assert.match(yml[breakerEnd - 1], /failureRateThreshold: 50/)
@@ -43,7 +43,11 @@ test('the build stops when the gateway or the lock wait stops matching the model
     ['profiles', '                    fallbackUri: forward:/fallback/transaction', '                    fallbackUri: forward:/fallback/transaction\n                    statusCodes: 500'],
     ['fallback', 'Transaction service is temporarily unavailable', 'Payment may still go through" + "'],
     ['fallback', 'HttpStatus.SERVICE_UNAVAILABLE)', 'HttpStatus.ACCEPTED)'],
-    ['page', 'Transfer failed. Please try again.', "' + error.message + '"],
+    ['page', 'if (gotNoAnswer(err)) {', 'if (gotNoAnswer(err) && offline) {'],
+    ['page', 'if (lastSent.current?.form !== form) {', 'if (true) {'],
+    ['page', 'idempotencyKey: lastSent.current.key', 'idempotencyKey: newKey()'],
+    ['client', 'error.response.status >= 500', 'error.response.status === 500'],
+    ['client', 'TIMEOUT_MS = 15_000', 'TIMEOUT_MS = 9_000'],
     ['transactions', '@Lock(LockModeType.PESSIMISTIC_WRITE)', '@QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "3000"))'],
     ['transactions', '    driver-class-name: org.postgresql.Driver', '    driver-class-name: org.postgresql.Driver\n    hikari:\n      maximum-pool-size: 2'],
     ['transactions', ':5432/financeflow', ':5432/financeflow?options=-c%20lock_timeout=2000'],
@@ -68,9 +72,9 @@ test('the build stops when the gateway or the lock wait stops matching the model
   assert.doesNotThrow(() => gatewayLimits({ ...files, java:[...files.java, '// CircuitBreakerConfig lives in application.yml'] }))
 })
 
-test('two identical errors, and only the first one paid', () => {
-  const r = run()
-  assert.equal(r.path, 'gateway/'+EXAMPLES['Same words'])
+test('two identical errors before December 25, 2026, and only the first one paid', () => {
+  const r = run(EXAMPLES['Before Dec 25'])
+  assert.equal(r.path, 'gateway/_,12,4,0.11.16')
   assert.deepEqual(told(r), [
     ['0:00', 'closed', 'late', '0:10', 'paid'],
     ['0:11', 'open', 'refused', '0:11', null],
@@ -87,8 +91,9 @@ test('two identical errors, and only the first one paid', () => {
   assert.match(explain(r, r.taps[2]), /Tap 1 already paid, so this is another \$60\.$/)
 })
 
-test('one key turns the later payment into a copy', () => {
-  const r = run(EXAMPLES['One key'])
+test('one key turns the later payment into a copy, as the app does today', () => {
+  const r = run()
+  assert.equal(r.path, 'gateway/'+EXAMPLES['Same words'])
   assert.equal(headline(r), '2 errors. 1 payment.')
   assert.equal(r.taps[2].receipt.status, 'repeat')
   assert.equal(r.taps[2].receipt.ref, r.taps[0].receipt.ref)
@@ -104,10 +109,10 @@ test('other customers can close the gateway before Jo pays', () => {
   const r = run(EXAMPLES['Never sent'])
   assert.deepEqual(told(r).map(t => t[2]), ['refused','refused','ok'])
   assert.equal(headline(r), '2 errors. 1 payment.')
-  assert.equal(summary(r), 'Jo taps Pay 3 times. Taps 1 and 2 get “Transaction service is temporarily unavailable.” They never reached the bank, because the gateway had shut.')
+  assert.equal(summary(r), 'Jo taps Pay 3 times. Taps 1 and 2 get “Transaction service is temporarily unavailable.” They never reached the bank, because the gateway had shut. With one key, Jo paid once.')
   const slow = run(EXAMPLES['Slow bank'])
-  assert.deepEqual(told(slow).map(t => t.slice(1)), [['closed','late','0:10','paid'], ['closed','ok','0:12.5','paid']])
-  assert.equal(headline(slow), '1 error. 2 payments.')
+  assert.deepEqual(told(slow).map(t => t.slice(1)), [['closed','late','0:10','paid'], ['closed','ok','0:12.5','repeat']])
+  assert.equal(headline(slow), '1 error. 1 payment.')
   // Four slow calls are one short of the minimum.
   assert.equal(run('_,12,4,11').errors, 0)
   assert.equal(run('_,12,5,11').errors, 1)
@@ -181,7 +186,7 @@ test('invalid links fall back to the example', () => {
 })
 
 test('the generated test sends the same taps and expects the same replies', () => {
-  const body = gatewayJunit([run(), run('_,20,4,0.5.16.17')], 'a'.repeat(40))
+  const body = gatewayJunit([run(EXAMPLES['Before Dec 25']), run('_,20,4,0.5.16.17')], 'a'.repeat(40))
   assert.match(body, /RUNS = 2;/)
   assert.match(body, /UNAVAILABLE = "Transaction service is temporarily unavailable";/)
   assert.match(body, /replay\(null, 12\.5, 4, 2, "HALF_OPEN",\n +late\(0, "CLOSED", 12\.5\), \/\/ paid at 0:12\.5\n +refused\(11, "OPEN"\), \/\/ never sent\n +answered\(16, "HALF_OPEN", 16\)\); \/\/ paid at 0:16\n/)

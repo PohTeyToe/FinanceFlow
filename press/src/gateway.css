@@ -72,7 +72,8 @@
 .taps output { width:4.6ch; text-align:center; font:600 17px var(--mono); letter-spacing:-.03em }
 .taps button { width:44px; height:40px; border-radius:6px; background:var(--sun); font-size:22px; line-height:1 }
 .taps button:disabled { background:#e6e2d4; color:#8e8a7c; opacity:1 }
-.gateway-key { padding:12px 0 16px; border-top:1px solid var(--faint) }
+.gateway-key { padding:12px 0 0; border-top:1px solid var(--faint) }
+#gateway-key-note { margin:7px 0 16px; font-size:14px; font-weight:500; color:#565348 }
 #gateway-stage .buttons { flex-wrap:wrap; column-gap:16px }
 #gateway-stage .buttons button { min-height:40px }
 #gateway-stage .buttons a { font-size:14px; font-weight:700; padding:8px 0 }
