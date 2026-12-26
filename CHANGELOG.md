@@ -32,6 +32,7 @@
 - assistant-service is a normal `financeflow-parent` module: it builds and tests in the main backend CI job and its Docker image builds like the other services'
 
 ### Fixed
+- README: port 8085 is needed too, and Swagger UI needs an access token. CONTRIBUTING links to the setup steps again (#81)
 - Analytics no longer counts a transfer between two of the same user's accounts as spending or income; a transfer to or from another user's account still counts. On seed-v1, Maya's October spending is $2,792.84, not $3,192.84 (#50)
 - Analytics income vs expenses returns its totals instead of failing with a 500 on every call (#52)
 - `claude-cli` back end: the model no longer calls the bank tools as Claude Code tools ("No such tool available") and then says its tools are broken. The CLI prompt now says its only tool is StructuredOutput and that bank tools go in `tool_calls` (#51)

@@ -15,7 +15,7 @@ Thank you for your interest in contributing to FinanceFlow!
 
 ## Development Setup
 
-See [README.md](README.md#quick-start) for setup instructions.
+See [README.md](README.md#run-it) for setup instructions.
 
 ## Code Style
 
