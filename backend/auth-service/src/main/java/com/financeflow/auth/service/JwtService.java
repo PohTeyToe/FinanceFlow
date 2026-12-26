@@ -50,9 +50,12 @@ public class JwtService {
         return generateToken(extraClaims, user, jwtConfig.getAccessTokenExpiration());
     }
 
+    /**
+     * Must fit refresh_tokens.token, VARCHAR(500), for any email RegisterRequest lets in. It carries no userId:
+     * nothing reads one from a refresh token, and leaving it out makes room for the id every token now has.
+     */
     public String generateRefreshToken(User user) {
         Map<String, Object> extraClaims = new HashMap<>();
-        extraClaims.put("userId", user.getId().toString());
         extraClaims.put("type", "refresh");
         return generateToken(extraClaims, user, jwtConfig.getRefreshTokenExpiration());
     }

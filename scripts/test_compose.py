@@ -60,8 +60,9 @@ class ComposeTest(unittest.TestCase):
         files = sorted(ROOT.glob("backend/*/src/main/resources/application*.yml"))
         self.assertTrue(files)
         for path in files:
-            for default in re.findall(r"\$\{JWT_SECRET:([^}]*)\}", path.read_text(encoding="utf-8")):
-                self.assertEqual(default, "", path)
+            # Not ${JWT_SECRET} either: with nothing set, Spring would take those characters as the key.
+            for setting in re.findall(r"\$\{JWT_SECRET[^}]*\}", path.read_text(encoding="utf-8")):
+                self.assertEqual(setting, "${JWT_SECRET:}", path)
 
     def test_first_start_makes_a_random_key_and_later_starts_keep_it(self):
         self.assertEqual(make_key().returncode, 0)
@@ -80,11 +81,22 @@ class ComposeTest(unittest.TestCase):
         self.assertEqual(make_key(own).returncode, 0)
         self.assertEqual(as_service_user("cat /run/jwt/JWT_SECRET"), own)
 
-        for bad in ("too-short", "not base64 at all, but long enough to look like a key"):
+        published = [base64.b64encode(k).decode() for k in (
+            b"your-256-bit-secret-key-for-development-only-change-in-production",
+            b"your-super-secret-jwt-key-that-is-at-least-256-bits-long")]
+        for bad in ("too-short", "c2hvcnQ=", "not base64 at all, but long enough to look like a key", "-" + own[1:],
+                    "_" + own[1:], own + "!!!", own + " " + own, own + "\n" + own, own + "=" + own, *published):
             run = make_key(bad)
             self.assertNotEqual(run.returncode, 0, bad)
             self.assertIn("openssl rand -base64 48", run.stdout + run.stderr)
         self.assertEqual(as_service_user("cat /run/jwt/JWT_SECRET"), own)
+
+    def test_the_key_container_leaves_no_unused_volume(self):
+        container = compose("run", "-d", "--no-deps", "jwt-key").stdout.strip().splitlines()[-1]
+        self.addCleanup(subprocess.run, ["docker", "rm", "-f", "-v", container], capture_output=True)
+        mounts = subprocess.run(["docker", "inspect", "-f", "{{json .Mounts}}", container], capture_output=True,
+                                text=True, check=True).stdout
+        self.assertEqual([m["Destination"] for m in json.loads(mounts) if m["Type"] == "volume"], ["/run/jwt"])
 
 
 if __name__ == "__main__":

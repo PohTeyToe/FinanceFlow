@@ -59,8 +59,14 @@ services:
       - |
         cd /run/jwt
         if [ -n "$$JWT_SECRET" ]; then
-          if [ "$$(printf %s "$$JWT_SECRET" | base64 -d 2>/dev/null | wc -c)" -lt 32 ]; then
-            echo "JWT_SECRET in .env must be base64 for at least 32 bytes. Make one with: openssl rand -base64 48" >&2
+          # Characters first: base64 -d skips or stops at some that the services can't read.
+          case "$$JWT_SECRET" in
+            eW91ci0yNTYt* | eW91ci1zdXBl*) bad="is a key this repository once published" ;;
+            *[!A-Za-z0-9+/=]* | *=[!=]* | *===) bad="is not plain base64" ;;
+            *) [ "$$(printf %s "$$JWT_SECRET" | base64 -d 2>/dev/null | wc -c)" -ge 32 ] || bad="is shorter than 32 bytes" ;;
+          esac
+          if [ -n "$${bad:-}" ]; then
+            echo "JWT_SECRET in .env $$bad. Make one with: openssl rand -base64 48" >&2
             exit 1
           fi
         elif [ -s JWT_SECRET ]; then
@@ -74,6 +80,8 @@ services:
         mv .new JWT_SECRET
     volumes:
       - jwt_key:/run/jwt
+    # The image declares a volume here. Without this, every down and up would leave an unused one behind.
+    tmpfs: /var/lib/postgresql
 
   # ===================
   # BACKEND SERVICES

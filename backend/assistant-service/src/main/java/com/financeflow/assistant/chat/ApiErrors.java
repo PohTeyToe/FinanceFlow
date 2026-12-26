@@ -24,8 +24,8 @@ class ApiErrors {
 
     private static final Logger log = LoggerFactory.getLogger(ApiErrors.class);
 
-    @ExceptionHandler(ClaudeCliException.class)
-    ResponseEntity<Map<String, String>> cli(ClaudeCliException e) {
+    @ExceptionHandler({ ClaudeCliException.class, ChatClientConfig.UnknownToolException.class })
+    ResponseEntity<Map<String, String>> model(RuntimeException e) {
         return error(HttpStatus.BAD_GATEWAY, "The model back end failed. Try again later.", e);
     }
 

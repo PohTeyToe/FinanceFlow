@@ -124,7 +124,9 @@ or `{"type":"final","text":...}`. The adapter turns tool calls into Spring AI
 the adapter again with the results. The CLI's own tools, MCP servers and settings
 are off (`--tools "" --strict-mcp-config --setting-sources ""`), it runs in an
 empty directory, and its environment holds only what it needs to start and find
-its login. The signing key, the database password and any API key stay out. Tool
+its login. The signing key, the database password and any API key aren't passed in
+it. That is no sandbox: the CLI runs as the same user as the service, so it could
+still read them if it ever ran code, which is why its tools are off. Tool
 output goes into the prompt as one line of JSON with `<` and `>` escaped, so a
 memo cannot close its `<tool_result>` block or fake a customer turn.
 

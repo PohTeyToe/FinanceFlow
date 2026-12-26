@@ -34,13 +34,17 @@
 ### Security
 - No service has a default signing key any more. `docker compose up --build` makes a private one on the first start and keeps it, and a service without a key does not start (#82)
 - docker-compose publishes every port on 127.0.0.1 only (#82)
-- The `claude-cli` process gets only the environment it needs, not the signing key or the database password (#82)
+- The signing key and the database password are no longer passed in the `claude-cli` process's environment. It still runs as the same user as the service (#82)
+- The two signing keys this repository once published are refused, by docker compose and by every service at startup (#82)
 - Every service refuses a token with no `type`. The allowance for tokens issued before the #28 fix is over (#44)
 
 ### Fixed
 - An amount such as `1e999999999` no longer runs the assistant out of memory. The transfer policy and the tool refuse it at once, and account-service refuses an opening deposit over 1,000,000 (#82)
 - Assistant failures answer 502 or 504 as documented, and a bad request 400. They used to come back as 401 (#82)
 - Two sign-ins by one person in the same second no longer fail with a 500: their refresh tokens were identical (#82)
+- Registration refuses an email over 120 bytes with a 400. Long ones used to fail with a 500, because the refresh token did not fit its column (#82)
+- The auth service no longer shows database errors to callers, and a request or amount that can't be read gets a 400 (#82)
+- A tool name the model made up gets a 502 with a request id (#82)
 - React app: transfers work again. The app read fields the API doesn't send and turned UUID account ids into numbers. Deposits and incoming transfers show as money in, filters work, charts run oldest to newest, and the Analytics cards add up the same months the charts show (#81)
 - React app: every transfer carries an `Idempotency-Key`, and sending the same form again keeps it, so a transfer whose answer got lost isn't made twice (#81)
 - React app: a wrong password, a server that is down and one that never answers each get their own message, and no page scrolls sideways at 390 px (#81)

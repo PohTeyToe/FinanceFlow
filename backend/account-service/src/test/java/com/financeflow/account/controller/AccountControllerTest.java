@@ -239,7 +239,7 @@ class AccountControllerTest {
         }
 
         @ParameterizedTest
-        @ValueSource(strings = {"1e999999999", "1000000.01", "10.005", "-1"})
+        @ValueSource(strings = {"1e999999999", "1000000.01", "10.005", "-1", "NaN", "\"NaN\"", "\"0x10\""})
         @DisplayName("Should return 400 for an opening deposit the bank could not hold")
         void shouldReturn400ForAbsurdDeposit(String amount) throws Exception {
             mockMvc.perform(post("/api/accounts")

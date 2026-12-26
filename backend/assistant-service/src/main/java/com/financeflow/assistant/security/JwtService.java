@@ -27,6 +27,9 @@ public class JwtService {
     private final SecretKey key;
 
     public JwtService(@Value("${jwt.secret}") String base64Secret) {
+        if (base64Secret.startsWith("eW91ci0yNTYt") || base64Secret.startsWith("eW91ci1zdXBl")) {
+            throw new IllegalStateException("JWT_SECRET is a key this repository once published: make a new one");
+        }
         this.key = Keys.hmacShaKeyFor(Decoders.BASE64.decode(base64Secret));
     }
 

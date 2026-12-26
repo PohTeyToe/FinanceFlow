@@ -99,6 +99,18 @@ class FailureStatusTest {
     }
 
     @Test
+    void madeUpToolIs502WithARequestId() throws Exception {
+        api(json(200, "{\"id\":\"msg_1\",\"type\":\"message\",\"role\":\"assistant\",\"model\":\"claude-sonnet-5-5\","
+                + "\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_1\",\"name\":\"sendMoneyNow\",\"input\":{}}],"
+                + "\"stop_reason\":\"tool_use\",\"stop_sequence\":null,\"usage\":{\"input_tokens\":5,\"output_tokens\":2}}"));
+
+        var res = chat("hi");
+
+        assertThat(res.statusCode()).isEqualTo(502);
+        assertThat(res.body()).contains("requestId").doesNotContain("sendMoneyNow");
+    }
+
+    @Test
     void badRequestIs400NotUnauthorized() throws Exception {
         assertThat(chat("").statusCode()).isEqualTo(400);
     }

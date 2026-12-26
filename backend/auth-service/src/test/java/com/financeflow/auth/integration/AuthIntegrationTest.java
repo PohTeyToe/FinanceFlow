@@ -4,6 +4,7 @@ import java.util.Map;
 
 import com.financeflow.auth.dto.LoginRequest;
 import com.financeflow.auth.dto.RegisterRequest;
+import com.financeflow.auth.model.User;
 import com.financeflow.auth.repository.RefreshTokenRepository;
 import com.financeflow.auth.repository.UserRepository;
 
@@ -17,9 +18,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultActions;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -44,6 +47,9 @@ class AuthIntegrationTest {
 
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
 
     @Autowired
     private RefreshTokenRepository refreshTokenRepository;
@@ -195,5 +201,57 @@ class AuthIntegrationTest {
     void protectedEndpoint_noToken_returns401() throws Exception {
         mockMvc.perform(get("/api/auth/me"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    /** The test key is 64 bytes, which gives the longest signature. */
+    @Test
+    @DisplayName("Emails up to the limit can register and sign in, longer ones get a 400")
+    void longEmails() throws Exception {
+        String longest = "a".repeat(64) + "@" + "b".repeat(51) + ".com";
+        assertThat(longest).hasSize(120);
+        register(longest).andExpect(status().isCreated());
+        login(longest).andExpect(status().isOk());
+
+        register("a" + longest.substring(1).replace(".com", "b.com")).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Email is too long"));
+        // 85 characters, but three bytes for most of them
+        register("\u4e2d".repeat(60) + "@example.com").andExpect(status().isBadRequest());
+    }
+
+    /** Quotes and backslashes double in JSON, so this is the longest token a permitted email can make. */
+    @Test
+    @DisplayName("The most awkward email within the limit still fits the column")
+    void awkwardEmailFits() throws Exception {
+        String awkward = "\"" + "\\\"".repeat(31) + "\"@" + "b".repeat(51) + ".com";
+        assertThat(awkward).hasSize(120);
+        register(awkward).andExpect(status().isCreated());
+        assertThat(refreshTokenRepository.findAll()).allMatch(t -> t.getToken().length() <= 500);
+    }
+
+    /** Registration had no limit before, and 185 characters is the longest that could sign in with this key. */
+    @Test
+    @DisplayName("A customer who registered with a long email before the limit can still sign in and refresh")
+    void existingLongEmailStillWorks() throws Exception {
+        String old = "a".repeat(64) + "@" + "b".repeat(60) + "." + "c".repeat(55) + ".com";
+        assertThat(old).hasSize(185);
+        userRepository.save(User.builder().email(old).passwordHash(passwordEncoder.encode("securePassword123"))
+                .firstName("Old").lastName("Customer").isActive(true).emailVerified(false).build());
+
+        String body = login(old).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+        mockMvc.perform(post("/api/auth/refresh").contentType(MediaType.APPLICATION_JSON).content(objectMapper
+                        .writeValueAsString(Map.of("refreshToken", objectMapper.readTree(body).get("refreshToken").asString()))))
+                .andExpect(status().isOk());
+    }
+
+    private ResultActions register(String email) throws Exception {
+        return mockMvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(Map.of("email", email, "password", "securePassword123",
+                        "firstName", "Long", "lastName", "Email"))));
+    }
+
+    private ResultActions login(String email) throws Exception {
+        return mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(Map.of("email", email, "password", "securePassword123"))));
     }
 }
