@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Month end moves a payment, its retry and a look at the Dashboard across New Year's Eve in any time zone. The Dashboard's months end at midnight UTC, so a payment at 8:00 PM in Toronto counts in January, and a retry can leave one payment in each month. Share the run or replay it on analytics-service with PostgreSQL (#88).
+- Month end moves a payment, its retry and a look at the Dashboard across New Year's Eve in any time zone. The Dashboard files payments by midnight UTC, so a payment at 8:00 PM in Toronto counts in January, and a retry can leave one payment in each month. Share the run or replay it on analytics-service with PostgreSQL (#88).
 - Timed out, Cached total and Signed out match FinanceFlow's new Transfer page. Timed out sends one retry key per form and keeps the old double payment as **Before Dec 25**. Cached total is labelled as how the Dashboard worked before December 25, 2026. In Signed out, a lost refresh reply reads as no answer and the next try signs Jo out (#87).
 - Second thoughts lets you answer the AI assistant's payment offers while the bank's replies get lost. A no after a yes comes too late, and asking again can pay twice. Share the run or replay it through assistant-service, transaction-service and PostgreSQL (#78).
 - Timed out names the gateway when it explains why it turned a payment away (#75).

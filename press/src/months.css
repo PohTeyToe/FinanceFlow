@@ -26,6 +26,10 @@
   border-radius:50%; border:2px solid var(--ink); font:700 13px/1 var(--mono); color:var(--ink); background:var(--mint) }
 .cal-rail b::before { content:''; position:absolute; left:50%; top:-20px; height:18px; border-left:2px solid var(--ink) }
 .cal-row:nth-child(2) b::before { display:none }
+.cal-rail b:is(.upper,.lower) { width:19px; height:19px; font-size:11px }
+.cal-rail b.upper { top:calc(50% - 9px) }
+.cal-rail b.lower { top:calc(50% + 9px) }
+.cal-rail b:is(.upper,.lower)::before { display:none }
 .cal-rail b.other { background:var(--orange); border-radius:5px }
 .cal-rail b.copy { background:#d2d0c4 }
 .cal-rail b.eye { width:0; height:100%; border:0; border-left:2px dotted var(--ink); border-radius:0; background:none; opacity:.75 }
@@ -95,6 +99,9 @@
   .cal-rail i { font-size:14px }
   .cal-rail u { display:none }
   .cal-rail b { width:22px; height:22px }
+  .cal-rail b:is(.upper,.lower) { width:16px; height:16px; font-size:10px }
+  .cal-rail b.upper { top:calc(50% - 7px) }
+  .cal-rail b.lower { top:calc(50% + 7px) }
   .cal-rail b::before { top:-31px; height:29px; border-color:#fffdf38c }
   .hours span { font-size:10.5px }
   .hours span:last-child { transform:translateX(-70%) }

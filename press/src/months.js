@@ -7,6 +7,8 @@ export const PRICE = 6000
 export const LAST = 143
 export const MIDNIGHT = 48
 export const STEPS = ['pay','retry','look']
+// Without a retry there are only two times to set.
+export const stepsOf = retry => retry === 'x' ? ['pay','look'] : STEPS
 export const NAMES = { pay:'Jo pays', retry:'Jo retries', look:'Jo looks' }
 export const RETRIES = { x:'Never', _:'With no key', A:'With key A' }
 export const SERVERS = { u:'UTC', h:'Jo’s time' }
@@ -17,8 +19,8 @@ export const CITIES = {
 export const DECEMBER = '2026-12', JANUARY = '2027-01'
 export const MONTHS = { [DECEMBER]:'December', [JANUARY]:'January' }
 export const EXAMPLES = {
-  'Party at 8':'America.Toronto,u,x,32.34.36', 'One each month':'America.Toronto,u,_,27.29.32',
-  'Empty month':'America.Toronto,u,x,4.6.32', 'Two answers':'America.Toronto,h,x,32.34.36'
+  'Party at 8':'America.Toronto,u,x,32.36', 'One each month':'America.Toronto,u,_,27.29.32',
+  'Empty month':'America.Toronto,u,x,4.32', 'Two answers':'America.Toronto,h,x,32.36'
 }
 const START = Date.UTC(2026, 11, 31, 12) / 60000
 
@@ -43,24 +45,31 @@ export function offsetOf(zone) {
 export const cityOf = zone => CITIES[zone] ?? zone.split('/').at(-1).replaceAll('_', ' ')
 
 export function readMonths(code = '') {
-  const match = /^([A-Za-z][\w+.-]{0,60}),([uh]),([xA_]),(\d{1,3}(?:\.\d{1,3}){2})$/.exec(code)
+  const match = /^([A-Za-z][\w+.-]{0,60}),([uh]),([xA_]),(\d{1,3}(?:\.\d{1,3}){1,2})$/.exec(code)
   const settings = match && { zone:match[1].replaceAll('.', '/'), server:match[2], retry:match[3], times:match[4].split('.').map(Number) }
   return settings && valid(settings) ? settings : readMonths(EXAMPLES['Party at 8'])
 }
 
 function valid({ zone, server, retry, times }) {
   return /^[A-Za-z][\w+/-]{0,60}$/.test(zone) && offsetOf(zone) !== null && Object.hasOwn(SERVERS, server) && Object.hasOwn(RETRIES, retry)
-    && Array.isArray(times) && times.length === 3 && times.every(t => Number.isInteger(t) && t >= 0 && t <= LAST)
-    && times[0] < times[1] && times[1] < times[2]
+    && Array.isArray(times) && times.length === stepsOf(retry).length && times.every(t => Number.isInteger(t) && t >= 0 && t <= LAST)
+    && times.every((t, i) => !i || times[i - 1] < t)
 }
 
-// Jo pays, retries, then looks. Moving one past another pushes it along.
+// The steps stay in order. Moving one past another pushes it along.
 export function place(times, index, slot) {
   const next = [...times]
-  next[index] = Math.min(Math.max(slot, index), LAST - 2 + index)
-  for (let i = index + 1; i < 3; i++) next[i] = Math.max(next[i], next[i - 1] + 1)
+  next[index] = Math.min(Math.max(slot, index), LAST + 1 - times.length + index)
+  for (let i = index + 1; i < times.length; i++) next[i] = Math.max(next[i], next[i - 1] + 1)
   for (let i = index - 1; i >= 0; i--) next[i] = Math.min(next[i], next[i + 1] - 1)
   return next
+}
+
+// Turning the retry on puts it half an hour after the payment, or as close as the look allows.
+export function withRetry({ times, ...settings }, retry) {
+  const pay = times[0], look = times.at(-1)
+  return { ...settings, retry, times:retry === 'x' ? [pay, look] : times.length === 3 ? times
+    : place([pay, pay + 1, look], 1, Math.max(pay + 1, Math.min(pay + 2, look - 1))) }
 }
 
 const jan = slot => slot >= MIDNIGHT
@@ -77,10 +86,9 @@ export function trackMonths(settings) {
   const { zone, server, retry, times } = settings
   const offset = offsetOf(zone), minute = slot => START + slot * 15 - offset
   const flip = MIDNIGHT + offset / 15
-  const tape = [{ name:'pay', key:'A', slot:times[0] }, { name:'retry', key:retry, slot:times[1] }]
-    .filter(e => e.key !== 'x').map(e => ({ ...e, amount:PRICE }))
+  const tape = stepsOf(retry).slice(0, -1).map((name, i) => ({ name, key:i ? retry : 'A', slot:times[i], amount:PRICE }))
   const [transfers, dashboard, trend] = runMonths(OPENING, tape.map(e => e.key + e.amount).join(','),
-    tape.map(e => minute(e.slot)).join(','), minute(times[2]), server === 'u' ? 0 : offset).split('|')
+    tape.map(e => minute(e.slot)).join(','), minute(times.at(-1)), server === 'u' ? 0 : offset).split('|')
   const events = readEvents(transfers, tape).map(e => ({ ...e, minute:minute(e.slot),
     jo:jan(e.slot) ? JANUARY : DECEMBER, bank:e.slot >= flip ? JANUARY : DECEMBER }))
   const payments = events.filter(e => e.status === 'paid')
@@ -89,7 +97,7 @@ export function trackMonths(settings) {
   const [month, spending, change] = dashboard.split(',')
   // The chart leaves out a month without transactions.
   const chart = Object.fromEntries(trend.split(';').map(row => row.split(',')).map(([m, cents]) => [m, +cents]))
-  const look = { slot:times[2], minute:minute(times[2]), month:jan(times[2]) ? JANUARY : DECEMBER }
+  const look = { slot:times.at(-1), minute:minute(times.at(-1)), month:jan(times.at(-1)) ? JANUARY : DECEMBER }
   const jo = sum('jo')
   return {
     settings, offset, flip, city:cityOf(zone), events, payments, look, jo, bank:sum('bank'), chart,
@@ -115,16 +123,16 @@ export function headline(run) {
 }
 
 export function boundary({ flip, city }) {
-  return flip === MIDNIGHT ? 'In '+city+', the Dashboard and Jo start January together.'
-    : 'In '+city+', the Dashboard’s December ends at '+time(flip)+' on '+date(flip)+'.'
+  return flip === MIDNIGHT ? 'In '+city+', the Dashboard files payments under the same month as Jo.'
+    : 'In '+city+', the Dashboard files payments under January from '+time(flip)+' on '+date(flip)+'.'
 }
 
 export function explain(run) {
   const { payments, events, look, summary } = run, [first, second] = payments
   const copy = events.find(e => e.status === 'repeat')
   const month = MONTHS[first.bank]
-  const paid = second ? 'Jo paid at '+time(first.slot)+' and again at '+time(second.slot) : 'Jo paid at '+time(first.slot)+' on '+date(first.slot)
-  const where = disagree(run) ? 'This server keeps Jo’s time, so the chart’s December ends at Jo’s midnight. '+paid+'.'
+  const paid = second ? 'Jo paid at '+time(first.slot)+(date(first.slot) === date(second.slot) ? '' : ' on '+date(first.slot))+' and again at '+time(second.slot)+(date(first.slot) === date(second.slot) ? '' : ' on '+date(second.slot)) : 'Jo paid at '+time(first.slot)+' on '+date(first.slot)
+  const where = disagree(run) ? 'This server keeps Jo’s time, so the chart waits for Jo’s midnight. '+paid+'.'
     : paid+(split(run) ? ', so neither month’s total shows both.' : second ? ', and both count in '+month+'.' : ', so it counts in '+month+'.')
   const again = copy ? ' The retry got a copy of receipt #'+copy.ref+', which keeps the first date.' : ''
   const last = payments.at(-1).slot

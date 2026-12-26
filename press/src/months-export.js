@@ -9,7 +9,7 @@ const iso = minute => new Date(minute * 60000).toISOString().replace('.000Z', 'Z
 export function monthsJunit(runs, revision) {
   if (!/^[0-9a-f]{40}$/.test(revision)) throw Error('Missing source revision')
   const cases = runs.map((run, i) => {
-    const { settings, events, look, summary, chart, offset } = run
+    const { settings, events, look, summary, chart, offset, city } = run
     const lines = events.map(e => {
       const who = '        // '+listed(e.slot)+' for Jo: '+(e.name === 'pay' ? 'pays' : 'retries')+', '+(e.key === '_' ? 'no key' : 'key '+e.key)
       return e.status === 'paid' ? who+', receipt #'+e.ref+'\n        pay("'+iso(e.minute)+'", '+[e.amount, e.wallet, e.till].join(', ')+');'
@@ -19,7 +19,8 @@ export function monthsJunit(runs, revision) {
     return `    @Test
     void month${i + 1}() throws SQLException {
         // ${run.path}
-        open("${settings.server === 'u' ? 'UTC' : settings.zone}", "${settings.zone}", ${offset});
+        // The server runs on ${settings.server === 'u' ? 'UTC' : city+' time'}
+        open(${settings.server === 'u' ? 0 : offset});
 ${lines.join('\n')}
         // ${listed(look.slot)} for Jo: the Dashboard shows ${dollars(summary.spending)} for ${summary.month}
         look("${iso(look.minute)}", "${summary.month}", ${summary.spending}, "${summary.change}"${months});
@@ -41,8 +42,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.YearMonth;
 import java.time.ZoneId;
-import java.util.LinkedHashMap;
-import java.util.Map;
+import java.util.ArrayList;
 import java.util.TimeZone;
 import java.util.UUID;
 
@@ -80,8 +80,8 @@ import com.zaxxer.hikari.HikariDataSource;
 import jakarta.persistence.EntityManager;
 
 /**
- * Which month a payment lands in. open() gives the JVM the server's time zone and reconnects,
- * because the PostgreSQL driver hands that zone to the database session. look() stops the
+ * Which month a payment lands in. open() gives the JVM the server's UTC offset and reconnects,
+ * because the PostgreSQL driver hands it to the database session. look() stops the
  * server's clock, then calls the Dashboard's summary and the monthly chart through the
  * controller. The Dashboard's months end at midnight UTC. The chart's end at the session's midnight.
  */
@@ -126,8 +126,8 @@ class PressMonthPostgresTest {
     private final UUID jo = UUID.randomUUID();
     private Account checking;
     private Account cafe;
-    private TimeZone joZone;
-    private int joOffset;
+    // Someone with a payment at the start and end of three months, to see which months the Dashboard adds up.
+    private final UUID probe = UUID.randomUUID();
     private int receipts;
 
     @AfterEach
@@ -139,16 +139,35 @@ class PressMonthPostgresTest {
         return BigDecimal.valueOf(cents, 2);
     }
 
-    private void open(String server, String city, int offsetMinutes) throws SQLException {
-        TimeZone.setDefault(TimeZone.getTimeZone(server));
+    // The server's zone as the browser had it, in minutes ahead of UTC. A named zone could follow
+    // other rules here, because browsers, Java and PostgreSQL each bring their own time zone data.
+    private void open(int offsetMinutes) throws SQLException {
+        int ahead = Math.abs(offsetMinutes);
+        TimeZone.setDefault(TimeZone.getTimeZone(ahead == 0 ? "UTC"
+                : "GMT%s%02d:%02d".formatted(offsetMinutes < 0 ? "-" : "+", ahead / 60, ahead % 60)));
         pool.unwrap(HikariDataSource.class).getHikariPoolMXBean().softEvictConnections();
-        assertThat(jdbc.queryForObject("SHOW TIMEZONE", String.class)).as("the session's time zone").isEqualTo(server);
+        assertThat(jdbc.queryForObject("SELECT EXTRACT(TIMEZONE FROM TIMESTAMPTZ '2027-01-01 00:00:00Z')::int / 60", Integer.class))
+                .as("the session's time zone").isEqualTo(offsetMinutes);
         assertThat(jdbc.queryForObject("SELECT data_type FROM information_schema.columns "
                 + "WHERE table_name = 'transactions' AND column_name = 'created_at'", String.class)).isEqualTo("timestamp with time zone");
-        joZone = TimeZone.getTimeZone(city);
-        joOffset = offsetMinutes;
         checking = account(jo, ${OPENING});
         cafe = account(UUID.randomUUID(), 0);
+        var other = account(probe, 0);
+        String[] edges = { "2026-11-01T00:00:00Z", "2026-11-30T23:59:59.999Z", "2026-12-01T00:00:00Z",
+            "2026-12-31T23:59:59.999Z", "2027-01-01T00:00:00Z", "2027-01-31T23:59:59.999Z" };
+        new TransactionTemplate(transactions).executeWithoutResult(s -> {
+            for (int i = 0; i < edges.length; i++) {
+                entities.persist(row(other, cafe, true, 100 << i, Instant.parse(edges[i]), "PROBE-" + probe + "-" + i));
+            }
+        });
+    }
+
+    private static Transaction row(Account side, Account other, boolean out, int cents, Instant at, String reference) {
+        return Transaction.builder().id(UUID.randomUUID()).accountId(side.getId())
+                .transactionType(out ? TransactionType.TRANSFER_OUT : TransactionType.TRANSFER_IN)
+                .amount(cents(cents)).balanceAfter(side.getBalance()).currency("USD").category("Transfer")
+                .description("Cafe").recipientAccountId(other.getId()).referenceNumber(reference)
+                .status(TransactionStatus.COMPLETED).createdAt(at).build();
     }
 
     private Account account(UUID owner, int cents) {
@@ -165,27 +184,22 @@ class PressMonthPostgresTest {
     private void pay(String at, int cents, int checkingCents, int cafeCents) {
         receipts++;
         Instant paid = Instant.parse(at);
-        assertThat(joZone.getOffset(paid.toEpochMilli())).as("Jo's time zone").isEqualTo(joOffset * 60_000);
         checking.setBalance(cents(checkingCents));
         cafe.setBalance(cents(cafeCents));
         new TransactionTemplate(transactions).executeWithoutResult(s -> {
             for (var side : new Account[] { checking, cafe }) {
                 boolean out = side == checking;
                 entities.merge(side);
-                entities.persist(Transaction.builder().id(UUID.randomUUID()).accountId(side.getId())
-                        .transactionType(out ? TransactionType.TRANSFER_OUT : TransactionType.TRANSFER_IN)
-                        .amount(cents(cents)).balanceAfter(side.getBalance()).currency("USD").category("Transfer")
-                        .description("Cafe").recipientAccountId((out ? cafe : checking).getId())
-                        .referenceNumber("PRESS-" + jo + "-" + receipts + (out ? "-OUT" : "-IN"))
-                        .status(TransactionStatus.COMPLETED).createdAt(paid).build());
+                entities.persist(row(side, out ? cafe : checking, out, cents, paid,
+                        "PRESS-" + jo + "-" + receipts + (out ? "-OUT" : "-IN")));
             }
         });
     }
 
     // YearMonth.now() and LocalDate.now() both ask Clock.systemDefaultZone().
     private void look(String at, String month, int spendingCents, String change, Object... months) {
-        var expected = new LinkedHashMap<String, BigDecimal>();
-        for (int i = 0; i < months.length; i += 2) expected.put((String) months[i], cents((Integer) months[i + 1]));
+        var expected = new ArrayList<String>();
+        for (int i = 0; i < months.length; i += 2) expected.add(months[i] + " " + cents((Integer) months[i + 1]));
         var user = new AuthenticatedUser(jo, "jo@example.test");
         Clock stopped = Clock.fixed(Instant.parse(at), ZoneId.systemDefault());
         try (var clock = mockStatic(Clock.class, CALLS_REAL_METHODS)) {
@@ -194,10 +208,13 @@ class PressMonthPostgresTest {
             var summary = analytics.getAccountSummary(user).getBody();
             assertThat(summary.getThisMonthSpending()).as("Expenses This Month").isEqualByComparingTo(cents(spendingCents));
             assertThat(summary.getComparedToLastMonth()).as("vs last month").isEqualByComparingTo(change);
-            var chart = new LinkedHashMap<String, BigDecimal>();
-            for (var bar : analytics.getMonthlyTrend(user, null, 6).getBody().getMonths()) chart.put(bar.getMonth(), bar.getExpenses());
-            assertThat(chart.entrySet().stream().map(Map.Entry::getKey)).as("the chart's months").containsExactlyElementsOf(expected.keySet());
-            chart.forEach((name, spent) -> assertThat(spent).as(name).isEqualByComparingTo(expected.get(name)));
+            assertThat(analytics.getMonthlyTrend(user, null, 6).getBody().getMonths()).as("the chart, newest month first")
+                    .extracting(bar -> bar.getMonth() + " " + bar.getExpenses().setScale(2)).isEqualTo(expected);
+            // $1 and $2 in November, $4 and $8 in December, $16 and $32 in January, on each month's first and last moment.
+            boolean january = month.equals("2027-01");
+            var edges = analytics.getAccountSummary(new AuthenticatedUser(probe, "probe@example.test")).getBody();
+            assertThat(edges.getThisMonthSpending()).as("the whole month in UTC").isEqualByComparingTo(january ? "48" : "12");
+            assertThat(edges.getComparedToLastMonth()).as("against the whole month before").isEqualByComparingTo("300");
         }
     }
 

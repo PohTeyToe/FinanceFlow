@@ -1,6 +1,6 @@
 import './months.css'
 import { dollars } from './tape.js'
-import { CITIES, DECEMBER, EXAMPLES, JANUARY, LAST, MIDNIGHT, MONTHS, NAMES, RETRIES, SERVERS, STEPS, cityOf, date, explain, headline, listed, offsetOf, place, readMonths, time, trackMonths } from './months.js'
+import { CITIES, DECEMBER, EXAMPLES, JANUARY, LAST, MIDNIGHT, MONTHS, NAMES, RETRIES, SERVERS, STEPS, cityOf, date, explain, headline, listed, offsetOf, place, readMonths, stepsOf, time, trackMonths, withRetry } from './months.js'
 import { monthsJunit } from './months-export.js'
 import source from '../engine/target/source.json' with { type: 'json' }
 import facts from '../engine/target/months.json' with { type: 'json' }
@@ -23,12 +23,14 @@ const own = () => {
 // Each row cuts December off at its own midnight. A payment's line crosses all three.
 function calendar(run) {
   const { flip, events, look, settings } = run
+  // Two markers too close to sit side by side share the row, one above the other.
+  const near = events.length === 2 && events[1].slot - events[0].slot < 12
   const row = (name, cut, side) => {
     const [from, to] = [Math.min(cut, MIDNIGHT), Math.max(cut, MIDNIGHT)]
     return `<div class="cal-name">${name}</div><div class="cal-row"><div class="cal-rail">
         <i class="december" style="width:${at(cut)}"><span>Dec<u>ember</u></span></i><i class="january" style="left:${at(cut)}"><span>Jan<u>uary</u></span></i>
         ${from === to ? '' : `<i class="moved" style="left:${at(from)};width:${at(to - from)}"></i>`}
-        ${events.map(e => `<b class="${e.status === 'repeat' ? 'copy' : (side === 'jo' ? e.jo : e.slot >= cut ? JANUARY : DECEMBER) === e.jo ? 'same' : 'other'}" style="left:${at(e.slot)}">${e.status === 'repeat' ? '=' : '$'}</b>`).join('')}
+        ${events.map((e, i) => `<b class="${near ? ['upper ','lower '][i] : ''}${e.status === 'repeat' ? 'copy' : (side === 'jo' ? e.jo : e.slot >= cut ? JANUARY : DECEMBER) === e.jo ? 'same' : 'other'}" style="left:${at(e.slot)}">${e.status === 'repeat' ? '=' : '$'}</b>`).join('')}
         <b class="eye" style="left:${at(look.slot)}"></b></div></div>`
   }
   const chart = settings.server === 'u' ? flip : MIDNIGHT
@@ -73,13 +75,14 @@ export function renderMonths(code, { share, java }) {
         <div class="slides">${STEPS.map((name, i) => `<div class="slide" data-step="${name}">
             <label for="slide-${name}">${NAMES[name]}</label><output for="slide-${name}"></output>
             <button data-move="-1" aria-label="${NAMES[name]} 15 minutes earlier">−</button>
-            <input class="range" id="slide-${name}" type="range" min="${i}" max="${LAST - 2 + i}">
+            <input class="range" id="slide-${name}" type="range">
             <button data-move="1" aria-label="${NAMES[name]} 15 minutes later">+</button></div>`).join('')}</div>
         <h2 class="looks"></h2>
         <div class="screens"></div>
       </div>
       <p class="month-start">FinanceFlow stores the exact moment of every payment, and that part is right. The month depends on whose midnight you use.
-        The Dashboard always uses UTC. The chart uses the server’s own clock, which is UTC in FinanceFlow’s Docker setup.</p>
+        The Dashboard files payments by UTC midnight, and the server’s clock decides which month is “this month”.
+        The chart uses the server’s clock. FinanceFlow’s Docker setup runs it on UTC.</p>
       <a class="next-experiment" href="#spending">What counts as spending at all? →</a>
     </section>
     <div class="paper-shadow">
@@ -108,9 +111,12 @@ export function renderMonths(code, { share, java }) {
     $('.calendar').innerHTML = calendar(run)
     $('.looks').textContent = 'What Jo sees at '+time(run.look.slot)+' on '+date(run.look.slot)
     $('#month-stage .screens').innerHTML = screens(run)
-    slides.forEach((slide, i) => {
-      const slot = settings.times[i], input = slide.querySelector('input')
-      slide.hidden = STEPS[i] === 'retry' && settings.retry === 'x'
+    slides.forEach(slide => {
+      const i = indexOf(slide), slot = settings.times[i], input = slide.querySelector('input')
+      slide.hidden = i < 0
+      if (i < 0) return
+      // The thumbs share the calendar's scale, so the range is the whole timeline.
+      Object.assign(input, { min:0, max:LAST })
       input.value = slot
       input.setAttribute('aria-valuetext', time(slot)+', '+date(slot))
       slide.querySelector('output').innerHTML = `${time(slot)} <small>${date(slot)}</small>`
@@ -123,10 +129,12 @@ export function renderMonths(code, { share, java }) {
     for (const b of $('#month-stage .examples').children) b.ariaPressed = String('month/'+EXAMPLES[b.textContent] === run.path)
     $('#month-own').disabled = offsetOf(own()) === null || own() === settings.zone
   }
+  const indexOf = slide => stepsOf(settings.retry).indexOf(slide.dataset.step)
   const change = next => { settings = { ...settings, ...next }; update() }
-  slides.forEach((slide, i) => {
-    slide.querySelector('input').oninput = e => change({ times:place(settings.times, i, +e.target.value) })
+  slides.forEach(slide => {
+    slide.querySelector('input').oninput = e => change({ times:place(settings.times, indexOf(slide), +e.target.value) })
     for (const b of slide.querySelectorAll('button')) b.onclick = () => {
+      const i = indexOf(slide)
       change({ times:place(settings.times, i, settings.times[i] + +b.dataset.move) })
       if (b.disabled) slide.querySelector('input').focus()
     }
@@ -134,7 +142,7 @@ export function renderMonths(code, { share, java }) {
   $('#month-zone').onchange = e => change({ zone:e.target.value })
   $('#month-own').onclick = () => { change({ zone:own() }); $('#month-zone').focus() }
   for (const b of $('#month-server').children) b.onclick = () => change({ server:b.value })
-  for (const b of $('#month-retry').children) b.onclick = () => change({ retry:b.value })
+  for (const b of $('#month-retry').children) b.onclick = () => change(withRetry(settings, b.value))
   for (const b of $('#month-stage .examples').children) b.onclick = () => change(readMonths(EXAMPLES[b.textContent]))
   $('#share').disabled = false
   $('#share').onclick = $('#share-month').onclick = () => share(false, run.path)
