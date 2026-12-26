@@ -19,6 +19,7 @@
 - Transfer load harness (`TransferLoadHarness`, run on demand) and measured before/after results in `docs/perf/transfer-load.md` (#15)
 
 ### Changed
+- financeflow-landing.vercel.app now sends every visitor to the guard demo, because the React app's hosted services no longer start and nobody could sign in. How to undo it: `docs/landing-redirect.md` (#80)
 - README reports the assistant eval scores, the tuning rounds and the scorer changes
 - README covers the merged assistant service and TeaVM guard, counts 248 test methods, and links the Retry Machine's GitHub Pages build
 - Java 17 → 25 (LTS) and Spring Boot 3.2 → 4.2 (Spring Framework 7.1, Spring Security 7.2, Hibernate 7.4, Jackson 3), Spring Cloud 2023.0 → 2026.0 (Gateway 5.1) (#11)
