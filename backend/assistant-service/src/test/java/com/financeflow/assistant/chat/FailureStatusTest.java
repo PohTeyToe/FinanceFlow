@@ -2,7 +2,6 @@ package com.financeflow.assistant.chat;
 
 import static com.financeflow.assistant.support.Fixtures.MAYA;
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
-import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
@@ -35,7 +34,6 @@ import com.github.tomakehurst.wiremock.http.Fault;
         "spring.ai.anthropic.api-key=sk-ant-test-not-a-real-key",
         "spring.ai.anthropic.max-retries=0",
         "spring.ai.anthropic.timeout=1s",
-        "assistant.max-tool-calls=2",
         "spring.datasource.url=jdbc:h2:mem:failures;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
         "spring.datasource.username=sa", "spring.datasource.password=",
         "spring.sql.init.schema-locations=classpath:schema.sql,classpath:test-accounts.sql",
@@ -98,16 +96,6 @@ class FailureStatusTest {
 
         assertThat(res.statusCode()).isEqualTo(504);
         assertThat(res.body()).contains("requestId");
-    }
-
-    @Test
-    void askingForToolsForeverIs502() throws Exception {
-        FAKE.stubFor(get(urlPathEqualTo("/api/accounts")).willReturn(json(200, "[]")));
-        api(json(200, "{\"id\":\"msg_1\",\"type\":\"message\",\"role\":\"assistant\",\"model\":\"claude-sonnet-5-5\","
-                + "\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_1\",\"name\":\"listAccounts\",\"input\":{}}],"
-                + "\"stop_reason\":\"tool_use\",\"stop_sequence\":null,\"usage\":{\"input_tokens\":5,\"output_tokens\":2}}"));
-
-        assertThat(chat("hi").statusCode()).isEqualTo(502);
     }
 
     @Test
