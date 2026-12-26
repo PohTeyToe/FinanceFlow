@@ -9,7 +9,7 @@ export function useAccounts() {
   });
 }
 
-export function useAccount(id: number) {
+export function useAccount(id: string) {
   return useQuery({
     queryKey: ['accounts', id],
     queryFn: () => accountService.getAccount(id),
@@ -17,7 +17,7 @@ export function useAccount(id: number) {
   });
 }
 
-export function useAccountBalance(id: number) {
+export function useAccountBalance(id: string) {
   return useQuery({
     queryKey: ['accounts', id, 'balance'],
     queryFn: () => accountService.getBalance(id),
@@ -40,7 +40,7 @@ export function useUpdateAccount() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ id, data }: { id: number; data: UpdateAccountRequest }) =>
+    mutationFn: ({ id, data }: { id: string; data: UpdateAccountRequest }) =>
       accountService.updateAccount(id, data),
     onSuccess: (_, { id }) => {
       queryClient.invalidateQueries({ queryKey: ['accounts'] });
@@ -53,7 +53,7 @@ export function useDeleteAccount() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (id: number) => accountService.deleteAccount(id),
+    mutationFn: (id: string) => accountService.deleteAccount(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['accounts'] });
     },

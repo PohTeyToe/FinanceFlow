@@ -10,10 +10,10 @@ export const MAX_TAPS = 4
 export const MAX_OTHERS = 5
 export const PRICE = 6000
 export const EXAMPLES = {
-  'Same words':'_,12,4,0.11.16',
-  'Slow bank':'_,12,0,0.11',
-  'Never sent':'_,12,5,11.14.16',
-  'One key':'A,12,4,0.11.16'
+  'Same words':'A,12,4,0.11.16',
+  'Slow bank':'A,12,0,0.11',
+  'Never sent':'A,12,5,11.14.16',
+  'Before Dec 25':'_,12,4,0.11.16'
 }
 const DEFAULT = EXAMPLES['Same words']
 

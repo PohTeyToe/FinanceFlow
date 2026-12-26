@@ -91,7 +91,8 @@ export function renderGateway(code, { share, java }) {
       </div>
       <p class="gateway-start">Jo has ${dollars(OPENING)} in Checking and pays the Cafe ${dollars(PRICE)} a tap. Something slow holds the Cafe’s account, so payments wait.
         The gateway gives each one ${TIMEOUT} seconds, then answers with an error. When it has ${limits.minimum} answers and half or more timed out, it shuts for ${limits.wait} seconds. Other customers count too. Then it tests the bank with ${limits.trial} payments, and each timeout makes room for one more.</p>
-      <p class="gateway-start">Whichever error comes back, FinanceFlow’s app tells Jo “${SHOWN}” It doesn’t send a retry key yet.</p>
+      <p class="gateway-start">Whichever error comes back, FinanceFlow’s app tells Jo “${SHOWN}” It sends the same retry key while the form stays the same.
+        Before December 25, 2026 it said “Transfer failed. Please try again.” and sent no key.</p>
     </section>
     <div class="paper-shadow">
       <section class="paper" aria-label="Gateway settings">
@@ -105,7 +106,8 @@ export function renderGateway(code, { share, java }) {
         <ol class="taps" aria-label="Jo’s taps"></ol>
         <div class="buttons"><button id="gateway-remove">− Last tap</button><button id="gateway-add">+ Tap again</button></div>
         <div class="line gateway-key"><label for="gateway-key">Same retry key on every tap</label>
-          <button class="switch" role="switch" id="gateway-key" aria-label="Same retry key on every tap"></button></div>
+          <button class="switch" role="switch" id="gateway-key" aria-label="Same retry key on every tap" aria-describedby="gateway-key-note"></button></div>
+        <p id="gateway-key-note"></p>
         <button id="share-gateway" class="primary">Share this run <span>↗</span></button>
         <div class="buttons"><a href="${breakerSource}" target="_blank" rel="noopener">Gateway limits ↗</a>
           <a href="${fallbackSource}" target="_blank" rel="noopener">Error reply ↗</a>
@@ -136,6 +138,7 @@ export function renderGateway(code, { share, java }) {
       $(`output[for=gateway-${id}]`).textContent = text
     }
     $('#gateway-key').setAttribute('aria-checked', String(settings.key === 'A'))
+    $('#gateway-key-note').textContent = settings.key === 'A' ? 'What FinanceFlow’s app does today after an error.' : 'How FinanceFlow’s app worked before December 25, 2026.'
     $('#gateway-remove').disabled = settings.taps.length === 1
     $('#gateway-add').disabled = settings.taps.length === MAX_TAPS || settings.taps.at(-1) === LAST
     for (const b of $('#gateway-stage .examples').children) b.ariaPressed = String('gateway/'+EXAMPLES[b.textContent] === run.path)

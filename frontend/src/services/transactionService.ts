@@ -13,7 +13,7 @@ export const transactionService = {
     const params = new URLSearchParams();
     
     if (filters) {
-      if (filters.accountId) params.append('accountId', filters.accountId.toString());
+      if (filters.accountId) params.append('accountId', filters.accountId);
       if (filters.type) params.append('type', filters.type);
       if (filters.category) params.append('category', filters.category);
       if (filters.startDate) params.append('startDate', filters.startDate);
@@ -26,7 +26,7 @@ export const transactionService = {
     return response.data;
   },
 
-  async getTransaction(id: number): Promise<Transaction> {
+  async getTransaction(id: string): Promise<Transaction> {
     const response = await api.get<Transaction>(`/transactions/${id}`);
     return response.data;
   },
@@ -41,8 +41,11 @@ export const transactionService = {
     return response.data;
   },
 
-  async transfer(data: TransferRequest): Promise<Transaction> {
-    const response = await api.post<Transaction>('/transactions/transfer', data);
+  /** Sending the same key again returns the first transfer instead of making another. */
+  async transfer(data: TransferRequest, idempotencyKey: string): Promise<Transaction> {
+    const response = await api.post<Transaction>('/transactions/transfer', data, {
+      headers: { 'Idempotency-Key': idempotencyKey },
+    });
     return response.data;
   },
 };

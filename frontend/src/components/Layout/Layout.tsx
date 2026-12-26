@@ -244,7 +244,9 @@ export default function Layout() {
         component="main"
         sx={{
           flexGrow: 1,
-          p: 3,
+          // Lets wide content shrink or scroll inside the page instead of widening it
+          minWidth: 0,
+          p: { xs: 2, sm: 3 },
           width: { md: `calc(100% - ${drawerWidth}px)` },
           mt: 8,
           bgcolor: 'background.default',

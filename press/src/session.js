@@ -11,11 +11,11 @@ export const PRICE = 6000
 export const DEVICES = { L:'laptop', P:'phone' }
 export const ACTIONS = { p:'Pays the Cafe '+dollars(PRICE), c:'Opens Dashboard', r:'Reloads the page', i:'Signs in', o:'Signs out' }
 // Moving to the Dashboard inside the app asks for the accounts, the summary and the latest
-// transactions at once. The app already knows the account, so the transactions don't wait.
+// transactions at once.
 // A reload asks who's signed in first, alone.
 export const requests = act => act === 'c' ? 3 : 1
 export const EXAMPLES = {
-  'Lost reply':'L5px,L6i,L7p,0',
+  'Lost reply':'L5px,L6p,L7i,L8p,0',
   'All at once':'L5c,L6p,0',
   'Two devices':'P2i,L5p,L6i,P7r,P8i,0',
   'Lost phone':'P1i,L3o,P4p,P5p,0'
@@ -59,15 +59,19 @@ export function trackSession(settings) {
       const reply = send('I')
       devices[device] = { token:reply.token, until:reply.until }
       status = 'in'
-    } else if (!held) status = 'idle'
+    } else if (!held || held.shut && act !== 'r') status = 'idle'
     else {
       status = 'ok'
       if (at >= held.until) {
         // Every request that comes back 401 offers the refresh token the app holds.
         const replies = Array.from({ length:settings.share ? 1 : requests(act) }, () => send('R'+held.token))
         const [first] = replies
-        status = !first.ok ? 'refused' : lost ? 'lost' : replies.some(r => !r.ok) ? 'overlap' : 'swapped'
-        devices[device] = status === 'swapped' ? { token:first.token, until:first.until } : null
+        status = !first.ok ? 'refused' : replies.some(r => !r.ok) ? 'overlap' : lost ? 'lost' : 'swapped'
+        // Only a refused refresh signs the app out. After a lost reply it keeps the token it had, and
+        // a reload that can't tell who Jo is shows the sign-in page. The Dashboard asks again by
+        // itself (React Query's one retry), which offers the used token and is refused.
+        devices[device] = status === 'swapped' ? { token:first.token, until:first.until }
+          : status === 'lost' && act === 'p' ? held : status === 'lost' && act === 'r' ? { ...held, shut:true } : null
       }
       if (devices[device] && act === 'o') {
         send('O')
@@ -75,22 +79,24 @@ export function trackSession(settings) {
         status = 'out'
       }
     }
-    const paid = act === 'p' && devices[device] ? ++payments : 0
+    const paid = act === 'p' && ['ok','swapped'].includes(status) ? ++payments : 0
     return { device, at, act, lost, status, calls, held, paid, kept, checking:OPENING - payments * PRICE,
       refreshed:calls.some(c => c.op[0] === 'R'), devices:structuredClone(devices) }
   })
-  // The payments that got past sign-in, sent the way FinanceFlow's Transfer page sends them: no retry key.
+  // The payments that got past sign-in. Each one was answered, so the Transfer page gives the next a
+  // new retry key. Different keys pay the same as none.
   const ledger = payments ? run(settle, Array.from({ length:payments }, () => ({ key:'_', amount:PRICE }))) : { paid:0, balance:OPENING }
   if (ledger.paid !== payments || ledger.balance !== steps.at(-1).checking) throw Error('The payments disagree with the ledger')
   return { settings, steps, payments, kicked:steps.filter(kicked), path:'session/'+encode(settings) }
 }
 
-// Jo didn't ask to be signed out.
-export const kicked = step => ['refused','lost','overlap'].includes(step.status) && step.act !== 'o'
+// Jo didn't ask for the sign-in page and wasn't on it yet. A payment that loses its refresh reply stays put.
+export const kicked = ({ status, act, held }) => act !== 'o' && !held?.shut
+  && (['refused','overlap'].includes(status) || status === 'lost' && act !== 'p')
 
-// The step worth reading first: a surprise sign-out, or a device working on a dead refresh token.
+// The step worth reading first: a surprise sign-out, or a device left with a dead refresh token.
 export function notable({ steps }) {
-  const index = steps.findIndex(s => kicked(s) || s.status === 'ok' && s.kept !== s.held.token)
+  const index = steps.findIndex(s => kicked(s) || s.status === 'lost' && s.act === 'p' || s.status === 'ok' && s.kept !== s.held.token)
   return index < 0 ? steps.length - 1 : index
 }
 
@@ -104,6 +110,7 @@ export function explain({ steps, settings }, index) {
   const before = index ? steps[index - 1].kept : 0
   const works = theirs && step.at < theirs.until ? ' The '+other+' keeps working until its access token runs out at '+clock(theirs.until)+'.' : ''
   const swap = calls.find(c => c.op[0] === 'R')
+  const used = held && 'Refresh token #'+held.token+' is used up'
   const expired = held && 'The '+name+'’s access token ran out at '+clock(held.until)+'. '
   const unpaid = act === 'p' ? ' The payment never reached the transfer code, so nothing was paid.'
     : act === 'o' ? ' The sign-out itself never reached auth-service.' : ''
@@ -119,9 +126,12 @@ export function explain({ steps, settings }, index) {
     +(act === 'p' ? ', then sends the payment again. The first try was turned away at the door, so Jo pays once.'
       : act === 'c' && settings.share ? '. All three requests wait for that one refresh.' : ' and carries on.')
   if (status === 'lost') return expired+'auth-service swaps refresh token #'+held.token+' for #'+swap.token
-    +', but the reply is lost. The app shows the sign-in page. Sending #'+held.token+' again wouldn’t help, because it’s gone.'+unpaid
+    +', but the reply is lost. '+(act === 'p' ? 'The app keeps #'+held.token+' and says the bank didn’t answer.'+unpaid+' '+used+', so the next try signs Jo out.'
+      : act === 'r' ? 'The app can’t tell who Jo is, so it shows the sign-in page. '+used+', so another reload won’t help.'
+      : act === 'c' ? 'The Dashboard asks again by itself. '+used+', so the app shows the sign-in page.'
+      : 'The app signs Jo out here anyway.'+unpaid)
   if (status === 'overlap') return expired+'The Dashboard sends three requests at once, so the app offers refresh token #'+held.token
-    +' three times. The first gets #'+swap.token+'. The others fail, so the app drops its tokens and shows the sign-in page.'
+    +' three times. The first gets #'+swap.token+(step.lost ? ', but that reply is lost' : '')+'. The others are refused, so the app drops its tokens and shows the sign-in page.'
   return expired+'The app offers refresh token #'+held.token+', but auth-service '
     +(before ? 'only keeps #'+before : 'has no valid one for Jo')+'. The app shows the sign-in page.'+unpaid
 }

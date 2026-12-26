@@ -17,6 +17,8 @@ test('move Dashboard reads around a cached summary and replay a shared run', asy
   const earlier = name => page.getByRole('button',{ name:new RegExp('^'+name+' earlier') })
   const rule = page.getByRole('group',{ name:'Jo retries…' })
   const key = page.getByRole('group',{ name:'The retry uses…' })
+  await expect(page.locator('#cache-stage .eyebrow')).toHaveText('Cached total · Before Dec 25, 2026')
+  await expect(page.locator('.cache-start').last()).toContainText('Today a reload adds up Total Balance from the live accounts.')
   await expect(heading).toHaveText('Jo paid the Cafe twice.')
   await expect(reason).toHaveText('The Dashboard at 1:30 still shows the $500 Redis saved at 0:00, so Jo retries. The retry is a second payment. No payment clears the entry. It lasts 3 minutes.')
   await expect(verdict).toHaveText('1 of 3')

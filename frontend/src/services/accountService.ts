@@ -7,12 +7,12 @@ export const accountService = {
     return response.data;
   },
 
-  async getAccount(id: number): Promise<Account> {
+  async getAccount(id: string): Promise<Account> {
     const response = await api.get<Account>(`/accounts/${id}`);
     return response.data;
   },
 
-  async getBalance(id: number): Promise<{ balance: number; currency: string }> {
+  async getBalance(id: string): Promise<{ balance: number; currency: string }> {
     const response = await api.get<{ balance: number; currency: string }>(`/accounts/${id}/balance`);
     return response.data;
   },
@@ -22,12 +22,12 @@ export const accountService = {
     return response.data;
   },
 
-  async updateAccount(id: number, data: UpdateAccountRequest): Promise<Account> {
+  async updateAccount(id: string, data: UpdateAccountRequest): Promise<Account> {
     const response = await api.put<Account>(`/accounts/${id}`, data);
     return response.data;
   },
 
-  async deleteAccount(id: number): Promise<void> {
+  async deleteAccount(id: string): Promise<void> {
     await api.delete(`/accounts/${id}`);
   },
 };

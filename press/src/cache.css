@@ -62,6 +62,7 @@
 .cache-board td[data-kind=short] { color:var(--orange) }
 .cache-board td[data-kind=skipped] { color:#d2d0c4 }
 .cache-start { margin-top:22px; font-weight:600; letter-spacing:-.02em }
+.cache-start + .cache-start { margin-top:10px }
 #cache-reset { background:var(--sun); padding:11px; border-radius:6px; font-size:14px }
 .cache-steps { margin-top:14px }
 .cache-step { gap:8px; padding:4px 0; border-bottom:1px dashed #1c1b1640 }

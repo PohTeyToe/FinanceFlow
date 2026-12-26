@@ -20,9 +20,10 @@ interface StatCardProps {
   value: string;
   icon: React.ReactNode;
   color: string;
+  /** Percent change against last month. Red when it went the wrong way. */
   trend?: {
-    value: number;
-    isPositive: boolean;
+    percent: number;
+    isGood: boolean;
   };
 }
 
@@ -40,16 +41,16 @@ function StatCard({ title, value, icon, color, trend }: StatCardProps) {
             </Typography>
             {trend && (
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 1 }}>
-                {trend.isPositive ? (
-                  <TrendingUpIcon sx={{ fontSize: 18, color: 'success.main' }} />
+                {trend.percent > 0 ? (
+                  <TrendingUpIcon sx={{ fontSize: 18, color: trend.isGood ? 'success.main' : 'error.main' }} />
                 ) : (
-                  <TrendingDownIcon sx={{ fontSize: 18, color: 'error.main' }} />
+                  <TrendingDownIcon sx={{ fontSize: 18, color: trend.isGood ? 'success.main' : 'error.main' }} />
                 )}
                 <Typography
                   variant="body2"
-                  sx={{ color: trend.isPositive ? 'success.main' : 'error.main' }}
+                  sx={{ color: trend.isGood ? 'success.main' : 'error.main' }}
                 >
-                  {trend.value}%
+                  {Math.abs(trend.percent)}% vs last month
                 </Typography>
               </Box>
             )}
@@ -91,12 +92,7 @@ export default function Dashboard() {
   const navigate = useNavigate();
   const { data: accounts, isLoading: accountsLoading, error: accountsError } = useAccounts();
   const { data: summary, isLoading: summaryLoading } = useAccountSummary();
-  
-  // Get the first account's ID for fetching recent transactions
-  const firstAccountId = accounts?.[0]?.id;
-  const { data: transactionsData, isLoading: transactionsLoading } = useTransactions(
-    firstAccountId ? { accountId: firstAccountId, size: 5 } : undefined
-  );
+  const { data: transactionsData, isLoading: transactionsLoading } = useTransactions({ size: 5 });
 
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('en-US', {
@@ -105,8 +101,8 @@ export default function Dashboard() {
     }).format(amount);
   };
 
-  // Use values from the summary response
-  const totalBalance = summary?.totalBalance || 0;
+  // From the accounts, not the summary: the API caches the summary, so it lags behind a transfer
+  const totalBalance = accounts?.reduce((sum, account) => sum + account.balance, 0) || 0;
   const totalIncome = summary?.thisMonthIncome || 0;
   const totalExpenses = summary?.thisMonthSpending || 0;
   const spendingChangePercent = summary?.comparedToLastMonth || 0;
@@ -126,7 +122,7 @@ export default function Dashboard() {
       {/* Stats Grid */}
       <Grid container spacing={3} sx={{ mb: 4 }}>
         <Grid item xs={12} sm={6} lg={3}>
-          {accountsLoading || summaryLoading ? (
+          {accountsLoading ? (
             <StatCardSkeleton />
           ) : (
             <StatCard
@@ -142,11 +138,10 @@ export default function Dashboard() {
             <StatCardSkeleton />
           ) : (
             <StatCard
-              title="Total Income"
+              title="Income This Month"
               value={formatCurrency(totalIncome)}
               icon={<TrendingUpIcon />}
               color="#10b981"
-              trend={{ value: 12, isPositive: true }}
             />
           )}
         </Grid>
@@ -155,13 +150,13 @@ export default function Dashboard() {
             <StatCardSkeleton />
           ) : (
             <StatCard
-              title="Total Expenses"
+              title="Expenses This Month"
               value={formatCurrency(totalExpenses)}
               icon={<TrendingDownIcon />}
               color="#ef4444"
-              trend={spendingChangePercent !== 0 ? { 
-                value: Math.abs(spendingChangePercent), 
-                isPositive: spendingChangePercent < 0 // Less spending is positive
+              trend={spendingChangePercent !== 0 ? {
+                percent: spendingChangePercent,
+                isGood: spendingChangePercent < 0,
               } : undefined}
             />
           )}
@@ -171,7 +166,7 @@ export default function Dashboard() {
             <StatCardSkeleton />
           ) : (
             <StatCard
-              title="Top Category"
+              title="Top Category This Month"
               value={summary?.topSpendingCategory || 'N/A'}
               icon={<TransactionIcon />}
               color="#7c3aed"

@@ -20,7 +20,7 @@ const ASKS = {
 const press = fileURLToPath(new URL('..', import.meta.url))
 
 function bank() {
-  const state = { minute:0, lose:false, together:1, tape:[], ops:[], transfers:0, asked:[], served:[] }
+  const state = { minute:0, lose:false, together:1, tape:[], ops:[], transfers:0, asked:[], served:[], keys:[] }
   let waiting = []
   const call = op => {
     state.tape.push(state.minute+op)
@@ -53,7 +53,7 @@ function bank() {
     if (until === undefined || state.minute >= +until) return json(res, 401)
     state.served.push(path)
     if (path === '/api/auth/logout') { call('O'); return json(res, 204) }
-    if (path === '/api/transactions/transfer') { state.transfers++; return json(res, 201) }
+    if (path === '/api/transactions/transfer') { state.transfers++; state.keys.push(req.headers['idempotency-key']); return json(res, 201) }
     json(res, 200, [])
   })
   return { state, server }
@@ -85,7 +85,7 @@ test('the front end signs out, refreshes and pays exactly as the browser model s
       const devices = { L:device(), P:device() }
       for (const step of run.steps) {
         const app = devices[step.device], label = run.path+' at '+clock(step.at)
-        Object.assign(state, { minute:step.at * SLOT, lose:step.lost, together:requests(step.act), ops:[], asked:[], served:[] })
+        Object.assign(state, { minute:step.at * SLOT, lose:step.lost, together:requests(step.act), ops:[], asked:[], served:[], keys:[] })
         app.window.location.href = '/transfer'
         const sent = {
           // AuthContext saves the tokens after a sign-in and drops them after a sign-out.
@@ -93,14 +93,14 @@ test('the front end signs out, refreshes and pays exactly as the browser model s
           o:async () => { try { await app.authService.logout() } finally { app.saved.clear() } },
           r:async () => [await app.authService.getCurrentUser()],
           c:() => Promise.allSettled([app.accountService.getAccounts(), app.analyticsService.getSummary(),
-            app.transactionService.getTransactions({ accountId:1, size:5 })]).then(all => all.filter(r => r.status === 'fulfilled')),
-          p:async () => [await app.transactionService.transfer({})]
+            app.transactionService.getTransactions({ size:5 })]).then(all => all.filter(r => r.status === 'fulfilled')),
+          p:async () => [await app.transactionService.transfer({}, 'form-'+step.at)]
         }
         // Without tokens the app is on the sign-in page and has nothing else to send.
         const answered = step.status === 'idle' ? [] : await sent[step.act]().catch(() => []) ?? []
         const asks = step.status === 'idle' ? [] : ASKS[step.act]
-        // Of overlapping requests, only the one whose refresh won gets through.
-        const through = ['ok','swapped','out'].includes(step.status) ? asks.length : step.status === 'overlap' ? 1 : 0
+        // Of overlapping requests, only the one whose refresh won gets through, if it heard back.
+        const through = ['ok','swapped','out'].includes(step.status) ? asks.length : step.status === 'overlap' && !step.lost ? 1 : 0
         assert.deepEqual([...new Set(state.asked)].sort(), asks, label)
         assert.equal(state.served.length, through, label)
         if ('rcp'.includes(step.act)) assert.equal(answered.length, through, label)
@@ -108,7 +108,8 @@ test('the front end signs out, refreshes and pays exactly as the browser model s
         assert.equal(+(app.saved.get('refreshToken') ?? 0), step.devices[step.device]?.token ?? 0, label)
         const until = step.devices[step.device]?.until
         assert.equal(app.saved.get('accessToken'), until && 'until-'+until * SLOT, label)
-        assert.equal(app.window.location.href, ['lost','refused','overlap'].includes(step.status) ? '/login' : '/transfer', label)
+        assert.equal(app.window.location.href, ['refused','overlap'].includes(step.status) ? '/login' : '/transfer', label)
+        assert.deepEqual(state.keys, step.paid ? ['form-'+step.at] : [], label)
         assert.equal(state.transfers * 6000, 50000 - step.checking, label)
       }
     }
@@ -118,10 +119,17 @@ test('the front end signs out, refreshes and pays exactly as the browser model s
   }
 })
 
-test('the Dashboard still asks for the accounts, the summary and the transactions', async () => {
+test('the pages still do what the experiments say around those requests', async () => {
   const { readFile } = await import('node:fs/promises')
   const page = await readFile(press+'../frontend/src/pages/Dashboard.tsx', 'utf8')
   assert.match(page, /= useAccounts\(\);/)
   assert.match(page, /= useAccountSummary\(\);/)
-  assert.match(page, /firstAccountId \? \{ accountId: firstAccountId, size: 5 \} : undefined/)
+  assert.match(page, /= useTransactions\(\{ size: 5 \}\);/)
+  // What Cached total says it does today: a live balance, with this month's figures from the saved summary.
+  assert.match(page, /const totalBalance = accounts\?\.reduce\(\(sum, account\) => sum \+ account\.balance, 0\) \|\| 0;/)
+  assert.match(page, /const totalExpenses = summary\?\.thisMonthSpending \|\| 0;/)
+  // Signed out relies on these: the Dashboard's one retry, and a reload that keeps its tokens when the server is silent.
+  assert.match(await readFile(press+'../frontend/src/App.tsx', 'utf8'), /\bretry: 1,/)
+  const context = await readFile(press+'../frontend/src/context/AuthContext.tsx', 'utf8')
+  assert.equal(context.split("localStorage.removeItem('refreshToken')").length, 2)
 })

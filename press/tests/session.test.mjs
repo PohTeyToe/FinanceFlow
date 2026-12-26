@@ -19,17 +19,30 @@ test('Java keeps one refresh token per person and never honors a used one', () =
   assert.equal(java('0I,'+(auth.refreshMinutes + 1)+'R1').split(';')[1], 'refused,0,0,0')
 })
 
-test('a lost refresh reply signs Jo out before anything is paid', () => {
+test('a lost refresh reply leaves the app a used token, and the next try signs Jo out', () => {
   const r = run()
   assert.equal(r.path, 'session/'+EXAMPLES['Lost reply'])
-  assert.deepEqual(told(r), [['9:00','L','in',1,0], ['10:15','L','lost',2,0], ['10:30','L','in',3,0], ['10:45','L','ok',3,1]])
+  assert.deepEqual(told(r), [['9:00','L','in',1,0], ['10:15','L','lost',2,0], ['10:30','L','refused',2,0], ['10:45','L','in',3,0], ['11:00','L','ok',3,1]])
   assert.equal(headline(r), '1 surprise sign-out. 1 payment.')
   assert.equal(notable(r), 1)
-  assert.match(explain(r, 1), /swaps refresh token #1 for #2, but the reply is lost\..* never reached the transfer code, so nothing was paid\.$/)
+  assert.match(explain(r, 1), /swaps refresh token #1 for #2, but the reply is lost\. The app keeps #1 and says the bank didn’t answer\..* nothing was paid\. Refresh token #1 is used up, so the next try signs Jo out\.$/)
+  assert.equal(r.steps[1].devices.L.token, 1)
   // The same step with its reply pays once, and Jo stays signed in.
   const kept = run('L5p,L6i,L7p,0')
   assert.equal(kept.steps[1].status, 'swapped')
   assert.equal(kept.steps[1].paid, 1)
+})
+
+test('a reload that loses its reply shows the sign-in page once', () => {
+  const r = run('L5rx,L6p,L7r,L8i,0')
+  assert.deepEqual(told(r).slice(1).map(s => s[2]), ['lost','idle','refused','in'])
+  assert.deepEqual(r.kicked.map(s => clock(s.at)), ['10:15'])
+  // The Dashboard asks again by itself, and a sign-out clears the tokens whatever comes back.
+  const dashboard = run('L5cx,1'), out = run('L5ox,0')
+  assert.deepEqual([dashboard.steps[1].status, dashboard.kicked.length, dashboard.steps[1].devices.L], ['lost', 1, null])
+  assert.deepEqual([out.steps[1].status, out.kicked.length, out.steps[1].devices.L], ['lost', 0, null])
+  // Overlapping requests sign Jo out even when the one good reply is lost.
+  assert.equal(run('L5cx,0').steps[1].status, 'overlap')
 })
 
 test('three requests offer the same token and the late ones sign Jo out unless they share', () => {
@@ -77,7 +90,7 @@ test('every short run keeps the tokens, the money and the link consistent', () =
       const held = Object.values(s.devices).filter(Boolean)
       // At most one device holds the token auth-service honors.
       assert.ok(held.filter(h => h.token === s.kept).length <= 1)
-      if (kicked(s) || s.status === 'out') assert.equal(s.devices[s.device], null)
+      if (kicked(s) || s.status === 'out') assert.ok(!s.devices[s.device] || s.devices[s.device].shut)
       if (s.paid) assert.ok(s.at < s.devices[s.device].until)
       assert.ok(!/undefined|null|NaN/.test(explain(r, i)))
     })
@@ -97,6 +110,7 @@ test('the auth-service test replays each request, refresh and sign-out', () => {
   const calls = body.slice(body.indexOf('void session1()')).match(/^ {8}\w+\(.*?\);/gm).map(l => l.trim())
   assert.deepEqual(calls, [
     'signIn(1);', 'keeps(1);', 'request(-15, false);', 'refresh(1, 2);', 'refresh(1, 0);', 'keeps(2);',
+    'request(-30, false);', 'refresh(1, 0);', 'keeps(2);',
     'signIn(3);', 'keeps(3);', 'request(45, true);', 'keeps(3);',
     'signIn(1);', 'keeps(1);', 'request(-15, false);', 'refreshTogether(1, 2);', 'keeps(2);'
   ])
