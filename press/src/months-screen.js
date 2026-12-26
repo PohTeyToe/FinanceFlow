@@ -1,6 +1,6 @@
 import './months.css'
 import { dollars } from './tape.js'
-import { CITIES, DECEMBER, EXAMPLES, JANUARY, LAST, MIDNIGHT, MONTHS, NAMES, RETRIES, SERVERS, STEPS, cityOf, date, explain, headline, listed, offsetOf, place, readMonths, stepsOf, time, trackMonths, withRetry } from './months.js'
+import { CITIES, DECEMBER, EXAMPLES, JANUARY, LAST, MIDNIGHT, MONTHS, NAMES, RETRIES, SERVERS, STEPS, cityOf, date, explain, headline, listed, meaning, offsetOf, place, readMonths, stepsOf, time, trackMonths, withRetry } from './months.js'
 import { monthsJunit } from './months-export.js'
 import source from '../engine/target/source.json' with { type: 'json' }
 import facts from '../engine/target/months.json' with { type: 'json' }
@@ -62,9 +62,10 @@ function download(run) {
 }
 
 export function renderMonths(code, { share, java }) {
-  let settings = readMonths(code), run
-  const group = (id, label, options) => `<div class="field"><p id="${id}-label">${label}</p>
-      <div role="group" aria-labelledby="${id}-label" class="keys choice" id="${id}">${Object.entries(options).map(([value, text]) => `<button value="${value}">${text}</button>`).join('')}</div></div>`
+  // While a thumb is held, every step is placed from where it was at the start, so dragging back undoes a push.
+  let settings = readMonths(code), run, held = null, pushed = []
+  const group = (id, label, options, hint = '') => `<div class="field"><p id="${id}-label">${label}</p>
+      <div role="group" aria-labelledby="${id}-label" class="keys choice" id="${id}">${Object.entries(options).map(([value, text]) => `<button value="${value}">${text}</button>`).join('')}</div>${hint}</div>`
   $('#month-stage').innerHTML = `
     <section>
       <div class="eyebrow">Month end · Dec 31, 2026</div>
@@ -72,12 +73,14 @@ export function renderMonths(code, { share, java }) {
       <p id="month-reason" aria-live="polite"></p>
       <div class="month-board">
         <div class="calendar" aria-hidden="true"></div>
+        <ul class="legend"><li><b>$</b> Payment</li><li><b>=</b> Copy of the receipt</li><li><i class="moved"></i> Not Jo’s month</li><li><i class="eye"></i> Jo looks</li></ul>
         <div class="slides">${STEPS.map((name, i) => `<div class="slide" data-step="${name}">
             <label for="slide-${name}">${NAMES[name]}</label><output for="slide-${name}"></output>
             <button data-move="-1" aria-label="${NAMES[name]} 15 minutes earlier">−</button>
             <input class="range" id="slide-${name}" type="range">
             <button data-move="1" aria-label="${NAMES[name]} 15 minutes later">+</button></div>`).join('')}</div>
         <h2 class="looks"></h2>
+        <p class="meaning"></p>
         <div class="screens"></div>
       </div>
       <p class="month-start">FinanceFlow stores the exact moment of every payment, and that part is right. The month depends on whose midnight you use.
@@ -88,11 +91,13 @@ export function renderMonths(code, { share, java }) {
     <div class="paper-shadow">
       <section class="paper" aria-label="Clocks and retry">
         <div class="ticket-header"><h2>Set the clocks</h2></div>
+        <button class="month-now" aria-label="Back to the result"></button>
         <div class="examples" role="group" aria-label="Examples">${Object.keys(EXAMPLES).map(name => `<button>${name}</button>`).join('')}</div>
         <div class="field"><div class="line"><label for="month-zone">Jo is in</label><select id="month-zone"></select></div>
           <button id="month-own">Use my time zone</button></div>
         ${group('month-server', 'The server’s clock runs on…', SERVERS)}
-        ${group('month-retry', 'The first reply is lost. Jo retries…', RETRIES)}
+        ${group('month-retry', 'The first reply is lost. Jo retries…', RETRIES,
+          '<p class="hint">Key A was on the first payment. Using it again tells the bank this is the same one.</p>')}
         <button id="share-month" class="primary">Share this run <span>↗</span></button>
         <div class="buttons"><a href="${blob(facts.service, facts.summaryStart, facts.summaryEnd)}" target="_blank" rel="noopener">Java month ↗</a>
           <a href="${blob(facts.repository, facts.sqlStart, facts.sqlEnd)}" target="_blank" rel="noopener">Chart SQL ↗</a>
@@ -107,9 +112,11 @@ export function renderMonths(code, { share, java }) {
     run = trackMonths(settings)
     history.replaceState(null, '', '#'+run.path)
     $('#month-title').innerHTML = headline(run).split(/(?<=\.) /).map(text => `<span>${text}</span>`).join(' ')
+    $('.month-now').innerHTML = `<span>${headline(run)}</span><b>↑</b>`
     $('#month-reason').textContent = explain(run)
     $('.calendar').innerHTML = calendar(run)
     $('.looks').textContent = 'What Jo sees at '+time(run.look.slot)+' on '+date(run.look.slot)
+    $('.meaning').textContent = meaning(run)
     $('#month-stage .screens').innerHTML = screens(run)
     slides.forEach(slide => {
       const i = indexOf(slide), slot = settings.times[i], input = slide.querySelector('input')
@@ -119,7 +126,7 @@ export function renderMonths(code, { share, java }) {
       Object.assign(input, { min:0, max:LAST })
       input.value = slot
       input.setAttribute('aria-valuetext', time(slot)+', '+date(slot))
-      slide.querySelector('output').innerHTML = `${time(slot)} <small>${date(slot)}</small>`
+      slide.querySelector('output').innerHTML = `${time(slot)} <small>${date(slot)}${pushed.includes(i) ? ' <em>moved too</em>' : ''}</small>`
       for (const b of slide.querySelectorAll('button')) b.disabled = place(settings.times, i, slot + +b.dataset.move)[i] === slot
     })
     const zones = { ...CITIES, [settings.zone]:run.city }
@@ -130,13 +137,20 @@ export function renderMonths(code, { share, java }) {
     $('#month-own').disabled = offsetOf(own()) === null || own() === settings.zone
   }
   const indexOf = slide => stepsOf(settings.retry).indexOf(slide.dataset.step)
-  const change = next => { settings = { ...settings, ...next }; update() }
+  const change = next => { pushed = []; settings = { ...settings, ...next }; update() }
+  const move = (from, i, slot) => {
+    settings = { ...settings, times:place(from, i, slot) }
+    pushed = settings.times.flatMap((t, j) => j !== i && t !== from[j] ? [j] : [])
+    update()
+  }
   slides.forEach(slide => {
-    slide.querySelector('input').oninput = e => change({ times:place(settings.times, indexOf(slide), +e.target.value) })
+    const input = slide.querySelector('input')
+    input.oninput = () => move(held ??= settings.times, indexOf(slide), +input.value)
+    input.onchange = () => { held = null }
     for (const b of slide.querySelectorAll('button')) b.onclick = () => {
       const i = indexOf(slide)
-      change({ times:place(settings.times, i, settings.times[i] + +b.dataset.move) })
-      if (b.disabled) slide.querySelector('input').focus()
+      move(settings.times, i, settings.times[i] + +b.dataset.move)
+      if (b.disabled) input.focus()
     }
   })
   $('#month-zone').onchange = e => change({ zone:e.target.value })
@@ -144,6 +158,7 @@ export function renderMonths(code, { share, java }) {
   for (const b of $('#month-server').children) b.onclick = () => change({ server:b.value })
   for (const b of $('#month-retry').children) b.onclick = () => change(withRetry(settings, b.value))
   for (const b of $('#month-stage .examples').children) b.onclick = () => change(readMonths(EXAMPLES[b.textContent]))
+  $('.month-now').onclick = () => $('#month-title').scrollIntoView({ block:'start' })
   $('#share').disabled = false
   $('#share').onclick = $('#share-month').onclick = () => share(false, run.path)
   $('#month-test').onclick = () => download(run)

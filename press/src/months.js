@@ -1,5 +1,5 @@
 import { months as runMonths } from '../engine/target/months.js'
-import { OPENING, dollars, readEvents } from './tape.js'
+import { OPENING, readEvents } from './tape.js'
 
 // Quarter hours on Jo's clock, from noon on December 31, 2026 to 11:45 PM on January 1.
 // That covers midnight UTC in every time zone in use.
@@ -42,7 +42,7 @@ export function offsetOf(zone) {
   }
   return known.get(zone)
 }
-export const cityOf = zone => CITIES[zone] ?? zone.split('/').at(-1).replaceAll('_', ' ')
+export const cityOf = zone => CITIES[zone] ?? { 'America/St_Johns':'St. John’s' }[zone] ?? zone.split('/').at(-1).replaceAll('_', ' ')
 
 export function readMonths(code = '') {
   const match = /^([A-Za-z][\w+.-]{0,60}),([uh]),([xA_]),(\d{1,3}(?:\.\d{1,3}){1,2})$/.exec(code)
@@ -114,11 +114,11 @@ const disagree = run => Object.keys(MONTHS).some(m => (run.chart[m] ?? 0) !== ru
 export function headline(run) {
   const [first, second = first] = run.payments
   if (disagree(run)) return 'One bank. Two answers.'
-  if (split(run)) return 'Paid twice. Each month shows one.'
+  if (split(run)) return 'Paid twice. One in each month.'
   if (first.jo !== second.jo) return 'Paid in two months. Counted in one.'
-  if (second !== first) return 'Paid twice. Both count in '+MONTHS[first.bank]+'.'
+  if (second !== first) return 'Paid twice. Both in '+MONTHS[first.bank]+'.'
   if (first.jo !== first.bank) return 'Paid in '+MONTHS[first.jo]+'. Counted in '+MONTHS[first.bank]+'.'
-  if (run.look.month !== run.summary.month) return MONTHS[run.look.month]+' for Jo. '+MONTHS[run.summary.month]+' for the bank.'
+  if (run.look.month !== run.summary.month) return 'Jo is in '+MONTHS[run.look.month]+'. The Dashboard isn’t.'
   return 'Paid in '+MONTHS[first.jo]+'. Counted in '+MONTHS[first.bank]+'.'
 }
 
@@ -128,14 +128,15 @@ export function boundary({ flip, city }) {
 }
 
 export function explain(run) {
-  const { payments, events, look, summary } = run, [first, second] = payments
+  const { payments, events } = run, [first, second] = payments
   const copy = events.find(e => e.status === 'repeat')
   const month = MONTHS[first.bank]
   const paid = second ? 'Jo paid at '+time(first.slot)+(date(first.slot) === date(second.slot) ? '' : ' on '+date(first.slot))+' and again at '+time(second.slot)+(date(first.slot) === date(second.slot) ? '' : ' on '+date(second.slot)) : 'Jo paid at '+time(first.slot)+' on '+date(first.slot)
   const where = disagree(run) ? 'This server keeps Jo’s time, so the chart waits for Jo’s midnight. '+paid+'.'
     : paid+(split(run) ? ', so neither month’s total shows both.' : second ? ', and both count in '+month+'.' : ', so it counts in '+month+'.')
   const again = copy ? ' The retry got a copy of receipt #'+copy.ref+', which keeps the first date.' : ''
-  const last = payments.at(-1).slot
-  const when = time(look.slot)+(date(look.slot) === date(last) ? '' : ' on '+date(look.slot))
-  return boundary(run)+' '+where+again+' At '+when+' the Dashboard says '+dollars(summary.spending)+' this month, meaning '+MONTHS[summary.month]+'.'
+  return boundary(run)+' '+where+again
 }
+
+// Two clocks decide the Dashboard's figure: the server's picks the month, and UTC decides which payments are in it.
+export const meaning = ({ summary }) => 'It’s '+MONTHS[summary.month]+' on the server’s clock, so “this month” means '+MONTHS[summary.month]+', with payments sorted by UTC.'

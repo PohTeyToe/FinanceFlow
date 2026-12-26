@@ -343,7 +343,7 @@ function showShare(solution = false, custom = '') {
   if (mode === 'retry') $('#detail-body .description').textContent = 'This link repeats both requests with the same fictional accounts, amounts, keys and notes.'
   if (mode === 'trials') $('#detail-body .description').textContent = 'Send the exercise. Your answers and imported files stay on this device.'
   $('#url').onclick = () => $('#url').select()
-  $('#embed').value = '<iframe title="FinanceFlow retry machine" width="100%" height="820" loading="lazy" src="'+url+'"></iframe>'
+  $('#embed').value = '<iframe title="FinanceFlow retry machine" width="100%" height="'+(mode === 'month' ? 1400 : 820)+'" loading="lazy" src="'+url+'"></iframe>'
   $('#embed').onclick = () => $('#embed').select()
   $('#copy').onclick = async () => {
     try {

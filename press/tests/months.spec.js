@@ -27,9 +27,30 @@ test('move a payment across New Year in two time zones and replay a shared run',
   const pin = await page.locator('.cal-rail .same').first().boundingBox(), track = await slider('Jo pays').boundingBox()
   expect(Math.abs(pin.x + pin.width / 2 - (track.x + 12 + (track.width - 24) * 32 / 143))).toBeLessThan(1)
 
+  // Nothing may move under a finger that keeps pressing +, whatever the headline and explanation say.
+  const tops = new Set(), names = new Set()
+  for (const code of ['America.Toronto,h,x,20.143', 'America.Toronto,u,_,20.60.143', 'Asia.Tokyo,h,A,20.90.143', 'Pacific.Honolulu,h,_,4.30.143']) {
+    await page.goto('/#month/'+code)
+    await expect(page.locator('#month-zone')).toHaveValue(code.split(',')[0].replace('.', '/'))
+    for (let i = 0; i < 40; i++) {
+      tops.add(await page.locator('.slides').evaluate(e => Math.round(e.getBoundingClientRect().top + scrollY)))
+      names.add(await title.evaluate(e => [...e.children].some(line => line.scrollWidth > line.clientWidth)))
+      await button('Jo pays 15 minutes later').evaluate(b => b.click())
+    }
+  }
+  expect([...tops]).toHaveLength(1)
+  expect([...names]).toEqual([false])
+  await button('Party at 8').click()
+  // Pushing another step says so, and dragging back undoes it.
+  await slider('Jo pays').evaluate(e => { e.value = 60; e.dispatchEvent(new Event('input')) })
+  await expect(page.locator('[data-step=look] output')).toHaveText('3:15 AM Jan 1 moved too')
+  await slider('Jo pays').evaluate(e => { e.value = 32; e.dispatchEvent(new Event('input')); e.dispatchEvent(new Event('change')) })
+  await expect(button('Party at 8')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('[data-step=look] output')).toHaveText('9:00 PM Dec 31')
+
   // 6:45 PM is still December everywhere. Five quarter hours earlier than 8:00.
   for (let i = 0; i < 5; i++) await button('Jo pays 15 minutes earlier').click()
-  await expect(title).toHaveText('December for Jo. January for the bank.')
+  await expect(title).toHaveText('Jo is in December. The Dashboard isn’t.')
   await expect(screen('Monthly chart')).toContainText('✓ Same as Jo’s months')
   await button('With no key').click()
   // 7:15 PM falls between the payment and the look.
@@ -38,7 +59,7 @@ test('move a payment across New Year in two time zones and replay a shared run',
   await page.keyboard.press('ArrowRight')
   await page.keyboard.press('ArrowLeft')
   await expect(slider('Jo retries')).toHaveAttribute('aria-valuetext', '7:15 PM, Dec 31')
-  await expect(title).toHaveText('Paid twice. Each month shows one.')
+  await expect(title).toHaveText('Paid twice. One in each month.')
   const [upper, lower] = await Promise.all(['.upper','.lower'].map(c => page.locator('.cal-rail '+c).first().boundingBox()))
   expect(lower.y - upper.y).toBeGreaterThan(12)
   await expect(screen('Transactions').getByRole('listitem')).toHaveCount(2)
@@ -48,6 +69,12 @@ test('move a payment across New Year in two time zones and replay a shared run',
 
   await button('Two answers').click()
   await expect(title).toHaveText('One bank. Two answers.')
+  if (page.viewportSize().width < 781) {
+    await expect(page.locator('.month-now')).toBeInViewport()
+    await expect(page.locator('.month-now')).toContainText('One bank. Two answers.')
+    await button('Back to the result').click()
+    await expect(title).toBeInViewport()
+  }
   await expect(screen('Dashboard')).toContainText('$0.00')
   await expect(screen('Monthly chart')).not.toHaveClass(/off/)
   await button('UTC').click()
@@ -77,6 +104,12 @@ test('move a payment across New Year in two time zones and replay a shared run',
   const other = await context.newPage()
   await other.goto(url)
   await expect(other.locator('#month-title')).toHaveText('Paid in January. Counted in December.')
+  // The embed is tall enough for the three screens it's about.
+  const tall = +/height="(\d+)"/.exec(await page.locator('#embed').inputValue())[1]
+  for (const width of [390, 640, 1100]) {
+    await other.setViewportSize({ width, height:tall })
+    expect(await other.locator('.month-board').evaluate(e => e.getBoundingClientRect().bottom)).toBeLessThanOrEqual(tall)
+  }
   await other.close()
   await page.getByRole('button', { name:'Close', exact:true }).click()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize().width)

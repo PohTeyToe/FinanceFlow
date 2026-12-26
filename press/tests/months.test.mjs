@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { CITIES, DECEMBER, EXAMPLES, JANUARY, LAST, MIDNIGHT, explain, headline, listed, offsetOf, place, readMonths, trackMonths, withRetry } from '../src/months.js'
+import { CITIES, DECEMBER, EXAMPLES, JANUARY, LAST, MIDNIGHT, cityOf, explain, headline, listed, meaning, offsetOf, place, readMonths, trackMonths, withRetry } from '../src/months.js'
 import { monthsJunit } from '../src/months-export.js'
 import { monthFiles, monthMethods } from '../engine/months.mjs'
 import { OPENING } from '../src/tape.js'
@@ -16,7 +16,8 @@ test('a payment at 8 PM in Toronto counts in January', () => {
   assert.deepEqual(r.summary, { month:JANUARY, spending:6000, change:100 })
   assert.deepEqual([r.dashboardRight, r.chartRight], [false, false])
   assert.equal(headline(r), 'Paid in December. Counted in January.')
-  assert.equal(explain(r), 'In Toronto, the Dashboard files payments under January from 7:00 PM on Dec 31. Jo paid at 8:00 PM on Dec 31, so it counts in January. At 9:00 PM the Dashboard says $60 this month, meaning January.')
+  assert.equal(explain(r), 'In Toronto, the Dashboard files payments under January from 7:00 PM on Dec 31. Jo paid at 8:00 PM on Dec 31, so it counts in January.')
+  assert.equal(meaning(r), 'It’s January on the server’s clock, so “this month” means January, with payments sorted by UTC.')
 })
 
 test('the month starts at exactly midnight UTC', () => {
@@ -29,8 +30,8 @@ test('a retry across the line puts one payment in each month, and key A stops it
   assert.deepEqual(r.bank, { [DECEMBER]:6000, [JANUARY]:6000 })
   assert.deepEqual(r.jo, { [DECEMBER]:12000, [JANUARY]:0 })
   assert.equal(r.summary.change, 0)
-  assert.equal(headline(r), 'Paid twice. Each month shows one.')
-  assert.equal(headline(run('America.Toronto,u,_,32.34.36')), 'Paid twice. Both count in January.')
+  assert.equal(headline(r), 'Paid twice. One in each month.')
+  assert.equal(headline(run('America.Toronto,u,_,32.34.36')), 'Paid twice. Both in January.')
   assert.match(explain(run('America.Toronto,u,_,32.128.129')), /at 8:00 PM on Dec 31 and again at 8:00 PM on Jan 1/)
   const copy = run('America.Toronto,u,A,27.29.32')
   assert.deepEqual(copy.events.map(e => [e.status, e.ref]), [['paid',1], ['repeat',1]])
@@ -43,6 +44,7 @@ test('a server on Jo’s time splits the chart from the Dashboard', () => {
   assert.deepEqual([r.summary, r.chart], [{ month:DECEMBER, spending:0, change:0 }, { [DECEMBER]:6000 }])
   assert.deepEqual([r.dashboardRight, r.chartRight], [false, true])
   assert.equal(headline(r), 'One bank. Two answers.')
+  assert.match(meaning(r), /^It’s December on the server’s clock/)
   // London is on UTC at New Year, so nothing disagrees there.
   const london = run('Europe.London,h,_,47.48.49')
   assert.deepEqual([london.dashboardRight, london.chartRight], [true, true])
@@ -51,7 +53,7 @@ test('a server on Jo’s time splits the chart from the Dashboard', () => {
 test('the Dashboard can start January while Jo is still in December', () => {
   const r = run(EXAMPLES['Empty month'])
   assert.deepEqual(r.summary, { month:JANUARY, spending:0, change:-100 })
-  assert.equal(headline(r), 'December for Jo. January for the bank.')
+  assert.equal(headline(r), 'Jo is in December. The Dashboard isn’t.')
   assert.equal(headline(run('Asia.Tokyo,u,x,80.83')), 'Paid in January. Counted in December.')
 })
 
