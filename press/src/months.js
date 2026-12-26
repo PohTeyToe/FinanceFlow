@@ -42,7 +42,9 @@ export function offsetOf(zone) {
   }
   return known.get(zone)
 }
-export const cityOf = zone => CITIES[zone] ?? { 'America/St_Johns':'St. John’s' }[zone] ?? zone.split('/').at(-1).replaceAll('_', ' ')
+// Etc/GMT+12 is twelve hours behind UTC, so its own name would mislead.
+const fixed = zone => /^Etc\/GMT[+-]\d+$/.test(zone) && 'UTC'+(zone[7] === '+' ? '−' : '+')+zone.slice(8)
+export const cityOf = zone => fixed(zone) || (CITIES[zone] ?? { 'America/St_Johns':'St. John’s' }[zone] ?? zone.split('/').at(-1).replaceAll('_', ' '))
 
 export function readMonths(code = '') {
   const match = /^([A-Za-z][\w+.-]{0,60}),([uh]),([xA_]),(\d{1,3}(?:\.\d{1,3}){1,2})$/.exec(code)

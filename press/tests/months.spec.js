@@ -40,10 +40,45 @@ test('move a payment across New Year in two time zones and replay a shared run',
   }
   expect([...tops]).toHaveLength(1)
   expect([...names]).toEqual([false])
+  if (page.viewportSize().width > 780) {
+    const size = page.viewportSize(), narrow = new Set()
+    for (const width of [800, 1024]) {
+      await page.setViewportSize({ width, height:size.height })
+      await page.goto('/#month/America.Toronto,h,A,20.90.143')
+      await expect(title).toHaveText('Paid in December. Counted in December.')
+      for (let i = 0; i < 12; i++) {
+        narrow.add(width+' '+await page.locator('.slides').evaluate(e => Math.round(e.getBoundingClientRect().top + scrollY)))
+        expect(await title.evaluate(e => [...e.children].some(line => line.scrollWidth > line.clientWidth))).toBe(false)
+        await button('Jo pays 15 minutes later').evaluate(b => b.click())
+      }
+    }
+    expect([...narrow]).toHaveLength(2)
+    await page.setViewportSize(size)
+  }
+  await button('Party at 8').click()
+  // A real drag that comes back to its start leaves nothing behind for the next key.
+  await button('With no key').click()
+  await slider('Jo pays').scrollIntoViewIfNeeded()
+  const thumb = await slider('Jo pays').boundingBox(), y = thumb.y + thumb.height / 2
+  const x = slot => thumb.x + 12 + (thumb.width - 24) * slot / 143
+  await page.mouse.move(x(32), y)
+  await page.mouse.down()
+  await page.mouse.move(x(80), y, { steps:4 })
+  await page.mouse.move(x(32), y, { steps:4 })
+  await page.mouse.up()
+  await button('Never').click()
+  await slider('Jo pays').press('ArrowRight')
+  await expect(slider('Jo pays')).toHaveAttribute('aria-valuetext', '8:15 PM, Dec 31')
+  // Making room for a retry says what it moved.
+  for (let i = 0; i < 2; i++) await button('Jo pays 15 minutes later').click()
+  await button('With no key').click()
+  await expect(page.locator('[data-step=look] output')).toHaveText('9:15 PM Dec 31 moved')
   await button('Party at 8').click()
   // Pushing another step says so, and dragging back undoes it.
   await slider('Jo pays').evaluate(e => { e.value = 60; e.dispatchEvent(new Event('input')) })
-  await expect(page.locator('[data-step=look] output')).toHaveText('3:15 AM Jan 1 moved too')
+  await expect(page.locator('[data-step=look] output')).toHaveText('3:15 AM Jan 1 moved')
+  const boxes = await page.locator('[data-step=look]').evaluate(e => ['em','button'].map(s => e.querySelector(s).getBoundingClientRect().toJSON()))
+  expect(boxes[0].right).toBeLessThan(boxes[1].left)
   await slider('Jo pays').evaluate(e => { e.value = 32; e.dispatchEvent(new Event('input')); e.dispatchEvent(new Event('change')) })
   await expect(button('Party at 8')).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('[data-step=look] output')).toHaveText('9:00 PM Dec 31')

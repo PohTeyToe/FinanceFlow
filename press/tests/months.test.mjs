@@ -126,6 +126,7 @@ test('the analytics test sets the server’s zone and replays each instant', () 
   for (const line of ['open(0);', 'pay("2026-12-31T23:45:00Z", 6000, 44000, 6000);', 'pay("2027-01-01T00:15:00Z", 6000, 38000, 12000);',
     'look("2027-01-01T01:00:00Z", "2027-01", 6000, "0", "2027-01", 6000, "2026-12", 6000);', 'open(540);',
     'look("2026-12-31T23:45:00Z", "2027-01", 0, "-100", "2027-01", 6000);']) assert.ok(java.includes(line), line)
+  assert.equal(cityOf('Etc/GMT+12'), 'UTC−12')
   assert.match(java, /key A, copy of receipt #1, no new rows/)
   assert.throws(() => monthsJunit([run()], 'main'))
 })
@@ -135,11 +136,15 @@ test('the build stops when FinanceFlow changes how it picks a month', () => {
   assert.ok(monthMethods(files))
   const plain = { path:'backend/analytics-service/src/main/java/A.java', text:'// The server clock follows the time_zone of the host.\nclass A {}' }
   assert.ok(monthMethods({ ...files, settings:[...files.settings, plain] }))
+  // Comments and colours don't change an answer.
+  assert.ok(monthMethods({ ...files, schema:files.schema.replace('CREATE TABLE IF NOT EXISTS transactions (', '/* server clock */ $&'),
+    repository:files.repository.replace(/    BigDecimal getTotalSpendingForUser/, '    // One user\n$&'), dashboard:files.dashboard.replaceAll('#ef4444', '#dc2626') }))
   const edits = {
     service:[['ZoneId.of("UTC")', 'ZoneId.of("America/Toronto")'], ['YearMonth.now()', 'YearMonth.now(DEFAULT_ZONE)'], ['LocalDate.now().minusMonths', 'LocalDate.now(DEFAULT_ZONE).minusMonths']],
     repository:[['EXTRACT(MONTH FROM t.created_at) as month', "EXTRACT(MONTH FROM t.created_at AT TIME ZONE 'UTC') as month"], ['r.userId <> a.userId', 'r.userId = a.userId'], ['t.createdAt < :endDate', 't.createdAt <= :endDate'],
+      ['@Param("endDate") Instant endDate', '@Param("startDate") Instant endDate'],
       ["t.transaction_type = 'TRANSFER_OUT'", "t.transaction_type = 'TRANSFER_IN'"], ['WHERE a.user_id = :userId"', 'WHERE a.user_id = :userId AND t.amount > 100"']],
-    dashboard:[['value={formatCurrency(totalExpenses)}', 'value={formatCurrency(totalIncome)}']],
+    dashboard:[['value={formatCurrency(totalExpenses)}', 'value={formatCurrency(totalIncome)}'], ['Math.abs(trend.percent)', 'Math.abs(trend.percent * 100)']],
     list:[['MMM dd, yyyy • h:mm a', 'MMM dd, yyyy']],
     schema:[['created_at TIMESTAMP WITH TIME ZONE', 'created_at TIMESTAMP']]
   }

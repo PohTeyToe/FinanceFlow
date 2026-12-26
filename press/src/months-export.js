@@ -43,6 +43,7 @@ import java.time.Instant;
 import java.time.YearMonth;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Locale;
 import java.util.TimeZone;
 import java.util.UUID;
 
@@ -92,6 +93,7 @@ import jakarta.persistence.EntityManager;
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class PressMonthPostgresTest {
     private static final TimeZone ORIGINAL = TimeZone.getDefault();
+    private static final Locale LOCALE = Locale.getDefault();
 
     @SuppressWarnings("resource")
     static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:19-alpine");
@@ -133,6 +135,7 @@ class PressMonthPostgresTest {
     @AfterEach
     void restore() {
         TimeZone.setDefault(ORIGINAL);
+        Locale.setDefault(LOCALE);
     }
 
     private static BigDecimal cents(int cents) {
@@ -142,6 +145,8 @@ class PressMonthPostgresTest {
     // The server's zone as the browser had it, in minutes ahead of UTC. A named zone could follow
     // other rules here, because browsers, Java and PostgreSQL each bring their own time zone data.
     private void open(int offsetMinutes) throws SQLException {
+        // The browser writes months with Western digits, as the backend does on Docker.
+        Locale.setDefault(Locale.ROOT);
         int ahead = Math.abs(offsetMinutes);
         TimeZone.setDefault(TimeZone.getTimeZone(ahead == 0 ? "UTC"
                 : "GMT%s%02d:%02d".formatted(offsetMinutes < 0 ? "-" : "+", ahead / 60, ahead % 60)));
@@ -154,7 +159,7 @@ class PressMonthPostgresTest {
         cafe = account(UUID.randomUUID(), 0);
         var other = account(probe, 0);
         String[] edges = { "2026-11-01T00:00:00Z", "2026-11-30T23:59:59.999Z", "2026-12-01T00:00:00Z",
-            "2026-12-31T23:59:59.999Z", "2027-01-01T00:00:00Z", "2027-01-31T23:59:59.999Z" };
+            "2026-12-31T23:59:59.999Z", "2027-01-01T00:00:00Z", "2027-01-31T23:59:59.999Z", "2027-02-01T00:00:00Z", "2026-10-31T23:59:59.999Z" };
         new TransactionTemplate(transactions).executeWithoutResult(s -> {
             for (int i = 0; i < edges.length; i++) {
                 entities.persist(row(other, cafe, true, 100 << i, Instant.parse(edges[i]), "PROBE-" + probe + "-" + i));
@@ -211,6 +216,7 @@ class PressMonthPostgresTest {
             assertThat(analytics.getMonthlyTrend(user, null, 6).getBody().getMonths()).as("the chart, newest month first")
                     .extracting(bar -> bar.getMonth() + " " + bar.getExpenses().setScale(2)).isEqualTo(expected);
             // $1 and $2 in November, $4 and $8 in December, $16 and $32 in January, on each month's first and last moment.
+            // The $64 and $128 just outside must stay out.
             boolean january = month.equals("2027-01");
             var edges = analytics.getAccountSummary(new AuthenticatedUser(probe, "probe@example.test")).getBody();
             assertThat(edges.getThisMonthSpending()).as("the whole month in UTC").isEqualByComparingTo(january ? "48" : "12");

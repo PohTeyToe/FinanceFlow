@@ -30,8 +30,8 @@ function calendar(run) {
     return `<div class="cal-name">${name}</div><div class="cal-row"><div class="cal-rail">
         <i class="december" style="width:${at(cut)}"><span>Dec<u>ember</u></span></i><i class="january" style="left:${at(cut)}"><span>Jan<u>uary</u></span></i>
         ${from === to ? '' : `<i class="moved" style="left:${at(from)};width:${at(to - from)}"></i>`}
-        ${events.map((e, i) => `<b class="${near ? ['upper ','lower '][i] : ''}${e.status === 'repeat' ? 'copy' : (side === 'jo' ? e.jo : e.slot >= cut ? JANUARY : DECEMBER) === e.jo ? 'same' : 'other'}" style="left:${at(e.slot)}">${e.status === 'repeat' ? '=' : '$'}</b>`).join('')}
-        <b class="eye" style="left:${at(look.slot)}"></b></div></div>`
+        <b class="eye" style="left:${at(look.slot)}"></b>
+        ${events.map((e, i) => `<b class="${near ? ['upper ','lower '][i] : ''}${e.status === 'repeat' ? 'copy' : (side === 'jo' ? e.jo : e.slot >= cut ? JANUARY : DECEMBER) === e.jo ? 'same' : 'other'}" style="left:${at(e.slot)}">${e.status === 'repeat' ? '=' : '$'}</b>`).join('')}</div></div>`
   }
   const chart = settings.server === 'u' ? flip : MIDNIGHT
   const hours = [[0,'Noon'],[24,'6 PM'],[48,'Midnight'],[72,'6 AM'],[96,'Noon'],[120,'6 PM']]
@@ -126,7 +126,7 @@ export function renderMonths(code, { share, java }) {
       Object.assign(input, { min:0, max:LAST })
       input.value = slot
       input.setAttribute('aria-valuetext', time(slot)+', '+date(slot))
-      slide.querySelector('output').innerHTML = `${time(slot)} <small>${date(slot)}${pushed.includes(i) ? ' <em>moved too</em>' : ''}</small>`
+      slide.querySelector('output').innerHTML = `${time(slot)} <small>${date(slot)}${pushed.includes(i) ? ' <em>moved</em>' : ''}</small>`
       for (const b of slide.querySelectorAll('button')) b.disabled = place(settings.times, i, slot + +b.dataset.move)[i] === slot
     })
     const zones = { ...CITIES, [settings.zone]:run.city }
@@ -137,16 +137,24 @@ export function renderMonths(code, { share, java }) {
     $('#month-own').disabled = offsetOf(own()) === null || own() === settings.zone
   }
   const indexOf = slide => stepsOf(settings.retry).indexOf(slide.dataset.step)
-  const change = next => { pushed = []; settings = { ...settings, ...next }; update() }
+  const change = next => { held = null; pushed = []; settings = { ...settings, ...next }; update() }
   const move = (from, i, slot) => {
     settings = { ...settings, times:place(from, i, slot) }
     pushed = settings.times.flatMap((t, j) => j !== i && t !== from[j] ? [j] : [])
     update()
   }
+  // Making room for the retry can move the payment or the look.
+  const chooseRetry = retry => {
+    const steps = stepsOf(settings.retry), before = settings.times
+    change(withRetry(settings, retry))
+    pushed = stepsOf(retry).flatMap((step, i) => steps.includes(step) && before[steps.indexOf(step)] !== settings.times[i] ? [i] : [])
+    update()
+  }
   slides.forEach(slide => {
     const input = slide.querySelector('input')
     input.oninput = () => move(held ??= settings.times, indexOf(slide), +input.value)
-    input.onchange = () => { held = null }
+    // A drag that ends where it began fires no change event.
+    input.onchange = input.onpointerup = input.onpointercancel = input.onblur = () => { held = null }
     for (const b of slide.querySelectorAll('button')) b.onclick = () => {
       const i = indexOf(slide)
       move(settings.times, i, settings.times[i] + +b.dataset.move)
@@ -156,7 +164,7 @@ export function renderMonths(code, { share, java }) {
   $('#month-zone').onchange = e => change({ zone:e.target.value })
   $('#month-own').onclick = () => { change({ zone:own() }); $('#month-zone').focus() }
   for (const b of $('#month-server').children) b.onclick = () => change({ server:b.value })
-  for (const b of $('#month-retry').children) b.onclick = () => change(withRetry(settings, b.value))
+  for (const b of $('#month-retry').children) b.onclick = () => chooseRetry(b.value)
   for (const b of $('#month-stage .examples').children) b.onclick = () => change(readMonths(EXAMPLES[b.textContent]))
   $('.month-now').onclick = () => $('#month-title').scrollIntoView({ block:'start' })
   $('#share').disabled = false

@@ -25,7 +25,7 @@ const squeeze = text => text.replace(/\s+/g, ' ').trim()
 const stop = what => { throw Error(what+' changed. Review the Month end model.') }
 // The adapter answers these queries by hand, so they have to say what it does.
 const SUMMARY = kind => `@Query("SELECT COALESCE(SUM(t.amount), 0)" + FROM + """ WHERE a.userId = :userId AND""" + ${kind === 'Spending' ? 'SPENDING' : 'INCOME'} + """ `
-  +`AND t.status = 'COMPLETED' AND t.createdAt >= :startDate AND t.createdAt < :endDate """) BigDecimal getTotal${kind}ForUser(`
+  +`AND t.status = 'COMPLETED' AND t.createdAt >= :startDate AND t.createdAt < :endDate """) BigDecimal getTotal${kind}ForUser( @Param("userId") UUID userId, @Param("startDate") Instant startDate, @Param("endDate") Instant endDate );`
 const kind = (name, type, transfer) => `String ${name} = " (t.transactionType = '${type}' OR (t.transactionType = '${transfer}' AND " + NOT_OWN_TRANSFER + ")) ";`
 const sum = (type, transfer, name) => `COALESCE(SUM(CASE WHEN t.transaction_type = '${type}' OR (t.transaction_type = '${transfer}' AND (r.user_id IS NULL OR r.user_id <> a.user_id)) THEN t.amount ELSE 0 END), 0) as ${name}`
 const QUERIES = [
@@ -36,15 +36,15 @@ const QUERIES = [
     +sum('DEPOSIT', 'TRANSFER_IN', 'income')+', '+sum('WITHDRAWAL', 'TRANSFER_OUT', 'expenses')
     +' FROM transactions t JOIN accounts a ON a.id = t.account_id LEFT JOIN accounts r ON r.id = t.recipient_account_id """;',
   `String SQL_MONTHLY_GROUP = """ AND t.status = 'COMPLETED' AND t.created_at >= :startDate GROUP BY EXTRACT(YEAR FROM t.created_at), EXTRACT(MONTH FROM t.created_at) ORDER BY year DESC, month DESC """;`,
-  '@Query(value = SQL_MONTHLY + " WHERE a.user_id = :userId" + SQL_MONTHLY_GROUP, nativeQuery = true) List<Object[]> getMonthlyTrendForUser('
+  '@Query(value = SQL_MONTHLY + " WHERE a.user_id = :userId" + SQL_MONTHLY_GROUP, nativeQuery = true) List<Object[]> getMonthlyTrendForUser( @Param("userId") UUID userId, @Param("startDate") Instant startDate );'
 ]
-const CARD = 'title="Expenses This Month" value={formatCurrency(totalExpenses)} icon={<TrendingDownIcon />} color="#ef4444" '
-  +'trend={spendingChangePercent !== 0 ? { percent: spendingChangePercent, isGood: spendingChangePercent < 0, } : undefined}'
-const PAGE = ['const totalExpenses = summary?.thisMonthSpending || 0;', 'const spendingChangePercent = summary?.comparedToLastMonth || 0;', CARD]
+const CARD = ['title="Expenses This Month" value={formatCurrency(totalExpenses)}',
+  'trend={spendingChangePercent !== 0 ? { percent: spendingChangePercent, isGood: spendingChangePercent < 0, } : undefined}', '{Math.abs(trend.percent)}% vs last month']
+const PAGE = ['const totalExpenses = summary?.thisMonthSpending || 0;', 'const spendingChangePercent = summary?.comparedToLastMonth || 0;', ...CARD]
 // Anything that could move the server or its database session off the container's clock.
 const zoneSetting = /time_?zone|\bTZ\b|set\s+(?:session\s+|local\s+)?time\s+zone|at\s+time\s+zone|\bClock\b|ZoneOffset|systemDefault/i
 const uncomment = (path, text) => /\.java$/.test(path) ? text.replace(/\/\*[\s\S]*?\*\/|(^|\s)\/\/.*$/gm, ' ')
-  : /\.sql$/.test(path) ? text.replace(/--.*$/gm, '') : /\.xml$/.test(path) ? text.replace(/<!--[\s\S]*?-->/g, '') : text.replace(/(^|\s)#.*$/gm, '')
+  : /\.sql$/.test(path) ? text.replace(/\/\*[\s\S]*?\*\/|--.*$/gm, '') : /\.xml$/.test(path) ? text.replace(/<!--[\s\S]*?-->/g, '') : text.replace(/(^|\s)#.*$/gm, '')
 
 export function monthMethods(files) {
   const { service, repository } = files
@@ -59,9 +59,9 @@ export function monthMethods(files) {
   const decimal = slice('    private BigDecimal toBigDecimal(')
   if (summary.text.split('YearMonth.now()').length !== 2 || trend.text.split('LocalDate.now()').length !== 2
       || /\.now\(\)/.test((summary.text+trend.text).replace('YearMonth.now()', '').replace('LocalDate.now()', ''))) stop('How the current month is picked')
-  const queries = squeeze(repository)
+  const queries = squeeze(uncomment('.java', repository))
   if (QUERIES.some(query => !queries.includes(query))) stop('A monthly query')
-  if (!/CREATE TABLE IF NOT EXISTS transactions \([^;]*\n    created_at TIMESTAMP WITH TIME ZONE/.test(files.schema)
+  if (!/CREATE TABLE IF NOT EXISTS transactions \([^;]*\n    created_at TIMESTAMP WITH TIME ZONE/.test(uncomment('.sql', files.schema))
       || !/@CreatedDate\n    @Column\(name = "created_at"[^)]*\)\n    private Instant createdAt;/.test(files.transfers)) stop('How a payment stores its time')
   const moved = files.settings.filter(({ path, text }) => path !== service && zoneSetting.test(uncomment(path, text))).map(f => f.path)
   if (!files.settings.length || moved.length) stop('A time zone setting in '+(moved.join(', ') || 'no files'))
