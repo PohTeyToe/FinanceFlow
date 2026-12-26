@@ -234,6 +234,18 @@ public class Machine {
         return Offers.run(m, amount, topUp, limit, ttlSeconds, tape);
     }
 
+    // Month end: Jo pays the Cafe around New Year's Eve, then opens the Dashboard and the chart.
+    @JSExport
+    public static String months(int openingCents, String tape, String times, int look, int serverOffset) {
+        Machine m = new Machine(openingCents, Layout.PAIR);
+        m.till.setUserId(SAM);
+        return Months.run(m, tape, times, look, serverOffset);
+    }
+
+    String pay(String entry) {
+        return attempt(wallet, till, Integer.parseInt(entry.substring(1)), entry.startsWith("_") ? null : entry.substring(0, 1), null);
+    }
+
     private String run(String tape, String recipients, int fundingIndex) {
         StringBuilder output = new StringBuilder();
         int index = 0;

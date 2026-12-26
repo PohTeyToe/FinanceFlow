@@ -1,0 +1,132 @@
+import { months as runMonths } from '../engine/target/machine.js'
+import { OPENING, dollars, readEvents } from './tape.js'
+
+// Quarter hours on Jo's clock, from noon on December 31, 2026 to 11:45 PM on January 1.
+// That covers midnight UTC in every time zone in use.
+export const PRICE = 6000
+export const LAST = 143
+export const MIDNIGHT = 48
+export const STEPS = ['pay','retry','look']
+export const NAMES = { pay:'Jo pays', retry:'Jo retries', look:'Jo looks' }
+export const RETRIES = { x:'Doesn’t', _:'No key', A:'Key A' }
+export const SERVERS = { u:'UTC', h:'Jo’s time' }
+export const CITIES = {
+  'Pacific/Honolulu':'Honolulu', 'America/Los_Angeles':'Los Angeles', 'America/Toronto':'Toronto', 'America/Sao_Paulo':'São Paulo',
+  'Europe/London':'London', 'Africa/Johannesburg':'Johannesburg', 'Asia/Kolkata':'Mumbai', 'Asia/Tokyo':'Tokyo', 'Pacific/Auckland':'Auckland'
+}
+export const DECEMBER = '2026-12', JANUARY = '2027-01'
+export const MONTHS = { [DECEMBER]:'December', [JANUARY]:'January' }
+export const EXAMPLES = {
+  'Party at 8':'America.Toronto,u,x,32.34.36', 'One each month':'America.Toronto,u,_,27.29.32',
+  'Empty month':'America.Toronto,u,x,4.6.32', 'Two answers':'America.Toronto,h,x,32.34.36'
+}
+const START = Date.UTC(2026, 11, 31, 12) / 60000
+
+const wall = (zone, minute) => {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone:zone, hourCycle:'h23', year:'numeric', month:'numeric',
+    day:'numeric', hour:'numeric', minute:'numeric' }).formatToParts(minute * 60000).map(p => [p.type, +p.value]))
+  return Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute) / 60000
+}
+// Minutes ahead of UTC over New Year. Null for a zone this browser doesn't know, or one that shifts in between.
+const known = new Map()
+export function offsetOf(zone) {
+  if (!known.has(zone)) {
+    let offset = null
+    try {
+      const [first, last] = [START - 840, START + (LAST + 1) * 15 + 720].map(minute => wall(zone, minute) - minute)
+      if (first === last && first % 15 === 0 && first >= -720 && first <= 840) offset = first
+    } catch {}
+    known.set(zone, offset)
+  }
+  return known.get(zone)
+}
+export const cityOf = zone => CITIES[zone] ?? zone.split('/').at(-1).replaceAll('_', ' ')
+
+export function readMonths(code = '') {
+  const match = /^([A-Za-z][\w+.-]{0,60}),([uh]),([xA_]),(\d{1,3}(?:\.\d{1,3}){2})$/.exec(code)
+  const settings = match && { zone:match[1].replaceAll('.', '/'), server:match[2], retry:match[3], times:match[4].split('.').map(Number) }
+  return settings && valid(settings) ? settings : readMonths(EXAMPLES['Party at 8'])
+}
+
+function valid({ zone, server, retry, times }) {
+  return /^[A-Za-z][\w+/-]{0,60}$/.test(zone) && offsetOf(zone) !== null && Object.hasOwn(SERVERS, server) && Object.hasOwn(RETRIES, retry)
+    && Array.isArray(times) && times.length === 3 && times.every(t => Number.isInteger(t) && t >= 0 && t <= LAST)
+    && times[0] < times[1] && times[1] < times[2]
+}
+
+// Jo pays, retries, then looks. Moving one past another pushes it along.
+export function place(times, index, slot) {
+  const next = [...times]
+  next[index] = Math.min(Math.max(slot, index), LAST - 2 + index)
+  for (let i = index + 1; i < 3; i++) next[i] = Math.max(next[i], next[i - 1] + 1)
+  for (let i = index - 1; i >= 0; i--) next[i] = Math.min(next[i], next[i + 1] - 1)
+  return next
+}
+
+const jan = slot => slot >= MIDNIGHT
+export const time = slot => {
+  const hour = Math.floor(slot / 4) + 12, minutes = String(slot % 4 * 15).padStart(2, '0')
+  return (hour % 12 || 12)+':'+minutes+(hour % 24 < 12 ? ' AM' : ' PM')
+}
+export const date = slot => jan(slot) ? 'Jan 1' : 'Dec 31'
+// The Transactions page: date-fns 'MMM dd, yyyy • h:mm a' in the browser's own zone.
+export const listed = slot => (jan(slot) ? 'Jan 01, 2027' : 'Dec 31, 2026')+' • '+time(slot)
+
+export function trackMonths(settings) {
+  if (!valid(settings)) throw RangeError('Invalid month settings')
+  const { zone, server, retry, times } = settings
+  const offset = offsetOf(zone), minute = slot => START + slot * 15 - offset
+  const flip = MIDNIGHT + offset / 15
+  const tape = [{ name:'pay', key:'A', slot:times[0] }, { name:'retry', key:retry, slot:times[1] }]
+    .filter(e => e.key !== 'x').map(e => ({ ...e, amount:PRICE }))
+  const [transfers, dashboard, trend] = runMonths(OPENING, tape.map(e => e.key + e.amount).join(','),
+    tape.map(e => minute(e.slot)).join(','), minute(times[2]), server === 'u' ? 0 : offset).split('|')
+  const events = readEvents(transfers, tape).map(e => ({ ...e, minute:minute(e.slot),
+    jo:jan(e.slot) ? JANUARY : DECEMBER, bank:e.slot >= flip ? JANUARY : DECEMBER }))
+  const payments = events.filter(e => e.status === 'paid')
+  const sum = side => Object.fromEntries(Object.keys(MONTHS).map(month =>
+    [month, payments.filter(e => e[side] === month).reduce((total, e) => total + e.amount, 0)]))
+  const [month, spending, change] = dashboard.split(',')
+  // The chart leaves out a month without transactions.
+  const chart = Object.fromEntries(trend.split(';').map(row => row.split(',')).map(([m, cents]) => [m, +cents]))
+  const look = { slot:times[2], minute:minute(times[2]), month:jan(times[2]) ? JANUARY : DECEMBER }
+  const jo = sum('jo')
+  return {
+    settings, offset, flip, city:cityOf(zone), events, payments, look, jo, bank:sum('bank'), chart,
+    summary:{ month, spending:+spending, change:+change }, balance:events.at(-1).wallet,
+    dashboardRight:month === look.month && +spending === jo[look.month],
+    chartRight:Object.keys(MONTHS).every(m => (chart[m] ?? 0) === jo[m]),
+    path:'month/'+[zone.replaceAll('/', '.'), server, retry, times.join('.')].join(',')
+  }
+}
+
+const split = run => run.payments.length === 2 && run.payments[0].bank !== run.payments[1].bank
+const disagree = run => Object.keys(MONTHS).some(m => (run.chart[m] ?? 0) !== run.bank[m])
+
+export function headline(run) {
+  const [first, second = first] = run.payments
+  if (disagree(run)) return 'One bank. Two answers.'
+  if (split(run)) return 'Paid twice. Each month shows one.'
+  if (first.jo !== second.jo) return 'Paid in two months. Counted in one.'
+  if (first.jo !== first.bank) return 'Paid in '+MONTHS[first.jo]+'. Counted in '+MONTHS[first.bank]+'.'
+  if (run.look.month !== run.summary.month) return MONTHS[run.look.month]+' for Jo. '+MONTHS[run.summary.month]+' for the bank.'
+  return 'Paid in '+MONTHS[first.jo]+'. Counted in '+MONTHS[first.bank]+'.'
+}
+
+export function boundary({ flip, city }) {
+  return flip === MIDNIGHT ? 'In '+city+', FinanceFlow and Jo start January together.'
+    : 'In '+city+', FinanceFlow’s December ends at '+time(flip)+' on '+date(flip)+'.'
+}
+
+export function explain(run) {
+  const { payments, events, look, summary, settings } = run, [first, second] = payments
+  const copy = events.find(e => e.status === 'repeat')
+  const paid = second ? 'Jo paid at '+time(first.slot)+' and again at '+time(second.slot)+'.' : 'Jo paid at '+time(first.slot)+' on '+date(first.slot)+'.'
+  const where = disagree(run) ? ' This server keeps Jo’s time, so the chart cuts the month at Jo’s midnight. The Dashboard still cuts it at midnight UTC.'
+    : split(run) ? ' Neither month’s total shows both.'
+    : ' '+(second ? 'Both count' : 'It counts')+' in '+MONTHS[first.bank]+'.'
+  const again = copy ? ' The retry at '+time(copy.slot)+' got a copy of receipt #'+copy.ref+', dated when Jo first paid.' : ''
+  const shown = ' At '+time(look.slot)+(look.month === (jan(payments.at(-1).slot) ? JANUARY : DECEMBER) ? '' : ' on '+date(look.slot))
+    +' the Dashboard says '+dollars(summary.spending)+' this month, meaning '+MONTHS[summary.month]+'.'
+  return (settings.server === 'h' && disagree(run) ? '' : boundary(run)+' ')+paid+where+again+shown
+}
