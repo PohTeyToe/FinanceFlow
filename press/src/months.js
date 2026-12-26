@@ -8,7 +8,7 @@ export const LAST = 143
 export const MIDNIGHT = 48
 export const STEPS = ['pay','retry','look']
 export const NAMES = { pay:'Jo pays', retry:'Jo retries', look:'Jo looks' }
-export const RETRIES = { x:'Doesn’t', _:'No key', A:'Key A' }
+export const RETRIES = { x:'Never', _:'With no key', A:'With key A' }
 export const SERVERS = { u:'UTC', h:'Jo’s time' }
 export const CITIES = {
   'Pacific/Honolulu':'Honolulu', 'America/Los_Angeles':'Los Angeles', 'America/Toronto':'Toronto', 'America/Sao_Paulo':'São Paulo',
@@ -114,19 +114,19 @@ export function headline(run) {
 }
 
 export function boundary({ flip, city }) {
-  return flip === MIDNIGHT ? 'In '+city+', FinanceFlow and Jo start January together.'
-    : 'In '+city+', FinanceFlow’s December ends at '+time(flip)+' on '+date(flip)+'.'
+  return flip === MIDNIGHT ? 'In '+city+', the Dashboard and Jo start January together.'
+    : 'In '+city+', the Dashboard’s December ends at '+time(flip)+' on '+date(flip)+'.'
 }
 
 export function explain(run) {
-  const { payments, events, look, summary, settings } = run, [first, second] = payments
+  const { payments, events, look, summary } = run, [first, second] = payments
   const copy = events.find(e => e.status === 'repeat')
-  const paid = second ? 'Jo paid at '+time(first.slot)+' and again at '+time(second.slot)+'.' : 'Jo paid at '+time(first.slot)+' on '+date(first.slot)+'.'
-  const where = disagree(run) ? ' This server keeps Jo’s time, so the chart cuts the month at Jo’s midnight. The Dashboard still cuts it at midnight UTC.'
-    : split(run) ? ' Neither month’s total shows both.'
-    : ' '+(second ? 'Both count' : 'It counts')+' in '+MONTHS[first.bank]+'.'
-  const again = copy ? ' The retry at '+time(copy.slot)+' got a copy of receipt #'+copy.ref+', dated when Jo first paid.' : ''
-  const shown = ' At '+time(look.slot)+(look.month === (jan(payments.at(-1).slot) ? JANUARY : DECEMBER) ? '' : ' on '+date(look.slot))
-    +' the Dashboard says '+dollars(summary.spending)+' this month, meaning '+MONTHS[summary.month]+'.'
-  return (settings.server === 'h' && disagree(run) ? '' : boundary(run)+' ')+paid+where+again+shown
+  const month = MONTHS[first.bank]
+  const paid = second ? 'Jo paid at '+time(first.slot)+' and again at '+time(second.slot) : 'Jo paid at '+time(first.slot)+' on '+date(first.slot)
+  const where = disagree(run) ? 'This server keeps Jo’s time, so the chart’s December ends at Jo’s midnight. '+paid+'.'
+    : paid+(split(run) ? ', so neither month’s total shows both.' : second ? ', and both count in '+month+'.' : ', so it counts in '+month+'.')
+  const again = copy ? ' The retry got a copy of receipt #'+copy.ref+', which keeps the first date.' : ''
+  const last = payments.at(-1).slot
+  const when = time(look.slot)+(date(look.slot) === date(last) ? '' : ' on '+date(look.slot))
+  return boundary(run)+' '+where+again+' At '+when+' the Dashboard says '+dollars(summary.spending)+' this month, meaning '+MONTHS[summary.month]+'.'
 }

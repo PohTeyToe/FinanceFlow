@@ -1,6 +1,6 @@
 import './months.css'
 import { dollars } from './tape.js'
-import { CITIES, DECEMBER, EXAMPLES, JANUARY, LAST, MIDNIGHT, MONTHS, NAMES, RETRIES, SERVERS, STEPS, boundary, cityOf, date, explain, headline, listed, offsetOf, place, readMonths, time, trackMonths } from './months.js'
+import { CITIES, DECEMBER, EXAMPLES, JANUARY, LAST, MIDNIGHT, MONTHS, NAMES, RETRIES, SERVERS, STEPS, cityOf, date, explain, headline, listed, offsetOf, place, readMonths, time, trackMonths } from './months.js'
 import { monthsJunit } from './months-export.js'
 import source from '../engine/target/source.json' with { type: 'json' }
 import facts from '../engine/target/months.json' with { type: 'json' }
@@ -22,7 +22,7 @@ function calendar(run) {
   const row = (name, cut, side) => {
     const [from, to] = [Math.min(cut, MIDNIGHT), Math.max(cut, MIDNIGHT)]
     return `<div class="cal-name">${name}</div><div class="cal-row"><div class="cal-rail">
-        <i class="december" style="width:${at(cut)}"><span>December</span></i><i class="january" style="left:${at(cut)}"><span>January</span></i>
+        <i class="december" style="width:${at(cut)}"><span>Dec<u>ember</u></span></i><i class="january" style="left:${at(cut)}"><span>Jan<u>uary</u></span></i>
         ${from === to ? '' : `<i class="moved" style="left:${at(from)};width:${at(to - from)}"></i>`}
         ${events.map(e => `<b class="${e.status === 'repeat' ? 'copy' : (side === 'jo' ? e.jo : e.slot >= cut ? JANUARY : DECEMBER) === e.jo ? 'same' : 'other'}" style="left:${at(e.slot)}">${e.status === 'repeat' ? '=' : '$'}</b>`).join('')}
         <b class="eye" style="left:${at(look.slot)}"></b></div></div>`
@@ -35,10 +35,10 @@ function calendar(run) {
 
 function screens(run) {
   const { payments, summary, chart, jo, look } = run
-  const card = (name, right, note, body) => `<section class="screen${right ? '' : ' off'}" aria-label="${name}"><h3>${name}</h3>${body}
+  const card = (name, right, note, body) => `<section class="screen${right === false ? ' off' : ''}" aria-label="${name}"><h3>${name}</h3>${body}
       <p class="verdict">${right === null ? '' : right ? '✓ ' : '✕ '}${note}</p></section>`
   const up = summary.change > 0
-  const bar = month => month in chart ? `<li><i style="height:${chart[month] / 120}%"></i><b>${dollars(chart[month])}</b><span>${month}</span></li>` : ''
+  const bar = month => month in chart ? `<li><i style="height:${chart[month] / 240}px"></i><b>${dollars(chart[month])}</b><span>${month}</span></li>` : ''
   const spent = Object.keys(MONTHS).filter(m => jo[m]).map(m => dollars(jo[m])+' in '+MONTHS[m]).join(', ')
   return card('Transactions', null, 'Shown in Jo’s time', `<ul class="listed">${payments.toReversed().map(e =>
       `<li><span>Transfer<small>${listed(e.slot)}</small></span><b>-${cash(e.amount)}</b></li>`).join('')}</ul>`)
@@ -83,9 +83,9 @@ export function renderMonths(code, { share, java }) {
         <div class="ticket-header"><h2>Set the clocks</h2></div>
         <div class="examples" role="group" aria-label="Examples">${Object.keys(EXAMPLES).map(name => `<button>${name}</button>`).join('')}</div>
         <div class="field"><div class="line"><label for="month-zone">Jo is in</label><select id="month-zone"></select></div>
-          <button id="month-own">Use my time zone</button><p class="ends"></p></div>
+          <button id="month-own">Use my time zone</button></div>
         ${group('month-server', 'The server’s clock runs on…', SERVERS)}
-        ${group('month-retry', 'The reply is lost. Jo retries with…', RETRIES)}
+        ${group('month-retry', 'The first reply is lost. Jo retries…', RETRIES)}
         <button id="share-month" class="primary">Share this run <span>↗</span></button>
         <div class="buttons"><a href="${blob(facts.service, facts.summaryStart, facts.summaryEnd)}" target="_blank" rel="noopener">Java month ↗</a>
           <a href="${blob(facts.repository, facts.sqlStart, facts.sqlEnd)}" target="_blank" rel="noopener">Chart SQL ↗</a>
@@ -104,7 +104,6 @@ export function renderMonths(code, { share, java }) {
     $('.calendar').innerHTML = calendar(run)
     $('.looks').textContent = 'What Jo sees at '+time(run.look.slot)+' on '+date(run.look.slot)
     $('#month-stage .screens').innerHTML = screens(run)
-    $('.ends').textContent = boundary(run)
     slides.forEach((slide, i) => {
       const slot = settings.times[i], input = slide.querySelector('input')
       slide.hidden = STEPS[i] === 'retry' && settings.retry === 'x'
