@@ -10,7 +10,11 @@ const blob = (path, from, to = from) => 'https://github.com/PohTeyToe/FinanceFlo
 const at = slot => (slot / LAST * 100)+'%'
 const cash = cents => '$'+(cents / 100).toFixed(2)
 // Browsers may still report a zone by its older name.
-const renamed = { 'Asia/Calcutta':'Asia/Kolkata' }
+const renamed = {
+  'Asia/Calcutta':'Asia/Kolkata', 'Asia/Katmandu':'Asia/Kathmandu', 'Asia/Rangoon':'Asia/Yangon', 'Asia/Saigon':'Asia/Ho_Chi_Minh',
+  'Europe/Kiev':'Europe/Kyiv', 'America/Buenos_Aires':'America/Argentina/Buenos_Aires', 'America/Godthab':'America/Nuuk',
+  'Africa/Asmera':'Africa/Asmara', 'Atlantic/Faeroe':'Atlantic/Faroe'
+}
 const own = () => {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
   return renamed[zone] ?? zone

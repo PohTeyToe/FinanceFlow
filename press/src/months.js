@@ -108,6 +108,7 @@ export function headline(run) {
   if (disagree(run)) return 'One bank. Two answers.'
   if (split(run)) return 'Paid twice. Each month shows one.'
   if (first.jo !== second.jo) return 'Paid in two months. Counted in one.'
+  if (second !== first) return 'Paid twice. Both count in '+MONTHS[first.bank]+'.'
   if (first.jo !== first.bank) return 'Paid in '+MONTHS[first.jo]+'. Counted in '+MONTHS[first.bank]+'.'
   if (run.look.month !== run.summary.month) return MONTHS[run.look.month]+' for Jo. '+MONTHS[run.summary.month]+' for the bank.'
   return 'Paid in '+MONTHS[first.jo]+'. Counted in '+MONTHS[first.bank]+'.'

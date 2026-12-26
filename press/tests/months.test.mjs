@@ -30,6 +30,7 @@ test('a retry across the line puts one payment in each month, and key A stops it
   assert.deepEqual(r.jo, { [DECEMBER]:12000, [JANUARY]:0 })
   assert.equal(r.summary.change, 0)
   assert.equal(headline(r), 'Paid twice. Each month shows one.')
+  assert.equal(headline(run('America.Toronto,u,_,32.34.36')), 'Paid twice. Both count in January.')
   const copy = run('America.Toronto,u,A,27.29.32')
   assert.deepEqual(copy.events.map(e => [e.status, e.ref]), [['paid',1], ['repeat',1]])
   assert.deepEqual(copy.bank, { [DECEMBER]:6000, [JANUARY]:0 })
