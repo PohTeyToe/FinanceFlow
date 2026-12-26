@@ -41,6 +41,7 @@
 - An amount such as `1e999999999` no longer runs the assistant out of memory. The transfer policy and the tool refuse it at once, and account-service refuses an opening deposit over 1,000,000 (#82)
 - Assistant failures answer 502 or 504 as documented, and a bad request 400. They used to come back as 401 (#82)
 - Two sign-ins by one person in the same second no longer fail with a 500: their refresh tokens were identical (#82)
+- README: port 8085 is needed too, and Swagger UI needs an access token. CONTRIBUTING links to the setup steps again (#81)
 - Analytics no longer counts a transfer between two of the same user's accounts as spending or income; a transfer to or from another user's account still counts. On seed-v1, Maya's October spending is $2,792.84, not $3,192.84 (#50)
 - Analytics income vs expenses returns its totals instead of failing with a 500 on every call (#52)
 - `claude-cli` back end: the model no longer calls the bank tools as Claude Code tools ("No such tool available") and then says its tools are broken. The CLI prompt now says its only tool is StructuredOutput and that bank tools go in `tool_calls` (#51)
