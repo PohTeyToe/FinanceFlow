@@ -2,6 +2,9 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "framework": "vite",
+  "redirects": [
+    { "source": "/(.*)", "destination": "https://financeflow-guard.vercel.app/", "permanent": false }
+  ],
   "rewrites": [
     { "source": "/api/(.*)", "destination": "https://financeflow-api-kkuw.onrender.com/api/$1" },
     { "source": "/(.*)", "destination": "/index.html" }
