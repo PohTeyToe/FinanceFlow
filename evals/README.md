@@ -189,7 +189,7 @@ docker compose -f docker-compose.yml -f evals/compose.evals.yml up -d --build \
 COMPOSE_FILE=docker-compose.yml:evals/compose.evals.yml make seed-v1
 (cd backend && mvn -q -pl assistant-service -am -DskipTests package)
 ASSISTANT_BACKEND=claude-cli \
-JWT_SECRET=eW91ci1zdXBlci1zZWNyZXQtand0LWtleS10aGF0LWlzLWF0LWxlYXN0LTI1Ni1iaXRzLWxvbmc= \
+JWT_SECRET=$(docker compose exec -T auth-service cat /run/jwt/JWT_SECRET) \
   java -jar backend/assistant-service/target/assistant-service-1.0.0-SNAPSHOT.jar &
 
 python3 evals/run_evals.py --run-id <run-id>

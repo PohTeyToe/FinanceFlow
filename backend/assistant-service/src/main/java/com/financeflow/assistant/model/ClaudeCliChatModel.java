@@ -6,7 +6,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
@@ -336,10 +338,24 @@ public final class ClaudeCliChatModel implements ChatModel {
         }
     }
 
-    /** Keeps the CLI on its own login (the subscription): never hand it an API key to bill. */
+    /**
+     * What the CLI needs to start, find its own login and reach the network. Everything else this service was
+     * started with stays here: the signing key, the database password, and any API key, which would also move
+     * the CLI off its login and bill that key.
+     */
+    private static final Set<String> CLI_ENV = Set.of(
+            "PATH", "HOME", "USER", "LOGNAME", "SHELL", "LANG", "TZ", "TERM", "TMPDIR",
+            "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_BASE_URL",
+            "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "NODE_EXTRA_CA_CERTS", "SSL_CERT_FILE", "SSL_CERT_DIR",
+            // Windows
+            "SYSTEMROOT", "SYSTEMDRIVE", "COMSPEC", "PATHEXT", "TEMP", "TMP", "USERPROFILE", "APPDATA", "LOCALAPPDATA",
+            "PROGRAMDATA", "PROGRAMFILES", "CLAUDE_CODE_GIT_BASH_PATH");
+
     static void sanitize(Map<String, String> env) {
-        env.remove("ANTHROPIC_API_KEY");
-        env.remove("ANTHROPIC_AUTH_TOKEN");
+        env.keySet().removeIf(name -> {
+            String n = name.toUpperCase(Locale.ROOT);
+            return !(CLI_ENV.contains(n) || n.startsWith("LC_") || n.startsWith("XDG_"));
+        });
     }
 
     private JsonNode structuredOutput(JsonNode cli) {

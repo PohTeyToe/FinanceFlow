@@ -69,12 +69,16 @@ class AuthTest extends IntegrationTestBase {
     }
 
     @Test
-    void accessTokenAndUntypedTokenGetIn() throws Exception {
+    void accessTokenGetsIn() throws Exception {
         // An unknown proposal is 404, which means the token got past authentication.
-        for (Object type : new Object[] {"access", null}) {
-            mvc.perform(post("/api/assistant/proposals/" + UUID.randomUUID() + "/confirm")
-                    .header("Authorization", "Bearer " + typed(type))).andExpect(status().isNotFound());
-        }
+        mvc.perform(post("/api/assistant/proposals/" + UUID.randomUUID() + "/confirm")
+                .header("Authorization", "Bearer " + typed("access"))).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void untypedTokenIs401() throws Exception {
+        mvc.perform(post("/api/assistant/proposals/" + UUID.randomUUID() + "/confirm")
+                .header("Authorization", "Bearer " + typed(null))).andExpect(status().isUnauthorized());
     }
 
     private static String typed(Object type) {

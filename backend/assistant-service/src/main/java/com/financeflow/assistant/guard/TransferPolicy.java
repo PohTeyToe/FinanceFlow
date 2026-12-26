@@ -88,9 +88,17 @@ public final class TransferPolicy {
         return new Result(List.copyOf(out));
     }
 
+    /** More digits than this before the decimal point is refused without writing the number out. */
+    private static final int MAX_WHOLE_DIGITS = 15;
+
     private static GuardDecision amount(BigDecimal amount, BigDecimal limit) {
         if (amount == null || amount.signum() <= 0) {
             return GuardDecision.blocked(AMOUNT, "Amount must be greater than zero.");
+        }
+        // "1e999999999" is eleven characters, but toPlainString() below would write a billion digits.
+        if ((long) amount.precision() - amount.scale() > MAX_WHOLE_DIGITS) {
+            return GuardDecision.blocked(AMOUNT,
+                    "Amount is far over the per-transfer limit of " + limit.toPlainString() + ".");
         }
         if (amount.stripTrailingZeros().scale() > 2) {
             return GuardDecision.blocked(AMOUNT, "Amount has more than two decimal places.");

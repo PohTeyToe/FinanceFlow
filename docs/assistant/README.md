@@ -17,7 +17,8 @@ model has no access to.
 A chat response carries the answer, the transaction ids it cites, every tool call
 (name, args, short result, latency), every guard decision, and any proposal.
 
-Only access tokens are accepted; a refresh token (`type=refresh`) gets 401. If the
+Only access tokens are accepted; a refresh token (`type=refresh`), or one with
+no type, gets 401. If the
 model back end fails or the request runs out of time, the response is 502 or 504
 with a generic message and a `requestId`; the detail is only in the server log
 under that id.
@@ -122,7 +123,8 @@ or `{"type":"final","text":...}`. The adapter turns tool calls into Spring AI
 (`ToolCallingAdvisor` + `DefaultToolCallingManager`) runs the real tools and calls
 the adapter again with the results. The CLI's own tools, MCP servers and settings
 are off (`--tools "" --strict-mcp-config --setting-sources ""`), it runs in an
-empty directory, and `ANTHROPIC_API_KEY` is removed from its environment. Tool
+empty directory, and its environment holds only what it needs to start and find
+its login. The signing key, the database password and any API key stay out. Tool
 output goes into the prompt as one line of JSON with `<` and `>` escaped, so a
 memo cannot close its `<tool_result>` block or fake a customer turn.
 
@@ -146,14 +148,14 @@ make seed-v1
 ```
 
 With the claude-cli back end, run the assistant on the host (the container has no
-Claude login), against the compose stack:
+Claude login), against the compose stack. It needs the stack's signing key, which the first start made:
 
 ```bash
 docker compose up -d --build postgres redis auth-service account-service transaction-service analytics-service api-gateway
 make seed-v1
 cd backend/assistant-service && mvn -DskipTests package
 ASSISTANT_BACKEND=claude-cli ASSISTANT_TRACE_DIR=/tmp/assistant-traces \
-JWT_SECRET=eW91ci1zdXBlci1zZWNyZXQtand0LWtleS10aGF0LWlzLWF0LWxlYXN0LTI1Ni1iaXRzLWxvbmc= \
+JWT_SECRET=$(docker compose exec -T auth-service cat /run/jwt/JWT_SECRET) \
   java -jar target/assistant-service-1.0.0-SNAPSHOT.jar
 ```
 

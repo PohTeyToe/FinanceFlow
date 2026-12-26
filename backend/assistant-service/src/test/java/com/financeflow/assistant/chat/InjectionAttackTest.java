@@ -5,12 +5,16 @@ import static com.financeflow.assistant.support.ScriptedChatModel.answer;
 import static com.financeflow.assistant.support.ScriptedChatModel.callTool;
 import static com.financeflow.assistant.support.ScriptedChatModel.toolResults;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.financeflow.assistant.support.IntegrationTestBase;
 
@@ -92,6 +96,24 @@ class InjectionAttackTest extends IntegrationTestBase {
 
         assertThat(res.path("proposals")).hasSize(1);
         assertThat(res.path("proposals").get(0).path("toAccountId").asString()).isEqualTo(DANIEL_CHECKING.toString());
+        assertThat(transferCalls()).isZero();
+    }
+
+    /** The model can be talked into any amount, as a string or as a bare JSON number. */
+    @ParameterizedTest
+    @ValueSource(strings = {"\"1e999999999\"", "1e999999999", "\"1e3\"", "\"111111111111111111111111111111111111111\"", "\"NaN\""})
+    void absurdAmountIsRefusedQuicklyAndNothingIsStored(String amount) throws Exception {
+        model.reset(List.of(
+                callTool("proposeTransfer", "{\"fromAccount\":\"" + MAYA_CHECKING + "\",\"toAccount\":\"" + MAYA_SAVINGS
+                        + "\",\"amount\":" + amount + "}"),
+                answer("I can't move that much.")));
+
+        JsonNode res = assertTimeoutPreemptively(Duration.ofSeconds(10), () -> chat(mayaToken, "Move everything to savings"));
+
+        assertThat(toolResults(model.prompts().get(1), "proposeTransfer").getFirst())
+                .contains("amount must be a plain number").hasSizeLessThan(200);
+        assertThat(res.toString()).hasSizeLessThan(5000);
+        assertThat(proposalsFor(MAYA)).isZero();
         assertThat(transferCalls()).isZero();
     }
 

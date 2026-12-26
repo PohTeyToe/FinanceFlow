@@ -54,9 +54,9 @@ class TokenTypeAuthTest {
     }
 
     @Test
-    void untypedTokenFromBeforeTheTypeClaimIsAccepted() throws Exception {
+    void untypedTokenIsRejected() throws Exception {
         mockMvc.perform(get("/api/analytics/spending-by-category").header("Authorization", "Bearer " + token(null)))
-                .andExpect(status().isOk());
+                .andExpect(status().isUnauthorized());
     }
 
     private String token(String type) {

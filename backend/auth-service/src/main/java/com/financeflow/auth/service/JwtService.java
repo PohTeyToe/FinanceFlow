@@ -3,6 +3,7 @@ package com.financeflow.auth.service;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.UUID;
 import java.util.function.Function;
 
 import javax.crypto.SecretKey;
@@ -59,6 +60,9 @@ public class JwtService {
     private String generateToken(Map<String, Object> extraClaims, UserDetails userDetails, long expiration) {
         return Jwts.builder()
                 .claims(extraClaims)
+                // Times are whole seconds, so without an id two sign-ins in the same second get the same
+                // refresh token, and saving the second one breaks the table's unique rule.
+                .id(UUID.randomUUID().toString())
                 .subject(userDetails.getUsername())
                 .issuedAt(new Date(System.currentTimeMillis()))
                 .expiration(new Date(System.currentTimeMillis() + expiration))
@@ -75,14 +79,10 @@ public class JwtService {
 
     /**
      * Refresh tokens are signed with the same key as access tokens, so the type claim is the only
-     * thing that keeps a refresh token off protected endpoints (#28). Tokens issued before
-     * auth-service started writing type=access carry no type; every such token was an access token
-     * (refresh tokens have always said type=refresh) and expires within an hour, so a missing type
-     * is accepted during the rollout. #44 removes that allowance.
+     * thing that keeps a refresh token off protected endpoints (#28). A token with no type is refused too (#44).
      */
     static boolean isAccessToken(Claims claims) {
-        Object type = claims.get("type");
-        return type == null || "access".equals(type);
+        return "access".equals(claims.get("type"));
     }
 
     public boolean isTokenExpired(String token) {

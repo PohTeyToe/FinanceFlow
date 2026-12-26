@@ -47,14 +47,10 @@ public class JwtService {
 
     /**
      * Refresh tokens are signed with the same key as access tokens, so the type claim is the only
-     * thing that keeps a refresh token off protected endpoints (#28). Tokens issued before
-     * auth-service started writing type=access carry no type; every such token was an access token
-     * (refresh tokens have always said type=refresh) and expires within an hour, so a missing type
-     * is accepted during the rollout. #44 removes that allowance.
+     * thing that keeps a refresh token off protected endpoints (#28). A token with no type is refused too (#44).
      */
     static boolean isAccessToken(Claims claims) {
-        Object type = claims.get("type");
-        return type == null || "access".equals(type);
+        return "access".equals(claims.get("type"));
     }
 
     private Claims extractAllClaims(String token) {

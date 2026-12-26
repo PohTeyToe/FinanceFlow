@@ -3,6 +3,9 @@ package com.financeflow.auth.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
+import java.util.Date;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -13,6 +16,10 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.quality.Strictness;
 import org.mockito.junit.jupiter.MockitoSettings;
+
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.io.Decoders;
+import io.jsonwebtoken.security.Keys;
 
 import com.financeflow.auth.config.JwtConfig;
 import com.financeflow.auth.model.User;
@@ -84,6 +91,28 @@ class JwtServiceTest {
         String refresh = jwtService.generateRefreshToken(testUser);
 
         assertThat(jwtService.isTokenValid(refresh, testUser)).isFalse();
+    }
+
+    @Test
+    @DisplayName("A token with no type is not valid as an access token")
+    void untypedTokenIsNotValidForAuthentication() {
+        String untyped = Jwts.builder().subject(testUser.getEmail()).claim("userId", testUser.getId().toString())
+                .expiration(new Date(System.currentTimeMillis() + 3_600_000))
+                .signWith(Keys.hmacShaKeyFor(Decoders.BASE64.decode(jwtConfig.getSecret()))).compact();
+
+        assertThat(jwtService.isTokenValid(untyped, testUser)).isFalse();
+    }
+
+    @Test
+    @DisplayName("Two sign-ins in the same second get different refresh tokens")
+    void refreshTokensAreNeverTheSame() {
+        // The database refuses a second row with the same token, which made the second sign-in fail with a 500.
+        Set<String> tokens = new HashSet<>();
+        for (int i = 0; i < 20; i++) {
+            tokens.add(jwtService.generateRefreshToken(testUser));
+        }
+
+        assertThat(tokens).hasSize(20);
     }
 
     @Test

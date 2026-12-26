@@ -43,12 +43,8 @@ public class JwtService {
         }
     }
 
-    /**
-     * Same rule as the other services (#28): an access token says type=access, and a token with no type
-     * is a pre-rollout access token (#44 removes that allowance). Anything else, refresh included, is refused.
-     */
+    /** Same rule as the other services: an access token says type=access. Refresh and untyped tokens are refused. */
     static boolean isAccessToken(Claims claims) {
-        Object type = claims.get("type");
-        return type == null || "access".equals(type);
+        return "access".equals(claims.get("type"));
     }
 }

@@ -6,6 +6,8 @@ build:
 test:
 	cd backend && mvn test
 
+# The services share one signing key: JWT_SECRET if it is set, or a new one for this run.
+run: export JWT_SECRET := $(or $(JWT_SECRET),$(shell openssl rand -base64 48))
 run:
 	docker-compose up -d postgres
 	cd backend/auth-service && mvn spring-boot:run &

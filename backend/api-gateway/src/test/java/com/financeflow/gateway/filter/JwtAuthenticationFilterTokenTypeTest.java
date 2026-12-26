@@ -58,6 +58,17 @@ class JwtAuthenticationFilterTokenTypeTest {
         assertEquals(HttpStatus.UNAUTHORIZED, exchange.getResponse().getStatusCode());
     }
 
+    @Test
+    void untypedTokenIsRejectedOnAProtectedRoute() {
+        MockServerWebExchange exchange = exchangeWith(token(null));
+
+        filter.filter(exchange, ex -> {
+            throw new AssertionError("untyped token was forwarded to " + ex.getRequest().getPath());
+        }).block();
+
+        assertEquals(HttpStatus.UNAUTHORIZED, exchange.getResponse().getStatusCode());
+    }
+
     private MockServerWebExchange exchangeWith(String token) {
         return MockServerWebExchange.from(MockServerHttpRequest.get("/api/accounts")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + token));

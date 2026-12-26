@@ -31,7 +31,16 @@
 - CI runs on JDK 25 and Node 24 with current action versions, and `mvn verify` runs the tests and the coverage check in one step
 - assistant-service is a normal `financeflow-parent` module: it builds and tests in the main backend CI job and its Docker image builds like the other services'
 
+### Security
+- No service has a default signing key any more. `docker compose up --build` makes a private one on the first start and keeps it, and a service without a key does not start (#82)
+- docker-compose publishes every port on 127.0.0.1 only (#82)
+- The `claude-cli` process gets only the environment it needs, not the signing key or the database password (#82)
+- Every service refuses a token with no `type`. The allowance for tokens issued before the #28 fix is over (#44)
+
 ### Fixed
+- An amount such as `1e999999999` no longer runs the assistant out of memory. The transfer policy and the tool refuse it at once, and account-service refuses an opening deposit over 1,000,000 (#82)
+- Assistant failures answer 502 or 504 as documented, and a bad request 400. They used to come back as 401 (#82)
+- Two sign-ins by one person in the same second no longer fail with a 500: their refresh tokens were identical (#82)
 - Analytics no longer counts a transfer between two of the same user's accounts as spending or income; a transfer to or from another user's account still counts. On seed-v1, Maya's October spending is $2,792.84, not $3,192.84 (#50)
 - Analytics income vs expenses returns its totals instead of failing with a 500 on every call (#52)
 - `claude-cli` back end: the model no longer calls the bank tools as Claude Code tools ("No such tool available") and then says its tools are broken. The CLI prompt now says its only tool is StructuredOutput and that bank tools go in `tool_calls` (#51)

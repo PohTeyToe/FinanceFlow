@@ -20,7 +20,7 @@ spring:
 jwt:
   # Base64 encoded secret key (at least 256 bits for HS256)
   # Generate with: openssl rand -base64 32
-  secret: ${JWT_SECRET:eW91ci0yNTYtYml0LXNlY3JldC1rZXktZm9yLWRldmVsb3BtZW50LW9ubHktY2hhbmdlLWluLXByb2R1Y3Rpb24=}
+  secret: ${JWT_SECRET:}
   access-token-expiration: 3600000  # 1 hour in milliseconds
   refresh-token-expiration: 604800000  # 7 days in milliseconds
 

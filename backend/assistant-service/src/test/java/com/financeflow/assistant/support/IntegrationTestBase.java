@@ -183,7 +183,7 @@ public abstract class IntegrationTestBase {
 
     public static String token(UUID userId, String email, String secret, Date expiry) {
         SecretKey key = Keys.hmacShaKeyFor(Decoders.BASE64.decode(secret));
-        return Jwts.builder().claims(Map.of("userId", userId.toString())).subject(email).issuedAt(new Date())
+        return Jwts.builder().claims(Map.of("userId", userId.toString(), "type", "access")).subject(email).issuedAt(new Date())
                 .expiration(expiry).signWith(key).compact();
     }
 

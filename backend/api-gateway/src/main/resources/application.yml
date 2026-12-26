@@ -102,7 +102,7 @@ spring:
 
 # JWT Configuration
 jwt:
-  secret: ${JWT_SECRET:your-super-secret-jwt-key-that-is-at-least-256-bits-long}
+  secret: ${JWT_SECRET:}
 
 # Public paths that don't require authentication
 gateway:
