@@ -1,6 +1,6 @@
 // User types
 export interface User {
-  id: number;
+  id: string;
   email: string;
   firstName: string;
   lastName: string;
@@ -32,20 +32,15 @@ export enum AccountType {
   CHECKING = 'CHECKING',
   SAVINGS = 'SAVINGS',
   CREDIT = 'CREDIT',
-  INVESTMENT = 'INVESTMENT',
 }
 
+// What GET /accounts lists. It leaves closed accounts out, so every one here is open.
 export interface Account {
-  id: number;
-  userId: number;
+  id: string;
   accountNumber: string;
   accountName: string;
   accountType: AccountType;
   balance: number;
-  currency: string;
-  isActive: boolean;
-  createdAt: string;
-  updatedAt: string;
 }
 
 export interface CreateAccountRequest {
@@ -63,7 +58,8 @@ export interface UpdateAccountRequest {
 export enum TransactionType {
   DEPOSIT = 'DEPOSIT',
   WITHDRAWAL = 'WITHDRAWAL',
-  TRANSFER = 'TRANSFER',
+  TRANSFER_IN = 'TRANSFER_IN',
+  TRANSFER_OUT = 'TRANSFER_OUT',
 }
 
 export enum TransactionStatus {
@@ -74,10 +70,10 @@ export enum TransactionStatus {
 }
 
 export interface Transaction {
-  id: number;
-  accountId: number;
-  toAccountId?: number;
-  type: TransactionType;
+  id: string;
+  accountId: string;
+  recipientAccountId?: string;
+  transactionType: TransactionType;
   amount: number;
   currency: string;
   description?: string;
@@ -89,28 +85,28 @@ export interface Transaction {
 }
 
 export interface DepositRequest {
-  accountId: number;
+  accountId: string;
   amount: number;
   description?: string;
   category?: string;
 }
 
 export interface WithdrawRequest {
-  accountId: number;
+  accountId: string;
   amount: number;
   description?: string;
   category?: string;
 }
 
 export interface TransferRequest {
-  fromAccountId: number;
-  toAccountId: number;
+  fromAccountId: string;
+  toAccountId: string;
   amount: number;
   description?: string;
 }
 
 export interface TransactionFilters {
-  accountId?: number;
+  accountId?: string;
   type?: TransactionType;
   category?: string;
   startDate?: string;
@@ -172,17 +168,6 @@ export interface AccountSummaryResponse {
   thisMonthIncome: number;
   topSpendingCategory: string;
   comparedToLastMonth: number;
-}
-
-// Legacy type for backward compatibility
-export interface AccountSummary {
-  accountId: number;
-  accountName: string;
-  accountType: AccountType;
-  currentBalance: number;
-  totalIncome: number;
-  totalExpenses: number;
-  transactionCount: number;
 }
 
 // Time series data for charts (derived from MonthlyTrend)

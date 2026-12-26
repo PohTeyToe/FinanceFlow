@@ -9,13 +9,13 @@ import type {
 } from '../types';
 
 interface SpendingByCategoryParams {
-  accountId?: number;
+  accountId?: string;
   startDate?: string;
   endDate?: string;
 }
 
 interface MonthlyTrendParams {
-  accountId?: number;
+  accountId?: string;
   months?: number;
 }
 
@@ -24,7 +24,7 @@ export const analyticsService = {
     const searchParams = new URLSearchParams();
     
     if (params) {
-      if (params.accountId) searchParams.append('accountId', params.accountId.toString());
+      if (params.accountId) searchParams.append('accountId', params.accountId);
       if (params.startDate) searchParams.append('startDate', params.startDate);
       if (params.endDate) searchParams.append('endDate', params.endDate);
     }
@@ -38,13 +38,13 @@ export const analyticsService = {
     const searchParams = new URLSearchParams();
     
     if (params) {
-      if (params.accountId) searchParams.append('accountId', params.accountId.toString());
+      if (params.accountId) searchParams.append('accountId', params.accountId);
       if (params.months) searchParams.append('months', params.months.toString());
     }
 
     const response = await api.get<MonthlyTrendResponse>(`/analytics/monthly-trend?${searchParams.toString()}`);
-    // Extract the months array from the wrapper response
-    return response.data.months || [];
+    // The API sends the newest month first; charts read left to right
+    return (response.data.months || []).sort((a, b) => a.month.localeCompare(b.month));
   },
 
   async getSummary(): Promise<AccountSummaryResponse> {

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   Box,
   Typography,
@@ -15,6 +15,8 @@ import {
   Step,
   StepLabel,
   Paper,
+  useMediaQuery,
+  useTheme,
 } from '@mui/material';
 import {
   SwapHoriz as TransferIcon,
@@ -22,23 +24,31 @@ import {
 } from '@mui/icons-material';
 import { useAccounts } from '../hooks/useAccounts';
 import { useTransfer } from '../hooks/useTransactions';
+import { describeError, gotNoAnswer } from '../services/api';
+import { ErrorAlert } from '../components/common';
 import type { TransferRequest } from '../types';
 
 const steps = ['Select Accounts', 'Enter Amount', 'Confirm'];
 
+const emptyForm: TransferRequest = { fromAccountId: '', toAccountId: '', amount: 0, description: '' };
+
+// getRandomValues rather than randomUUID, which browsers only offer over HTTPS and on localhost
+const newKey = () =>
+  Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');
+
 export default function Transfer() {
   const [activeStep, setActiveStep] = useState(0);
-  const [formData, setFormData] = useState<TransferRequest>({
-    fromAccountId: 0,
-    toAccountId: 0,
-    amount: 0,
-    description: '',
-  });
-  const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' as 'success' | 'error' });
+  const [formData, setFormData] = useState<TransferRequest>(emptyForm);
+  // The last form sent and its key. Sending the same form again reuses the key, so a transfer that
+  // went through without us hearing back is returned instead of being made twice.
+  const lastSent = useRef<{ form: string; key: string } | null>(null);
+  const [error, setError] = useState('');
+  const [snackbar, setSnackbar] = useState({ open: false, message: '' });
   const [transferComplete, setTransferComplete] = useState(false);
 
-  const { data: accounts } = useAccounts();
+  const { data: accounts, error: accountsError, refetch } = useAccounts();
   const transfer = useTransfer();
+  const isPhone = useMediaQuery(useTheme().breakpoints.down('sm'));
 
   const fromAccount = accounts?.find((a) => a.id === formData.fromAccountId);
   const toAccount = accounts?.find((a) => a.id === formData.toAccountId);
@@ -55,32 +65,44 @@ export default function Transfer() {
   };
 
   const handleBack = () => {
+    setError('');
     setActiveStep((prev) => prev - 1);
   };
 
   const handleSubmit = async () => {
+    const form = JSON.stringify(formData);
+    if (lastSent.current?.form !== form) {
+      lastSent.current = { form, key: newKey() };
+    }
+    setError('');
     try {
-      await transfer.mutateAsync(formData);
+      await transfer.mutateAsync({ data: formData, idempotencyKey: lastSent.current.key });
+      lastSent.current = null;
       setTransferComplete(true);
-      setSnackbar({ open: true, message: 'Transfer completed successfully', severity: 'success' });
-    } catch {
-      setSnackbar({ open: true, message: 'Transfer failed. Please try again.', severity: 'error' });
+      setSnackbar({ open: true, message: 'Transfer completed successfully' });
+    } catch (err) {
+      const reason = describeError(err, 'The bank refused it.');
+      if (gotNoAnswer(err)) {
+        setError("The bank didn't answer, so this transfer may already have gone through. You can safely press Confirm Transfer again: it won't be made twice.");
+      } else if (reason.startsWith('Insufficient funds')) {
+        setError("The transfer wasn't made: there isn't enough money in that account.");
+      } else {
+        setError(`The transfer wasn't made. ${reason}`);
+      }
     }
   };
 
   const handleReset = () => {
     setActiveStep(0);
-    setFormData({
-      fromAccountId: 0,
-      toAccountId: 0,
-      amount: 0,
-      description: '',
-    });
+    setFormData(emptyForm);
     setTransferComplete(false);
   };
 
   const isStep1Valid = formData.fromAccountId && formData.toAccountId && formData.fromAccountId !== formData.toAccountId;
-  const isStep2Valid = formData.amount > 0 && formData.amount <= (fromAccount?.balance || 0);
+  const available = fromAccount?.balance || 0;
+  const hasExtraDecimals = Number(formData.amount.toFixed(2)) !== formData.amount;
+  const isTooMuch = formData.amount > available;
+  const isStep2Valid = formData.amount > 0 && !isTooMuch && !hasExtraDecimals;
 
   const renderStepContent = () => {
     if (transferComplete) {
@@ -116,13 +138,13 @@ export default function Transfer() {
                   fullWidth
                   select
                   label="From Account"
-                  value={formData.fromAccountId || ''}
-                  onChange={(e) => setFormData({ ...formData, fromAccountId: parseInt(e.target.value) })}
+                  value={formData.fromAccountId}
+                  onChange={(e) => setFormData({ ...formData, fromAccountId: e.target.value })}
                 >
                   <MenuItem value="" disabled>
                     Select source account
                   </MenuItem>
-                  {accounts?.filter((a) => a.isActive).map((account) => (
+                  {accounts?.map((account) => (
                     <MenuItem key={account.id} value={account.id} disabled={account.id === formData.toAccountId}>
                       <Box>
                         <Typography>{account.accountName}</Typography>
@@ -152,13 +174,13 @@ export default function Transfer() {
                   fullWidth
                   select
                   label="To Account"
-                  value={formData.toAccountId || ''}
-                  onChange={(e) => setFormData({ ...formData, toAccountId: parseInt(e.target.value) })}
+                  value={formData.toAccountId}
+                  onChange={(e) => setFormData({ ...formData, toAccountId: e.target.value })}
                 >
                   <MenuItem value="" disabled>
                     Select destination account
                   </MenuItem>
-                  {accounts?.filter((a) => a.isActive).map((account) => (
+                  {accounts?.map((account) => (
                     <MenuItem key={account.id} value={account.id} disabled={account.id === formData.fromAccountId}>
                       <Box>
                         <Typography>{account.accountName}</Typography>
@@ -204,11 +226,13 @@ export default function Transfer() {
                   InputProps={{
                     startAdornment: <Typography sx={{ mr: 1 }}>$</Typography>,
                   }}
-                  error={formData.amount > (fromAccount?.balance || 0)}
+                  error={isTooMuch || hasExtraDecimals}
                   helperText={
-                    formData.amount > (fromAccount?.balance || 0)
+                    isTooMuch
                       ? 'Amount exceeds available balance'
-                      : `Available: ${formatCurrency(fromAccount?.balance || 0)}`
+                      : hasExtraDecimals
+                      ? 'Use at most two decimals'
+                      : `Available: ${formatCurrency(available)}`
                   }
                 />
               </Grid>
@@ -301,9 +325,9 @@ export default function Transfer() {
       </Box>
 
       <Card>
-        <CardContent sx={{ p: 4 }}>
+        <CardContent sx={{ p: { xs: 2, sm: 4 } }}>
           {!transferComplete && (
-            <Stepper activeStep={activeStep} sx={{ mb: 4 }}>
+            <Stepper activeStep={activeStep} alternativeLabel={isPhone} sx={{ mb: 4 }}>
               {steps.map((label) => (
                 <Step key={label}>
                   <StepLabel>{label}</StepLabel>
@@ -312,7 +336,15 @@ export default function Transfer() {
             </Stepper>
           )}
 
+          {accountsError && <ErrorAlert message="Failed to load accounts" onRetry={() => refetch()} />}
+
           {renderStepContent()}
+
+          {error && !transferComplete && (
+            <Alert severity="error" sx={{ mt: 3 }}>
+              {error}
+            </Alert>
+          )}
 
           {!transferComplete && (
             <Box sx={{ display: 'flex', justifyContent: 'space-between', mt: 4 }}>
@@ -353,7 +385,7 @@ export default function Transfer() {
       >
         <Alert
           onClose={() => setSnackbar({ ...snackbar, open: false })}
-          severity={snackbar.severity}
+          severity="success"
           sx={{ width: '100%' }}
         >
           {snackbar.message}

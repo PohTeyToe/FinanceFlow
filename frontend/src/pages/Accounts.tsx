@@ -26,7 +26,6 @@ const accountTypes = [
   { value: AccountType.CHECKING, label: 'Checking Account' },
   { value: AccountType.SAVINGS, label: 'Savings Account' },
   { value: AccountType.CREDIT, label: 'Credit Card' },
-  { value: AccountType.INVESTMENT, label: 'Investment Account' },
 ];
 
 export default function Accounts() {
@@ -111,7 +110,7 @@ export default function Accounts() {
   };
 
   const totalBalance = accounts?.reduce((sum, acc) => sum + acc.balance, 0) || 0;
-  const activeAccounts = accounts?.filter((acc) => acc.isActive) || [];
+  const accountCount = accounts?.length || 0;
 
   return (
     <Box>
@@ -151,7 +150,7 @@ export default function Accounts() {
             {isLoading ? <Skeleton width={200} sx={{ bgcolor: 'rgba(255,255,255,0.2)' }} /> : formatCurrency(totalBalance)}
           </Typography>
           <Typography variant="body2" sx={{ opacity: 0.8, mt: 1 }}>
-            Across {activeAccounts.length} active account{activeAccounts.length !== 1 ? 's' : ''}
+            Across {accountCount} active account{accountCount !== 1 ? 's' : ''}
           </Typography>
         </CardContent>
       </Card>

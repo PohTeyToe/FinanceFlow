@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import {
   Box,
   Typography,
@@ -34,7 +34,8 @@ const transactionTypes = [
   { value: '', label: 'All Types' },
   { value: TransactionType.DEPOSIT, label: 'Deposits' },
   { value: TransactionType.WITHDRAWAL, label: 'Withdrawals' },
-  { value: TransactionType.TRANSFER, label: 'Transfers' },
+  { value: TransactionType.TRANSFER_IN, label: 'Transfers in' },
+  { value: TransactionType.TRANSFER_OUT, label: 'Transfers out' },
 ];
 
 const categories = [
@@ -43,7 +44,8 @@ const categories = [
   'Transportation',
   'Bills & Utilities',
   'Entertainment',
-  'Health',
+  'Healthcare',
+  'Education',
   'Travel',
   'Income',
   'Transfer',
@@ -59,7 +61,7 @@ export default function Transactions() {
   const [depositDialogOpen, setDepositDialogOpen] = useState(false);
   const [withdrawDialogOpen, setWithdrawDialogOpen] = useState(false);
   const [transactionForm, setTransactionForm] = useState({
-    accountId: 0,
+    accountId: '',
     amount: 0,
     description: '',
     category: '',
@@ -67,14 +69,6 @@ export default function Transactions() {
   const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' as 'success' | 'error' });
 
   const { data: accounts } = useAccounts();
-  
-  // Set default accountId to first account when accounts load
-  useEffect(() => {
-    if (accounts?.[0]?.id && !filters.accountId) {
-      setFilters(prev => ({ ...prev, accountId: accounts[0].id }));
-    }
-  }, [accounts, filters.accountId]);
-  
   const { data: transactionsData, isLoading, error, refetch } = useTransactions(filters);
   const deposit = useDeposit();
   const withdraw = useWithdraw();
@@ -88,7 +82,7 @@ export default function Transactions() {
   };
 
   const clearFilters = () => {
-    setFilters({ page: 0, size: 10, accountId: filters.accountId });
+    setFilters({ page: 0, size: 10 });
   };
 
   const hasActiveFilters = filters.accountId || filters.type || filters.category || filters.startDate || filters.endDate;
@@ -102,7 +96,7 @@ export default function Transactions() {
         category: transactionForm.category,
       });
       setDepositDialogOpen(false);
-      setTransactionForm({ accountId: 0, amount: 0, description: '', category: '' });
+      setTransactionForm({ accountId: '', amount: 0, description: '', category: '' });
       setSnackbar({ open: true, message: 'Deposit successful', severity: 'success' });
     } catch {
       setSnackbar({ open: true, message: 'Deposit failed', severity: 'error' });
@@ -118,7 +112,7 @@ export default function Transactions() {
         category: transactionForm.category,
       });
       setWithdrawDialogOpen(false);
-      setTransactionForm({ accountId: 0, amount: 0, description: '', category: '' });
+      setTransactionForm({ accountId: '', amount: 0, description: '', category: '' });
       setSnackbar({ open: true, message: 'Withdrawal successful', severity: 'success' });
     } catch {
       setSnackbar({ open: true, message: 'Withdrawal failed. Check your balance.', severity: 'error' });
@@ -126,12 +120,12 @@ export default function Transactions() {
   };
 
   const openDepositDialog = () => {
-    setTransactionForm({ accountId: accounts?.[0]?.id || 0, amount: 0, description: '', category: '' });
+    setTransactionForm({ accountId: accounts?.[0]?.id || '', amount: 0, description: '', category: '' });
     setDepositDialogOpen(true);
   };
 
   const openWithdrawDialog = () => {
-    setTransactionForm({ accountId: accounts?.[0]?.id || 0, amount: 0, description: '', category: '' });
+    setTransactionForm({ accountId: accounts?.[0]?.id || '', amount: 0, description: '', category: '' });
     setWithdrawDialogOpen(true);
   };
 
@@ -201,7 +195,9 @@ export default function Transactions() {
                   select
                   label="Account"
                   value={filters.accountId || ''}
-                  onChange={(e) => handleFilterChange('accountId', e.target.value ? parseInt(e.target.value) : 0)}
+                  InputLabelProps={{ shrink: true }}
+                  SelectProps={{ displayEmpty: true }}
+                  onChange={(e) => handleFilterChange('accountId', e.target.value)}
                   size="small"
                 >
                   <MenuItem value="">All Accounts</MenuItem>
@@ -324,7 +320,7 @@ export default function Transactions() {
             select
             label="Account"
             value={transactionForm.accountId}
-            onChange={(e) => setTransactionForm({ ...transactionForm, accountId: parseInt(e.target.value) })}
+            onChange={(e) => setTransactionForm({ ...transactionForm, accountId: e.target.value })}
             sx={{ mt: 2 }}
           >
             {accounts?.map((account) => (
@@ -387,7 +383,7 @@ export default function Transactions() {
             select
             label="Account"
             value={transactionForm.accountId}
-            onChange={(e) => setTransactionForm({ ...transactionForm, accountId: parseInt(e.target.value) })}
+            onChange={(e) => setTransactionForm({ ...transactionForm, accountId: e.target.value })}
             sx={{ mt: 2 }}
           >
             {accounts?.map((account) => (

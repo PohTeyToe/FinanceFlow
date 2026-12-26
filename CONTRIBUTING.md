@@ -8,14 +8,14 @@ Thank you for your interest in contributing to FinanceFlow!
 2. Clone your fork: `git clone https://github.com/YOUR_USERNAME/FinanceFlow.git`
 3. Create a branch: `git checkout -b feature/your-feature`
 4. Make your changes
-5. Run tests: `cd backend && mvn test`
+5. Run tests: `cd backend && mvn test`, and `cd frontend && npm test`
 6. Commit: `git commit -m "feat: add your feature"`
 7. Push: `git push origin feature/your-feature`
 8. Open a Pull Request
 
 ## Development Setup
 
-See [README.md](README.md#quick-start) for setup instructions.
+See [README.md](README.md#run-it) for setup instructions.
 
 ## Code Style
 

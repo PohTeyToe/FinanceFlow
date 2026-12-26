@@ -88,7 +88,7 @@ The final score came after 2 rounds of prompt tuning. I also changed the scorer 
 
 ## Run it
 
-You need Docker. Ports 3000, 5432, 6379 and 8080 to 8084 must be free.
+You need Docker. Ports 3000, 5432, 6379 and 8080 to 8085 must be free.
 
 ```bash
 git clone https://github.com/PohTeyToe/FinanceFlow.git
@@ -122,7 +122,7 @@ POST /api/assistant/chat   POST /api/assistant/proposals/{id}/confirm | /reject
 
 The assistant reads through the services above with your token and can only propose a transfer; code decides and you confirm. See [docs/assistant](docs/assistant/README.md).
 
-Each service serves Swagger UI under its own prefix, for example `/api/accounts/swagger-ui.html`.
+Auth, account, transaction and analytics each serve Swagger UI and an OpenAPI file under their own prefix. Both need the same access token as the API, so a plain browser visit gets 401. With a token: `curl -H "Authorization: Bearer $TOKEN" localhost:8082/api/accounts/v3/api-docs`.
 
 ## How the history reads
 
