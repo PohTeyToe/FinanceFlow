@@ -94,6 +94,7 @@ class JwtServiceTest {
         return Jwts.builder()
                 .subject(email)
                 .claim("userId", userId)
+                .claim("type", "access")
                 .issuedAt(new Date())
                 .expiration(new Date(System.currentTimeMillis() + expirationMs))
                 .signWith(key)

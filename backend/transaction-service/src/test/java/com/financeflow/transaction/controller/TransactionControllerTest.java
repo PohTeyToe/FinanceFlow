@@ -18,6 +18,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -135,6 +137,16 @@ class TransactionControllerTest {
             mockMvc.perform(post("/api/transactions/deposit")
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(objectMapper.writeValueAsString(request)))
+                    .andExpect(status().isBadRequest());
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"NaN", "\"NaN\"", "\"0x10\"", "1e999999999"})
+        @DisplayName("Should return 400 for an amount that can't be read or held")
+        void shouldReturn400ForUnreadableAmount(String amount) throws Exception {
+            mockMvc.perform(post("/api/transactions/deposit")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"accountId\": \"" + accountId + "\", \"amount\": " + amount + "}"))
                     .andExpect(status().isBadRequest());
         }
 

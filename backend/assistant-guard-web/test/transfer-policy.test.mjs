@@ -52,6 +52,21 @@ for (const amount of ['0', '0.00', '-5', '1000.01', '5000', '10.005']) {
   });
 }
 
+for (const amount of ['12345678901234567890', '9'.repeat(5000)]) {
+  test(`absurdAmountsAreBlockedWithoutWritingThemOut(${amount.length} digits)`, () => {
+    const r = evalT(MAYA_CHECKING, MAYA_SAVINGS, amount, SAVINGS, '');
+    assert.deepEqual(blockedRules(r), [AMOUNT]);
+    assert.ok(r.decisions.find((d) => d.rule === AMOUNT).reason.length < 100);
+  });
+}
+
+// Java reads exponents, so its test sends 1e999999999 to the policy. Here the wrapper refuses them first.
+for (const amount of ['1e999999999', '1e-999999999', '1e3']) {
+  test(`exponentsNeverReachThePolicy(${amount})`, () => {
+    assert.throws(() => evalT(MAYA_CHECKING, MAYA_SAVINGS, amount, SAVINGS, ''), TypeError);
+  });
+}
+
 test('missingAmountIsBlocked', () => {
   assert.deepEqual(blockedRules(evalT(MAYA_CHECKING, MAYA_SAVINGS, null, SAVINGS, '')), [AMOUNT]);
 });

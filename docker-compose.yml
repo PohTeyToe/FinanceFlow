@@ -1,3 +1,4 @@
+# Every port is published on 127.0.0.1 only: the database password below is public.
 services:
   # ===================
   # DATABASE
@@ -10,7 +11,7 @@ services:
       POSTGRES_PASSWORD: financeflow_secret
       POSTGRES_DB: financeflow
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       # Postgres 18+ images keep data in a per-major subdirectory of /var/lib/postgresql
       - postgres_data:/var/lib/postgresql
@@ -30,7 +31,7 @@ services:
     image: redis:8-alpine
     container_name: financeflow-redis
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     volumes:
       - redis_data:/data
     command: redis-server --appendonly yes --maxmemory 128mb --maxmemory-policy allkeys-lru
@@ -41,6 +42,46 @@ services:
       retries: 5
     networks:
       - financeflow-network
+
+  # ===================
+  # SIGNING KEY
+  # ===================
+  # Whoever has this key can sign in as anyone, so there is no default one to publish. The first start makes a
+  # random key and keeps it in a volume. To choose your own, put JWT_SECRET in .env (openssl rand -base64 48).
+  jwt-key:
+    image: postgres:19-alpine # already used above, so nothing extra to download
+    container_name: financeflow-jwt-key
+    network_mode: none
+    environment:
+      JWT_SECRET: ${JWT_SECRET:-}
+    entrypoint: ["sh", "-euc"]
+    command:
+      - |
+        cd /run/jwt
+        if [ -n "$$JWT_SECRET" ]; then
+          # Characters first: base64 -d skips or stops at some that the services can't read.
+          case "$$JWT_SECRET" in
+            eW91ci0yNTYt* | eW91ci1zdXBl*) bad="is a key this repository once published" ;;
+            *[!A-Za-z0-9+/=]* | *=[!=]* | *===) bad="is not plain base64" ;;
+            *) [ "$$(printf %s "$$JWT_SECRET" | base64 -d 2>/dev/null | wc -c)" -ge 32 ] || bad="is shorter than 32 bytes" ;;
+          esac
+          if [ -n "$${bad:-}" ]; then
+            echo "JWT_SECRET in .env $$bad. Make one with: openssl rand -base64 48" >&2
+            exit 1
+          fi
+        elif [ -s JWT_SECRET ]; then
+          exit 0
+        else
+          JWT_SECRET=$$(head -c 48 /dev/urandom | base64 | tr -d '\n')
+        fi
+        umask 077
+        printf %s "$$JWT_SECRET" > .new
+        chown 1001:1001 .new # the services' user
+        mv .new JWT_SECRET
+    volumes:
+      - jwt_key:/run/jwt
+    # The image declares a volume here. Without this, every down and up would leave an unused one behind.
+    tmpfs: /var/lib/postgresql
 
   # ===================
   # BACKEND SERVICES
@@ -55,11 +96,15 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/financeflow
       SPRING_DATASOURCE_USERNAME: financeflow
       SPRING_DATASOURCE_PASSWORD: financeflow_secret
-      JWT_SECRET: ${JWT_SECRET:-eW91ci1zdXBlci1zZWNyZXQtand0LWtleS10aGF0LWlzLWF0LWxlYXN0LTI1Ni1iaXRzLWxvbmc=}
+      SPRING_CONFIG_IMPORT: configtree:/run/jwt/
       JWT_EXPIRATION: 3600000
+    volumes:
+      - jwt_key:/run/jwt:ro
     ports:
-      - "8081:8081"
+      - "127.0.0.1:8081:8081"
     depends_on:
+      jwt-key:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
     networks:
@@ -77,10 +122,14 @@ services:
       SPRING_DATASOURCE_USERNAME: financeflow
       SPRING_DATASOURCE_PASSWORD: financeflow_secret
       AUTH_SERVICE_URL: http://auth-service:8081
-      JWT_SECRET: ${JWT_SECRET:-eW91ci1zdXBlci1zZWNyZXQtand0LWtleS10aGF0LWlzLWF0LWxlYXN0LTI1Ni1iaXRzLWxvbmc=}
+      SPRING_CONFIG_IMPORT: configtree:/run/jwt/
+    volumes:
+      - jwt_key:/run/jwt:ro
     ports:
-      - "8082:8082"
+      - "127.0.0.1:8082:8082"
     depends_on:
+      jwt-key:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
       auth-service:
@@ -101,10 +150,14 @@ services:
       SPRING_DATASOURCE_PASSWORD: financeflow_secret
       AUTH_SERVICE_URL: http://auth-service:8081
       ACCOUNT_SERVICE_URL: http://account-service:8082
-      JWT_SECRET: ${JWT_SECRET:-eW91ci1zdXBlci1zZWNyZXQtand0LWtleS10aGF0LWlzLWF0LWxlYXN0LTI1Ni1iaXRzLWxvbmc=}
+      SPRING_CONFIG_IMPORT: configtree:/run/jwt/
+    volumes:
+      - jwt_key:/run/jwt:ro
     ports:
-      - "8083:8083"
+      - "127.0.0.1:8083:8083"
     depends_on:
+      jwt-key:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
       account-service:
@@ -125,12 +178,16 @@ services:
       SPRING_DATASOURCE_PASSWORD: financeflow_secret
       AUTH_SERVICE_URL: http://auth-service:8081
       TRANSACTION_SERVICE_URL: http://transaction-service:8083
-      JWT_SECRET: ${JWT_SECRET:-eW91ci1zdXBlci1zZWNyZXQtand0LWtleS10aGF0LWlzLWF0LWxlYXN0LTI1Ni1iaXRzLWxvbmc=}
+      SPRING_CONFIG_IMPORT: configtree:/run/jwt/
       SPRING_DATA_REDIS_HOST: redis
       SPRING_DATA_REDIS_PORT: 6379
+    volumes:
+      - jwt_key:/run/jwt:ro
     ports:
-      - "8084:8084"
+      - "127.0.0.1:8084:8084"
     depends_on:
+      jwt-key:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
       transaction-service:
@@ -153,14 +210,18 @@ services:
       ACCOUNT_SERVICE_URL: http://account-service:8082
       TRANSACTION_SERVICE_URL: http://transaction-service:8083
       ANALYTICS_SERVICE_URL: http://analytics-service:8084
-      JWT_SECRET: ${JWT_SECRET:-eW91ci1zdXBlci1zZWNyZXQtand0LWtleS10aGF0LWlzLWF0LWxlYXN0LTI1Ni1iaXRzLWxvbmc=}
+      SPRING_CONFIG_IMPORT: configtree:/run/jwt/
       # The container runs the Anthropic API back end and will not start without a key.
       # For the claude-cli back end, run the service on the host instead (see docs/assistant/README.md).
       ASSISTANT_BACKEND: anthropic
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    volumes:
+      - jwt_key:/run/jwt:ro
     ports:
-      - "8085:8085"
+      - "127.0.0.1:8085:8085"
     depends_on:
+      jwt-key:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
       account-service:
@@ -186,16 +247,24 @@ services:
       TRANSACTION_SERVICE_URL: http://transaction-service:8083
       ANALYTICS_SERVICE_URL: http://analytics-service:8084
       ASSISTANT_SERVICE_URL: http://assistant-service:8085
-      JWT_SECRET: ${JWT_SECRET:-eW91ci1zdXBlci1zZWNyZXQtand0LWtleS10aGF0LWlzLWF0LWxlYXN0LTI1Ni1iaXRzLWxvbmc=}
+      SPRING_CONFIG_IMPORT: configtree:/run/jwt/
       SPRING_DATA_REDIS_HOST: redis
       SPRING_DATA_REDIS_PORT: 6379
+    volumes:
+      - jwt_key:/run/jwt:ro
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     depends_on:
-      - auth-service
-      - account-service
-      - transaction-service
-      - analytics-service
+      jwt-key:
+        condition: service_completed_successfully
+      auth-service:
+        condition: service_started
+      account-service:
+        condition: service_started
+      transaction-service:
+        condition: service_started
+      analytics-service:
+        condition: service_started
     networks:
       - financeflow-network
     restart: unless-stopped
@@ -211,7 +280,7 @@ services:
     environment:
       REACT_APP_API_URL: http://localhost:8080
     ports:
-      - "3000:80"
+      - "127.0.0.1:3000:80"
     depends_on:
       - api-gateway
     networks:
@@ -221,6 +290,7 @@ services:
 volumes:
   postgres_data:
   redis_data:
+  jwt_key:
 
 networks:
   financeflow-network:

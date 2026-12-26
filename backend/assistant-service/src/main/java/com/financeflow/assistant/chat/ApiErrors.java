@@ -1,5 +1,6 @@
 package com.financeflow.assistant.chat;
 
+import java.io.InterruptedIOException;
 import java.util.Map;
 import java.util.UUID;
 
@@ -10,6 +11,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+import com.anthropic.errors.AnthropicException;
 import com.financeflow.assistant.model.ClaudeCliChatModel.ClaudeCliException;
 import com.financeflow.assistant.model.RequestDeadline;
 
@@ -22,14 +24,25 @@ class ApiErrors {
 
     private static final Logger log = LoggerFactory.getLogger(ApiErrors.class);
 
-    @ExceptionHandler(ClaudeCliException.class)
-    ResponseEntity<Map<String, String>> cli(ClaudeCliException e) {
+    @ExceptionHandler({ ClaudeCliException.class, ChatClientConfig.UnknownToolException.class })
+    ResponseEntity<Map<String, String>> model(RuntimeException e) {
         return error(HttpStatus.BAD_GATEWAY, "The model back end failed. Try again later.", e);
     }
 
     @ExceptionHandler(RequestDeadline.Exceeded.class)
     ResponseEntity<Map<String, String>> deadline(RequestDeadline.Exceeded e) {
         return error(HttpStatus.GATEWAY_TIMEOUT, "The assistant ran out of time for this request. Try again.", e);
+    }
+
+    /** The Anthropic API refused the call, broke or didn't answer. */
+    @ExceptionHandler(AnthropicException.class)
+    ResponseEntity<Map<String, String>> anthropic(AnthropicException e) {
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            if (t instanceof InterruptedIOException) { // includes SocketTimeoutException
+                return error(HttpStatus.GATEWAY_TIMEOUT, "The model took too long to answer. Try again.", e);
+            }
+        }
+        return error(HttpStatus.BAD_GATEWAY, "The model back end failed. Try again later.", e);
     }
 
     private static ResponseEntity<Map<String, String>> error(HttpStatus status, String message, Exception e) {

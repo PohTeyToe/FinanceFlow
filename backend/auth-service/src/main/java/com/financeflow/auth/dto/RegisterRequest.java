@@ -1,5 +1,10 @@
 package com.financeflow.auth.dto;
 
+import java.nio.charset.StandardCharsets;
+
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -13,6 +18,12 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class RegisterRequest {
+
+    /**
+     * The email goes into the refresh token, which must fit a VARCHAR(500) column. In bytes, because one character
+     * can take four. 120 leaves room for the longest signature and for a quoted name full of escapes.
+     */
+    private static final int MAX_EMAIL_BYTES = 120;
 
     @NotBlank(message = "Email is required")
     @Email(message = "Invalid email format")
@@ -32,4 +43,10 @@ public class RegisterRequest {
 
     @Size(max = 20, message = "Phone number cannot exceed 20 characters")
     private String phone;
+
+    @JsonIgnore
+    @AssertTrue(message = "Email is too long")
+    public boolean isEmailShortEnough() {
+        return email == null || email.getBytes(StandardCharsets.UTF_8).length <= MAX_EMAIL_BYTES;
+    }
 }

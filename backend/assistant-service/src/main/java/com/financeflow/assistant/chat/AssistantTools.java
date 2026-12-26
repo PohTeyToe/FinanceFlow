@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
+import java.util.regex.Pattern;
 
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
@@ -284,14 +285,19 @@ public final class AssistantTools {
         }
     }
 
+    /**
+     * Digits with an optional sign and decimal point, up to 32 characters. No exponents: BigDecimal reads
+     * "1e999999999" happily, and writing that number out later takes a billion characters.
+     */
+    private static final Pattern PLAIN_AMOUNT = Pattern.compile("(?=.{1,32}$)[+-]?(\\d+\\.?\\d*|\\.\\d+)");
+
     private static BigDecimal money(String s) {
         if (blank(s)) {
             throw new IllegalArgumentException("amount is required");
         }
-        try {
-            return new BigDecimal(s.trim());
-        } catch (NumberFormatException e) {
+        if (!PLAIN_AMOUNT.matcher(s.trim()).matches()) {
             throw new IllegalArgumentException("amount must be a plain number such as 250.00");
         }
+        return new BigDecimal(s.trim());
     }
 }

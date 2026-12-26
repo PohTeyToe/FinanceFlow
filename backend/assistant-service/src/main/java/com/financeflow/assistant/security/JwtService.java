@@ -27,6 +27,9 @@ public class JwtService {
     private final SecretKey key;
 
     public JwtService(@Value("${jwt.secret}") String base64Secret) {
+        if (base64Secret.startsWith("eW91ci0yNTYt") || base64Secret.startsWith("eW91ci1zdXBl")) {
+            throw new IllegalStateException("JWT_SECRET is a key this repository once published: make a new one");
+        }
         this.key = Keys.hmacShaKeyFor(Decoders.BASE64.decode(base64Secret));
     }
 
@@ -43,12 +46,8 @@ public class JwtService {
         }
     }
 
-    /**
-     * Same rule as the other services (#28): an access token says type=access, and a token with no type
-     * is a pre-rollout access token (#44 removes that allowance). Anything else, refresh included, is refused.
-     */
+    /** Same rule as the other services: an access token says type=access. Refresh and untyped tokens are refused. */
     static boolean isAccessToken(Claims claims) {
-        Object type = claims.get("type");
-        return type == null || "access".equals(type);
+        return "access".equals(claims.get("type"));
     }
 }

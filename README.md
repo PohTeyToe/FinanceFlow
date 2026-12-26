@@ -98,6 +98,8 @@ docker compose up --build
 
 First build takes a few minutes. Then open http://localhost:3000 and log in with `john.doe@example.com` / `password123` (seed data). The gateway is at http://localhost:8080.
 
+The assistant only starts with an Anthropic API key: put `ANTHROPIC_API_KEY=...` in `.env` first. Everything else runs without one.
+
 Tests:
 
 ```bash

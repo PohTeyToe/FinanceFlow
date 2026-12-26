@@ -4,6 +4,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -22,6 +23,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -233,6 +236,18 @@ class AccountControllerTest {
                     .andExpect(status().isCreated())
                     .andExpect(jsonPath("$.accountType").value("SAVINGS"))
                     .andExpect(jsonPath("$.balance").value(0));
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"1e999999999", "1000000.01", "10.005", "-1", "NaN", "\"NaN\"", "\"0x10\""})
+        @DisplayName("Should return 400 for an opening deposit the bank could not hold")
+        void shouldReturn400ForAbsurdDeposit(String amount) throws Exception {
+            mockMvc.perform(post("/api/accounts")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"accountType\": \"SAVINGS\", \"initialDeposit\": " + amount + "}")
+                            .principal(new UsernamePasswordAuthenticationToken(authenticatedUser, null, Collections.emptyList())))
+                    .andExpect(status().isBadRequest());
+            verifyNoInteractions(accountService);
         }
 
         @Test

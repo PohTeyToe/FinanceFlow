@@ -298,9 +298,27 @@ class ClaudeCliChatModelTest {
     }
 
     @Test
-    void apiKeysAreRemovedFromTheChildEnvironment() {
-        Map<String, String> env = new HashMap<>(Map.of("ANTHROPIC_API_KEY", "sk-test", "ANTHROPIC_AUTH_TOKEN", "t", "HOME", "/h"));
+    void onlyWhatTheCliNeedsIsLeftInItsEnvironment() {
+        Map<String, String> env = new HashMap<>();
+        for (String name : List.of("JWT_SECRET", "SPRING_DATASOURCE_PASSWORD", "SPRING_DATASOURCE_URL", "ANTHROPIC_API_KEY",
+                "ANTHROPIC_AUTH_TOKEN", "AWS_SECRET_ACCESS_KEY", "SOMETHING_NEW", "PATH", "HOME", "LC_ALL", "XDG_CONFIG_HOME",
+                "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_OAUTH_TOKEN", "https_proxy", "SystemRoot")) {
+            env.put(name, "x");
+        }
         ClaudeCliChatModel.sanitize(env);
-        assertThat(env).containsOnlyKeys("HOME");
+        assertThat(env).containsOnlyKeys("PATH", "HOME", "LC_ALL", "XDG_CONFIG_HOME", "CLAUDE_CONFIG_DIR",
+                "CLAUDE_CODE_OAUTH_TOKEN", "https_proxy", "SystemRoot");
+    }
+
+    /** Through the real process: the build sets JWT_SECRET for the tests, and the CLI must not see it. */
+    @Test
+    void theRunningCliCannotReadTheServicesSecrets() throws Exception {
+        assertThat(System.getenv("JWT_SECRET")).as("set for the tests in pom.xml").isNotBlank();
+        respond(1, "{\"type\":\"final\",\"text\":\"hi\"}");
+
+        ChatClient.builder(model).build().prompt().user("hi").call().content();
+
+        assertThat(Files.readString(dir.resolve("env-1.txt"))).contains("PATH=")
+                .doesNotContain("JWT_SECRET").doesNotContain(System.getenv("JWT_SECRET"));
     }
 }

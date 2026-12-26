@@ -2,8 +2,10 @@ package com.financeflow.assistant.guard;
 
 import static com.financeflow.assistant.support.Fixtures.*;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -58,6 +60,16 @@ class TransferPolicyTest {
     @Test
     void exactlyTheLimitIsAllowed() {
         assertThat(eval(MAYA_CHECKING, MAYA_SAVINGS, "1000", Optional.of(SAVINGS), "").allowed()).isTrue();
+    }
+
+    /** Short to write, up to two billion digits long. Writing one out runs the service out of memory. */
+    @ParameterizedTest
+    @ValueSource(strings = {"1e999999999", "1e2147483647", "10e2147483647", "12345678901234567890", "1e-999999999"})
+    void absurdAmountsAreBlockedWithoutWritingThemOut(String amount) {
+        var r = assertTimeoutPreemptively(Duration.ofSeconds(5),
+                () -> eval(MAYA_CHECKING, MAYA_SAVINGS, amount, Optional.of(SAVINGS), ""));
+        assertThat(blockedRules(r)).containsExactly(TransferPolicy.AMOUNT);
+        assertThat(r.blocks().getFirst().reason()).hasSizeLessThan(100);
     }
 
     @Test

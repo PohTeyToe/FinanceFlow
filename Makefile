@@ -6,13 +6,13 @@ build:
 test:
 	cd backend && mvn test
 
+# The services share one signing key: JWT_SECRET if it is set, or a new one for this run.
 run:
 	docker-compose up -d postgres
-	cd backend/auth-service && mvn spring-boot:run &
-	cd backend/account-service && mvn spring-boot:run &
-	cd backend/transaction-service && mvn spring-boot:run &
-	cd backend/analytics-service && mvn spring-boot:run &
-	cd backend/api-gateway && mvn spring-boot:run &
+	export JWT_SECRET="$${JWT_SECRET:-$$(openssl rand -base64 48)}"; \
+	for s in auth-service account-service transaction-service analytics-service api-gateway; do \
+		(cd backend/$$s && mvn spring-boot:run) & \
+	done; \
 	cd frontend && npm run dev
 
 docker-up:

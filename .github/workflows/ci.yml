@@ -36,6 +36,20 @@ jobs:
         run: mvn -B verify --fail-at-end
 
   # ===================
+  # DOCKER COMPOSE: signing key and ports
+  # ===================
+  compose-settings:
+    name: Compose Settings
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Check the signing key and the published ports
+        run: python3 -m unittest scripts/test_compose.py -v
+
+  # ===================
   # ASSISTANT EVALS (no model calls)
   # ===================
   assistant-evals:

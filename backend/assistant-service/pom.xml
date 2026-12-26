@@ -114,6 +114,16 @@
                 <artifactId>spring-boot-maven-plugin</artifactId>
             </plugin>
             <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <!-- Made up. ClaudeCliChatModelTest checks that the model's process can't read it. -->
+                    <environmentVariables>
+                        <JWT_SECRET>bWFkZS11cC1rZXktZm9yLXRlc3RzLW9ubHktMDEyMzQ1Njc4OQ==</JWT_SECRET>
+                    </environmentVariables>
+                </configuration>
+            </plugin>
+            <plugin>
                 <groupId>org.jacoco</groupId>
                 <artifactId>jacoco-maven-plugin</artifactId>
             </plugin>
