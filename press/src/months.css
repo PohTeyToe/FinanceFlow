@@ -110,4 +110,5 @@
   .screen .verdict { font-size:13px }
   .month-start { font-size:14px; margin-top:14px }
   #month-stage .buttons button { min-height:44px }
+  #month-stage .choice button { font-size:15px }
 }
