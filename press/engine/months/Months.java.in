@@ -27,6 +27,7 @@ class Months {
     private Months(Machine bank, Clock clock) {
         this.bank = bank;
         this.clock = clock;
+        bank.wallet.setAccountType(AccountType.CHECKING);
     }
 
     private UUID owner(UUID accountId) {
