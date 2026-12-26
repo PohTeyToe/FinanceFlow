@@ -53,6 +53,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.cache.CacheManager;
+import org.springframework.cache.support.NoOpCacheManager;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
@@ -84,7 +88,7 @@ import jakarta.persistence.EntityManager;
 @DataJpaTest(properties = "spring.datasource.hikari.maximum-pool-size=1")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ActiveProfiles("test")
-@Import({AnalyticsService.class, AnalyticsController.class})
+@Import({AnalyticsService.class, AnalyticsController.class, PressMonthPostgresTest.Uncached.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class PressMonthPostgresTest {
     private static final TimeZone ORIGINAL = TimeZone.getDefault();
@@ -102,6 +106,15 @@ class PressMonthPostgresTest {
         registry.add("spring.datasource.username", POSTGRES::getUsername);
         registry.add("spring.datasource.password", POSTGRES::getPassword);
         registry.add("spring.datasource.driver-class-name", POSTGRES::getDriverClassName);
+    }
+
+    // Each look runs the queries. Production keeps these answers for a few minutes.
+    @TestConfiguration
+    static class Uncached {
+        @Bean
+        CacheManager cacheManager() {
+            return new NoOpCacheManager();
+        }
     }
 
     @Autowired AnalyticsController analytics;

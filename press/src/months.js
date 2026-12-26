@@ -1,4 +1,4 @@
-import { months as runMonths } from '../engine/target/machine.js'
+import { months as runMonths } from '../engine/target/months.js'
 import { OPENING, dollars, readEvents } from './tape.js'
 
 // Quarter hours on Jo's clock, from noon on December 31, 2026 to 11:45 PM on January 1.

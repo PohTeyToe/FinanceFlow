@@ -13,11 +13,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.function.Predicate;
+import org.teavm.jso.JSExport;
 import com.financeflow.analytics.dto.*;
 import com.financeflow.transaction.model.*;
 
 /** Browser adapter for analytics-service's monthly figures, on the rows the Java transfers wrote. */
-class Months {
+public class Months {
     private final Machine bank;
     // YearMonth.now() and LocalDate.now() read the server's clock in the server's zone.
     private final Clock clock;
@@ -94,7 +95,9 @@ class Months {
 
     // Jo pays the Cafe at each time, then opens the Dashboard and the monthly chart.
     // Times are minutes since 1970. The reply gives the transfers, the Dashboard and the chart.
-    static String run(Machine bank, String tape, String times, int look, int serverOffset) {
+    @JSExport
+    public static String months(int openingCents, String tape, String times, int look, int serverOffset) {
+        Machine bank = Machine.cafe(openingCents);
         StringBuilder output = new StringBuilder();
         String[] entries = tape.split(",");
         String[] minutes = times.split(",");
@@ -116,4 +119,6 @@ class Months {
         }
         return output.toString();
     }
+
+    public static void main(String[] args) {}
 }

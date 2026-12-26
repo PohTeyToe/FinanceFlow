@@ -234,12 +234,11 @@ public class Machine {
         return Offers.run(m, amount, topUp, limit, ttlSeconds, tape);
     }
 
-    // Month end: Jo pays the Cafe around New Year's Eve, then opens the Dashboard and the chart.
-    @JSExport
-    public static String months(int openingCents, String tape, String times, int look, int serverOffset) {
+    // Month end has its own compiled file, so the page loads java.time only when it's needed.
+    static Machine cafe(int openingCents) {
         Machine m = new Machine(openingCents, Layout.PAIR);
         m.till.setUserId(SAM);
-        return Months.run(m, tape, times, look, serverOffset);
+        return m;
     }
 
     String pay(String entry) {
