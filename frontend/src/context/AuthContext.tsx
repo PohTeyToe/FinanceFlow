@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { AuthResponse, User, LoginRequest, RegisterRequest } from '../types';
 import { bindSession } from '../services/api';
 import authService from '../services/authService';
+import { withdrawWaiting } from '../services/unansweredTransactions';
 
 interface AuthContextType {
   user: User | null;
@@ -96,6 +97,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [startSession]);
 
   const logout = useCallback(async () => {
+    withdrawWaiting(); // Before the request, which can take a while.
     const owner = user?.id ?? localStorage.getItem('sessionUser');
     try {
       if (localStorage.getItem('sessionUser') === owner) await authService.logout();

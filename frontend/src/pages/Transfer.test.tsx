@@ -113,8 +113,10 @@ test('a new action can only check an unresolved one, even if the action is diffe
 test('a payment withdrawn while it waits is never saved or sent', async () => {
   const bank = openBank();
   await openApp(bank, '/transfer');
-  const { transact, readJournal } = await import('../services/unansweredTransactions');
-  await transact('id-Robin', vi.fn(), { ...form, withdrawn: () => true });
+  const { transact, readJournal, withdrawWaiting } = await import('../services/unansweredTransactions');
+  const waiting = transact('id-Robin', vi.fn(), form);
+  withdrawWaiting();
+  await waiting;
   expect(bank.keys).toHaveLength(0);
   expect(readJournal().open).toEqual([]);
 });

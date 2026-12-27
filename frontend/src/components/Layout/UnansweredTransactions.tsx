@@ -6,7 +6,7 @@ import { useAccounts } from '../../hooks/useAccounts';
 import { useAuth } from '../../hooks/useAuth';
 import { PaymentContext, useRefreshBalances } from '../../hooks/useTransactions';
 import {
-  details, paymentLabel, readJournal, storageKey, transact, type Decision, type Payment,
+  details, paymentLabel, readJournal, storageKey, transact, withdrawWaiting, type Decision, type Payment,
 } from '../../services/unansweredTransactions';
 
 export default function PaymentsProvider({ children }: { children: ReactNode }) {
@@ -23,7 +23,6 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
   const [online, setOnline] = useState(navigator.onLine);
   const [checking, setChecking] = useState(false);
   const checkInProgress = useRef(false);
-  const signedOut = useRef(false);
   const refresh = useRefreshBalances();
   const refreshOnReturn = useRef(false);
   const sent = journal.open.find((entry) => entry.userId === userId);
@@ -100,10 +99,8 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
     };
   }, [check, publish]);
 
-  useEffect(() => {
-    signedOut.current = false;
-    return () => { signedOut.current = true; };
-  }, []);
+  // Another tab can sign this person out too.
+  useEffect(() => withdrawWaiting, []);
 
   const send = (request: MoneyRequest) => {
     if (sent || queued) return;
@@ -113,7 +110,7 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
     setQueued(details(request));
     // Avoid announcing another tab for the ordinary asynchronous lock acquisition.
     const wait = window.setTimeout(() => setWaitingForTab(true), 200);
-    transact(userId, publish, { request, revision: journal.revision, withdrawn: () => signedOut.current })
+    transact(userId, publish, { request, revision: journal.revision })
       .catch(() => setProblem(details(request)))
       .finally(() => {
         window.clearTimeout(wait);

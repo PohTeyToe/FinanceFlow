@@ -753,6 +753,33 @@ test('signing out withdraws a payment still waiting for another tab', async ({ p
   await sam.verify(sam.checking, 5030, 1)
 })
 
+test('a payment freed while sign-out waits for the server is not sent', async ({ page, request, context }) => {
+  await start(page, request, 1280)
+  const sam = await person(request, 'Sam')
+  const other = await context.newPage()
+  await other.goto(site + '/login')
+  const held = await hold(page, transfer)
+  await (await prepare(page)).click()
+  expect((await held.arrived).status()).toBe(201)
+  await sam.login(other)
+  await navigate(other, 'Transactions')
+  await (await prepare(other, 'deposit', 70)).click()
+  await expect(other.getByText(/Waiting for the other tab/)).toContainText('$70.00')
+  let deposits = 0
+  other.on('request', sent => { if (sent.url() === api + '/transactions/deposit') deposits++ })
+  const leaving = await hold(other, api + '/auth/logout')
+  await other.locator('header button').last().click()
+  await other.getByRole('menuitem', { name: 'Logout' }).click()
+  await leaving.arrived
+  held.release()
+  // The deposit queued for this lock first, so its turn is over once we get it.
+  await other.evaluate(() => navigator.locks.request('financeflow-money', () => {}))
+  expect(deposits).toBe(0)
+  leaving.release()
+  await expect(button(other, 'Sign In')).toBeVisible()
+  await sam.verify(sam.checking, 5000, 0)
+})
+
 test('sign-in outage on reload preserves the URL and the pending notice', async ({ page, request }) => {
   const owner = await start(page, request, 390)
   const lost = await hold(page, transfer, true)
