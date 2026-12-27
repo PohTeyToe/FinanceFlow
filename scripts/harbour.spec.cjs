@@ -17,6 +17,24 @@ async function accessible(page) {
 }
 
 for (const width of [1440, 390]) {
+  test('offline before sending restores the unchanged balance at ' + width, async ({ page, context }) => {
+    await page.setViewportSize({ width, height: 844 })
+    await page.goto(url)
+    await page.getByRole('button', { name: /Try a lost reply/ }).click()
+    await page.getByRole('checkbox').uncheck()
+    await button(page, 'Continue').click()
+    await button(page, 'Continue').click()
+    await context.setOffline(true)
+    await button(page, 'Confirm Transfer').click()
+    await expect(page.getByText(/You’re offline/)).toBeVisible()
+    await expect(button(page, 'Check now')).toHaveCount(0)
+    await context.setOffline(false)
+    await expect(page.getByText(/wasn’t made. No money moved/)).toBeVisible()
+    await button(page, 'FinanceFlow').click()
+    await expect(page.locator('.ledger-row.account').first()).toContainText('$9,977.83')
+    await expect(page.locator('.ledger-row.account').nth(1)).toContainText('$7,415.96')
+  })
+
   test('harbour, lost reply and receipt at ' + width, async ({ browser }) => {
     const mobile = width === 390
     const page = await browser.newPage({
@@ -24,7 +42,7 @@ for (const width of [1440, 390]) {
       colorScheme: mobile ? 'dark' : 'light', reducedMotion: 'reduce',
     })
     const requests = []
-    page.on('request', req => requests.push(req.url()))
+    page.on('request', req => { if (/^https?:/.test(req.url())) requests.push(req.url()) })
     await page.goto(url)
     await expect(page.getByRole('slider')).toBeVisible()
     await page.evaluate(() => document.fonts.ready)
@@ -36,6 +54,17 @@ for (const width of [1440, 390]) {
     }
     console.log('First screen, gzip plus WOFF2, bytes:', bytes)
     await accessible(page)
+    const tug = await page.locator('.float').boundingBox()
+    const rail = await page.locator('.rail').boundingBox()
+    const y = tug.y + tug.height / 2
+    // Grabbing off-centre must keep the selected day until the pointer moves.
+    await page.mouse.move(tug.x + tug.width * .7, y)
+    await page.mouse.down()
+    await expect(page.getByRole('slider')).toHaveAttribute('aria-valuenow', '89')
+    await page.mouse.move(tug.x + tug.width * .7 - rail.width * (54 / 89), y, { steps: 8 })
+    await page.mouse.up()
+    await expect(page.getByRole('slider')).toHaveAttribute('aria-valuenow', '35')
+    await page.getByRole('slider').press('End')
     await page.getByRole('slider').press('ArrowLeft')
     await expect(page.getByRole('slider')).toHaveAttribute('aria-valuenow', '88')
     await page.getByRole('slider').press('End')
@@ -60,6 +89,12 @@ for (const width of [1440, 390]) {
       expect(Math.abs(offset)).toBeLessThan(1)
       for (const [value, height] of ticks) expect(Math.abs(height - value * water / balance)).toBeLessThan(1)
     }
+    const accounts = page.getByRole('combobox', { name: 'Balance for' })
+    await accounts.selectOption({ index: 1 })
+    await expect(page.locator('.balance')).toHaveText('$9,977.83')
+    await accounts.selectOption({ index: 3 })
+    await expect(page.locator('.balance')).toHaveText('-$1,267.28')
+    await accounts.selectOption({ index: 0 })
     await page.getByRole('button', { name: /Try a lost reply/ }).click()
     await expect(page.getByRole('checkbox')).toBeChecked()
     await button(page, 'Continue').click()
@@ -87,6 +122,9 @@ for (const width of [1440, 390]) {
       await accessible(page)
     }
     expect(requests.filter(r => !r.startsWith(url) || r.includes('/api/'))).toEqual([])
+    page.once('dialog', dialog => dialog.accept())
+    await button(page, 'Start over').click()
+    await expect(page.locator('.ledger-row.account').first()).toContainText('$9,977.83')
     await page.close()
   })
 }

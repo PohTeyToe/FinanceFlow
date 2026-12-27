@@ -38,7 +38,7 @@ jobs:
       - run: npm test
         if: always()
   packaged:
-    name: Demo in Chromium
+    name: Demo in Chromium, Firefox and WebKit
     needs: frontend
     runs-on: ubuntu-latest
     timeout-minutes: 6
@@ -57,6 +57,6 @@ jobs:
         working-directory: scripts
         run: |
           npm install --no-save --no-audit --no-fund @playwright/test@1.65.1 axe-core@4.11.4
-          npx playwright install --only-shell chromium
+          npx playwright install --with-deps --only-shell chromium firefox webkit
           python3 -m http.server 5307 --bind 127.0.0.1 --directory ../frontend/dist-demo > "$RUNNER_TEMP/site.log" 2>&1 &
-          npx playwright test harbour.spec.cjs --workers=1 --timeout=45000 --reporter=line
+          npx playwright test harbour.spec.cjs --browser=all --workers=2 --timeout=45000 --reporter=line
