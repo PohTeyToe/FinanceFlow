@@ -16,10 +16,21 @@ export const api = axios.create({
   },
 });
 
-// Request interceptor to add auth token
+// Storage is shared across tabs. Bind requests to the person whose data this tab is showing,
+// even in the gap before a storage event arrives.
+let tabOwner: string | undefined;
+export function bindSession(userId?: string) {
+  tabOwner = userId;
+}
+
 api.interceptors.request.use(
-  (config: InternalAxiosRequestConfig) => {
+  (config: InternalAxiosRequestConfig & { moneyOwner?: string }) => {
     const token = localStorage.getItem('accessToken');
+    if (SIGN_IN_PATHS.includes(config.url ?? '')) return config;
+    const owner = config.moneyOwner ?? tabOwner;
+    if (owner && owner !== localStorage.getItem('sessionUser')) {
+      throw new Error('The signed-in person changed');
+    }
     if (token && config.headers) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -31,6 +42,7 @@ api.interceptors.request.use(
 );
 
 function signOut() {
+  localStorage.removeItem('sessionUser');
   localStorage.removeItem('accessToken');
   localStorage.removeItem('refreshToken');
   window.location.href = '/login';
@@ -45,6 +57,7 @@ api.interceptors.response.use(
     // If error is 401 and we haven't tried to refresh yet
     if (
       error.response?.status === 401 &&
+      originalRequest?.headers.Authorization === `Bearer ${localStorage.getItem('accessToken')}` &&
       !originalRequest._retry &&
       !SIGN_IN_PATHS.includes(originalRequest.url ?? '')
     ) {
@@ -63,17 +76,22 @@ api.interceptors.response.use(
           { timeout: TIMEOUT_MS }
         );
 
+        if (refreshToken !== localStorage.getItem('refreshToken')) return Promise.reject(error);
         const { accessToken, refreshToken: newRefreshToken } = response.data;
         localStorage.setItem('accessToken', accessToken);
         localStorage.setItem('refreshToken', newRefreshToken);
       } catch (refreshError) {
         // Only a refused refresh ends the session. A server that is down doesn't.
-        if (axios.isAxiosError(refreshError) && refreshError.response?.status === 401) {
+        if (refreshToken === localStorage.getItem('refreshToken') && axios.isAxiosError(refreshError) && refreshError.response?.status === 401) {
           signOut();
         }
         return Promise.reject(refreshError);
       }
 
+      // Check the key after a 401 rather than sending the payment a second time.
+      if (/^\/transactions\/(deposit|withdraw|transfer)$/.test(originalRequest.url ?? '')) {
+        return Promise.reject(error);
+      }
       return api(originalRequest);
     }
 

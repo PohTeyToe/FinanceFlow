@@ -1,13 +1,16 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { act, cleanup, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { onlineManager } from '@tanstack/react-query';
-import { openApp, openBank } from './test/bank';
+import { CHECKING, SAVINGS, openApp, openBank } from './test/bank';
 
 vi.setConfig({ testTimeout: 30_000 });
 
 const MINUTE = 60_000;
-const WARNING = /may have gone through/;
+const WARNING = /can’t reach the bank/;
+const WAITING = /Waiting for the bank/;
+const outstanding = () => JSON.parse(localStorage.getItem('unansweredTransfers') ?? '{"open":[]}').open;
+const check = () => user.click(button('Check now'));
 const button = (name: string) => screen.getByRole('button', { name });
 
 let bank: ReturnType<typeof openBank>;
@@ -51,22 +54,6 @@ async function fillIn(amount: string) {
   await user.click(button('Continue'));
 }
 
-async function changeAmount(amount: string) {
-  await user.click(button('Back'));
-  const field = screen.getByRole('spinbutton', { name: 'Amount' });
-  await user.clear(field);
-  await user.type(field, amount);
-  await user.click(button('Continue'));
-}
-
-/** Sends a transfer the bank makes, or makes later, without its answer arriving. */
-async function loseAnswer(amount = '40', how: 'timeout' | 'down' | { status: number } = 'timeout') {
-  await fillIn(amount);
-  bank.next = how;
-  await user.click(button('Confirm Transfer'));
-  await screen.findByText(/may already have gone through/);
-}
-
 async function signOut() {
   await user.click(button(screen.getAllByRole('button').map((b) => b.textContent!).find((t) => /^[A-Z]$/.test(t))!));
   await user.click(await screen.findByRole('menuitem', { name: 'Logout' }));
@@ -80,261 +67,195 @@ async function signIn(name: string) {
   await screen.findByText(`Welcome back, ${name}`);
 }
 
-describe('a transfer the bank made without its answer arriving', () => {
-  test.each([['timeout'], ['down'], [{ status: 503 }]] as const)(
-    'after %j the dashboard shows the new balance, and the form does not subtract it again',
-    async (how) => {
-      await openApp(bank, '/dashboard');
-      await screen.findByText('$5,420.75');
-      await goTo('Transfer');
-      await loseAnswer('40', how);
-      const preview = screen.queryByText(/your balances will be/);
-      await goTo('Dashboard');
-      await screen.findByText('$5,380.75');
-      expect(preview).toBeNull();
-    }
-  );
+const actions = [
+  { action: 'deposit', label: 'Deposit', noun: 'deposit', page: '/transactions', balance: 5460.5 },
+  { action: 'withdraw', label: 'Withdraw', noun: 'withdrawal', page: '/transactions', balance: 5380.5 },
+  { action: 'transfer', label: 'Confirm Transfer', noun: 'transfer', page: '/transfer', balance: 5380.5 },
+];
 
-  test('is not made twice when sent again after leaving the page', async () => {
-    await openApp(bank, '/transfer');
-    await loseAnswer();
-    await goTo('Dashboard');
-    await goTo('Transfer');
-    await fillIn('40');
-    await user.click(button('Confirm Transfer'));
-    await screen.findByText('Transfer Successful!');
-    expect(bank.made('Robin')).toBe(1);
-    expect(screen.queryByText(WARNING)).toBeNull();
+async function submit(label: string, amount = '40') {
+  if (label === 'Confirm Transfer') {
+    await fillIn(amount);
+    await user.click(button(label));
+  } else {
+    await user.click(button(label));
+    const dialog = within(await screen.findByRole('dialog'));
+    await user.type(dialog.getByRole('spinbutton'), amount);
+    await user.click(dialog.getByRole('button', { name: label }));
+  }
+}
 
-    // Once that is settled, the same details are a new transfer
-    await user.click(button('Make Another Transfer'));
-    await fillIn('40');
-    await user.click(button('Confirm Transfer'));
-    await screen.findByText('Transfer Successful!');
-    expect(bank.made('Robin')).toBe(2);
-  });
+function holdAnswer() {
+  let release!: () => void;
+  bank.hold = new Promise((resolve) => { release = resolve; });
+  return () => act(async () => { release(); });
+}
 
-  test('is not made twice when the form is changed and changed back', async () => {
-    await openApp(bank, '/transfer');
-    await loseAnswer();
-    await changeAmount('41');
-    expect(screen.queryByText(/may already have gone through/)).toBeNull();
+describe.each(actions)('$action', ({ action, noun, label, page, balance }) => {
+  const made = action === 'transfer' ? 'Transfer Successful!' : `Your ${noun} went through.`;
+  test('a lost answer is checked by key and the balance is refreshed', async () => {
+    await openApp(bank, page);
     bank.next = 'timeout';
-    await user.click(button('Confirm Transfer'));
-    await screen.findByText(/may already have gone through/);
-    await changeAmount('40');
-    await user.click(button('Confirm Transfer'));
-    await screen.findByText('Transfer Successful!');
-    expect(bank.made('Robin')).toBe(2);
-    expect(bank.keys[2]).toBe(bank.keys[0]);
+    await submit(label);
+    await screen.findByText(made);
+    expect(bank.checks).toEqual(bank.keys);
+    expect(bank.keys).toHaveLength(1);
+    expect(bank.person('Robin').checking).toBe(balance);
+    expect(outstanding()).toEqual([]);
+    await goTo('Dashboard');
+    await screen.findAllByText(balance === 5460.5 ? '$5,460.50' : '$5,380.50');
   });
 
-  test('is warned about on every page, with its details', async () => {
-    await openApp(bank, '/transfer');
-    await loseAnswer();
-    for (const page of ['Dashboard', 'Accounts', 'Transactions', 'Analytics', 'Transfer']) {
-      await goTo(page);
-      await waitFor(() => expect(screen.queryAllByText(WARNING), page).toHaveLength(1));
+  test('a slow reply keeps the notice on page changes and the receipt describes what was submitted', async () => {
+    await openApp(bank, page);
+    const release = holdAnswer();
+    await submit(label);
+    await screen.findByText(WAITING);
+    expect(outstanding()).toEqual([{
+      userId: 'id-Robin', key: bank.keys[0], action, amount: 40, accountId: CHECKING,
+      ...(action === 'transfer' ? { toAccountId: SAVINGS } : {}),
+    }]);
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
+    expect(screen.queryByRole('spinbutton')).toBeNull();
+    await goTo('Dashboard');
+    await screen.findByText(WAITING);
+    await goTo(action === 'transfer' ? 'Transfer' : 'Transactions');
+    await screen.findByText(WAITING);
+    expect(bank.checks).toHaveLength(0);
+    await release();
+    await screen.findByText(made);
+    if (action === 'transfer') await screen.findByText(/\$40.00 has been transferred from Primary Checking to Emergency Fund/);
+  });
+
+  test('remains open on every page, after a day, reload, logout and return by its owner', async () => {
+    await openApp(bank, page);
+    bank.next = 'down';
+    bank.check = 'down';
+    await submit(label);
+    for (const name of ['Dashboard', 'Analytics', 'Accounts', 'Transactions', 'Transfer']) {
+      await goTo(name);
+      await screen.findByText(WARNING);
     }
-    const warning = screen.getByText(WARNING).textContent;
-    expect(warning).toContain('$40.00 from Primary Checking to Emergency Fund');
-    expect(warning).toContain("send the same transfer again: it won't be made twice");
-  });
-
-  test('is still warned about and checked after a reload', async () => {
-    bank.late = true;
-    await openApp(bank, '/transfer');
-    await loseAnswer();
-    await openApp(bank, '/dashboard');
-    await screen.findByText('$5,420.75');
-    bank.finish();
-    await wait(20_000);
-    await screen.findByText('$5,380.75');
+    vi.setSystemTime(Date.now() + 2 * 24 * 60 * MINUTE);
+    await openApp(bank, '/transactions');
     await screen.findByText(WARNING);
-  });
-
-  test('is remembered when the tab closes before the answer is due', async () => {
-    await openApp(bank, '/transfer');
-    await fillIn('40');
-    const { default: api } = await import('./services/api');
-    const adapter = api.defaults.adapter as (config: unknown) => Promise<unknown>;
-    api.defaults.adapter = async (config) => {
-      await adapter(config);
-      return new Promise(() => {});
-    };
-    await user.click(button('Confirm Transfer'));
-    await waitFor(() => expect(bank.made('Robin')).toBe(1));
-    await openApp(bank, '/transfer');
-    await screen.findByText(WARNING);
-    await fillIn('40');
-    await user.click(button('Confirm Transfer'));
-    await screen.findByText('Transfer Successful!');
-    expect(bank.made('Robin')).toBe(1);
-  });
-
-  test('stays with the person who sent it', async () => {
-    await openApp(bank, '/transfer');
-    await loseAnswer();
+    expect(button('Deposit').hasAttribute('disabled')).toBe(true);
+    expect(button('Withdraw').hasAttribute('disabled')).toBe(true);
     await signOut();
-    bank.person('Sam').checking = 77;
     await signIn('Sam');
-    await screen.findByText('$77.25');
-    for (const page of ['Transfer', 'Transactions', 'Dashboard']) {
-      await goTo(page);
-      expect(screen.queryByText(WARNING)).toBeNull();
-    }
+    expect(screen.queryByText(WARNING)).toBeNull();
     await signOut();
     await signIn('Robin');
     await screen.findByText(WARNING);
-    await goTo('Transfer');
-    await fillIn('40');
-    await user.click(button('Confirm Transfer'));
-    await screen.findByText('Transfer Successful!');
-    expect(bank.made('Robin')).toBe(1);
+    bank.check = 'answer';
+    await act(async () => { window.dispatchEvent(new Event('online')); });
+    await screen.findByText(`Your ${noun} went through.`);
+    expect(bank.keys).toHaveLength(1);
+    expect(outstanding()).toHaveLength(0);
   });
 
-  test('can be sent again when the balance no longer covers it', async () => {
-    await openApp(bank, '/transfer');
-    await loseAnswer('3000');
-    await user.click(button('Back'));
-    await screen.findByText('Available: $2,420.50');
-    expect(screen.queryByText('Amount exceeds available balance')).toBeNull();
-    await user.click(button('Continue'));
-    screen.getByText(/You can safely press Confirm Transfer again/);
-    await user.click(button('Confirm Transfer'));
-    await screen.findByText('Transfer Successful!');
-    expect(bank.made('Robin')).toBe(1);
+  test.each([400, 404])('the bank’s %i is final and allows a new request with a fresh key', async (status) => {
+    await openApp(bank, page);
+    bank.refuse = status;
+    await submit(label);
+    await screen.findByText(/wasn't made. No money moved/);
+    expect(bank.checks).toHaveLength(0);
+    expect(bank.made('Robin')).toBe(0);
+    bank.refuse = 0;
+    await submit(label);
+    await screen.findByText(made);
+    expect(new Set(bank.keys).size).toBe(2);
   });
 
-  test('is checked for five minutes, never in a hidden tab, and once on return', async () => {
-    await openApp(bank, '/transfer');
-    await loseAnswer();
-    await user.click(button('Back'));
-    bank.accountReads = 0;
-    await wait(MINUTE);
-    expect(bank.accountReads).toBeGreaterThanOrEqual(3);
-
-    setHidden(true);
-    bank.accountReads = 0;
-    await wait(2 * MINUTE);
-    expect(bank.accountReads).toBe(0);
-    setHidden(false);
-    await waitFor(() => expect(bank.accountReads).toBeGreaterThan(0));
-
-    await wait(5 * MINUTE);
-    bank.accountReads = 0;
-    await wait(10 * MINUTE);
-    expect(bank.accountReads).toBe(0);
-    screen.getByText(WARNING);
-  });
-
-  test('is forgotten after a day, and then the form no longer promises anything', async () => {
-    await openApp(bank, '/transfer');
-    await loseAnswer();
-    vi.setSystemTime(Date.now() + 24 * 60 * MINUTE);
-    await wait(6000);
-    expect(screen.queryByText(WARNING)).toBeNull();
-    expect(screen.queryByText(/won't be made twice/)).toBeNull();
-    screen.getByText(/Check your transactions first: confirming it now makes a new one/);
-  });
-
-  test('is not made twice when only the note is changed', async () => {
-    await openApp(bank, '/transfer');
-    await loseAnswer();
-    await user.click(button('Back'));
-    const note = screen.getByRole<HTMLInputElement>('textbox', { name: /Description/ });
-    await user.click(note);
-    await user.paste('x'.repeat(600));
-    expect(note.value).toHaveLength(500); // The bank refuses a longer one before it looks for the transfer
-    await user.click(button('Continue'));
-    await user.click(button('Confirm Transfer'));
-    await screen.findByText('Transfer Successful!');
-    expect(bank.made('Robin')).toBe(1);
-  });
-
-  test.each([[401], [403], [409], [429]])('is still unknown after a %i, which decides nothing', async (status) => {
-    await openApp(bank, '/transfer');
-    await loseAnswer();
-    localStorage.removeItem('refreshToken');
-    bank.next = { status };
-    await user.click(button('Confirm Transfer'));
-    await waitFor(() => expect(bank.keys).toHaveLength(2));
-    await wait(100);
-    expect(screen.queryByText(/wasn't made/)).toBeNull();
-    screen.getByText(WARNING);
+  test('offline requests are checked on return and the delayed original cannot undo the refusal', async () => {
+    await openApp(bank, page);
+    bank.late = true;
+    bank.next = 'down';
+    bank.check = 'down';
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    onlineManager.setOnline(false);
+    await submit(label);
+    await screen.findByText(/You’re offline/);
+    vi.restoreAllMocks();
+    bank.check = 'answer';
+    onlineManager.setOnline(true);
+    await act(async () => { window.dispatchEvent(new Event('online')); });
+    await screen.findByText(/wasn't made. No money moved/);
+    bank.finish();
+    expect(bank.made('Robin')).toBe(0);
+    expect(bank.keys).toHaveLength(1);
   });
 });
 
-test('offline, a transfer says so at once and never sends itself later', async () => {
+test('a 404 after payment cannot deny a receipt, even with the entire balance already gone', async () => {
   await openApp(bank, '/transfer');
-  await fillIn('40');
-  bank.unreached = true;
-  onlineManager.setOnline(false);
-  await user.click(button('Confirm Transfer'));
-  await screen.findByText(/You can safely press Confirm Transfer again/);
+  bank.next = 'timeout';
+  bank.check = { status: 404 };
+  await submit('Confirm Transfer', '5420.5');
+  await screen.findByText(WARNING);
+  expect(screen.queryByText(/wasn't made/)).toBeNull();
+  bank.check = 'answer';
+  await check();
+  await screen.findByText(/\$5,420.50 has been transferred/);
+  expect(bank.made('Robin')).toBe(1);
+});
 
-  await goTo('Dashboard');
-  await goTo('Transfer');
-  await fillIn('40');
-  await user.click(button('Confirm Transfer'));
-  await wait(100);
-  bank.unreached = false;
-  act(() => onlineManager.setOnline(true));
-  await wait(1000);
-  expect(bank.made('Robin')).toBe(0);
-
-  await user.click(button('Confirm Transfer'));
+test('a failed sign-in refresh does not erase a lost receipt', async () => {
+  await openApp(bank, '/transfer');
+  const { default: axios, AxiosError } = await import('axios');
+  const refresh = vi.spyOn(axios, 'post').mockRejectedValueOnce(
+    new AxiosError('bad refresh', 'ERR_BAD_REQUEST', undefined, null,
+      { status: 400, data: { message: 'Refresh failed' } } as import('axios').AxiosResponse)
+  );
+  bank.next = 'timeout';
+  bank.check = { status: 401 };
+  await submit('Confirm Transfer');
+  await screen.findByText(WARNING);
+  expect(refresh).toHaveBeenCalledOnce();
+  refresh.mockRestore();
+  bank.check = 'answer';
+  await check();
   await screen.findByText('Transfer Successful!');
   expect(bank.made('Robin')).toBe(1);
 });
 
-describe('after a definite refusal, the same transfer is a new one', () => {
-  test('when it was refused at once', async () => {
-    await openApp(bank, '/transfer');
-    await fillIn('3000');
-    bank.person('Robin').checking = 100;
-    await user.click(button('Confirm Transfer'));
-    await screen.findByText(/there isn't enough money/);
-    expect(screen.queryByText(WARNING)).toBeNull();
-    await waitFor(() => expect(screen.queryByText(/your balances will be/)).toBeNull());
+test('a hidden tab defers balance reads until visible', async () => {
+  await openApp(bank, '/transfer');
+  bank.next = 'timeout';
+  const release = holdAnswer();
+  await submit('Confirm Transfer');
+  await screen.findByText(WAITING);
+  setHidden(true);
+  bank.accountReads = 0;
+  await release();
+  await wait(MINUTE);
+  expect(bank.accountReads).toBe(0);
+  setHidden(false);
+  await waitFor(() => expect(bank.accountReads).toBeGreaterThan(0));
+});
 
-    bank.person('Robin').checking = 5000;
-    await user.click(button('Confirm Transfer'));
-    await screen.findByText('Transfer Successful!');
-    expect(bank.keys[1]).not.toBe(bank.keys[0]);
-    expect(bank.made('Robin')).toBe(1);
-  });
+test('another tab signing out clears the page and the first person’s notice', async () => {
+  await openApp(bank, '/dashboard');
+  await goTo('Transfer');
+  bank.next = bank.check = 'down';
+  await submit('Confirm Transfer');
+  await goTo('Dashboard');
+  await screen.findByText(WARNING);
+  localStorage.removeItem('sessionUser');
+  localStorage.removeItem('accessToken');
+  await act(async () => { window.dispatchEvent(new StorageEvent('storage', { key: 'sessionUser' })); });
+  await screen.findByRole('button', { name: 'Sign In' });
+  expect(screen.queryByText(/Robin/)).toBeNull();
+  expect(screen.queryByText(WARNING)).toBeNull();
+});
 
-  test('when the refusal answers a transfer that had gone unanswered', async () => {
-    await openApp(bank, '/transfer');
-    await fillIn('3000');
-    bank.unreached = true;
-    await user.click(button('Confirm Transfer'));
-    await screen.findByText(/may already have gone through/);
-    bank.unreached = false;
-    bank.person('Robin').checking = 100;
-    await user.click(button('Confirm Transfer'));
-    await screen.findByText(/there isn't enough money/);
-    expect(screen.queryByText(WARNING)).toBeNull();
-
-    bank.person('Robin').checking = 5000;
-    await user.click(button('Confirm Transfer'));
-    await screen.findByText('Transfer Successful!');
-    expect(bank.keys[1]).toBe(bank.keys[0]);
-    expect(bank.keys[2]).not.toBe(bank.keys[0]);
-    expect(bank.made('Robin')).toBe(1);
-  });
-
-  test.each([[false], [true]])('when the account is gone (unanswered before: %s)', async (unanswered) => {
-    await openApp(bank, '/transfer');
-    if (unanswered) await loseAnswer();
-    else await fillIn('40');
-    bank.next = { status: 404 };
-    await user.click(button('Confirm Transfer'));
-    await screen.findByText(/The transfer wasn't made/);
-    expect(screen.queryByText(WARNING)).toBeNull();
-    await user.click(button('Confirm Transfer'));
-    await screen.findByText('Transfer Successful!');
-    expect(new Set(bank.keys).size).toBe(2);
-  });
+test('a transfer saved before the upgrade is checked with the original key, however old', async () => {
+  localStorage.setItem('unansweredTransfers', JSON.stringify([{
+    userId: 'id-Robin', key: 'previous-transfer', sentAt: 1, amount: 40,
+    fromAccountId: CHECKING, toAccountId: SAVINGS,
+  }]));
+  await openApp(bank, '/transfer');
+  await screen.findByText(/wasn't made. No money moved/);
+  expect(bank.checks).toEqual(['previous-transfer']);
+  expect(bank.keys).toHaveLength(0);
 });

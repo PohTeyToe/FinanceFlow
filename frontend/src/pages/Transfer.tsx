@@ -9,7 +9,6 @@ import {
   Button,
   Grid,
   Alert,
-  Snackbar,
   Divider,
   Stepper,
   Step,
@@ -23,85 +22,59 @@ import {
   CheckCircle as SuccessIcon,
 } from '@mui/icons-material';
 import { useAccounts } from '../hooks/useAccounts';
-import { useTransfer, useUnansweredTransfers } from '../hooks/useTransactions';
-import { describeError } from '../services/api';
-import { isSameTransfer, NoAnswerError } from '../services/unansweredTransfers';
+import { usePayments } from '../hooks/useTransactions';
 import { ErrorAlert } from '../components/common';
 import type { TransferRequest } from '../types';
+
+const formatCurrency = (amount: number) =>
+  new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount);
 
 const steps = ['Select Accounts', 'Enter Amount', 'Confirm'];
 
 const emptyForm: TransferRequest = { fromAccountId: '', toAccountId: '', amount: 0, description: '' };
 
-// The warning at the top of the page can push the message by the button off a phone's screen
-const bringIntoView = (element: HTMLElement | null) => element?.scrollIntoView({ block: 'center' });
-
 export default function Transfer() {
+  const { revision, pending } = usePayments();
+  if (!pending) return <TransferForm key={revision} />;
+
+  const action = { transfer: 'Transfer', deposit: 'Deposit', withdraw: 'Withdrawal' }[pending.action];
+  return (
+    <Box>
+      <Typography variant="h4" fontWeight={700} gutterBottom>Transfer Money</Typography>
+      <Card sx={{ mt: 3 }}>
+        <CardContent>
+          <Typography variant="h6">{action} of {formatCurrency(pending.amount)}</Typography>
+          <Typography color="text.secondary">
+            You can start a new transfer once the bank confirms what happened.
+          </Typography>
+        </CardContent>
+      </Card>
+    </Box>
+  );
+}
+
+function TransferForm() {
+  const { receipt, send, dismiss } = usePayments();
+  const transfer = receipt?.transactionType === 'TRANSFER_OUT' ? receipt : undefined;
   const [activeStep, setActiveStep] = useState(0);
   const [formData, setFormData] = useState<TransferRequest>(emptyForm);
-  const [error, setError] = useState('');
-  const [snackbar, setSnackbar] = useState({ open: false, message: '' });
-  const [transferComplete, setTransferComplete] = useState(false);
-
   const { data: accounts, error: accountsError, refetch } = useAccounts();
-  const transfer = useTransfer();
-  // Set when this form was sent before and may have gone through. Confirming it again finishes that transfer.
-  const unanswered = useUnansweredTransfers().find((sent) => !sent.pending && isSameTransfer(formData, sent));
   const isPhone = useMediaQuery(useTheme().breakpoints.down('sm'));
 
   const fromAccount = accounts?.find((a) => a.id === formData.fromAccountId);
   const toAccount = accounts?.find((a) => a.id === formData.toAccountId);
 
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: 'USD',
-    }).format(amount);
-  };
-
-  const handleNext = () => {
-    setActiveStep((prev) => prev + 1);
-  };
-
-  const handleBack = () => {
-    setError('');
-    setActiveStep((prev) => prev - 1);
-  };
-
-  const handleSubmit = async () => {
-    setError('');
-    try {
-      await transfer.mutateAsync({ data: formData, promised: unanswered });
-      setTransferComplete(true);
-      setSnackbar({ open: true, message: 'Transfer completed successfully' });
-    } catch (err) {
-      const reason = describeError(err, 'The bank refused it.');
-      if (err instanceof NoAnswerError) {
-        // Shown only once the record of it is gone. Until then the message by the button says it's safe.
-        setError('This transfer may already have gone through. Check your transactions first: confirming it now makes a new one.');
-      } else if (reason.startsWith('Insufficient funds')) {
-        setError("The transfer wasn't made: there isn't enough money in that account.");
-      } else {
-        setError(`The transfer wasn't made. ${reason}`);
-      }
-    }
-  };
-
-  const handleReset = () => {
-    setActiveStep(0);
-    setFormData(emptyForm);
-    setTransferComplete(false);
-  };
-
   const isStep1Valid = formData.fromAccountId && formData.toAccountId && formData.fromAccountId !== formData.toAccountId;
   const available = fromAccount?.balance || 0;
   const hasExtraDecimals = Number(formData.amount.toFixed(2)) !== formData.amount;
-  // The balance may already be without an unanswered transfer, so it can't rule out sending that one again
-  const isTooMuch = !unanswered && formData.amount > available;
-  const isStep2Valid = formData.amount > 0 && !isTooMuch && !hasExtraDecimals;
+  const isTooMuch = formData.amount > available;
+  const exceedsLimit = formData.amount > 1_000_000;
+  const isStep2Valid = formData.amount > 0 && !isTooMuch && !exceedsLimit && !hasExtraDecimals;
 
   const renderStepContent = () => {
-    if (transferComplete) {
+    if (transfer) {
+      const source = accounts?.find((account) => account.id === transfer.accountId);
+      const destination = accounts?.find((account) => account.id === transfer.recipientAccountId);
       return (
         <Box sx={{ textAlign: 'center', py: 4 }}>
           <SuccessIcon sx={{ fontSize: 80, color: 'success.main', mb: 2 }} />
@@ -109,9 +82,10 @@ export default function Transfer() {
             Transfer Successful!
           </Typography>
           <Typography color="text.secondary" sx={{ mb: 3 }}>
-            {formatCurrency(formData.amount)} has been transferred from {fromAccount?.accountName} to {toAccount?.accountName}
+            {formatCurrency(transfer.amount)} has been transferred
+            {source && destination ? ` from ${source.accountName} to ${destination.accountName}` : ''}.
           </Typography>
-          <Button variant="contained" onClick={handleReset}>
+          <Button variant="contained" onClick={dismiss}>
             Make Another Transfer
           </Button>
         </Box>
@@ -222,10 +196,12 @@ export default function Transfer() {
                   InputProps={{
                     startAdornment: <Typography sx={{ mr: 1 }}>$</Typography>,
                   }}
-                  error={isTooMuch || hasExtraDecimals}
+                  error={isTooMuch || exceedsLimit || hasExtraDecimals}
                   helperText={
                     isTooMuch
                       ? 'Amount exceeds available balance'
+                      : exceedsLimit
+                      ? 'Enter at most $1,000,000'
                       : hasExtraDecimals
                       ? 'Use at most two decimals'
                       : `Available: ${formatCurrency(available)}`
@@ -290,19 +266,7 @@ export default function Transfer() {
                 )}
               </Grid>
             </Paper>
-            {!unanswered && !isTooMuch && (
-              <Alert severity="info" sx={{ mt: 3 }}>
-                After this transfer, your balances will be:
-                <Box sx={{ mt: 1 }}>
-                  <Typography variant="body2">
-                    {fromAccount?.accountName}: {formatCurrency((fromAccount?.balance || 0) - formData.amount)}
-                  </Typography>
-                  <Typography variant="body2">
-                    {toAccount?.accountName}: {formatCurrency((toAccount?.balance || 0) + formData.amount)}
-                  </Typography>
-                </Box>
-              </Alert>
-            )}
+            {isTooMuch && <Alert severity="warning" sx={{ mt: 3 }}>Amount exceeds available balance</Alert>}
           </Box>
         );
 
@@ -325,7 +289,7 @@ export default function Transfer() {
 
       <Card>
         <CardContent sx={{ p: { xs: 2, sm: 4 } }}>
-          {!transferComplete && (
+          {!transfer && (
             <Stepper activeStep={activeStep} alternativeLabel={isPhone} sx={{ mb: 4 }}>
               {steps.map((label) => (
                 <Step key={label}>
@@ -339,39 +303,26 @@ export default function Transfer() {
 
           {renderStepContent()}
 
-          {unanswered && activeStep === steps.length - 1 && !transferComplete && (
-            <Alert ref={bringIntoView} severity="warning" sx={{ mt: 3 }}>
-              The bank didn't answer, so this transfer may already have gone through. You can safely press Confirm
-              Transfer again: it won't be made twice.
-            </Alert>
-          )}
-
-          {error && !unanswered && !transferComplete && (
-            <Alert severity="error" sx={{ mt: 3 }}>
-              {error}
-            </Alert>
-          )}
-
-          {!transferComplete && (
+          {!transfer && (
             <Box sx={{ display: 'flex', justifyContent: 'space-between', mt: 4 }}>
               <Button
                 disabled={activeStep === 0}
-                onClick={handleBack}
+                onClick={() => setActiveStep(activeStep - 1)}
               >
                 Back
               </Button>
               {activeStep === steps.length - 1 ? (
                 <Button
                   variant="contained"
-                  onClick={handleSubmit}
-                  disabled={transfer.isPending}
+                  onClick={() => send({ action: 'transfer', data: formData })}
+                  disabled={!isStep2Valid}
                 >
-                  {transfer.isPending ? 'Processing...' : 'Confirm Transfer'}
+                  Confirm Transfer
                 </Button>
               ) : (
                 <Button
                   variant="contained"
-                  onClick={handleNext}
+                  onClick={() => setActiveStep(activeStep + 1)}
                   disabled={activeStep === 0 ? !isStep1Valid : !isStep2Valid}
                 >
                   Continue
@@ -381,22 +332,6 @@ export default function Transfer() {
           )}
         </CardContent>
       </Card>
-
-      {/* Snackbar */}
-      <Snackbar
-        open={snackbar.open}
-        autoHideDuration={4000}
-        onClose={() => setSnackbar({ ...snackbar, open: false })}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-      >
-        <Alert
-          onClose={() => setSnackbar({ ...snackbar, open: false })}
-          severity="success"
-          sx={{ width: '100%' }}
-        >
-          {snackbar.message}
-        </Alert>
-      </Snackbar>
     </Box>
   );
 }

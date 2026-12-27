@@ -33,7 +33,7 @@ import {
 } from '@mui/icons-material';
 import { useAuth } from '../../hooks/useAuth';
 import { useTheme } from '../../context/ThemeContext';
-import UnansweredTransfers from './UnansweredTransfers';
+import PaymentsProvider from './UnansweredTransactions';
 
 const drawerWidth = 280;
 
@@ -249,6 +249,7 @@ export default function Layout() {
           flexGrow: 1,
           // Lets wide content shrink or scroll inside the page instead of widening it
           minWidth: 0,
+          overflowAnchor: 'none',
           p: { xs: 2, sm: 3 },
           width: { md: `calc(100% - ${drawerWidth}px)` },
           mt: 8,
@@ -256,8 +257,9 @@ export default function Layout() {
           minHeight: '100vh',
         }}
       >
-        <UnansweredTransfers />
-        <Outlet />
+        <PaymentsProvider key={user?.id}>
+          <Outlet />
+        </PaymentsProvider>
       </Box>
     </Box>
   );

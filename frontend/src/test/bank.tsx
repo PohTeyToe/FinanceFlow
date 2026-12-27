@@ -2,8 +2,8 @@ import { vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import { AxiosError, type AxiosResponse } from 'axios';
 
-const CHECKING = '11111111-1111-1111-1111-111111111111';
-const SAVINGS = '22222222-2222-2222-2222-222222222222';
+export const CHECKING = '11111111-1111-1111-1111-111111111111';
+export const SAVINGS = '22222222-2222-2222-2222-222222222222';
 
 // jsdom has no layout: no screen size, no scrolling and nothing to measure
 Element.prototype.scrollIntoView = () => {};
@@ -23,28 +23,51 @@ vi.stubGlobal('ResizeObserver', class {
 
 type Answer = 'answer' | 'timeout' | 'down' | { status: number };
 
-const REFUSED = { answer: { status: 400 }, data: { message: 'Insufficient funds in account' } };
+// Simulate the single origin-wide lock shared by tabs even across module reloads.
+let last = Promise.resolve();
+Object.defineProperty(navigator, 'locks', {
+  configurable: true,
+  value: {
+    request(_name: string, callback: () => Promise<void>) {
+      const current = last.then(callback);
+      last = current.catch(() => {});
+      return current;
+    },
+  },
+});
 
-/**
- * A bank for the whole app. It keeps balances, and its first receipt or refusal for a key is final.
- * `next` decides how the next transfer request is answered, `late` leaves it unmade until finish(), and `unreached`
- * loses requests on the way to the bank.
- */
+type Receipt = {
+  id: string;
+  transactionType: string;
+  status: string;
+  amount: number;
+  accountId: string;
+  recipientAccountId?: string;
+};
+
+const refused = (status: number) => ({
+  answer: { status },
+  data: { outcome: 'REFUSED', message: status === 404 ? 'Account not found' : 'Insufficient funds in account' },
+});
+
+/** A bank for the whole app. Only the original request can move money. */
 export function openBank() {
-  const people = new Map<string, { checking: number; made: Map<string, number>; refused: Set<string> }>();
+  const people = new Map<string, { checking: number; made: Map<string, Receipt>; refused: Map<string, number> }>();
   const person = (name: string) => {
-    if (!people.has(name)) people.set(name, { checking: 5420.5, made: new Map(), refused: new Set() });
+    if (!people.has(name)) people.set(name, { checking: 5420.5, made: new Map(), refused: new Map() });
     return people.get(name)!;
   };
   const bank = {
     next: 'answer' as Answer,
+    check: 'answer' as Answer,
+    refuse: 0,
     late: false,
-    unreached: false,
+    hold: undefined as Promise<void> | undefined,
     keys: [] as string[],
+    checks: [] as string[],
     accountReads: 0,
     finish: () => {},
     person,
-    /** How many transfers this person's money really made. */
     made: (name: string) => person(name).made.size,
     handle(path: string, token: string, body: string, key: string): { answer: Answer; data?: unknown } {
       if (path === '/auth/login') {
@@ -52,27 +75,36 @@ export function openBank() {
         return { answer: 'answer', data: { accessToken: name, refreshToken: name, user: user(name) } };
       }
       const me = person(token);
-      if (path === '/transactions/transfer') {
-        const { amount } = JSON.parse(body);
+      if (path === '/transactions/settle') {
+        bank.checks.push(key);
+        if (bank.check !== 'answer') return { answer: bank.check };
+        if (me.made.has(key)) return { answer: 'answer', data: me.made.get(key) };
+        if (!me.refused.has(key)) me.refused.set(key, 400);
+        return refused(me.refused.get(key)!);
+      }
+      if (['/transactions/transfer', '/transactions/deposit', '/transactions/withdraw'].includes(path)) {
+        const deposit = path === '/transactions/deposit';
+        const { accountId, fromAccountId, toAccountId, amount } = JSON.parse(body);
         const answer = bank.next;
-        const make = () => {
-          if (!me.made.has(key)) {
-            me.made.set(key, amount);
-            me.checking -= amount;
-          }
-        };
         bank.next = 'answer';
         bank.keys.push(key);
-        if (bank.unreached) return { answer: 'down' };
-        if (typeof answer === 'object' && answer.status < 500) return { answer };
-        if (me.refused.has(key)) return REFUSED;
-        if (!me.made.has(key) && amount > me.checking) {
-          me.refused.add(key);
-          return REFUSED;
-        }
+        const make = () => {
+          if (me.made.has(key) || me.refused.has(key)) return;
+          if (bank.refuse || (!deposit && amount > me.checking)) {
+            me.refused.set(key, bank.refuse || 400);
+            return;
+          }
+          me.made.set(key, {
+            id: key, accountId: fromAccountId ?? accountId, recipientAccountId: toAccountId,
+            amount, status: 'COMPLETED', transactionType: deposit ? 'DEPOSIT' : toAccountId ? 'TRANSFER_OUT' : 'WITHDRAWAL',
+          });
+          me.checking += deposit ? amount : -amount;
+        };
         if (bank.late) bank.finish = make;
         else make();
-        return { answer, data: {} };
+        if (answer !== 'answer') return { answer };
+        if (me.refused.has(key)) return refused(me.refused.get(key)!);
+        return { answer, data: me.made.get(key) };
       }
       if (path === '/auth/me') return { answer: 'answer', data: user(token) };
       if (path === '/accounts') {
@@ -109,6 +141,7 @@ export async function openApp(bank: ReturnType<typeof openBank>, path: string) {
       config.data,
       String(config.headers.get('Idempotency-Key'))
     );
+    if (/^\/transactions\/(transfer|deposit|withdraw)$/.test(config.url!)) await bank.hold;
     if (answer === 'down') throw new AxiosError('Network Error', AxiosError.ERR_NETWORK, config);
     if (answer === 'timeout') throw new AxiosError('timeout exceeded', AxiosError.ECONNABORTED, config);
     const status = answer === 'answer' ? 200 : answer.status;

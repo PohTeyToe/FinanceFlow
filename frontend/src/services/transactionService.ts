@@ -1,9 +1,6 @@
 import api from './api';
 import type {
   Transaction,
-  DepositRequest,
-  WithdrawRequest,
-  TransferRequest,
   TransactionFilters,
   PagedResponse,
 } from '../types';
@@ -28,24 +25,6 @@ export const transactionService = {
 
   async getTransaction(id: string): Promise<Transaction> {
     const response = await api.get<Transaction>(`/transactions/${id}`);
-    return response.data;
-  },
-
-  async deposit(data: DepositRequest): Promise<Transaction> {
-    const response = await api.post<Transaction>('/transactions/deposit', data);
-    return response.data;
-  },
-
-  async withdraw(data: WithdrawRequest): Promise<Transaction> {
-    const response = await api.post<Transaction>('/transactions/withdraw', data);
-    return response.data;
-  },
-
-  /** Sending the same key again returns the first transfer instead of making another. */
-  async transfer(data: TransferRequest, idempotencyKey: string): Promise<Transaction> {
-    const response = await api.post<Transaction>('/transactions/transfer', data, {
-      headers: { 'Idempotency-Key': idempotencyKey },
-    });
     return response.data;
   },
 };
