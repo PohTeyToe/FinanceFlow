@@ -20,7 +20,7 @@ for (const width of [1440, 390]) {
   test('offline before sending restores the unchanged balance at ' + width, async ({ page, context }) => {
     await page.setViewportSize({ width, height: 844 })
     await page.goto(url)
-    await page.getByRole('button', { name: /Try a lost reply/ }).click()
+    await page.getByRole('button', { name: /What if the bank never answers/ }).click()
     await page.getByRole('checkbox').uncheck()
     await button(page, 'Continue').click()
     await button(page, 'Continue').click()
@@ -110,7 +110,7 @@ for (const width of [1440, 390]) {
     expect(await measure()).toBeLessThan(high)
     await button(page, 'Today').click()
     await accounts.selectOption({ index: 0 })
-    await page.getByRole('button', { name: /Try a lost reply/ }).click()
+    await page.getByRole('button', { name: /What if the bank never answers/ }).click()
     await expect(page.getByRole('checkbox')).toBeChecked()
     await button(page, 'Continue').click()
     await button(page, 'Continue').click()
@@ -118,6 +118,7 @@ for (const width of [1440, 390]) {
     await accessible(page)
     await button(page, 'Confirm Transfer').click()
     await expect(page.getByText(/can’t reach the bank/)).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Transfer of $40.00' })).toBeFocused()
     // WebKit counts the ticket's rounded corners as clipped pixels. Check
     // every edge of the illustration against the viewport independently.
     const crossing = page.locator('.fog')
@@ -237,6 +238,19 @@ test('a vertical swipe from the water scrolls without moving the boat', async ({
   await expect(page.locator('.balance')).toHaveText('$16,126.51')
   await page.close()
 })
+
+for (const timezoneId of ['America/Toronto', 'Asia/Tokyo']) {
+  test('the last 30 days hold on New Year’s Eve in ' + timezoneId, async ({ browser }) => {
+    const page = await browser.newPage({ timezoneId })
+    await page.clock.setFixedTime(new Date('2027-01-01T01:30:00Z'))
+    await page.goto(url)
+    const monthly = page.locator('.monthly')
+    await expect(monthly).toContainText('Last 30 days')
+    for (const text of ['$5,708.12', '$3,191.25', 'Bills & Utilities']) await expect(monthly).toContainText(text)
+    await expect(monthly).not.toContainText(/month/i)
+    await page.close()
+  })
+}
 
 test('the chosen account follows every action and keyboard focus survives Back', async ({ page }) => {
   await page.goto(url)

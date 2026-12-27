@@ -62,13 +62,14 @@ test('blocked storage gives the visitor a working temporary bank', async () => {
   expect(storage().getItem(ownerKey)).toBe(seed.user.id);
 });
 
-test.each([1, 2, 3])('a Jan %i visit includes everyday spending, even in the first minute', async day => {
-  vi.setSystemTime(new Date(Date.UTC(2027, 0, day, 0, 0, 15)));
+test.each([
+  '2026-12-27T17:00:00Z', '2027-01-01T01:30:00Z', '2027-01-01T00:00:15Z', '2027-01-02T09:00:00Z', '2027-03-01T12:00:00Z',
+])('the summary holds at %s, on either side of a month', async now => {
+  vi.setSystemTime(new Date(now));
   await openBank();
-  const person = await sample();
-  const summary = analytics(person, 'summary', new URLSearchParams());
-  expect(summary.thisMonthSpending).toBeGreaterThanOrEqual(7.25);
-  expect(summary.topSpendingCategory).toBeTruthy();
+  const summary = analytics(await sample(), 'summary', new URLSearchParams());
+  expect(summary).toMatchObject({ thisMonthIncome: 5708.12, thisMonthSpending: 3191.25, comparedToLastMonth: 0 });
+  expect(summary.topSpendingCategory).toBe('Bills & Utilities');
 });
 
 test('an untouched ledger follows today but a changed one is preserved', async () => {

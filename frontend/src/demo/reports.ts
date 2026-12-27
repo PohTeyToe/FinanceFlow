@@ -69,14 +69,16 @@ export function analytics(books: Books, report: string, query: URLSearchParams) 
       });
     return { numberOfMonths, months };
   }
-  const spent = total(inMonth(monthBack(0)).filter(isSpending));
-  const before = total(inMonth(monthBack(1)).filter(isSpending));
+  // The bank's summary covers a calendar month. On the first of one the sample would have next to
+  // nothing to show, so here it covers the last 30 days, and the dashboard says so. It makes no
+  // comparison: rent is paid monthly, so some 30-day spans would hold none.
+  const recent = books.transactions.filter((t) => Date.now() - Date.parse(t.createdAt) < 30 * DAY);
   return {
     totalBalance: round(books.accounts.reduce((sum, account) => sum + account.balance, 0)),
     accounts: books.accounts.map(({ id, accountName, balance, accountType }) => ({ accountId: id, accountName, balance, accountType })),
-    thisMonthSpending: spent,
-    thisMonthIncome: total(inMonth(monthBack(0)).filter(isIncome)),
-    topSpendingCategory: byCategory(inMonth(monthBack(0)))[0]?.category ?? null,
-    comparedToLastMonth: before ? round(((spent - before) * 100) / before) : spent ? 100 : 0,
+    thisMonthSpending: total(recent.filter(isSpending)),
+    thisMonthIncome: total(recent.filter(isIncome)),
+    topSpendingCategory: byCategory(recent)[0]?.category ?? null,
+    comparedToLastMonth: 0,
   };
 }

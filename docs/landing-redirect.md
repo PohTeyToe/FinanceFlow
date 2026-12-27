@@ -1,23 +1,23 @@
-# Where financeflow-landing.vercel.app goes
+# What financeflow-landing.vercel.app shows
 
-https://financeflow-landing.vercel.app used to serve the React app in `frontend/`.
-Since December 25, 2026 every path there answers with a temporary redirect (307) to
-the [guard demo](https://financeflow-guard.vercel.app/). The app's hosted services
-no longer start, so nobody could sign in, and links to that address are already out
-in the world.
+https://financeflow-landing.vercel.app serves the sample bank: the React app in `frontend/`
+with made-up accounts that live in the visitor's browser (`npm run build:demo`). It calls no
+server, so it keeps working while the hosted services are off.
 
-The rule is the `redirects` block in [`frontend/vercel.json`](../frontend/vercel.json).
-Vercel applies it before it looks for files, so old deep links such as `/login` and
-`/dashboard` follow it too.
+[`frontend/vercel.json`](../frontend/vercel.json) builds it and sends old deep links such as
+`/login` and `/dashboard` to the front page. To publish, run `vercel deploy --prod` in
+`frontend/` with the folder linked to the `financeflow-landing` project.
+
+From December 25 to 27, 2026 every path there redirected to the
+[guard demo](https://financeflow-guard.vercel.app/), because the app needed hosted services
+that no longer start.
 
 ## Undo it
 
-Bring the hosted services back first, or visitors land on a sign-in page that fails.
-Then either:
+- Go back to an earlier deployment with `vercel promote <deployment address>`;
+  `vercel ls financeflow-landing` lists them.
+- To serve the app with the real services again, start those first. Then set the build command
+  to `npm run build` and the output directory to `dist`, and add the rewrites for `/api/` and
+  `/index.html` from this file's history.
 
-- Delete the `redirects` block, and run `vercel deploy --prod` in `frontend/` with the
-  folder linked to the `financeflow-landing` project.
-- Or put the previous build back as it was, without a new build:
-  `vercel promote https://financeflow-landing-ol14zys5m-abdallah-safis-projects-bae5f9c3.vercel.app`
-
-Browsers don't store the redirect, so the change shows on the next visit.
+Browsers don't store the redirects, so a change shows on the next visit.

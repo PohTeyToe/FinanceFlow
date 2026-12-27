@@ -76,7 +76,7 @@ function LedgerProof({ receipt, accounts }: { receipt: Transaction; accounts?: A
     },
   });
   if (isLoading) return <p className="checking-ledger">Checking both entries…</p>;
-  if (!data) return <p className="checking-ledger">Both entries aren’t available. <button onClick={() => refetch()}>Check entries</button></p>;
+  if (!data) return <p className="checking-ledger">We can’t see both entries yet. <button onClick={() => refetch()}>Check entries</button></p>;
   return <div className="proof">
     <h2><Icon name="check" size={19}/>Moved once</h2>
     {data.map(({ row, before, after }, i) => <div className="proof-row" key={row.id}>
@@ -99,6 +99,9 @@ export default function Transfer() {
 function PendingTransfer() {
   const { pending, pendingNotice, waitingToSend } = usePayments();
   const { data: accounts } = useAccounts(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  // Confirm Transfer has just left the page, and the focus went with it
+  useEffect(() => { heading.current?.focus({ preventScroll: true }); }, []);
   if (!pending) return null;
 
   const action = { transfer: 'Transfer', deposit: 'Deposit', withdraw: 'Withdrawal' }[pending.action];
@@ -106,7 +109,7 @@ function PendingTransfer() {
     <Harbor /><Shoreline />
     <div className="ticket">
       <div className="ticket-body complete">
-        <h1>{action} of {money(pending.amount)}</h1>
+        <h1 ref={heading} tabIndex={-1}>{action} of {money(pending.amount)}</h1>
         <p>You can start a new transfer once the bank confirms what happened.</p>
         {pendingNotice}
       </div>
@@ -218,7 +221,7 @@ function TransferForm() {
           </>}
           {demo && <label className="simulate">
             <input type="checkbox" checked={loseReply} onChange={e => setLoseReply(e.target.checked)} />
-            Lose the bank’s reply to this transfer
+            Pretend the bank’s answer gets lost
           </label>}
         </>}
       </div>

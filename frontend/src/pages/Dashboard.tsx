@@ -9,16 +9,20 @@ import { dayLabel, days, history, startDate } from '../bank/tides';
 import { useAccountSummary } from '../hooks/useAnalytics';
 import { useAuth } from '../hooks/useAuth';
 import { ErrorAlert } from '../components/common';
+import { DemoLinks } from '../components/DemoLabel';
 import { CategoryIcon, Icon, Harbor, Shoreline, Stamp } from '../components/BankArt';
 import BalanceTide from '../components/BalanceTide';
 import { description, format, isIncoming, money as formatCurrency, signedAmount } from '../bank/format';
 import './dashboard.css';
 
+// The sample's summary covers the last 30 days, so it also has figures on the first of a month
+const rolling = import.meta.env.MODE === 'demo';
+
 function MonthlyFigure({ title, value, trend }: {
   title: string; value: string; trend?: { percent: number; isGood: boolean };
 }) {
   return <div>
-    <dt>{title}</dt>
+    <dt>{rolling ? title.replace(' This Month', '') : title}</dt>
     <dd>{value}
       {trend && <small className={trend.isGood ? 'positive' : ''}>
         {trend.percent > 0 ? '↑' : '↓'} {Math.abs(trend.percent)}% vs last month
@@ -90,7 +94,7 @@ export default function Dashboard() {
         </div> : <button className="glass" onClick={() => { setIndex(days - 1); accountPicker.current?.focus(); }}><Icon name="reset"/>Back to today</button>}
         {live && import.meta.env.MODE === 'demo' && canTry && <button className="try-lost"
           disabled={!!payments?.pending} onClick={() => { payments?.dismiss(); navigate('/transfer', { state: { lose: true, from: account?.id } }); }}>
-          Try a lost reply · See money move once <Icon name="next" size={17} />
+          What if the bank never answers? <Icon name="next" size={17} />
         </button>}
       </div>
       {accounts?.length && loaded ? <BalanceTide tide={tide} index={index} onChange={setIndex} /> :
@@ -119,7 +123,7 @@ export default function Dashboard() {
               <b className="value">{formatCurrency(account.balance)}</b><Icon name="right" size={16} />
             </button>)}
         <div className="monthly">
-          <div className="ledger-title"><h2>This month</h2>
+          <div className="ledger-title"><h2>{rolling ? 'Last 30 days' : 'This month'}</h2>
             <button aria-label="View analytics" onClick={() => navigate('/analytics')}>Analytics <Icon name="next" size={17} /></button></div>
           {summaryError ? <ErrorAlert message="Failed to load analytics" onRetry={() => refreshSummary()} /> :
             !summary ? <Skeleton height={64} /> : <dl>
@@ -153,5 +157,6 @@ export default function Dashboard() {
           </button>)}
       </section>
     </div>
+    {rolling && <DemoLinks />}
   </>;
 }

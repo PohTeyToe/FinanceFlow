@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- The bank app now charts 90 days of balances in the harbour, follows payments across a lost reply, and has a separate standalone demo with made-up accounts (#99).
+- The bank app now charts 90 days of balances in the harbour, follows payments across a lost reply, and has a separate standalone demo with made-up accounts (#99). financeflow-landing.vercel.app serves that demo instead of redirecting to the guard demo (`docs/landing-redirect.md`).
 
 - Deposits, withdrawals and transfers keep the first receipt or refusal for each person and key without expiry. After a missing reply, the app checks with the bank across pages, sign-ins and tabs. Offline, the app checks on reconnect without sending money. A check that arrives first cancels the late payment (#97).
 - The app retries an expired sign-in once with the same payment key. It keeps the form if renewal fails and shows the amount while an answer is missing. Signing out still works after renewal. It withdraws a payment that still waits for another tab as soon as sign-out starts. A recorded bank refusal ends an assistant proposal and explains why no money moved (#97).
