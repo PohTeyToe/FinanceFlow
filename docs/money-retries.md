@@ -72,10 +72,29 @@ The deposit, withdrawal or outgoing transfer row carries the key. The receipt,
 balances and both transfer entries commit together. Existing transfer keys work.
 
 A refusal goes into `money_refusals` with its original status, message and time.
-It never appears on a statement. The transaction service creates this table on
-startup. If the service cannot create tables, apply
-[the schema](../backend/transaction-service/src/main/resources/schema.sql) before
-starting it. Upgrade all transaction service instances before using settlement.
+It never appears on a statement. The table grows by one row per distinct
+refused or cancelled key. Replays add nothing. The gateway rate limit covers
+authentication only. There is currently no rate limit on the transaction route.
+There is no safe age for deleting rows while keys are honoured indefinitely.
+Remove them only when the corresponding identity can never submit or retry
+a request again, for example when resetting the entire demo database.
+
+## Deploying the transaction service
+
+Use the [Recreate deployment](../k8s/transaction-service/deployment.yaml) and
+allow a short outage. Drain and stop every old instance before accepting
+requests on new ones. Old instances ignore deposit and withdrawal keys, so
+a mixed rollout could cancel a request on one instance after another instance
+already moved the money. Upgrade clients after the service.
+
+By default each instance runs [the schema](../backend/transaction-service/src/main/resources/schema.sql)
+at startup. A transaction lock serializes concurrent initializers on PostgreSQL.
+If the application role lacks CREATE on the schema, have the owner apply that
+script first and grant the service SELECT and INSERT on `money_refusals` in
+addition to its existing ledger and account permissions. Set
+`SPRING_SQL_INIT_MODE=never` on every transaction service instance to skip the
+script. PostgreSQL checks CREATE permission even when the table already exists.
+Keep schema validation enabled.
 
 ## Browser checks
 

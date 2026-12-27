@@ -45,6 +45,7 @@ public class RegisterRequest {
     private String lastName;
 
     @Size(max = 20, message = "Phone number cannot exceed 20 characters")
+    @Pattern(regexp = "[^\\x00]*", message = "A phone number cannot contain a null character")
     private String phone;
 
     @JsonIgnore
