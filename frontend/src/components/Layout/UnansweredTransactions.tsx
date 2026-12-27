@@ -18,14 +18,16 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
   const [damaged, setDamaged] = useState(journal.damaged !== undefined);
   const [answer, setAnswer] = useState<Decision>();
   const [queued, setQueued] = useState<Payment>();
+  const [waitingForTab, setWaitingForTab] = useState(false);
   const [problem, setProblem] = useState<Payment>();
   const [online, setOnline] = useState(navigator.onLine);
   const [checking, setChecking] = useState(false);
   const checkInProgress = useRef(false);
   const refresh = useRefreshBalances();
   const refreshOnReturn = useRef(false);
-  const { data: accounts } = useAccounts(false);
   const sent = journal.open.find((entry) => entry.userId === userId);
+  // Read the cache on other screens. A reload can lose the account name while a payment is open.
+  const { data: accounts } = useAccounts(!!sent && !document.hidden && online);
   const dismiss = () => setAnswer(undefined);
 
   // Keep the new notice below the fixed header, including when a dialog returns focus
@@ -103,20 +105,37 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
     setProblem(undefined);
     setAnswer(undefined);
     setQueued(details(request));
+    // Avoid announcing another tab for the ordinary asynchronous lock acquisition.
+    const wait = window.setTimeout(() => setWaitingForTab(true), 200);
     transact(userId, publish, { request, revision: journal.revision })
       .catch(() => setProblem(details(request)))
-      .finally(() => setQueued(undefined));
+      .finally(() => {
+        window.clearTimeout(wait);
+        setWaitingForTab(false);
+        setQueued(undefined);
+      });
   };
   const receipt = answer?.receipt;
   const successScreen = receipt?.transactionType === 'TRANSFER_OUT' && pathname === '/transfer';
   const made = receipt || answer?.made;
   const pending = sent ?? queued;
   const payment = pending ?? problem ?? answer;
-  const label = payment && paymentLabel(payment);
+  const label = payment ? paymentLabel(payment) : '';
   const account = accounts?.find((a) => a.id === payment?.accountId);
   const accountName = account ? ` (${account.accountName})` : '';
   const notice = made ? `Your ${label} went through${accountName}.`
-    : `Your ${label} wasn’t made. No money moved.${accountName}${answer?.reason ? ' ' + answer.reason : ''}`;
+    : `Your ${label}${accountName} wasn’t made. No money moved.${answer?.reason ? ' ' + answer.reason : ''}`;
+
+  function progress() {
+    const name = label + accountName;
+    if (!sent) return waitingForTab ? `Waiting for the other tab before sending your ${name}.` : `Preparing your ${name}…`;
+    if (!online) return `You’re offline. We’ll check your ${name} when you reconnect.`;
+    if (problem) return `Your browser couldn’t save the answer for your ${name}. Check again.`;
+    if (!sent.unreachable) return `Waiting for the bank to confirm your ${name}.`;
+    if (checking) return `Checking with the bank about your ${name}…`;
+    return `We can’t reach the bank to check your ${name}.`;
+  }
+
   return (
     <PaymentContext.Provider value={{
       pending, revision: journal.revision, send, receipt, dismiss, draft: answer?.draft, notice,
@@ -131,13 +150,7 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
           sent && (sent.unreachable || problem) && online && !checking &&
           <Button color="inherit" size="small" sx={{ whiteSpace: 'nowrap' }} onClick={check}>Check now</Button>
         }>
-          {!sent ? `Waiting for the other tab before sending your ${label}.`
-            : !online ? `You’re offline. We’ll check your ${label} when you reconnect.`
-            : problem ? `Your browser couldn’t save the answer for your ${label}. Check again.`
-            : !sent.unreachable ? `Waiting for the bank to confirm your ${label}.`
-            : checking ? `Checking with the bank about your ${label}…`
-            : `We can’t reach the bank to check your ${label}.`}
-          {accountName}
+          {progress()}
         </Alert>
       )}
       {problem && !pending && (

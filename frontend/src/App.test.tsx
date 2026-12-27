@@ -93,6 +93,23 @@ function holdAnswer() {
 
 describe.each(actions)('$action', ({ action, noun, label, page, balance }) => {
   const made = action === 'transfer' ? 'Transfer Successful!' : `Your $40.00 ${noun} went through (Primary Checking).`;
+  test('a gateway 401 retries the original once with the same key after renewal', async () => {
+    await openApp(bank, page);
+    const { default: axios } = await import('axios');
+    const refresh = vi.spyOn(axios, 'post').mockResolvedValueOnce({
+      data: { accessToken: 'Robin', refreshToken: 'renewed' },
+    });
+    bank.next = { status: 401 };
+    await submit(label);
+    await screen.findByText(made);
+    expect(refresh).toHaveBeenCalledOnce();
+    refresh.mockRestore();
+    expect(bank.keys).toEqual([expect.any(String), bank.keys[0]]);
+    expect(bank.checks).toEqual([]);
+    expect(bank.person('Robin').checking).toBe(balance);
+    expect(outstanding()).toEqual([]);
+  });
+
   test('a lost answer is checked by key and the balance is refreshed', async () => {
     await openApp(bank, page);
     bank.next = 'timeout';
@@ -260,7 +277,10 @@ test('a transfer saved before the upgrade is checked with the original key, howe
   expect(bank.keys).toHaveLength(0);
 });
 
-test.each(['null', '{}', 'x', '[null,{"key":"missing-fields"}]'])(
+test.each([
+  'null', '{}', 'x', '[null,{"key":"missing-fields"}]',
+  JSON.stringify({ revision: '', open: [{ userId: 'id-Robin', key: 'bad', amount: 20, action: 'deposit', accountId: 'x' }] }),
+])(
   'a damaged payment record (%s) is preserved before the next send',
   async (raw) => {
     localStorage.setItem('unansweredTransfers', raw);

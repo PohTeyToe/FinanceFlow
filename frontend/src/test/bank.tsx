@@ -88,6 +88,8 @@ export function openBank() {
         const answer = bank.next;
         bank.next = 'answer';
         bank.keys.push(key);
+        // The gateway checks sign-in before it lets the request reach the bank.
+        if (typeof answer === 'object' && answer.status === 401) return { answer };
         const make = () => {
           if (me.made.has(key) || me.refused.has(key)) return;
           if (bank.refuse || (!deposit && amount > me.checking)) {

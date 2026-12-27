@@ -51,9 +51,14 @@ function nonblank(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0;
 }
 
+function accountId(value: unknown) {
+  return nonblank(value) && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(value);
+}
+
 function validEntry(entry: Pending) {
-  return entry && nonblank(entry.userId) && nonblank(entry.key) && nonblank(entry.accountId)
-    && (entry.action === 'transfer' ? nonblank(entry.toAccountId) :
+  return entry && nonblank(entry.userId) && nonblank(entry.key) && /^[!-~]+$/.test(entry.key)
+    && accountId(entry.accountId)
+    && (entry.action === 'transfer' ? accountId(entry.toAccountId) :
       (entry.action === 'deposit' || entry.action === 'withdraw') && entry.toAccountId === undefined)
     && Number.isFinite(entry.amount) && entry.amount > 0 && entry.amount <= 1_000_000
     && Number(entry.amount.toFixed(2)) === entry.amount
@@ -76,14 +81,17 @@ export function readJournal(value = localStorage.getItem(storageKey)): Journal {
       const pending = legacy ? {
         ...entry, action: entry?.action ?? 'transfer', accountId: entry?.accountId ?? entry?.fromAccountId,
       } : entry;
-      if (validEntry(pending)) journal.open.push(pending);
-      else journal.damaged = value;
+      if (validEntry(pending)) {
+        const { userId, key, action, accountId, toAccountId, amount, unreachable } = pending;
+        journal.open.push({ userId, key, action, accountId, toAccountId, amount, unreachable });
+      } else journal.damaged = value;
     }
     const result = saved.result;
     if (result !== undefined) {
       if (nonblank(result?.key) && typeof result.made === 'boolean'
-          && (result.reason === undefined || typeof result.reason === 'string')) journal.result = result;
-      else journal.damaged = value;
+          && (result.reason === undefined || typeof result.reason === 'string')) {
+        journal.result = { key: result.key, made: result.made, reason: result.reason };
+      } else journal.damaged = value;
     }
   } catch {
     journal.damaged = value;
@@ -153,8 +161,9 @@ async function ask(sent: Pending, original?: MoneyRequest): Promise<Decision | u
     if (isAxiosError(error) && error.config?.url === url && error.response?.data?.outcome === 'REFUSED'
       && [400, 404].includes(error.response.status)) {
       const message = error.response.data.message;
-      const reason = message?.startsWith('Insufficient funds') ? 'There wasn’t enough money in that account.'
-        : message?.startsWith('Account not found') ? 'The account is unavailable.'
+      if (!nonblank(message)) return;
+      const reason = message.startsWith('Insufficient funds') ? 'There wasn’t enough money in that account.'
+        : message.startsWith('Account not found') ? 'The account is unavailable.'
         : message === 'Cancelled before it was made' ? undefined : 'The bank declined the request.';
       return { action, accountId, amount, reason };
     }
@@ -179,9 +188,10 @@ export function transact(
       localStorage.setItem(storageKey + '.unreadable.' + newKey(), journal.damaged);
       delete journal.damaged;
       save(journal, publish);
+    } else {
+      // Another tab or an earlier sign-in may have finished while we waited for the lock.
+      publish(journal);
     }
-    // Another tab or an earlier sign-in may have finished while we waited for the lock.
-    publish(journal);
     const pending = journal.open.filter((sent) => sent.userId === userId);
     let original: MoneyRequest | undefined;
     if (!pending.length && submission && submission.revision === journal.revision) {
