@@ -97,7 +97,7 @@ export default function Transfer() {
 }
 
 function PendingTransfer() {
-  const { pending, pendingNotice } = usePayments();
+  const { pending, pendingNotice, waitingToSend } = usePayments();
   const { data: accounts } = useAccounts(false);
   if (!pending) return null;
 
@@ -110,7 +110,7 @@ function PendingTransfer() {
         <p>You can start a new transfer once the bank confirms what happened.</p>
         {pendingNotice}
       </div>
-      {pending.action === 'transfer' && <Passage phase={pending.unreachable ? 'fog' : 'sailing'}
+      {pending.action === 'transfer' && <Passage phase={waitingToSend ? 'ready' : pending.unreachable ? 'fog' : 'sailing'}
         from={accounts?.find(a => a.id === pending.accountId)} to={accounts?.find(a => a.id === pending.toAccountId)} />}
     </div>
   </section>;

@@ -450,3 +450,37 @@ for (const width of [1440, 390]) {
     })
   }
 }
+
+test('a transfer that never left the first dock cannot lose the next reply', async ({ page }) => {
+  await page.goto(url)
+  await page.locator('.try-lost').click()
+  await button(page, 'Continue').click()
+  await button(page, 'Continue').click()
+  await page.evaluate(() => new Promise(ready => {
+    const set = Storage.prototype.setItem
+    Storage.prototype.setItem = function (key, value) {
+      if (key !== 'harbour.unansweredTransfers') return set.call(this, key, value)
+      Storage.prototype.setItem = set
+      throw new Error('No room for the journal')
+    }
+    navigator.locks.request('financeflow-money', () => new Promise(release => {
+      window.releasePayment = release
+      ready()
+    }))
+  }))
+  await button(page, 'Confirm Transfer').click()
+  await expect(page.getByText(/Waiting for the other tab/)).toBeVisible()
+  const dock = page.locator('.passage.ready')
+  await expect(dock.locator('.port').first()).toContainText('Everyday Checking')
+  await expect(dock.locator('.port').last()).toContainText('Rainy Day Savings')
+  await page.evaluate(() => window.releasePayment())
+  await expect(page.getByText(/Nothing was sent/)).toBeVisible()
+  await button(page, 'FinanceFlow').click()
+  await page.locator('.try-lost').click()
+  await page.getByRole('checkbox').uncheck()
+  await button(page, 'Continue').click()
+  await button(page, 'Continue').click()
+  await button(page, 'Confirm Transfer').click()
+  await expect(page.getByText('Moved once')).toBeVisible()
+  await expect(button(page, 'Check now')).toHaveCount(0)
+})

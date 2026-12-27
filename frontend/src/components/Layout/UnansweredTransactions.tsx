@@ -108,7 +108,7 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
     setOnline(navigator.onLine);
     setProblem(undefined);
     setAnswer(undefined);
-    setQueued(details(request));
+    setQueued({ ...details(request), toAccountId: request.action === 'transfer' ? request.data.toAccountId : undefined });
     // Avoid announcing another tab for the ordinary asynchronous lock acquisition.
     const wait = window.setTimeout(() => setWaitingForTab(true), 200);
     transact(userId, publish, { request, revision: journal.revision })
@@ -152,7 +152,8 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
 
   return (
     <PaymentContext.Provider value={{
-      pending, pendingNotice, revision: journal.revision, send, receipt, dismiss, draft: answer?.draft, notice,
+      pending, pendingNotice, waitingToSend: !!queued && !sent,
+      revision: journal.revision, send, receipt, dismiss, draft: answer?.draft, notice,
     }}>
       {damaged && (
         <Alert severity="warning" sx={{ mb: 2 }} onClose={() => setDamaged(false)}>
