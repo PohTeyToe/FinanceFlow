@@ -190,3 +190,85 @@ test('a vertical swipe from the water scrolls without moving the boat', async ({
   await expect(page.locator('.balance')).toHaveText('$16,126.51')
   await page.close()
 })
+
+test('the chosen account follows every action and keyboard focus survives Back', async ({ page }) => {
+  await page.goto(url)
+  const choose = page.getByRole('combobox', { name: 'Balance for' })
+  await button(page, 'Low tide').click()
+  await button(page, 'Back to today').press('Enter')
+  await expect(choose).toBeFocused()
+  for (const action of ['Deposit', 'Withdraw', 'Transfer money']) {
+    await choose.selectOption({ index: 2 })
+    await button(page, action).click()
+    if (action === 'Transfer money') break
+    const picker = page.getByRole('dialog').getByRole('combobox', { name: 'Account' })
+    await expect(picker).toContainText('Rainy Day Savings')
+    if (action === 'Withdraw') await expect(picker).toContainText('$7,415.96')
+    await button(page, 'Cancel').click()
+    await button(page, 'FinanceFlow').click()
+  }
+  await expect(page.getByRole('combobox', { name: 'From Account' })).toContainText('Rainy Day Savings')
+  await page.getByRole('combobox', { name: 'To Account' }).click()
+  await page.getByRole('option', { name: /Everyday Checking/ }).click()
+  await button(page, 'Continue').click()
+  await page.getByRole('spinbutton').fill('6.48')
+  await button(page, 'Continue').click()
+  for (const name of ['How much?', 'Choose your accounts']) {
+    await button(page, 'Back').press('Enter')
+    await expect(page.getByRole('heading', { name })).toBeFocused()
+  }
+})
+
+test('a retired Analytics file leaves navigation and Reload available', async ({ page }) => {
+  await page.route(/\/Analytics-[\w-]+\.js$/, route => route.abort(), { times: 1 })
+  await page.goto(url)
+  await button(page, 'Analytics').click()
+  await expect(button(page, 'Dashboard')).toBeVisible()
+  await button(page, 'Reload').click()
+  await expect(page.locator('.periods')).toBeVisible()
+  await page.locator('.periods button').nth(1).click()
+  await expect(page.locator('.periods button').nth(1)).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.savings-caption h2')).not.toContainText('Last')
+})
+
+test('a reset in another tab cancels the old payment, reply and journal', async ({ page, context }) => {
+  await page.goto(url)
+  await page.locator('.try-lost').click()
+  await button(page, 'Continue').click()
+  await button(page, 'Continue').click()
+  const other = await context.newPage()
+  await other.goto(url)
+  await expect(other.locator('.trace')).toBeVisible()
+  await button(page, 'Confirm Transfer').click()
+  const ledger = () => page.evaluate(() => {
+    const data = JSON.parse(localStorage.getItem('harbour.bank.v2'))
+    return Object.values(data.people)[0].transactions.filter(row => row.referenceNumber.startsWith('DEMO-')).length
+  })
+  await expect.poll(ledger).toBe(2)
+  const reloaded = page.waitForEvent('load')
+  other.once('dialog', dialog => dialog.accept())
+  await button(other, 'Start over').click()
+  await reloaded
+  for (const tab of [page, other]) {
+    await expect(tab.locator('.trace')).toBeVisible()
+    await expect(tab.locator('.balance')).toHaveText('$16,126.51')
+    await expect(button(tab, 'Check now')).toHaveCount(0)
+  }
+  expect(await ledger()).toBe(0)
+  expect(await page.evaluate(() => localStorage.getItem('harbour.unansweredTransfers'))).toBeNull()
+})
+
+test('the sample explains a broken bank and copes with unavailable storage', async ({ page }) => {
+  await page.goto(url)
+  await expect(page.locator('.trace')).toBeVisible()
+  await page.evaluate(() => localStorage.setItem('harbour.bank.v2', '[]'))
+  await page.reload()
+  await expect(page.getByText(/couldn’t read your saved demo/)).toBeVisible()
+  await expect(page.locator('.trace')).toBeVisible()
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', { get() { throw new Error('Blocked') } })
+  })
+  await page.reload()
+  await expect(page.getByText(/Storage is unavailable/)).toBeVisible()
+  await expect(page.locator('.trace')).toBeVisible()
+})
