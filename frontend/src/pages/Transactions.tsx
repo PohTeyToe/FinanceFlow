@@ -315,6 +315,7 @@ function CashDialog({ action, onClose, preferred }: CashDialogProps) {
           onChange={(event) => setAccountId(event.target.value)}
           sx={{ mt: 2 }}
         >
+          {!accounts && <MenuItem value="" disabled>Loading accounts…</MenuItem>}
           {accounts?.map((account) => (
             <MenuItem key={account.id} value={account.id}>
               {account.accountName} ({deposit ? account.accountNumber : money(account.balance)})

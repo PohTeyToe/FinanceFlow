@@ -7,7 +7,7 @@
 }
 .savings-scene .harbor { height: 250px; }
 .savings-caption { text-align: center; padding: 22px 8px 0; }
-.savings-caption h2 { font: 650 17px/1.4 'DM Sans', sans-serif; margin: 0; letter-spacing: -.02em; }
+.reports .savings-caption h2 { font: 650 17px/1.4 'DM Sans', sans-serif; margin: 0; letter-spacing: -.02em; }
 .savings-caption b { display: block; font: 600 clamp(42px,4.6vw,68px)/1.1 Fraunces,serif; letter-spacing: -.045em; }
 .savings-caption p {
   display: inline-block; border-radius: 15px; font-weight: 650; font-size: 15px;
@@ -36,7 +36,7 @@
   .savings-scene .west { background-position: left -20px top; }
   .savings-scene .east { background-position: right -21px top; }
   .savings-scene { --left-shore: left -20px top; --right-shore: right -21px top; }
-  .savings-caption h2 { font-size: 15px; margin: 0 0 3px; }
+  .reports .savings-caption h2 { font-size: 15px; margin: 0 0 3px; }
   .savings-caption b { font-size: min(10vw,43px); }
   .savings-caption p { font-size: 13px; }
   .savings-basin img { width: 90px; }
