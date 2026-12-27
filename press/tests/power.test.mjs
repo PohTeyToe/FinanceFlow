@@ -115,6 +115,8 @@ test('the build stops when a transfer stops being one saved transaction', () => 
     swap('service', '(noRollbackFor = MoneyRefusedException.class)', '(noRollbackFor = RuntimeException.class)'),
     swap('service', '    public TransactionDto transfer(', '    @Transactional(propagation = Propagation.NEVER)\n    public TransactionDto transfer('),
     swap('service', '            entityManager.flush();\n', ''),
+    swap('service', '            var result = lockAndFindDecision(request, scopedKey);', '            lockAndCheck(request, userId);\n            var result = lockAndFindDecision(request, scopedKey);'),
+    swap('service', '            entityManager.flush();\n', '            transactionRepository.findByIdempotencyKey(scopedKey);\n            entityManager.flush();\n'),
     swap('service', '        MoneyRefusal previous = entityManager.find(', '        transactionRepository.count();\n        MoneyRefusal previous = entityManager.find('),
     { ...files, service:files.service.replaceAll('@Transactional', '@Other') },
     swap('service', '        accountRepository.save(source);', '        accountRepository.saveAndFlush(source);'),

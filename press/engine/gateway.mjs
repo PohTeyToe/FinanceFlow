@@ -107,9 +107,14 @@ export function gatewayLimits({ application, profiles, fallback, java, transacti
     'transactionRepository.lockRequest(Long.parseUnsignedLong(scopedKey,0,16,16));varreceipt=transactionRepository.findByIdempotencyKey(scopedKey);',
     'publicTransactionDtosettle(MoneyMoverequest,UUIDuserId,Stringkey){StringscopedKey=scopeIdempotencyKey(userId,key);if(scopedKey==null){thrownewIllegalArgumentException("Idempotency-Keyisrequiredforsettlement");}'
       +'returnlockAndFindDecision(request,scopedKey).orElseThrow(()->refuse(scopedKey,request,400,"Cancelledbeforeitwasmade"));',
+    // A payment holds its key before it waits for an account, so a question can't overtake it.
+    'privateTransactionDtomove(MoneyMoverequest,UUIDuserId,Stringkey){StringscopedKey=scopeIdempotencyKey(userId,key);if(scopedKey!=null){varresult=lockAndFindDecision(request,scopedKey);'
+      +'if(result.isPresent()){returnresult.get();}}LockedAccountsaccounts;try{accounts=lockAndCheck(request,userId);}',
     '@Query(value="SELECT1FROMpg_advisory_xact_lock(:key)",nativeQuery=true)intlockRequest(longkey);']) {
     if (!bank.some(text => text.includes(part))) stop('The bank takes or looks up a payment differently.')
   }
+  // Settle and the three payment endpoints read the same header.
+  if (!bank.some(text => text.split('@RequestHeader(value="Idempotency-Key",required=false)String').length === 5)) stop('The bank reads the key from another place.')
   const app = { payments, notice, page, client }
   for (const [name, parts] of Object.entries(APP)) {
     const text = code(app[name]).replace(/\s+/g, '')

@@ -245,9 +245,11 @@ export function explain(run, call) {
   if (call.status === 'refused') return start+refused+(asks ? 'It never sends this payment, so the app asks the bank what happened.'
     : 'It answers at once with the same message, but this payment was never sent.')
   const landed = paid(call) ? 'pays '+dollars(PRICE) : 'finds the retry key already used and returns receipt #'+call.receipt.ref+', so nothing more is paid'
-  if (call.status === 'late') return start+'The payment reaches the bank and waits for the Cafe’s account. The gateway gives up at '+clock(call.replied)
+  // A repeat never gets to the accounts. It waits for the first payment, which holds the key.
+  const copy = !paid(call)
+  if (call.status === 'late') return start+'The payment reaches the bank and waits for '+(copy ? 'the first one with key A' : 'the Cafe’s account')+'. The gateway gives up at '+clock(call.replied)
     +', but the bank doesn’t. At '+clock(free)+' the transfer '+landed+'. '+(asks ? 'That reply is lost, so the app asks the bank what happened.' : 'Jo never sees that reply.')
-  return start+(call.at < free ? 'The payment waits for the Cafe’s account until '+clock(free)+', inside the '+TIMEOUT+' seconds. It ' : 'The Cafe’s account is free, so the bank answers at once. The transfer ')
+  return start+(call.at < free ? 'The payment waits for '+(copy ? 'the first one with key A' : 'the Cafe’s account')+' until '+clock(free)+', inside the '+TIMEOUT+' seconds. It ' : (copy ? 'The first payment is done' : 'The Cafe’s account is free')+', so the bank answers at once. The transfer ')
     +landed+'.'+(!asks && paid(call) && earlier ? ' Tap '+earlier.number+' already paid, so this is another '+dollars(PRICE)+'.' : '')
 }
 

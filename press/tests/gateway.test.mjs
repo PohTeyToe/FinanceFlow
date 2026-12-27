@@ -92,6 +92,8 @@ test('the build stops when the gateway or the lock wait stops matching the model
   refuses(edit('transactions', lock, ''))
   refuses(edit('transactions', '        return lockAndFindDecision(request, scopedKey)\n                .orElseThrow', '        lockAndCheck(request, userId);\n        return lockAndFindDecision(request, scopedKey)\n                .orElseThrow'))
   refuses(edit('transactions', lock+'\n        '+find, find+'\n        '+lock))
+  refuses(edit('transactions', '            var result = lockAndFindDecision(request, scopedKey);', '            lockAndCheck(request, userId);\n            var result = lockAndFindDecision(request, scopedKey);'))
+  refuses(edit('transactions', '@Valid @RequestBody DepositRequest request,\n            @RequestHeader(value = "Idempotency-Key"', '@Valid @RequestBody DepositRequest request,\n            @RequestHeader(value = "X-Retry-Key"'))
   for (const name of ['deposit', 'withdraw', 'transfer']) refuses(edit('transactions', 'transactionService.'+name+'(request, user.userId(), idempotencyKey)', 'transactionService.'+name+'(request, user.userId())'))
   // Harmless edits pass.
   for (const [name, from, to] of [
@@ -171,6 +173,7 @@ test('the first fix sent the same key again, so the later tap got a copy', () =>
   const both = run('A,20,0,0.2')
   assert.equal(headline(both), '2 errors. 1 payment.')
   assert.match(summary(both), /Tap 1 paid anyway\. Tap 2 reached the bank, where the retry key turned it into a copy\./)
+  assert.match(explain(both, both.calls[1]), /waits for the first one with key A/)
   assert.match(explain(both, both.calls[1]), /finds the retry key already used and returns receipt #1, so nothing more is paid/)
   assert.equal(summary(run('A,29,5,11.12')), 'Jo taps Pay 2 times. Taps 1 and 2 get “Transaction service is temporarily unavailable.” They never reached the bank, because the gateway had shut.')
 })

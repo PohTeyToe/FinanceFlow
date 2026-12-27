@@ -38,8 +38,9 @@ export function checkPower({ service, compose, code, settings, schema }) {
     } else { to = accountRepository.findByIdWithLock(toId); from = accountRepository.findByIdWithLock(fromId); }`))
       || bodies.match(/accountRepository\s*\.\s*find\w+/g)?.map(squeeze).join() !== ['AndUserId', '', '', '', ''].map(by => 'accountRepository.findById'+by+'WithLock').join()) stop('The order a transfer locks the accounts')
   // With a key, three reads come before the accounts: its lock, a receipt, then a refusal.
-  const decide = squeeze(uncomment(service.slice(service.indexOf('    private Optional<TransactionDto> lockAndFindDecision('), service.indexOf('    private MoneyRefusedException refuse('))))
-  if (decide.match(/(?:Repository|Manager)\.\w+/g)?.join() !== 'Repository.lockRequest,Repository.findByIdempotencyKey,Manager.find') stop('What a transfer looks up for its key')
+  if (text.match(/(?:transactionRepository|entityManager)\.(?!save\(|persist\(|flush\(|refresh\()\w+/g)?.join() !== 'transactionRepository.lockRequest,transactionRepository.findByIdempotencyKey,entityManager.find'
+      || !text.includes('privateTransactionDtomove(MoneyMoverequest,UUIDuserId,Stringkey){StringscopedKey=scopeIdempotencyKey(userId,key);if(scopedKey!=null){varresult=lockAndFindDecision(request,scopedKey);'
+        +'if(result.isPresent()){returnresult.get();}}LockedAccountsaccounts;try{accounts=lockAndCheck(request,userId);}')) stop('What a transfer looks up for its key')
   // Each of those reads keeps its account locked until the commit.
   const accounts = squeeze(uncomment(code.find(file => file.path.endsWith('/repository/AccountRepository.java'))?.text ?? ''))
   for (const [name, owner] of [['findByIdWithLock', ''], ['findByIdAndUserIdWithLock', 'ANDa.userId=:userId']]) {
