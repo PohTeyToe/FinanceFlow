@@ -19,6 +19,7 @@ import { renderCache } from './cache-screen.js'
 import { renderSession } from './session-screen.js'
 import { renderGateway } from './gateway-screen.js'
 import { renderOffers } from './offers-screen.js'
+import { renderPower } from './power-screen.js'
 import { original, retryPath } from './retry.js'
 
 const $ = selector => document.querySelector(selector)
@@ -51,7 +52,7 @@ function recompute(focus) {
   $('#ledger').disabled = $('#share').disabled = invalid
   $('#edit-retry').hidden = mode !== 'machine' || invalid
   $('#track-spending').hidden = invalid || !!goal
-  $('#compare-cash').hidden = $('#two-wallets').hidden = $('#check-receipt').hidden = $('#signed-out').hidden = $('#timed-out').hidden = $('#second-thoughts').hidden = $('#month-end').hidden = mode !== 'machine'
+  $('#compare-cash').hidden = $('#two-wallets').hidden = $('#check-receipt').hidden = $('#signed-out').hidden = $('#timed-out').hidden = $('#second-thoughts').hidden = $('#month-end').hidden = $('#power-cut').hidden = mode !== 'machine'
   if (invalid) {
     $('#total').textContent = '—'
     $('#subtotals').textContent = 'Showing the last valid run.'
@@ -198,13 +199,13 @@ async function openMonths(code, tools) {
   }
 }
 
-const experiments = { compare:renderComparison, receipts:renderReceipts, wallets:renderWallets, retry:renderRetry, closed:renderClosed, pages:renderPages, cache:renderCache, session:renderSession, gateway:renderGateway, confirm:renderOffers, month:openMonths }
+const experiments = { compare:renderComparison, receipts:renderReceipts, wallets:renderWallets, retry:renderRetry, closed:renderClosed, pages:renderPages, cache:renderCache, session:renderSession, gateway:renderGateway, confirm:renderOffers, month:openMonths, power:renderPower }
 const machineViews = [...Object.keys(experiments),'spending']
-let leaveRace
+let leaveView
 function route() {
   dialog.close()
-  leaveRace?.()
-  leaveRace = undefined
+  leaveView?.()
+  leaveView = undefined
   const [view, a, b] = location.hash.slice(1).split('/')
   const stages = ['race','trials',...machineViews]
   $('main').hidden = stages.includes(view)
@@ -215,7 +216,9 @@ function route() {
     player.sync()
     window.scrollTo(0,0)
     if (view === 'spending') return renderSpending(a,b,{ share:showShare, saveTest, java })
-    return experiments[view](a, { show, share:showShare, saveTest, java })
+    const leave = experiments[view](a, { show, share:showShare, saveTest, java })
+    if (view === 'power') leaveView = leave
+    return
   }
   if (view === 'trials') {
     document.body.dataset.mode = mode = 'trials'
@@ -230,7 +233,7 @@ function route() {
     highlightMode()
     player.sync()
     $('#share').disabled = false
-    leaveRace = raceTrack(a,showShare,show)
+    leaveView = raceTrack(a,showShare,show)
     return
   }
   $('#decision').hidden = view !== 'agent'
@@ -339,6 +342,7 @@ function showShare(solution = false, custom = '') {
   if (mode === 'gateway') $('#detail-body .description').textContent = 'Replay the delay, the other customers, every tap and the retry key setting.'
   if (mode === 'confirm') $('#detail-body .description').textContent = 'Replay every yes and no, what happened to the bank’s answers and the starting balance.'
   if (mode === 'month') $('#detail-body .description').textContent = 'Replay the city, the server’s clock, the retry and the time of every step.'
+  if (mode === 'power') $('#detail-body .description').textContent = 'Replay the amount, the key, how the bank saves and every power cut.'
   if (mode === 'spending') $('#detail-body .description').textContent = 'The link includes every amount, retry key and recipient. Anyone can replay the statement.'
   if (mode === 'retry') $('#detail-body .description').textContent = 'This link repeats both requests with the same fictional accounts, amounts, keys and notes.'
   if (mode === 'trials') $('#detail-body .description').textContent = 'Send the exercise. Your answers and imported files stay on this device.'

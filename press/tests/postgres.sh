@@ -33,6 +33,17 @@ month_suite() {
   mvn -B -ntp -f "$service/pom.xml" -Dtest=PressMonthPostgresTest test
 }
 month_suite > "$tmp/months.log" 2>&1 & months=$!
+# Power cut: the same transfers with PostgreSQL killed on the same lines. A checkout and a database of
+# its own, because every cut takes the whole server down.
+power_suite() {
+  local service="$tmp/power/transaction-service"
+  mkdir -p "$service"
+  cp ../backend/pom.xml "$tmp/power/"
+  cp -R ../backend/transaction-service/{pom.xml,src} "$service/"
+  node tests/power-postgres.mjs > "$service/src/test/java/com/financeflow/transaction/service/PressPowerPostgresTest.java"
+  mvn -B -ntp -f "$service/pom.xml" -Dtest=PressPowerPostgresTest test
+}
+power_suite > "$tmp/power.log" 2>&1 & power=$!
 # Signed out: the same sign-ins, refreshes and sign-outs against auth-service and PostgreSQL.
 suite auth-service tests/session-postgres.mjs PressSessionPostgresTest -Djunit.jupiter.execution.parallel.enabled=true & auth=$!
 # Timed out: compare the breaker model with the gateway's Resilience4j and package the gateway,
@@ -70,7 +81,8 @@ failed=0
 wait "$analytics" || failed=1
 wait "$months" || failed=1
 wait "$auth" || failed=1
+wait "$power" || failed=1
 wait "$gateway" || failed=1
 wait "$assistant" || failed=1
-cat "$tmp/analytics-service.log" "$tmp/months.log" "$tmp/auth-service.log" "$tmp/gateway.log" "$tmp/assistant.log"
+cat "$tmp/analytics-service.log" "$tmp/months.log" "$tmp/auth-service.log" "$tmp/power.log" "$tmp/gateway.log" "$tmp/assistant.log"
 exit "$failed"
