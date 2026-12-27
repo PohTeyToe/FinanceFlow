@@ -34,11 +34,11 @@
 .offer-keys button:first-child { background:#90e6a9 }
 .offer-keys button:last-child { border-left:2px dashed #afaa98; background:var(--sun) }
 .offer-keys button:hover:not(:disabled) { filter:brightness(.94) }
-.offer[data-state=SENT] .offer-keys button:last-child, .offer:is([data-state=CONFIRMED],[data-state=REJECTED],[data-state=EXPIRED]) .offer-keys button {
+.offer[data-state=SENT] .offer-keys button:last-child, .offer:is([data-state=CONFIRMED],[data-state=REFUSED],[data-state=REJECTED],[data-state=EXPIRED]) .offer-keys button {
   background:repeating-linear-gradient(135deg,#dcd8c9 0 7px,#eeeade 7px 14px); color:#565348; text-decoration:line-through; text-decoration-thickness:2px }
-.offer[data-state=SENT] .offer-state strong { color:#ad3617 }
+.offer:is([data-state=SENT],[data-state=REFUSED]) .offer-state strong { color:#ad3617 }
 .offer[data-state=CONFIRMED] .offer-state strong { color:#156445 }
-.offer:is([data-state=REJECTED],[data-state=EXPIRED]) .offer-line { color:#6d695c }
+.offer:is([data-state=REFUSED],[data-state=REJECTED],[data-state=EXPIRED]) .offer-line { color:#6d695c }
 .reply p { margin-top:8px; padding:9px 11px; border-left:3px solid var(--ink); background:#fffdf3b3; font:500 12px/1.42 var(--mono); letter-spacing:-.045em; color:#48463c }
 .reply b { display:block; font-weight:700; color:var(--ink) }
 .nudges { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:10px }

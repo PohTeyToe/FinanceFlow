@@ -1,5 +1,5 @@
 import './compare.css'
-import { dollars, OPENING, parseAmount } from './tape.js'
+import { dollars, labels, OPENING, parseAmount } from './tape.js'
 import { compareOperations, LIMIT, readComparison } from './compare.js'
 
 const $ = selector => document.querySelector(selector)
@@ -8,7 +8,7 @@ const names = { transfer:'Transfer', withdraw:'Withdrawal', deposit:'Deposit' }
 function row({ operation, events }) {
   const last = events.at(-1)
   const receipts = events.map(({ status, ref }, index) => {
-    const text = status === 'short' ? 'Low funds' : (status === 'repeat' ? 'Copy ' : '')+'#'+ref
+    const text = ref ? (status === 'repeat' ? 'Copy ' : '')+'#'+ref : labels[status]
     return `<li data-result="${status}" aria-label="Try ${index+1}, ${text}">${text}</li>`
   })
   const moved = last.wallet - OPENING
@@ -22,13 +22,10 @@ function row({ operation, events }) {
 function explain([transfer, withdrawal], { count, reuse }) {
   if (!transfer.events[0].ref) return 'Only the deposit goes through. The other wallets need more than $500.'
   if (count === 1) return 'Suppose the replies got lost. Retry all three and see which balances change.'
-  const short = withdrawal.events.at(-1).status === 'short'
-  if (!reuse) return short
+  if (reuse) return 'Nothing. Key A returns the first receipt from all three, so no balance changes after the first try.'
+  return withdrawal.events.at(-1).status === 'short'
     ? 'Both debits failed this time. The deposit still went through.'
-    : 'Without a key, the transfer takes money again, just like the withdrawal.'
-  return short
-    ? 'Key A returns a copy. The withdrawal fails, but the deposit goes through.'
-    : 'Key A returns a copy. The withdrawal and deposit move money again.'
+    : 'Everything. Without a key, every try moves money again.'
 }
 
 export function renderComparison(code, { share, saveTest, java }) {
@@ -55,12 +52,12 @@ export function renderComparison(code, { share, saveTest, java }) {
           <span class="money"><span aria-hidden="true">$</span><input id="compare-amount" inputmode="decimal" autocomplete="off" aria-describedby="compare-error"></span>
         </label>
         <p id="compare-error" class="error" role="alert" hidden>Enter $0.01 to $999.99 with up to two decimals.</p>
-        <div class="line field">Transfer key
-          <div class="keys" role="group" aria-label="Transfer key">
+        <div class="line field">Retry key
+          <div class="keys" role="group" aria-label="Retry key">
             <button value="A">Reuse A</button><button value="_">Off</button>
           </div>
         </div>
-        <p class="compare-note">Only transfers accept a key. Each wallet numbers its own receipts.</p>
+        <p class="compare-note">FinanceFlow’s app always sends a key. Each wallet numbers its own receipts.</p>
         <button id="compare-share" class="primary">Share this run <span>↗</span></button>
         <div class="buttons"><a href="${java}" target="_blank" rel="noopener">Java source ↗</a>
           <button id="compare-test">Save JUnit test ↓</button></div>

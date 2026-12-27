@@ -16,13 +16,26 @@ const upstream = '../../backend/transaction-service/src/main/java/com/financeflo
 const service = 'service/TransactionService.java'
 const source = readFileSync(upstream + service, 'utf8').replaceAll('\r\n', '\n')
 const start = source.indexOf('    public TransactionDto deposit(')
-const end = source.indexOf('    /**', source.indexOf('    private TransactionDto replayTransfer('))
-// The adapter has no Spring container. Keep line numbers aligned with the service.
-const methods = source.slice(start, end).trimEnd().replaceAll('    @Transactional\n','\n')
-if (start < 0 || end < start || !methods.includes('public TransactionDto withdraw(')
-    || !methods.includes('public TransactionDto transfer(') || !methods.includes('private TransactionDto executeTransfer(')
-    || !methods.includes('private TransactionDto replayTransfer(') || !methods.endsWith('}')) {
+const end = source.indexOf('    /**\n     * Stores keys as sha256(userId + ":" + key)')
+// From the first deposit to the last helper that builds a row. The adapter supplies everything these call.
+const methods = source.slice(start, end).trimEnd()
+const members = ['public TransactionDto deposit(DepositRequest request, UUID userId, String key)',
+  'public TransactionDto withdraw(WithdrawRequest request, UUID userId, String key)',
+  'public TransactionDto transfer(TransferRequest request, UUID userId, String key)',
+  'public TransactionDto settle(MoneyMove request, UUID userId, String key)',
+  'private Optional<TransactionDto> lockAndFindDecision(MoneyMove request, String scopedKey)',
+  'private MoneyRefusedException refuse(String scopedKey, MoneyMove request, int status, String reason)',
+  'private TransactionDto move(MoneyMove request, UUID userId, String key)',
+  'private static void requireSameRequest(MoneyMove request, MoneyMove previous)',
+  'private record LockedAccounts(Account source, Account destination)',
+  'private LockedAccounts lockAndCheck(MoneyMove request, UUID userId)',
+  'private Transaction entry(Account account, TransactionType type, MoneyMove request, UUID otherAccount,']
+if (start < 0 || end < start || members.some(member => methods.split('\n    '+member).length !== 2) || !methods.endsWith('}')) {
   throw Error('Transaction methods changed shape. Review the browser adapter.')
+}
+// Every method runs in the class's one transaction. A recorded refusal is the only exception that still commits.
+if (!source.includes('\n@Service\n@Transactional(noRollbackFor = MoneyRefusedException.class)\n') || methods.includes('@Transactional')) {
+  throw Error('The transaction around a payment changed. Review the browser adapter.')
 }
 // Closing an account runs account-service's rule against the same in-memory rows.
 const accountService = '../../backend/account-service/src/main/java/com/financeflow/account/service/AccountService.java'
@@ -54,14 +67,17 @@ mkdirSync(output, { recursive: true })
 for (const path of [
   'model/Account', 'model/AccountType', 'model/Transaction', 'model/TransactionType',
   'model/TransactionStatus', 'dto/TransferRequest', 'dto/TransactionDto', 'dto/DepositRequest', 'dto/WithdrawRequest',
+  'model/MoneyMove', 'model/MoneyRefusal',
   'exception/AccountNotFoundException', 'exception/IdempotencyKeyConflictException',
-  'exception/InsufficientFundsException', 'exception/UnauthorizedAccessException'
+  'exception/InsufficientFundsException', 'exception/MoneyRefusedException'
 ]) {
-  const contents = readFileSync(upstream + path + '.java', 'utf8')
-  writeFileSync(output + path.split('/')[1] + '.java',
-    contents.replace('import java.util.UUID;', 'import press.UUID;'))
+  let contents = readFileSync(upstream + path + '.java', 'utf8').replace('import java.util.UUID;', 'import press.UUID;')
+  // Nobody sees when a refusal was recorded, so the small clock from Signed out will do.
+  if (path === 'model/MoneyRefusal') contents = contents.replace('import java.time.Instant;', 'import press.Instant;')
+    .replace('import java.time.temporal.ChronoUnit;', 'import press.ChronoUnit;')
+  writeFileSync(output + path.split('/')[1] + '.java', contents)
 }
-writeFileSync(output + 'UUID.java', readFileSync('UUID.java', 'utf8'))
+for (const name of ['UUID', 'ChronoUnit']) writeFileSync(output + name + '.java', readFileSync(name + '.java', 'utf8'))
 const template = readFileSync('Machine.java.in', 'utf8')
 writeFileSync(output + 'Machine.java', template.replace('// SERVICE_METHODS', () => methods)
   .replace('// ACCOUNT_METHODS', () => close))

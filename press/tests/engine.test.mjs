@@ -12,11 +12,12 @@ test('a lost response can be retried without a second debit', () => {
   assert.equal(run(settle, burst({ ...DEFAULT, reuse: false })).total, 36000)
 })
 
-test('failed payments do not reserve keys and successful replays survive a zero balance', () => {
-  const { events } = run(settle, decode('A50001,A12345,B37655,A12345,A99999,_1'))
+test('a refused payment keeps its key and successful replays survive a zero balance', () => {
+  const { events } = run(settle, decode('A50001,A50001,A12345,B12345,C37655,B12345,B99999,A50001,_1'))
   assert.deepEqual(events.map(e => [e.status, e.ref, e.rows, e.wallet]), [
-    ['short', 0, 0, 50000], ['paid', 1, 2, 37655], ['paid', 2, 4, 0],
-    ['repeat', 1, 4, 0], ['conflict', 0, 4, 0], ['short', 0, 4, 0]
+    ['short', 0, 0, 50000], ['refused', 0, 0, 50000], ['conflict', 0, 0, 50000],
+    ['paid', 1, 2, 37655], ['paid', 2, 4, 0], ['repeat', 1, 4, 0], ['conflict', 0, 4, 0],
+    ['refused', 0, 4, 0], ['short', 0, 4, 0]
   ])
 })
 

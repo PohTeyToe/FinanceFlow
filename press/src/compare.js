@@ -13,11 +13,11 @@ export function compareOperations({ amount, count, reuse }) {
   if (!Number.isInteger(count) || count < 1 || count > LIMIT) throw RangeError('Invalid attempt count')
   const path = 'compare/'+(reuse ? 'A' : '_')+amount+','+count
   // settleEvents validates the amount before any of the three service calls.
-  const transfers = settleEvents(settle, burst({ amount, count, reuse }))
-  const unkeyed = burst({ amount, count, reuse:false })
+  const tape = burst({ amount, count, reuse })
+  const transfers = settleEvents(settle, tape)
   const cashRun = operation => ({
     path, operation,
-    events:readEvents(cash(OPENING, amount, count, operation === 'deposit'), unkeyed)
+    events:readEvents(cash(OPENING, amount, count, operation === 'deposit', reuse ? 'A' : null), tape)
   })
   return [{ path, operation:'transfer', events:transfers }, cashRun('withdraw'), cashRun('deposit')]
 }

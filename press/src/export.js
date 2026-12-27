@@ -5,28 +5,31 @@ import { clock } from './cache.js'
 
 function cashCheck() {
   return `
-    private void cash(boolean deposit, int cents, boolean shortFunds, int reference,
+    private void cash(boolean deposit, int cents, String key, String status, int reference,
                       Integer receiptCents, int rows, int balance) {
         var amount = BigDecimal.valueOf(cents, 2);
         var withdrawal = com.financeflow.transaction.dto.WithdrawRequest.builder()
                 .accountId(ids[0]).amount(amount).build();
-        if (shortFunds) {
+        if (reference == 0) {
             assertThat(deposit).isFalse();
-            assertThatThrownBy(() -> service.withdraw(withdrawal, user))
-                    .isInstanceOf(InsufficientFundsException.class);
+            refuse(() -> service.withdraw(withdrawal, user, key), user, key, status);
         } else {
             var receipt = deposit
                     ? service.deposit(com.financeflow.transaction.dto.DepositRequest.builder()
-                            .accountId(ids[0]).amount(amount).build(), user)
-                    : service.withdraw(withdrawal, user);
+                            .accountId(ids[0]).amount(amount).build(), user, key)
+                    : service.withdraw(withdrawal, user, key);
             assertThat(receipt.getAccountId()).isEqualTo(ids[0]);
             assertThat(receipt.getTransactionType().name()).isEqualTo(deposit ? "DEPOSIT" : "WITHDRAWAL");
             assertThat(receipt.getAmount()).isEqualByComparingTo(amount);
             assertThat(receipt.getBalanceAfter()).isEqualByComparingTo(BigDecimal.valueOf(receiptCents, 2));
-            assertThat(receipt.getId()).isNotNull().isNotIn(receipts);
-            receipts.add(receipt.getId());
+            if (status.equals("paid")) {
+                assertThat(receipt.getId()).isNotNull().isNotIn(receipts);
+                receipts.add(receipt.getId());
+            }
             assertThat(receipts).hasSize(reference);
+            assertThat(receipt.getId()).isEqualTo(receipts.get(reference - 1));
         }
+        checkRefusals();
         assertThat(ledger.countByAccountId(ids[0])).isEqualTo(rows);
         assertThat(accounts.findById(ids[0]).orElseThrow().getBalance())
                 .isEqualByComparingTo(BigDecimal.valueOf(balance, 2));
@@ -127,7 +130,7 @@ ${calls.join('\n')}
     const outside = spent !== undefined || first.from === 'Sam' || first.from === 'Jo'
     const calls = events.map(e => {
       if (operation === 'withdraw' || operation === 'deposit') {
-        const args = [operation === 'deposit', e.amount, e.status === 'short', e.ref, e.receiptBalance, e.rows, e.wallet]
+        const args = [operation === 'deposit', e.amount, e.key === '_' ? null : e.key, e.status, e.ref, e.receiptBalance, e.rows, e.wallet]
         return '        cash(' + args.map(value => JSON.stringify(value)).join(', ') + ');'
       }
       const debit = e.from === 'Savings' ? 2 : e.from === 'Jo' ? 1 : 0
@@ -159,19 +162,25 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.financeflow.transaction.dto.TransactionDto;
 import com.financeflow.transaction.dto.TransferRequest;
 import com.financeflow.transaction.exception.AccountNotFoundException;
 import com.financeflow.transaction.exception.IdempotencyKeyConflictException;
 import com.financeflow.transaction.exception.InsufficientFundsException;
+import com.financeflow.transaction.exception.MoneyRefusedException;
 import com.financeflow.transaction.model.Account;
 import com.financeflow.transaction.model.AccountType;
+import com.financeflow.transaction.model.MoneyRefusal;
 import com.financeflow.transaction.repository.AccountRepository;
 import com.financeflow.transaction.repository.TransactionRepository;
 import com.financeflow.transaction.support.PostgresIntegrationTest;
@@ -180,10 +189,12 @@ class PressPostgresTest extends PostgresIntegrationTest {
     @Autowired TransactionService service;
     @Autowired AccountRepository accounts;
     @Autowired TransactionRepository ledger;
+    @Autowired JdbcTemplate db;
 
     private final UUID user = UUID.randomUUID();
     private final UUID other = UUID.randomUUID();
     private final List<UUID> receipts = new ArrayList<>();
+    private final Map<String, MoneyRefusal> refusals = new HashMap<>();
     private UUID[] ids;
     private int[] entries;
 
@@ -212,10 +223,7 @@ class PressPostgresTest extends PostgresIntegrationTest {
         switch (status) {
             case "conflict" -> assertThatThrownBy(() -> service.transfer(request, caller, key))
                     .isInstanceOf(IdempotencyKeyConflictException.class);
-            case "short" -> assertThatThrownBy(() -> service.transfer(request, caller, key))
-                    .isInstanceOf(InsufficientFundsException.class);
-            case "missing" -> assertThatThrownBy(() -> service.transfer(request, caller, key))
-                    .isInstanceOf(AccountNotFoundException.class);
+            case "short", "missing", "refused" -> refuse(() -> service.transfer(request, caller, key), caller, key, status);
             case "paid", "repeat" -> {
                 var receipt = service.transfer(request, caller, key);
                 assertThat(receipt.getAmount()).isEqualByComparingTo(request.getAmount());
@@ -236,7 +244,34 @@ class PressPostgresTest extends PostgresIntegrationTest {
         check(rows, balances);
     }
 
+    // Without a key the no is only an error. With one it is saved, and later tries get the same no.
+    private void refuse(ThrowingCallable call, UUID caller, String key, String status) {
+        if (key == null) {
+            assertThatThrownBy(call).isInstanceOf(
+                    status.equals("missing") ? AccountNotFoundException.class : InsufficientFundsException.class);
+            return;
+        }
+        assertThatThrownBy(call).isInstanceOfSatisfying(MoneyRefusedException.class, thrown -> {
+            var refusal = thrown.getRefusal();
+            if (status.equals("refused")) {
+                assertThat(refusal).usingRecursiveComparison().ignoringFields("request").isEqualTo(refusals.get(caller + key));
+                return;
+            }
+            assertThat(refusals.put(caller + key, refusal)).isNull();
+            assertThat(refusal.getStatus()).isEqualTo(status.equals("missing") ? 404 : 400);
+            assertThat(refusal.getMessage()).startsWith(status.equals("missing") ? "Account not found" : "Insufficient funds");
+        });
+    }
+
+    private void checkRefusals() {
+        for (UUID id : List.of(user, other)) {
+            assertThat(db.queryForObject("SELECT count(*) FROM money_refusals WHERE account_id IN (SELECT id FROM accounts WHERE user_id = ?)",
+                    Integer.class, id)).isEqualTo((int) refusals.keySet().stream().filter(k -> k.startsWith(id.toString())).count());
+        }
+    }
+
     private void check(int rows, int... balances) {
+        checkRefusals();
         assertThat(receipts.size() * 2).isEqualTo(rows);
         for (int i = 0; i < ids.length; i++) {
             assertThat(accounts.findById(ids[i]).orElseThrow().getBalance())
@@ -277,7 +312,7 @@ export function cacheJunit(runs, revision, ttlMinutes) {
       }
       const who = step.name === 'pay' ? 'Jo pays the Cafe, key A' : 'Jo retries, '+(step.key === '_' ? 'no key' : 'key '+step.key)
       if (step.status === 'paid') return at+who+': receipt #'+step.ref+'\n        pay(' + [step.amount, step.wallet, step.till].join(', ') + ');'
-      const result = { repeat:'copy of receipt #'+step.ref+', no new rows', short:'low funds, no new rows',
+      const result = { repeat:'copy of receipt #'+step.ref+', no new rows', short:'low funds, no new rows', refused:'refused again, no new rows',
         skipped:'not sent, the Dashboard showed the payment' }[step.status]
       return at+who+': '+result
     })

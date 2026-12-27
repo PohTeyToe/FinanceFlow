@@ -83,7 +83,7 @@ export function renderCache(code, { share, java }) {
       <p class="cache-start">This is how FinanceFlow’s Dashboard and Transfer page worked before December 25, 2026. Jo has ${dollars(OPENING)} in Checking and pays the Cafe with key A. The reply is lost.
         Each look reloads the Dashboard. Its totals come from a summary Redis keeps for ${minutes}. The Checking line is live.</p>
       <p class="cache-start">Today a reload adds up Total Balance from the live accounts. This month’s expenses still come from the saved summary.
-        Confirming the same form again sends the same key, so it pays once. A new form gets a new key and pays again.</p>
+        If a reply goes missing, the Transfer page asks the bank about that key. Asking never pays. A new form gets a new key and pays again.</p>
       <a class="next-experiment" href="#session">Can a lost reply sign Jo out too? →</a>
     </section>
     <div class="paper-shadow">

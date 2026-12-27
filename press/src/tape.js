@@ -2,7 +2,8 @@
 export const OPENING = 50000
 export const MAX_TRIES = 10
 export const DEFAULT = { amount: 6000, count: 6, reuse: true }
-export const labels = { paid: 'Paid', repeat: 'Copy', conflict: 'Conflict', short: 'Low funds',
+// A refusal under a key is final. "refused" is the bank repeating the first one.
+export const labels = { paid: 'Paid', repeat: 'Copy', conflict: 'Conflict', short: 'Low funds', refused: 'Still no',
   blocked: 'Blocked', hold: 'Review', declined: 'Declined' }
 
 export function dollars(cents) {
@@ -27,7 +28,8 @@ export function encode(tape) {
     !Number.isInteger(amount) || amount < 1 || amount > 99999 || !/^[ABC_]$/.test(key))) {
     throw new RangeError('Invalid transfer tape')
   }
-  return tape.map(({ amount, key }) => key + amount).join(',')
+  // Only Timed out asks about a payment. No link can.
+  return tape.map(({ amount, key, asks }) => (asks ? '?' : '') + key + amount).join(',')
 }
 
 export function decode(text) {

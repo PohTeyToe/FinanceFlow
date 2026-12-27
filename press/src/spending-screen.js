@@ -11,9 +11,10 @@ function receipt(event, events) {
   const { status, key, ref, to, wallet, amount } = event
   if (status === 'short') return 'Low funds · '+dollars(wallet)+' available'
   if (status === 'conflict') {
-    const first = events.find(e => e.key === key && e.status === 'paid')
-    return `Conflict · ${key} already sent ${dollars(first.amount)} to ${first.to}`
+    const first = events.find(e => e.key === key)
+    return `Conflict · ${key} ${first.ref ? 'already sent' : 'was refused for'} ${dollars(first.amount)} to ${first.to}`
   }
+  if (status === 'refused') return `Still no · ${key} was refused the first time`
   if (status === 'repeat') return `Copy #${ref} · no new debit`
   return `#${ref} · ${dollars(amount)} ${to === 'Savings' ? 'moved between your accounts' : 'spent at the Cafe'}`
 }

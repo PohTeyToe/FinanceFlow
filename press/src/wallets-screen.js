@@ -4,14 +4,14 @@ import { readWallets, twoWallets } from './wallets.js'
 
 const $ = selector => document.querySelector(selector)
 
-function explain({ paid, events }, { after, reuse }) {
+function explain({ paid, events }, { after, reuse, amount, funding }) {
   if (events[after].status === 'short') return 'Sam can’t cover that transfer. Jo’s wallet stays empty.'
   if (after === 3) return 'The money arrived after all three tries. A failed payment won’t restart on its own.'
-  if (!paid) return 'Even after Sam pays, Jo doesn’t have enough for one payment.'
+  if (funding < amount) return 'Even after Sam pays, Jo doesn’t have enough for one payment.'
+  if (reuse && after) return 'The bank said no to key A before Sam paid, and that answer is final. Jo needs a new key to pay now.'
   if (paid > 1) return 'Without a key, each try can pay again until Jo runs low.'
   if (!reuse) return 'Jo paid once. With no key, only timing and the balance limit repeat payments.'
-  if (after === 0) return 'The money arrived first. Both retries return Jo’s original receipt.'
-  return 'Low funds left Jo’s key free. The next try after Sam’s payment went through.'
+  return 'The money arrived first. Both retries return Jo’s original receipt.'
 }
 
 function ledger({ events }) {
@@ -46,7 +46,8 @@ export function renderWallets(code, { share, saveTest, java }) {
           <tbody></tbody>
         </table>
       </div>
-      <p class="wallet-start">Jo starts at $0. Sam starts at ${dollars(OPENING)}. Sam’s key A is separate from Jo’s.</p>
+      <p class="wallet-start">Jo starts at $0. Sam starts at ${dollars(OPENING)}. Sam’s key A is separate from Jo’s.
+        In FinanceFlow’s app, paying again after a no starts a new payment with a new key.</p>
       <a class="next-experiment" href="#closed">What if Sam closes the account before Jo retries? →</a>
     </section>
     <div class="paper-shadow">

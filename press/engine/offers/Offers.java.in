@@ -3,6 +3,7 @@ package press;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import com.financeflow.assistant.bank.AccountRecord;
 import com.financeflow.assistant.bank.BankDtos.AccountSummary;
@@ -15,11 +16,12 @@ import com.financeflow.assistant.security.AuthenticatedUser;
 import com.financeflow.transaction.dto.DepositRequest;
 import com.financeflow.transaction.dto.TransactionDto;
 import com.financeflow.transaction.dto.TransferRequest;
-import com.financeflow.transaction.exception.InsufficientFundsException;
+import com.financeflow.transaction.exception.MoneyRefusedException;
 
 /** Browser adapter for the assistant's proposals. One person, strictly serial requests. */
 class Offers {
     private static final String CAFE = "CAFE-0001";
+    private static final String CHECKING = "JO-0001";
     private static final String MESSAGE = "Pay $60 to " + CAFE;
 
     private record Transfer(BigDecimal perTransferLimit, Duration proposalTtl) {}
@@ -32,6 +34,7 @@ class Offers {
     private final TransferPolicyService policy = new TransferPolicyService();
     private final Offers transfers = this;
     private final Offers clock = this;
+    private final Offers traces = this;
     // Only matters when two confirms overlap. Here each one finishes before the next tap.
     private final Duration staleChecking = new Duration(65_000);
     private int ids;
@@ -44,6 +47,10 @@ class Offers {
 
     private Instant instant() { return Instant.now(); }
     private UUID nextId() { return new UUID(1, ++ids); }
+
+    // Replies cross the line as fields, so there is no JSON to read.
+    private Offers mapper() { return this; }
+    private HttpClientErrorException.Json readTree(HttpClientErrorException.Json body) { return body; }
 
     // The run trace isn't part of the decision.
     private static Decision record(Proposal p, String action, Decision d) { return d; }
@@ -125,6 +132,11 @@ class Offers {
             if (row.proposal.status() == Status.SENT) set(row, Status.CONFIRMED, transaction, null, now);
         }
 
+        void markRefused(UUID id, String reason, Instant now) {
+            Row row = row(id);
+            if (row.proposal.status() == Status.SENT) set(row, Status.REFUSED, null, reason, now);
+        }
+
         boolean reject(UUID id, UUID userId, Instant now, Instant staleBefore) {
             Row row = row(id);
             if (!row.proposal.userId().equals(userId) || !row.proposal.expiresAt().isAfter(now) || !open(row, staleBefore)) return false;
@@ -144,7 +156,7 @@ class Offers {
         private final TransferPolicyService directory = this;
 
         private List<AccountSummary> listAccounts(String token) {
-            return List.of(new AccountSummary(bankRows.wallet.getId(), "JO-0001", "CHECKING", "Checking", bankRows.wallet.getBalance()));
+            return List.of(new AccountSummary(bankRows.wallet.getId(), CHECKING, "CHECKING", "Checking", bankRows.wallet.getBalance()));
         }
 
         private Optional<AccountRecord> find(UUID id) {
@@ -161,9 +173,10 @@ class Offers {
         try {
             paid = bankRows.transfer(TransferRequest.builder().fromAccountId(from).toAccountId(to).amount(amount)
                     .description(memo).build(), Machine.OWNER, key);
-        } catch (InsufficientFundsException e) {
-            // The real reply carries the bank's whole JSON error here.
-            if (fate != 'x') throw new HttpClientErrorException(400, "Insufficient funds…");
+        } catch (MoneyRefusedException e) {
+            // The real message has the account's ID. The page names the account the way the offer does.
+            if (fate != 'x') throw new HttpClientErrorException(e.getRefusal().getStatus(), Map.of("outcome", "REFUSED",
+                    "message", e.getMessage().replace(from.toString(), CHECKING)));
         }
         if (fate == 'x') throw new RuntimeException("Read timed out");
         return new Transaction(paid.getId(), paid.getAccountId(), "TRANSFER_OUT", paid.getAmount(), paid.getBalanceAfter(),

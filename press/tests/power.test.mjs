@@ -9,7 +9,7 @@ const end = run => [run.end.jo, run.end.cafe, run.end.out, run.end.in]
 
 test('a cut before the save leaves nothing and a retry pays once', () => {
   const run = play('tA6000,5'), [first, second] = run.tries
-  assert.deepEqual(first.lines.map(l => l.id), ['tap','look','out','jo','cafe','in','save','reply'])
+  assert.deepEqual(first.lines.map(l => l.id), ['tap','look','out','in','jo','cafe','save','reply'])
   assert.deepEqual(first.lines.map(l => l.state), ['done','done','lost','lost','lost','lost','never','never'])
   assert.deepEqual(first.after, { jo:50000, cafe:0, out:0, in:0 })
   assert.equal(second.status, 'paid')
@@ -31,19 +31,21 @@ test('a cut after the save keeps the payment, and only the key stops a second on
 })
 
 test('saving line by line can lose money, and the key then hides it', () => {
-  const run = play('eA6000,3')
+  const run = play('eA6000,4')
   assert.deepEqual(run.tries.map(t => t.status), ['paid','repeat'])
-  assert.deepEqual(end(run), [44000, 0, 1, 0])
+  assert.deepEqual(end(run), [44000, 0, 1, 1])
   assert.equal(headline(run), '$60 is missing.')
   assert.match(explain(run), /never reached the Cafe’s\. Key A finds the line on Jo’s statement, so the bank never finishes the payment/)
   // The retry without a key does reach the Cafe, and an unanswered retry gets no receipt.
-  assert.equal(play('e_6000,3').end.cafe, 6000)
-  for (const code of ['e_6000,3', 'eA6000,30']) assert.doesNotMatch(explain(play(code)), /never rose|every retry/, code)
-  assert.match(explain(play('e_30000,4')), /the Cafe’s shows no payment\. Jo couldn’t afford the last try\./)
+  assert.equal(play('e_6000,4').end.cafe, 6000)
+  for (const code of ['e_6000,4', 'eA6000,40']) assert.doesNotMatch(explain(play(code)), /never rose|every retry/, code)
+  assert.match(explain(play('e_30000,25')), /the Cafe’s shows one payment\. Jo couldn’t afford the last try\./)
   assert.equal(headline(play('eA6000,2')), 'Nobody got paid.')
   assert.equal(play('eA6000,2').tries[1].receiptBalance, 44000)
-  assert.deepEqual(end(play('e_6000,3')), [38000, 6000, 2, 1])
-  assert.match(explain(play('eA6000,4')), /Jo’s statement shows one payment and the Cafe’s shows no payment/)
+  assert.match(explain(play('eA6000,2')), /^The line on Jo’s statement was saved, but no balance changed\./)
+  assert.match(explain(play('eA6000,3')), /^Both statement lines were saved, but no balance changed\./)
+  assert.deepEqual(end(play('e_6000,4')), [38000, 6000, 2, 2])
+  assert.match(explain(play('e_6000,3')), /^The balances moved once, but both statements show two payments\.$/)
   assert.match(explain(play('e_6000,2')), /Jo’s statement shows two payments and the Cafe’s shows one payment/)
 })
 
@@ -109,13 +111,16 @@ test('the build stops when a transfer stops being one saved transaction', () => 
   }
   const inCode = (path, from, to) => ({ ...files, code:files.code.map(file => file.path.endsWith(path) ? { ...file, text:file.text.replace(from, to) } : file) })
   const broken = [
-    swap('service', '    @Transactional\n    public TransactionDto transfer(', '    public TransactionDto transfer('),
-    swap('service', 'transactionRepository.saveAndFlush(outTransaction)', 'transactionRepository.save(outTransaction)'),
-    swap('service', '        transactionRepository.save(inTransaction);', '        transactionRepository.saveAndFlush(inTransaction);'),
+    swap('service', '\n@Transactional(noRollbackFor = MoneyRefusedException.class)\n', '\n'),
+    swap('service', '(noRollbackFor = MoneyRefusedException.class)', '(noRollbackFor = RuntimeException.class)'),
+    swap('service', '    public TransactionDto transfer(', '    @Transactional(propagation = Propagation.NEVER)\n    public TransactionDto transfer('),
+    swap('service', '            entityManager.flush();\n', ''),
+    swap('service', '        accountRepository.save(source);', '        accountRepository.saveAndFlush(source);'),
+    swap('service', '            transactionRepository.save(entry(destination,', '            transactionRepository.saveAndFlush(entry(destination,'),
     inCode('/model/Transaction.java', 'GenerationType.UUID', 'GenerationType.IDENTITY'),
     inCode('/model/Account.java', '    private String accountNumber;', '    @Version private long version;'),
     swap('service', 'if (fromId.compareTo(toId) < 0)', 'if (fromId.compareTo(toId) > 0)'),
-    swap('service', '        Optional<Account> source;', '        accountRepository.findByIdWithLock(toId);\n        Optional<Account> source;'),
+    swap('service', '            Optional<Account> from;\n', '            accountRepository.findByIdWithLock(toId);\n            Optional<Account> from;\n'),
     swap('compose', 'SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/financeflow', 'SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/financeflow?options=-c%20synchronous_commit%3Doff'),
     { ...files, settings:[...files.settings, { path:'application-x.yml', text:'hibernate.order_updates: true' }] },
     swap('compose', '    image: postgres:19-alpine\n    container_name: financeflow-postgres\n', '    image: postgres:19-alpine\n    container_name: financeflow-postgres\n    command: postgres -c fsync=off\n'),
@@ -123,7 +128,7 @@ test('the build stops when a transfer stops being one saved transaction', () => 
   ]
   for (const [i, changed] of broken.entries()) assert.throws(() => checkPower(changed), /Review the Power cut model/, 'change '+i)
   // Comments and line breaks don't count.
-  checkPower(swap('service', '        transactionRepository.save(inTransaction);', '        transactionRepository\n            .save(\n                inTransaction);'))
+  checkPower(swap('service', '        accountRepository.save(source);', '        accountRepository\n            .save(\n                source); // Jo’s'))
   checkPower(swap('compose', 'jdbc:postgresql://postgres:5432/financeflow', '"jdbc:postgresql://postgres:5432/financeflow"'))
   checkPower(inCode('/model/Account.java', '    private String accountNumber;', '    // no @Version here\n    private String accountNumber;'))
   checkPower({ ...files, schema:files.schema+'\n-- no TRIGGER here' })

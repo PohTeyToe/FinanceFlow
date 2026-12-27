@@ -14,7 +14,7 @@ export const EXAMPLES = {
   'Too late':'500,y1x,n1',
   'Yes again':'500,y1x,y1',
   'Two offers':'500,y1x,a,y2',
-  'Money later':'40,y1,n1,w,m,y1'
+  'Money later':'40,y1,m,y1,a,y2'
 }
 const DEFAULT = EXAMPLES['Too late']
 
@@ -47,12 +47,12 @@ export function trackOffers(settings) {
     const [status, message, receipt, checking, cafe, states] = line.split('\t')
     return { status:+status, message, receipt, checking:+checking, cafe:+cafe, states:states.split(',') }
   })
-  const made = [0], paidBy = [], receipts = []
+  const made = [0], paidBy = [], refused = [], receipts = []
   let last = lines.shift()
-  const view = at => last.states.map((state, i) => ({ number:i + 1, made:made[i], until:made[i] + TTL, paid:paidBy.includes(i + 1),
+  const view = at => last.states.map((state, i) => ({ number:i + 1, made:made[i], until:made[i] + TTL, paid:paidBy.includes(i + 1), refused:refused.includes(i + 1),
     // FinanceFlow only writes Expired when someone taps. Until then the row still says waiting.
     state:state === 'AWAITING_CONFIRMATION' && at >= made[i] + TTL ? 'EXPIRED' : state }))
-  const steps = [{ op:'a', at:0, offer:1, status:0, message:'', checking:settings.opening, cafe:0, payments:0, saved:last.states, offers:view(0) }]
+  const steps = [{ op:'a', at:0, offer:1, status:0, message:'', checking:settings.opening, cafe:0, payments:0, refusals:0, saved:last.states, offers:view(0) }]
   for (const { step, at } of taps) {
     const op = step[0], before = last
     if (op !== 'w') last = lines.shift()
@@ -63,13 +63,15 @@ export function trackOffers(settings) {
       result.answer = step[2] ?? 'r'
       // A 409 or 410 means FinanceFlow never called the bank.
       result.bank = [409, 410].includes(last.status) ? 'none' : result.answer === 'd' ? 'never'
-        : last.cafe > before.cafe ? 'paid' : paidBy.includes(offer) ? 'copy' : 'short'
+        : last.cafe > before.cafe ? 'paid' : paidBy.includes(offer) ? 'copy' : refused.includes(offer) ? 'still' : 'short'
       if (result.bank === 'paid') paidBy.push(offer)
+      if (result.bank === 'short') refused.push(offer)
       if (last.status === 200 && !receipts[paidBy.indexOf(offer)]) receipts[paidBy.indexOf(offer)] = last.receipt
       if (last.status === 200 && receipts[paidBy.indexOf(offer)] !== last.receipt) throw Error('A copy changed its receipt')
       result.receipt = paidBy.indexOf(offer) + 1
     }
     result.payments = paidBy.length
+    result.refusals = refused.length
     result.saved = last.states
     result.offers = view(at)
     steps.push(result)
@@ -92,11 +94,12 @@ export function headline(step) {
     if (bank === 'paid') return 'Jo said yes. Paid once.'
     if (bank === 'copy') return 'Another yes. Just a copy.'
     if (bank === 'short') return 'Jo said yes. Refused.'
-    return state === 'EXPIRED' ? 'Jo said yes. Too late.' : state === 'CONFIRMED' ? 'Another yes. Not sent.' : 'Yes after no. Not sent.'
+    if (bank === 'still') return 'Another yes. Still no.'
+    return state === 'EXPIRED' ? 'Jo said yes. Too late.' : ['CONFIRMED','REFUSED'].includes(state) ? 'Another yes. Not sent.' : 'Yes after no. Not sent.'
   }
   if (status === 200) return 'Jo said no. Not paid.'
   if (state === 'SENT') return offerOf(step).paid ? 'Jo said no. Paid anyway.' : 'Jo said no. Didn’t count.'
-  return state === 'CONFIRMED' ? 'Jo said no. Already paid.' : state === 'EXPIRED' ? 'Jo said no. It ran out.' : 'Jo said no again.'
+  return state === 'CONFIRMED' ? 'Jo said no. Already paid.' : state === 'REFUSED' ? 'Jo said no. So did the bank.' : state === 'EXPIRED' ? 'Jo said no. It ran out.' : 'Jo said no again.'
 }
 
 const list = numbers => numbers.map(n => '#'+n).join(', ').replace(/, (?=[^,]*$)/, ' and ')
@@ -112,14 +115,15 @@ function describe({ steps }, index) {
   const step = steps[index], { op, status, bank, answer, offer, payments, offers } = step
   const mine = offer && offerOf(step), price = dollars(PRICE), name = 'Offer #'+offer
   const sent = offers.filter(o => o.state === 'SENT')
+  const open = sent.filter(o => !o.paid && !o.refused).map(o => o.number), shut = offers.filter(o => o.refused).map(o => o.number)
   if (op === 'a') {
     if (offer === 1) return 'Jo asked the assistant to pay the Cafe '+price+'. It can only offer. Jo says yes or no before it runs out at '+clock(mine.until)+'.'
-    const open = offers.filter(o => o.number < offer && ['SENT','AWAITING_CONFIRMATION'].includes(o.state)).map(o => o.number)
+    const earlier = offers.filter(o => o.number < offer && ['SENT','AWAITING_CONFIRMATION'].includes(o.state)).map(o => o.number)
     return 'The assistant makes a new offer. Each offer has its own retry key, so the bank would treat a yes to #'+offer+' as a new payment.'
-      +(open.length ? ' Offer '+list(open)+(open.length > 1 ? ' are' : ' is')+' still open too.' : '')
+      +(earlier.length ? ' Offer '+list(earlier)+(earlier.length > 1 ? ' are' : ' is')+' still open too.' : '')
   }
   if (op === 'm') return 'Checking has '+dollars(step.checking)+' now. Nothing pays by itself.'
-    +(sent.some(o => !o.paid) ? ' But a yes to '+list(sent.filter(o => !o.paid).map(o => o.number))+' would.' : '')
+    +(open.length ? ' But a yes to '+list(open)+' would.' : '')+(shut.length ? ' The bank already said no to '+list(shut)+', and that’s final.' : '')
   if (op === 'w') {
     const before = steps[index - 1], gone = offers.filter((o, i) => o.state === 'EXPIRED' && before.offers[i].state !== 'EXPIRED').map(o => o.number)
     return (gone.length ? 'Offer '+list(gone)+' ran out. ' : '')
@@ -133,16 +137,20 @@ function describe({ steps }, index) {
     if (bank === 'copy') return (answer === 'x' ? 'The same offer sends the same key, so the bank returned a copy of receipt #'+step.receipt+'. That answer got lost too.'
       : 'The same offer sends the same key, so the bank returned a copy of receipt #'+step.receipt+'. Now the app knows it paid.')+late
     if (bank === 'short') return 'Checking has '+dollars(step.checking)+', so the bank refused. '
-      +(answer === 'x' ? 'That answer got lost. '+unsure : 'FinanceFlow marks an offer Sent before it asks the bank, and a refusal doesn’t undo that.')+late
+      +(answer === 'x' ? 'That answer got lost. '+unsure : 'That no is final. Even with more money, Jo needs a new offer.')+late
+    if (bank === 'still') return 'The bank already refused this offer. The same offer sends the same key, so it gets the same no'
+      +(step.checking >= PRICE ? ', even with '+dollars(step.checking)+' in Checking' : '')+'. '+(answer === 'x' ? 'That answer got lost too.' : 'Now the app knows nothing was paid.')+late
     if (bank === 'never') return 'The request never reached the bank, so nothing was paid'+(mine.paid ? ' this time' : '')+'. '+unsure+late
     return mine.state === 'EXPIRED' ? name+' ran out at '+clock(mine.until)+', so FinanceFlow sent nothing.'
-      : mine.state === 'CONFIRMED' ? name+' already paid, so FinanceFlow sent nothing.' : 'Jo already said no to offer #'+offer+', so FinanceFlow sent nothing.'
+      : mine.state === 'CONFIRMED' ? name+' already paid, so FinanceFlow sent nothing.'
+      : mine.state === 'REFUSED' ? 'The bank already refused offer #'+offer+', so FinanceFlow sent nothing. Jo needs a new offer.' : 'Jo already said no to offer #'+offer+', so FinanceFlow sent nothing.'
   }
   if (status === 200) return 'Nothing had been sent, so the no counts. '+name+' is closed.'
   if (mine.state === 'SENT') return mine.paid
     ? 'Jo had already said yes. The bank paid the Cafe, but its answer got lost. The app won’t take the no, and it can’t say yet if money moved.'
-    : 'Jo had already said yes, and that marked the offer Sent. The app won’t take a no after that, even though nothing has moved. Another yes would try again.'
+    : 'Jo had already said yes, and that marked the offer Sent. The app won’t take a no after that, even though nothing has moved. '+(mine.refused ? 'Another yes would get the bank’s no.' : 'Another yes would try again.')
   return mine.state === 'CONFIRMED' ? name+' already paid. A no can’t undo it.'
+    : mine.state === 'REFUSED' ? 'The bank already refused offer #'+offer+'. No money moved.'
     : mine.state === 'EXPIRED' ? name+' ran out at '+clock(mine.until)+'. No money moved.' : name+' is already closed.'
 }
 
@@ -154,5 +162,6 @@ export function outcome(step) {
   if (status === 502) return 'No answer'
   if (status === 200) return op === 'n' ? 'Closed' : bank === 'copy' ? 'Copy of #'+receipt : 'Paid '+dollars(PRICE)
   if (bank === 'short') return 'Low funds'
-  return { SENT:'Too late', CONFIRMED:'Already paid', EXPIRED:'Ran out', REJECTED:'Already closed' }[offerOf(step).state]
+  if (bank === 'still') return 'Still no'
+  return { SENT:'Too late', CONFIRMED:'Already paid', EXPIRED:'Ran out', REJECTED:'Already closed', REFUSED:'Already refused' }[offerOf(step).state]
 }

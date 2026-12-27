@@ -36,17 +36,15 @@ export function closeAccount({ key, amount, move, after }) {
   }
 }
 
-export function explain({ first, retry, total }, { key, after }) {
+export function explain({ first, retry, total, closed }, { after }) {
   if (first.status === 'short') return 'Jo’s first try is more than the $500 wallet holds, so nothing reaches Sam.'
   if (retry.status === 'missing') {
-    return key === 'A'
-      ? 'Java looks up both accounts before it checks key A. Sam’s Checking is closed, so the retry fails even though Jo paid '
-        + dollars(total) + '.'
-      : 'Without key A the retry is a new payment, and a closed account can’t receive one. Jo still paid once.'
+    return 'Without key A the retry is a new payment, and a closed account can’t receive one. Jo still paid '+dollars(total)+' once.'
   }
   if (retry.status === 'repeat') {
     return after < 2 ? 'Jo retries before Sam closes Checking, so key A returns receipt #1.'
-      : 'Sam’s Checking still had money, so it stayed open and key A returns receipt #1.'
+      : closed ? 'Java checks key A before it looks up either account. Sam’s Checking is closed, and Jo still gets receipt #1.'
+      : 'Sam’s Checking still had money, so it stayed open. Key A returns receipt #1.'
   }
   if (retry.status === 'paid') return 'Without key A the retry is a new payment, and Sam’s Checking was open when Jo retried. Jo paid twice.'
   return 'Jo’s wallet can’t cover a second payment, so the retry fails for low funds.'

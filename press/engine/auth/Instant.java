@@ -20,6 +20,11 @@ public record Instant(long millis) {
         return new Instant(millis - less.millis());
     }
 
+    // The timeline has whole milliseconds, so there is nothing finer to cut.
+    public Instant truncatedTo(ChronoUnit unit) {
+        return this;
+    }
+
     public boolean isAfter(Instant other) {
         return millis > other.millis;
     }

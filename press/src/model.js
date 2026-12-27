@@ -265,7 +265,7 @@ export function makePress(canvas, onTap) {
   const bill = box(output,mint,0,0,0,1.3,.09,2.22,.03)
   const print = decal(output,note.map,0,.05,0,2.22,1.3,true)
   print.rotation.z = pi/2
-  const colors = { paid: '#86fab2', repeat: '#ffd449', short: '#ff875e', conflict: '#ff875e',
+  const colors = { paid: '#86fab2', repeat: '#ffd449', short: '#ff875e', conflict: '#ff875e', refused: '#ff875e',
     blocked:'#ff875e', declined:'#ff875e', hold:'#b9bbff' }
   let last, lastRun
   function paint(result,index,t) {

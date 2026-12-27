@@ -146,6 +146,7 @@ class PressConfirmPostgresTest extends IntegrationTestBase {
     @AfterEach
     void clearPayments() {
         jdbc.sql("DELETE FROM transactions").update();
+        jdbc.sql("DELETE FROM money_refusals").update();
     }
 
     private void open(String balance) {
@@ -196,8 +197,8 @@ class PressConfirmPostgresTest extends IntegrationTestBase {
         at(minutes);
         Reply reply = decide(mayaToken, offers.get(offer - 1), action);
         assertThat(reply.status()).as(action + " at minute " + minutes).isEqualTo(status);
-        // The browser shortens transaction-service's JSON to its reason and an ellipsis.
-        assertThat(reply.body().path("message").asString().replaceFirst("\\\\(400 \\\\{.*?\\"message\\":\\"Insufficient funds[^}]*}\\\\)", "(400 Insufficient funds…)"))
+        // A refusal names Jo's account by its ID. The page uses its number.
+        assertThat(reply.body().path("message").asString().replace(MAYA_CHECKING.toString(), "JO-0001"))
                 .isEqualTo(message);
         // A yes FinanceFlow doesn't turn away makes one call, always under its offer's own key.
         for (int i = 0; i < offers.size(); i++) {
@@ -222,10 +223,11 @@ class PressConfirmPostgresTest extends IntegrationTestBase {
                 .param(MAYA_CHECKING).query(String.class).list();
     }
 
-    private void ledger(String checking, String cafe, int payments, String... states) {
+    private void ledger(String checking, String cafe, int payments, int refusals, String... states) {
         assertThat(balance(MAYA_CHECKING)).isEqualByComparingTo(checking);
         assertThat(balance(DANIEL_CHECKING)).isEqualByComparingTo(cafe);
         assertThat(receipts()).hasSize(payments);
+        assertThat(jdbc.sql("SELECT count(*) FROM money_refusals").query(Integer.class).single()).as("offers the bank refused").isEqualTo(refusals);
         for (int i = 0; i < states.length; i++) {
             assertThat(jdbc.sql("SELECT status FROM transfer_proposals WHERE id = ?").param(offers.get(i)).query(String.class).single())
                     .as("offer " + (i + 1)).isEqualTo(states[i]);
@@ -251,7 +253,7 @@ function testCase({ settings, steps, path }, i) {
       : ''
     if (!call) return []
     return [`        // ${clock(at)} ${n && op === 'a' ? 'Jo asks again. ' : ''}${outcome(step)}`, '        '+call,
-      `        ledger("${money(step.checking)}", "${money(step.cafe)}", ${step.payments}, ${step.saved.map(quote).join(', ')});`]
+      `        ledger("${money(step.checking)}", "${money(step.cafe)}", ${step.payments}, ${step.refusals}, ${step.saved.map(quote).join(', ')});`]
   })
   return `    @Test
     void confirm${i + 1}() throws Exception {

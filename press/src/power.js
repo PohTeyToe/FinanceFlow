@@ -2,7 +2,7 @@ import { interrupt } from '../engine/target/machine.js'
 import { OPENING, dollars } from './tape.js'
 
 export const MAX_CUTS = 3
-export const EXAMPLES = { 'Before the save':'tA6000,5', 'After the save':'tA6000,6', 'No retry key':'t_6000,6', 'Line by line':'eA6000,3' }
+export const EXAMPLES = { 'Before the save':'tA6000,5', 'After the save':'tA6000,6', 'No retry key':'t_6000,6', 'Line by line':'eA6000,4' }
 
 // t or e: all lines together, or each on its own. Then the key, the amount and one digit per power
 // cut: the last line that was done before it.
@@ -58,7 +58,8 @@ export function explain({ settings, tries, end, missing, times }) {
   if (missing) return 'It left Jo’s balance and never reached the Cafe’s. '
     +(copied ? 'Key A finds the line on Jo’s statement, so the bank never finishes the payment.'
       : last.status === 'short' ? 'Jo can’t afford another payment.' : 'Without a key, trying again is a new payment, and the lost money stays lost.')
-  if (!times) return 'The line on Jo’s statement was saved, but no balance changed. Key A finds that line and returns a receipt for money that never moved.'
+  if (!times) return (end.in ? 'Both statement lines were' : 'The line on Jo’s statement was')+' saved, but no balance changed. Key A finds Jo’s line and returns a receipt for money that never moved.'
+  if (end.out === end.in && end.out !== times) return 'The balances moved '+words[times]+', but both statements show '+count(end.out)+'.'+short
   if (end.out !== times || end.in !== times) return 'The balances add up to '+dollars(OPENING)+', but Jo’s statement shows '
     +count(end.out)+' and the Cafe’s shows '+count(end.in)+'.'+short
   if (times > 1 || short) return 'Every line was saved, but Jo never heard. Without a key, trying again is a new payment.'+short
