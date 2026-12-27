@@ -143,3 +143,25 @@ for (const width of [1440, 390]) {
     await page.close()
   })
 }
+
+for (const [timezoneId, day] of [['America/Toronto', '2027-01-01'], ['Asia/Tokyo', '2027-01-02']]) {
+  test('date filters keep a transfer on its displayed day in ' + timezoneId, async ({ browser }) => {
+    const page = await browser.newPage({ timezoneId })
+    await page.clock.setFixedTime(new Date('2027-01-02T03:15:00Z'))
+    await page.goto(url)
+    await page.locator('.try-lost').click()
+    await page.getByRole('checkbox').uncheck()
+    await button(page, 'Continue').click()
+    await button(page, 'Continue').click()
+    await button(page, 'Confirm Transfer').click()
+    await page.getByText('View transactions').click()
+    await button(page, 'Filters').click()
+    await page.getByLabel('Start Date').fill(day)
+    await page.getByLabel('End Date').fill(day)
+    await expect(page.locator('.entries li').first()).toContainText('-$40.00')
+    await expect(page.locator('.entries li').nth(1)).toContainText('+$40.00')
+    await expect(page.locator('.entries li').first()).toContainText('Jan ' + day.slice(-2) + ', 2027')
+    await expect(page.locator('.entries')).not.toContainText('Oakline Pharmacy')
+    await page.close()
+  })
+}

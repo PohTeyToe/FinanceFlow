@@ -72,7 +72,7 @@ function LedgerProof({ receipt, accounts }: { receipt: Transaction; accounts?: A
     queryKey: ['transactions', 'receipt', receipt.id],
     queryFn: async () => {
       const date = new Date(receipt.createdAt).toISOString().slice(0, 10);
-      return matchTransfer(receipt, await completeLedger(date, date)) ?? null;
+      return matchTransfer(receipt, await completeLedger({ startDate: date, endDate: date })) ?? null;
     },
   });
   if (isLoading) return <p className="checking-ledger">Checking both entries…</p>;
