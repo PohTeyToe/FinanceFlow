@@ -13,7 +13,8 @@ const appSource = 'https://github.com/PohTeyToe/FinanceFlow/blob/'+source.revisi
 const icons = { phone:'M7 2H17V22H7ZM11 19H13', gate:'M3 12H8M16 12H21M8 12L15 6M8 12V12.1M16 12V12.1', bank:'M3 9L12 3L21 9ZM5 9V18M10 9V18M14 9V18M19 9V18M3 21H21' }
 const icon = name => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[name]}"/></svg>`
 const doing = { closed:'Sending', open:'Shut', testing:'Testing' }
-const notes = { Q:'What FinanceFlow’s app does today.', A:'FinanceFlow’s first fix, from December 25, 2026.', _:'How FinanceFlow’s app worked before December 25, 2026.' }
+const notes = { Q:'What FinanceFlow’s app does today.', A:'Every tap sends the payment again. FinanceFlow’s first fix, from December 25, 2026, reused the key after an error.',
+  _:'Every tap sends the payment again. FinanceFlow’s app had no retry key before December 25, 2026.' }
 // What Jo's phone shows. Before today's app, a copy got the same success as a payment.
 const phoneSays = { ready:['Ready'], waiting:['Waiting'], checking:['Checking'], silent:['No answer','bad'], made:['Paid'], cancelled:['Not paid'], paid:['Paid'], error:['Error','bad'] }
 const said = (run, call) => run.settings.key !== 'Q' ? (call.status === 'ok' ? 'Paid' : 'Error')
@@ -107,10 +108,10 @@ export function renderGateway(code, { share, java }) {
           <thead><tr><th>Tap</th><th>Jo’s app</th><th>The bank</th></tr></thead><tbody></tbody>
         </table>
       </div>
-      <p class="gateway-start">Jo has ${dollars(OPENING)} in Checking and pays the Cafe ${dollars(PRICE)} a tap. Something slow holds the Cafe’s account, so payments wait.
-        The gateway gives each one ${TIMEOUT} seconds, then answers with an error. When it has ${limits.minimum} answers and half or more timed out, it shuts for ${limits.wait} seconds. Other customers count too. Then it tests the bank with ${limits.trial} payments, and each timeout makes room for one more.</p>
+      <p class="gateway-start">Jo has ${dollars(OPENING)} in Checking and pays the Cafe ${dollars(PRICE)}. Something slow holds the Cafe’s account, so payments wait.
+        The gateway gives each one ${TIMEOUT} seconds, then answers with an error. When it has ${limits.minimum} answers and half or more timed out, it shuts for ${limits.wait} seconds. Other customers count too. Then it tests the bank with ${limits.trial} calls, and each timeout makes room for one more.</p>
       <p class="gateway-start">FinanceFlow’s app sends a payment once. If no answer comes back, it asks the bank what happened. Asking can’t move money.
-        The bank returns the receipt, or cancels the payment for good. Until then Jo reads “${SAYS.silent}” and can’t start another payment.</p>
+        The bank returns the receipt, or cancels the payment for good. If the question gets no answer either, Jo reads “${SAYS.silent}” Jo can’t start another payment until the bank answers.</p>
     </section>
     <div class="paper-shadow">
       <section class="paper" aria-label="Gateway settings">

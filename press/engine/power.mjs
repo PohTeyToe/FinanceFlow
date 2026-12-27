@@ -30,13 +30,21 @@ export function checkPower({ service, compose, code, settings, schema }) {
   // The class puts each transfer in one transaction. Only a recorded refusal commits as well, and it comes before any write.
   // The two other annotations belong to the statement pages.
   if (start < 0 || end < start || !service.includes('\n@Service\n@Transactional(noRollbackFor = MoneyRefusedException.class)\n')
-      || uncomment(service).match(/@Transactional.*(?:\n.*)?/g).join() !== ['@Transactional(noRollbackFor = MoneyRefusedException.class)\n@RequiredArgsConstructor',
+      || uncomment(service).match(/@Transactional.*(?:\n.*)?/g)?.join() !== ['@Transactional(noRollbackFor = MoneyRefusedException.class)\n@RequiredArgsConstructor',
         '@Transactional(readOnly = true)\n    public PagedResponse<TransactionDto> listTransactions(', '@Transactional(readOnly = true)\n    public TransactionDto getTransaction(UUID transactionId, UUID userId) {'].join()) stop('The transaction around a transfer')
   // Hibernate updates the balances in the order they were locked. The page shows Jo with the lower id.
   if (!text.includes(squeeze(`if (fromId.compareTo(toId) < 0) {
       from = accountRepository.findByIdWithLock(fromId); to = accountRepository.findByIdWithLock(toId);
     } else { to = accountRepository.findByIdWithLock(toId); from = accountRepository.findByIdWithLock(fromId); }`))
-      || bodies.match(/accountRepository\s*\.\s*find\w+/g).map(squeeze).join() !== ['AndUserId', '', '', '', ''].map(by => 'accountRepository.findById'+by+'WithLock').join()) stop('The order a transfer locks the accounts')
+      || bodies.match(/accountRepository\s*\.\s*find\w+/g)?.map(squeeze).join() !== ['AndUserId', '', '', '', ''].map(by => 'accountRepository.findById'+by+'WithLock').join()) stop('The order a transfer locks the accounts')
+  // With a key, three reads come before the accounts: its lock, a receipt, then a refusal.
+  const decide = squeeze(uncomment(service.slice(service.indexOf('    private Optional<TransactionDto> lockAndFindDecision('), service.indexOf('    private MoneyRefusedException refuse('))))
+  if (decide.match(/(?:Repository|Manager)\.\w+/g)?.join() !== 'Repository.lockRequest,Repository.findByIdempotencyKey,Manager.find') stop('What a transfer looks up for its key')
+  // Each of those reads keeps its account locked until the commit.
+  const accounts = squeeze(uncomment(code.find(file => file.path.endsWith('/repository/AccountRepository.java'))?.text ?? ''))
+  for (const [name, owner] of [['findByIdWithLock', ''], ['findByIdAndUserIdWithLock', 'ANDa.userId=:userId']]) {
+    if (!accounts.includes('@Lock(LockModeType.PESSIMISTIC_WRITE)@Query("SELECTaFROMAccountaWHEREa.id=:id'+owner+'ANDa.isActive=true")Optional<Account>'+name+'(')) stop('How a transfer locks an account')
+  }
   // Both rows wait for one flush. With a key it comes before the reply, without one at the commit.
   const saves = [...bodies.matchAll(/(\w+?)(?:Repository|Manager)\s*\.\s*(save\w*|flush|delete\w*|persist|merge|remove|refresh|create\w*)\(\s*((?:entry\(\s*)?\w*)/g)].map(m => m[1]+'.'+m[2]+' '+squeeze(m[3]))
   if (saves.join() !== ['entity.persist refusal', 'account.save source', 'account.save destination', 'transaction.save entry(source',

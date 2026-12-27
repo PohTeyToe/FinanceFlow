@@ -21,7 +21,7 @@
     conic-gradient(from -45deg at bottom,black 90deg,transparent 0) bottom/10px 6px repeat-x
 }
 .operation [data-result=repeat] { background:#96edb5 }
-.operation [data-result=short] { background:#ff9674 }
+.operation :is([data-result=short],[data-result=refused]) { background:#ff9674 }
 #compare-stage :is(input,button,a) { min-height:44px }
 #compare-stage .money { padding-block:0; font-size:18px; cursor:text }
 #compare-amount[aria-invalid=true] { color:var(--red) }

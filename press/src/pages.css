@@ -39,7 +39,7 @@
 .pages-board th[scope=row] { color:var(--mint) }
 .pages-board .read th { color:var(--sun) }
 .pages-board td[data-kind] { color:var(--sheet) }
-.pages-board td[data-kind=short] { color:var(--orange) }
+.pages-board td:is([data-kind=short],[data-kind=refused]) { color:var(--orange) }
 .pages-start { margin-top:22px; font-weight:600; letter-spacing:-.02em }
 #pages-reset { background:var(--sun); padding:11px; border-radius:6px; font-size:14px }
 #pages-stage .field > p { font-weight:650; font-size:17px; letter-spacing:-.03em }

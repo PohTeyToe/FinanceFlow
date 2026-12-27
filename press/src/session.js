@@ -43,7 +43,7 @@ function valid({ steps, share }) {
 const encode = ({ steps, share }) => steps.map(s => s.device+s.at+s.act+(s.lost ? 'x' : '')).join(',')+','+(share ? 1 : 0)
 
 // Each step replays every call to auth-service so far on the Java methods. "share" is today's app:
-// one refresh at a time, and a payment never signs Jo out.
+// one refresh at a time, and sending a payment never signs Jo out.
 export function trackSession(settings) {
   if (!valid(settings)) throw RangeError('Invalid session steps')
   const tape = [], devices = { L:null, P:null }

@@ -15,7 +15,7 @@ export const EXAMPLES = {
   'Same words':'Q,12,4,0.11.16',
   'Slow bank':'Q,12,0,0',
   'Never sent':'Q,29,5,11.16.17',
-  'Before Dec 25':'_,12,4,0.11.16'
+  'Paid twice':'_,12,4,0.11.16'
 }
 const DEFAULT = EXAMPLES['Same words']
 // The app's own words for a payment it's still asking about, and for both answers.
@@ -231,7 +231,7 @@ export function explain(run, call) {
   // Jo's taps alone can't shut it the first time. The other customers' payments count too.
   const again = frames.some(frame => frame.at < call.at && frame.breaker === 'testing')
   const refused = (call.breaker !== 'open' ? 'The gateway only lets a few calls through to test the bank, and every place is taken. '
-    : 'The gateway is shut for '+WAIT+' seconds because '+(again ? 'more payments timed out while it tested the bank. ' : 'too many payments timed out, other customers’ included. '))
+    : 'The gateway is shut for '+WAIT+' seconds because '+(again ? 'more calls timed out while it tested the bank. ' : 'too many calls timed out, other customers’ included. '))
   if (call.asks) {
     const { payment } = call, start = call.auto ? 'At '+clock(call.at)+' the app asks the bank by itself what happened to the payment. ' : 'Jo taps Check now at '+clock(call.at)+'. '
     if (call.status === 'refused') return start+refused+'The question never reaches the bank.'+(call.auto ? ' The app shows a Check now button.' : '')

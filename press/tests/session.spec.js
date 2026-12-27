@@ -44,7 +44,7 @@ test('write session steps, lose a refresh reply and replay a shared run', async 
   await expect(reason).toContainText('offers refresh token #1 three times. The first gets #2. The others are refused')
   await page.getByRole('button', { name:'Today', exact:true }).click()
   await expect(title).toHaveText('0 surprise sign-outs. 1 payment.')
-  await expect(page.locator('.overlap-note')).toHaveText('Requests share one refresh, and a payment never signs Jo out.')
+  await expect(page.locator('.overlap-note')).toHaveText('Requests share one refresh, and sending a payment never signs Jo out.')
 
   // A reload that hears nothing says so and waits.
   await step(2).getByLabel('Action for step 2').selectOption('Reloads the page')

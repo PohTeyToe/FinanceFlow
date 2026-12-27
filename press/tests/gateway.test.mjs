@@ -54,15 +54,19 @@ test('the build stops when the gateway or the lock wait stops matching the model
     ['payments', 'if (!pending.length && submission', 'if (submission'],
     ['payments', 'if (!decision && stillSignedIn()) decision = await ask(sent);', ''],
     ['payments', 'if (!decision && stillSignedIn()) decision = await ask(sent);', 'if (!decision && stillSignedIn()) decision = await ask(sent, original);'],
+    ['payments', 'if (!decision && stillSignedIn()) decision = await ask(sent);', 'if (!decision && stillSignedIn()) decision = await ask(sent);\n      if (!decision) decision = await ask(sent);'],
+    ['client', 'function signOut() {', 'api.interceptors.response.use(undefined, (error) => api(error.config));\nfunction signOut() {'],
     ['payments', "(original ? action : 'settle')", 'action'],
     ['payments', "headers: { 'Idempotency-Key': key }", "headers: { 'Idempotency-Key': newKey() }"],
     ['payments', "receipt.status === 'COMPLETED'", 'receipt.status'],
+    ['payments', '\n      && receipt.amount === amount', ''],
     ['payments', "=== 'REFUSED'", "!== 'UNKNOWN'"],
     ['payments', '  return exclusive(async () => {', '  setTimeout(() => transact(userId, publish), 1000);\n  return exclusive(async () => {'],
     ['notice', 'if (sent || queued) return;', 'if (queued) return;'],
     ['notice', "window.addEventListener('focus', check);", ''],
     ['notice', "We can’t reach the bank to check your", 'Try again to finish your'],
     ['notice', "window.addEventListener('offline', offline);", "window.addEventListener('offline', offline);\n    setInterval(check, 5000);"],
+    ['notice', '    check();\n', '    check();\n    window.setTimeout(check, 5000);\n'],
     ['page', 'if (!pending) return <TransferForm', 'if (true) return <TransferForm'],
     ['client', 'error.response?.status !== 401', 'error.response?.status < 401'],
     ['client', 'TIMEOUT_MS = 15_000', 'TIMEOUT_MS = 9_000'],
@@ -84,6 +88,11 @@ test('the build stops when the gateway or the lock wait stops matching the model
   // The bank has to answer a question from its records, and only once per key.
   refuses(edit('transactions', 'Cancelled before it was made', 'Not found'))
   refuses(edit('transactions', 'pg_advisory_xact_lock', 'pg_try_advisory_xact_lock'))
+  const lock = 'transactionRepository.lockRequest(Long.parseUnsignedLong(scopedKey, 0, 16, 16));', find = 'var receipt = transactionRepository.findByIdempotencyKey(scopedKey);'
+  refuses(edit('transactions', lock, ''))
+  refuses(edit('transactions', '        return lockAndFindDecision(request, scopedKey)\n                .orElseThrow', '        lockAndCheck(request, userId);\n        return lockAndFindDecision(request, scopedKey)\n                .orElseThrow'))
+  refuses(edit('transactions', lock+'\n        '+find, find+'\n        '+lock))
+  for (const name of ['deposit', 'withdraw', 'transfer']) refuses(edit('transactions', 'transactionService.'+name+'(request, user.userId(), idempotencyKey)', 'transactionService.'+name+'(request, user.userId())'))
   // Harmless edits pass.
   for (const [name, from, to] of [
     ['application', '                - name: CircuitBreaker\n                  args:', '                - name: CircuitBreaker\n\n                  args: # both'],
@@ -94,7 +103,7 @@ test('the build stops when the gateway or the lock wait stops matching the model
 })
 
 test('two identical errors before December 25, 2026, and only the first one paid', () => {
-  const r = run(EXAMPLES['Before Dec 25'])
+  const r = run(EXAMPLES['Paid twice'])
   assert.equal(r.path, 'gateway/_,12,4,0.11.16')
   assert.deepEqual(told(r), [
     ['0:00', 'closed', 'late', '0:10', 'paid'],
@@ -108,7 +117,7 @@ test('two identical errors before December 25, 2026, and only the first one paid
   assert.deepEqual([10, 12, 12.5, 16].map(t => frameAt(r, t).checking), [50000, 50000, 44000, 38000])
   assert.deepEqual(frameAt(r, 10).seen, [false, false, false, false, false])
   assert.match(explain(r, r.calls[0]), /gives up at 0:10, but the bank doesn’t\. At 0:12\.5 the transfer pays \$60\. Jo never sees that reply\.$/)
-  assert.match(explain(r, r.calls[1]), /The gateway is shut for 5 seconds because too many payments timed out, other customers’ included\..*never sent\.$/)
+  assert.match(explain(r, r.calls[1]), /The gateway is shut for 5 seconds because too many calls timed out, other customers’ included\..*never sent\.$/)
   assert.match(explain(r, r.calls[2]), /Tap 1 already paid, so this is another \$60\.$/)
 })
 
@@ -183,15 +192,15 @@ test('the breaker tests the bank with three calls and opens again if they time o
   assert.equal(frameAt(again, 27).breaker, 'open')
   assert.equal(again.payments, 3)
   const shut = run('_,29,5,15.16.17.28')
-  assert.match(explain(shut, shut.calls[3]), /The gateway is shut for 5 seconds because more payments timed out while it tested the bank\./)
+  assert.match(explain(shut, shut.calls[3]), /The gateway is shut for 5 seconds because more calls timed out while it tested the bank\./)
   // Payments sent before the first shutdown can time out during the test, with no test payment sent.
   const before = run('_,29,5,6.7.8.19')
   assert.deepEqual(before.calls.map(t => [t.breaker, t.status]), [['closed','late'], ['closed','late'], ['closed','late'], ['open','refused']])
-  assert.match(explain(before, before.calls[3]), /The gateway is shut for 5 seconds because more payments timed out while it tested the bank\./)
+  assert.match(explain(before, before.calls[3]), /The gateway is shut for 5 seconds because more calls timed out while it tested the bank\./)
   // A good answer can be the fifth call and shut it, long after the last timeout.
   const good = run('_,29,2,6.27.29.30')
   assert.deepEqual(good.calls.map(t => [t.breaker, t.status]), [['closed','late'], ['closed','ok'], ['closed','ok'], ['open','refused']])
-  assert.match(explain(good, good.calls[3]), /because too many payments timed out, other customers’ included\./)
+  assert.match(explain(good, good.calls[3]), /because too many calls timed out, other customers’ included\./)
   // A call that times out hands its place in the test back.
   assert.deepEqual([24, 25, 26].map(t => frameAt(again, t).left), [0, 1, 2])
   // Opening again keeps the test's window of three, so a late answer pushes an old one out.
@@ -248,7 +257,7 @@ test('invalid links fall back to the example', () => {
 })
 
 test('the generated test sends the same calls and expects the same replies', () => {
-  const body = gatewayJunit([run(EXAMPLES['Before Dec 25']), run('_,20,4,0.5.16.17'), run(EXAMPLES['Never sent'])], 'a'.repeat(40))
+  const body = gatewayJunit([run(EXAMPLES['Paid twice']), run('_,20,4,0.5.16.17'), run(EXAMPLES['Never sent'])], 'a'.repeat(40))
   assert.match(body, /RUNS = 3;/)
   assert.match(body, /UNAVAILABLE = "Transaction service is temporarily unavailable";/)
   assert.match(body, /replay\(12\.5, 4, 2, "HALF_OPEN",\n +pay\(null, 0, "CLOSED", 503, 10, 12\.5, 1\), \/\/ paid at 0:12\.5\n +pay\(null, 11, "OPEN", 503, 11, -1, 0\), \/\/ never sent\n +pay\(null, 16, "HALF_OPEN", 201, 16, 16, 3\)\); \/\/ paid at 0:16\n/)
