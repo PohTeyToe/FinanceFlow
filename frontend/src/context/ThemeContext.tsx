@@ -1,3 +1,4 @@
+import { storage, themeKey } from '../services/storageKeys';
 import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
 import { ThemeProvider as MuiThemeProvider, createTheme } from '@mui/material/styles';
 import CssBaseline from '@mui/material/CssBaseline';
@@ -13,13 +14,13 @@ const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [mode, setMode] = useState<ThemeMode>(() => {
-    const saved = localStorage.getItem('themeMode') as ThemeMode;
-    if (saved) return saved;
+    const saved = storage().getItem(themeKey) as ThemeMode;
+    if (saved === 'dark' || saved === 'light') return saved;
     return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   });
 
   useEffect(() => {
-    localStorage.setItem('themeMode', mode);
+    storage().setItem(themeKey, mode);
   }, [mode]);
 
   const toggleTheme = () => {

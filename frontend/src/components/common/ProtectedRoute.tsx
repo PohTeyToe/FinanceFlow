@@ -1,4 +1,4 @@
-import { ownerKey } from '../../services/storageKeys';
+import { storage, ownerKey } from '../../services/storageKeys';
 import { useEffect } from 'react';
 import Entrance from '../Entrance';
 import { Alert, Button } from '@mui/material';
@@ -32,7 +32,7 @@ export default function ProtectedRoute({ children }: ProtectedRouteProps) {
 // saved session until /me confirms who is signed in.
 function SignInUnavailable() {
   const { retrySession } = useAuth();
-  const owner = localStorage.getItem(ownerKey);
+  const owner = storage().getItem(ownerKey);
   const pending = readJournal().open.find((entry) => entry.userId === owner);
   useEffect(() => {
     const retry = () => { if (!document.hidden) retrySession(); };

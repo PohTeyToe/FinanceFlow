@@ -1,4 +1,4 @@
-import { accessKey, ownerKey, journalKey } from './storageKeys';
+import { storage, accessKey, ownerKey, journalKey } from './storageKeys';
 import { isAxiosError } from 'axios';
 import api, { PaymentSignInError } from './api';
 import type { MoneyRequest, Transaction } from '../types';
@@ -66,7 +66,7 @@ function validEntry(entry: Pending) {
     && (entry.unreachable === undefined || typeof entry.unreachable === 'boolean');
 }
 
-export function readJournal(value = localStorage.getItem(storageKey)): Journal {
+export function readJournal(value = storage().getItem(storageKey)): Journal {
   const journal: Journal = { revision: '', open: [] };
   if (value === null) return journal;
   try {
@@ -103,7 +103,7 @@ export function readJournal(value = localStorage.getItem(storageKey)): Journal {
 type Publish = (journal: Journal, answer?: Decision) => void;
 
 function save(journal: Journal, publish: Publish, answer?: Decision) {
-  localStorage.setItem(storageKey, JSON.stringify(journal));
+  storage().setItem(storageKey, JSON.stringify(journal));
   publish(journal, answer);
 }
 
@@ -129,12 +129,11 @@ function acquire(name: string): Promise<IDBDatabase> {
   });
 }
 
-async function exclusive(work: () => Promise<void>): Promise<void> {
-  const name = 'financeflow-money';
+export async function exclusive<T>(work: () => Promise<T>, name = 'financeflow-money'): Promise<T> {
   if (navigator.locks) return navigator.locks.request(name, work);
   const lock = await acquire(name);
   try {
-    await work();
+    return await work();
   } finally {
     lock.close();
   }
@@ -182,12 +181,12 @@ export function transact(
   submission?: { request: MoneyRequest; revision: string; withdrawn?: () => boolean },
 ): Promise<void> {
   return exclusive(async () => {
-    const stillSignedIn = () => localStorage.getItem(ownerKey) === userId && !!localStorage.getItem(accessKey);
+    const stillSignedIn = () => storage().getItem(ownerKey) === userId && !!storage().getItem(accessKey);
     if (!stillSignedIn()) return;
     let journal = readJournal();
     if (journal.damaged !== undefined) {
       // Preserve the entire original before replacing anything. A full store stops the send.
-      localStorage.setItem(storageKey + '.unreadable.' + newKey(), journal.damaged);
+      storage().setItem(storageKey + '.unreadable.' + newKey(), journal.damaged);
       delete journal.damaged;
       save(journal, publish);
     } else {

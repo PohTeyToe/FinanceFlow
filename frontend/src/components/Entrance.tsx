@@ -7,9 +7,9 @@ export default function Entrance({ children, title }: { children: ReactNode; tit
   const mode = useTheme().palette.mode;
   useEffect(() => { document.title = title + ' · FinanceFlow'; }, [title]);
   return <div className={'bank scenic entrance ' + mode}>
+    <DemoLabel />
     <header className="mast"><div className="wrap">
       <div className="brand"><img src={import.meta.env.BASE_URL + 'mark.svg'} alt="" width="40" />FinanceFlow</div>
-      <DemoLabel />
     </div></header>
     <main>
       <Harbor /><Shoreline />

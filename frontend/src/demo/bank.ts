@@ -2,57 +2,18 @@ import './demo.css';
 import { takeLoss } from './loss';
 import axios, { AxiosError, type AxiosAdapter } from 'axios';
 import api from '../services/api';
-import { accessKey, journalKey, ownerKey, refreshKey } from '../services/storageKeys';
-import { TransactionStatus, type Account, type TransactionType, type User } from '../types';
-import { find, move, Rejection, validAmount, type Books } from './ledger';
+import { changeBank, checkGeneration, openBank, token, type Bank } from './store';
+import type { Account } from '../types';
+import { find, move, Rejection, validAmount } from './ledger';
 import { analytics } from './reports';
-import seed from './seed.json';
-
-const store = 'harbour.bank.v1';
-const day = 86400000;
-interface Person extends Books { user: User }
-type Bank = Record<string, Person>;
-
-function seedBank(): Bank {
-  const user = { ...seed.user, createdAt: '2026-09-01T00:00:00Z' };
-  const last = Math.max(...seed.transactions.map(t => Date.parse(t.createdAt)));
-  const shift = Math.floor((Date.now() - last) / day) * day;
-  return {
-    [user.id]: {
-      user, accounts: seed.accounts as Account[], decisions: {},
-      transactions: seed.transactions.map(t => {
-        const at = new Date(Date.parse(t.createdAt) + shift).toISOString();
-        return { ...t, transactionType: t.transactionType as TransactionType, status: TransactionStatus.COMPLETED,
-          currency: 'USD', createdAt: at, updatedAt: at };
-      }).reverse(),
-    },
-  };
-}
-
-const token = (user: User) => 'fiction-' + user.id;
-function reset() {
-  const user = seed.user as User;
-  localStorage.removeItem(journalKey);
-  for (const key of Object.keys(localStorage)) {
-    if (key.startsWith(journalKey + '.unreadable.')) localStorage.removeItem(key);
-  }
-  localStorage.setItem(store, JSON.stringify(seedBank()));
-  localStorage.setItem(accessKey, token(user));
-  localStorage.setItem(refreshKey, token(user));
-  localStorage.setItem(ownerKey, user.id);
-}
-
-export function startOver() {
-  reset();
-  window.location.hash = '/dashboard';
-  window.location.reload();
-}
 
 let missedCheck = '';
 
 function respond(bank: Bank, url: URL, method: string, authorization: string, raw: string, key: string) {
   const [area, id, sub] = url.pathname.replace(/^\/api\//, '/').slice(1).split('/');
   const query = url.searchParams;
+  const filter = query.get('accountId');
+  if (filter) query.set('accountId', filter.toLowerCase());
   const data = JSON.parse(raw || '{}');
   const people = Object.values(bank);
   const person = people.find(p => 'Bearer ' + token(p.user) === authorization);
@@ -65,7 +26,7 @@ function respond(bank: Bank, url: URL, method: string, authorization: string, ra
       const { firstName, lastName, email } = data;
       if (!firstName?.trim() || !lastName?.trim() || !email?.includes('@')) throw new Rejection(400, 'Invalid registration');
       user = { id: crypto.randomUUID(), email, firstName, lastName, createdAt: new Date().toISOString() };
-      bank[user.id] = { user, accounts: [], transactions: [], decisions: {} };
+      bank[user.id] = { user, accounts: [], transactions: [], decisions: {}, closed: [] };
     }
     // All fictional profiles use the displayed sample password. Never save a password.
     if (!user || (id === 'login' && data.password !== 'password123')) throw new Rejection(401, 'Invalid email or password');
@@ -82,7 +43,8 @@ function respond(bank: Bank, url: URL, method: string, authorization: string, ra
     }
     if (method === 'delete') {
       if (find(person, id).balance !== 0) throw new Rejection(400, 'Cannot deactivate account with non-zero balance');
-      person.accounts = accounts.filter(a => a.id !== id);
+      person.closed.push(id.toLowerCase());
+      person.accounts = accounts.filter(a => a.id !== id.toLowerCase());
       return null;
     }
     const { accountName, accountType, initialDeposit = 0 } = data;
@@ -130,31 +92,30 @@ export const adapter: AxiosAdapter = async config => {
     missedCheck = '';
     throw offline();
   }
-  // Reload on every request so a check from another tab sees the same decision.
-  // No await between reading the books and committing both legs and their receipt.
-  const bank: Bank = JSON.parse(localStorage.getItem(store)!);
-  let status = config.method === 'delete' ? 204 : config.method === 'post' &&
-    /^\/(transactions\/|accounts$|auth\/register)/.test(url.pathname) ? 201 : 200;
-  let data;
-  try {
-    data = respond(bank, url, config.method!, String(config.headers.Authorization), config.data, key);
-  } catch (error) {
-    if (!(error instanceof Rejection)) throw error;
-    status = error.status;
-    data = { message: error.message, ...(error.refused && { outcome: 'REFUSED' }) };
-  }
-  if (config.method !== 'get') localStorage.setItem(store, JSON.stringify(bank));
+  const mutation = config.method !== 'get' && !['/auth/login', '/auth/logout', '/auth/refresh'].includes(url.pathname);
+  // Commit both legs or a durable refusal before simulating network latency.
+  const { data, status } = await changeBank(mutation, bank => {
+    const status = config.method === 'delete' ? 204 : config.method === 'post' &&
+      /^\/(transactions\/|accounts$|auth\/register)/.test(url.pathname) ? 201 : 200;
+    try {
+      return { status, data: respond(bank, url, config.method!, String(config.headers.Authorization), config.data, key) };
+    } catch (error) {
+      if (!(error instanceof Rejection)) throw error;
+      return { status: error.status, data: { message: error.message, ...(error.refused && { outcome: 'REFUSED' }) } };
+    }
+  });
   // Drop the response *after* committing, and let the immediate automatic check miss too.
   if (lost) missedCheck = key;
   await wait(transfer ? 1150 : 90);
+  checkGeneration();
   if (lost || !navigator.onLine) throw offline();
   const response = { data, status, config, headers: {}, statusText: '' };
   if (status >= 400) throw new AxiosError(String(status), AxiosError.ERR_BAD_REQUEST, config, null, response);
   return response;
 };
 
-export function install() {
-  if (!localStorage.getItem(store)) reset();
+export async function install() {
+  await openBank();
   api.defaults.adapter = adapter;
   axios.defaults.adapter = adapter; // Refresh uses standalone axios.
 }

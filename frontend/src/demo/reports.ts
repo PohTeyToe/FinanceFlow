@@ -40,7 +40,8 @@ function byCategory(list: Transaction[]) {
 
 export function analytics(books: Books, report: string, query: URLSearchParams) {
   const active = new Set(books.accounts.map(account => account.id));
-  books = { ...books, transactions: books.transactions.filter(t => active.has(t.accountId) && !active.has(t.recipientAccountId ?? '')) };
+  const own = new Set([...active, ...books.closed]);
+  books = { ...books, transactions: books.transactions.filter(t => active.has(t.accountId) && !own.has(t.recipientAccountId ?? '')) };
   if (report === 'spending-by-category') {
     const { start, end, list } = between(books, query);
     return { startDate: start, endDate: end, totalSpending: total(list.filter(isSpending)), categories: byCategory(list) };

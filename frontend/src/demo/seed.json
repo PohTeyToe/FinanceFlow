@@ -1,5 +1,5 @@
 {
-"user": {"id": "5eed0000-0000-4000-8000-000000000001", "email": "maya.okafor@seed-v1.example", "firstName": "Maya", "lastName": "Okafor"},
+"user": {"id": "5eed0000-0000-4000-8000-000000000001", "email": "maya.okafor@example.com", "firstName": "Maya", "lastName": "Okafor"},
 "accounts": [
 {"id": "5eed0000-0000-4000-8000-0000000a0001", "accountNumber": "CHK-SEED-0001", "accountType": "CHECKING", "accountName": "Everyday Checking", "balance": 9977.83},
 {"id": "5eed0000-0000-4000-8000-0000000a0002", "accountNumber": "SAV-SEED-0001", "accountType": "SAVINGS", "accountName": "Rainy Day Savings", "balance": 7415.96},

@@ -6,7 +6,7 @@ import './bank.css';
 async function start() {
   if (import.meta.env.MODE === 'demo') {
     const { install } = await import('./demo/bank');
-    install();
+    await install();
   }
 
   ReactDOM.createRoot(document.getElementById('root')!).render(

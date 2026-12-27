@@ -12,10 +12,11 @@ export interface Books {
   accounts: Account[];
   transactions: Transaction[];
   decisions: Record<string, Decision>;
+  closed: string[];
 }
 
 export function find(books: Books, id: string) {
-  const account = books.accounts.find(a => a.id === id);
+  const account = books.accounts.find(a => a.id === id.toLowerCase());
   if (!account) throw new Rejection(404, 'Account not found with ID: ' + id);
   return account;
 }
@@ -40,9 +41,10 @@ const types = { deposit: TransactionType.DEPOSIT, withdraw: TransactionType.WITH
 export function move(books: Books, endpoint: string, request: Request, key = ''): Receipt {
   const settling = endpoint === 'settle';
   const action = settling ? request.action : endpoint;
-  const { amount, toAccountId } = request;
-  const accountId = settling ? request.accountId ?? request.fromAccountId :
-    action === 'transfer' ? request.fromAccountId : request.accountId;
+  const { amount } = request;
+  const toAccountId = request.toAccountId?.toLowerCase();
+  const accountId = (settling ? request.accountId ?? request.fromAccountId :
+    action === 'transfer' ? request.fromAccountId : request.accountId)?.toLowerCase();
   if (!accountId || !validId(accountId) || (toAccountId != null && !validId(toAccountId)) ||
       !validAmount(amount) || !amount || !['withdraw', 'deposit', 'transfer'].includes(action ?? '') ||
       (action === 'transfer') !== !!toAccountId || (settling && !key.trim()) ||

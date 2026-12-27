@@ -32,6 +32,7 @@ export default function Layout() {
   };
 
   return <div className={'bank ' + mode + (scenic ? ' scenic' : '')}>
+    <DemoLabel />
     <header className="mast">
       <div className="wrap">
         <button className="brand" onClick={() => visit('Dashboard')}>
@@ -42,7 +43,6 @@ export default function Layout() {
             aria-current={name.toLowerCase() === page ? 'page' : undefined}>{name}</button>)}
         </nav>
         <div className="tools">
-          <DemoLabel />
           <button className="avatar" title="Profile and settings" aria-haspopup="menu"
             onClick={e => { setMobile(false); setAnchor(e.currentTarget); }}>
             {user?.firstName?.charAt(0) || '?'}

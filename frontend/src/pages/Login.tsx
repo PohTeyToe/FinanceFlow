@@ -22,7 +22,7 @@ const demo = import.meta.env.MODE === 'demo';
 
 export default function Login() {
   const [formData, setFormData] = useState<LoginRequest>({
-    email: demo ? 'maya.okafor@seed-v1.example' : '',
+    email: demo ? 'maya.okafor@example.com' : '',
     password: demo ? 'password123' : '',
   });
   const [showPassword, setShowPassword] = useState(false);

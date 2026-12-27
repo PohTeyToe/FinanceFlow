@@ -1,4 +1,4 @@
-import { accessKey, refreshKey, ownerKey } from './storageKeys';
+import { storage, accessKey, refreshKey, ownerKey } from './storageKeys';
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || '/api';
@@ -26,10 +26,10 @@ export function bindSession(userId?: string) {
 
 api.interceptors.request.use(
   (config: InternalAxiosRequestConfig & { moneyOwner?: string }) => {
-    const token = localStorage.getItem(accessKey);
+    const token = storage().getItem(accessKey);
     if (SIGN_IN_PATHS.includes(config.url ?? '')) return config;
     const owner = config.moneyOwner ?? tabOwner;
-    if (owner && owner !== localStorage.getItem(ownerKey)) {
+    if (owner && owner !== storage().getItem(ownerKey)) {
       throw new Error('The signed-in person changed');
     }
     if (token && config.headers) {
@@ -43,9 +43,9 @@ api.interceptors.request.use(
 );
 
 function signOut() {
-  localStorage.removeItem(ownerKey);
-  localStorage.removeItem(accessKey);
-  localStorage.removeItem(refreshKey);
+  storage().removeItem(ownerKey);
+  storage().removeItem(accessKey);
+  storage().removeItem(refreshKey);
   window.location.href = import.meta.env.MODE === 'demo' ? '#/login' : '/login';
 }
 
@@ -60,14 +60,14 @@ function renewSession(refreshToken: string) {
   const existing = renewals.get(refreshToken);
   if (existing) return existing;
 
-  const replaced = () => refreshToken !== localStorage.getItem(refreshKey);
+  const replaced = () => refreshToken !== storage().getItem(refreshKey);
   const renew = async () => {
     if (replaced()) return;
     try {
       const { data } = await axios.post(`${API_BASE_URL}/auth/refresh`, { refreshToken }, { timeout: TIMEOUT_MS });
       if (replaced()) return;
-      localStorage.setItem(accessKey, data.accessToken);
-      localStorage.setItem(refreshKey, data.refreshToken);
+      storage().setItem(accessKey, data.accessToken);
+      storage().setItem(refreshKey, data.refreshToken);
     } catch (error) {
       // Without Web Locks another tab can use the token first. Give it time to save the new one.
       const usedElsewhere = !navigator.locks && axios.isAxiosError(error) && error.response?.status === 401;
@@ -94,8 +94,8 @@ api.interceptors.response.use(
     }
 
     const payment = /^\/transactions\/(deposit|withdraw|transfer)$/.test(originalRequest.url ?? '');
-    const current = () => originalRequest.headers.Authorization === `Bearer ${localStorage.getItem(accessKey)}`;
-    const refreshToken = localStorage.getItem(refreshKey);
+    const current = () => originalRequest.headers.Authorization === `Bearer ${storage().getItem(accessKey)}`;
+    const refreshToken = storage().getItem(refreshKey);
     if (originalRequest._retry || !refreshToken) {
       if (payment) throw new PaymentSignInError();
       if (current()) signOut();
@@ -110,13 +110,13 @@ api.interceptors.response.use(
         await renewSession(refreshToken);
       } catch (refreshError) {
         if (payment) throw new PaymentSignInError();
-        if (refreshToken === localStorage.getItem(refreshKey) && axios.isAxiosError(refreshError)
+        if (refreshToken === storage().getItem(refreshKey) && axios.isAxiosError(refreshError)
           && refreshError.response?.status === 401) signOut();
         throw refreshError;
       }
     }
     if (originalRequest.url === '/auth/logout') {
-      originalRequest.data = { refreshToken: localStorage.getItem(refreshKey) };
+      originalRequest.data = { refreshToken: storage().getItem(refreshKey) };
     }
     // Preserve the original body and Idempotency-Key on the one allowed retry.
     return api(originalRequest);

@@ -1,5 +1,16 @@
-.demo-label { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; }
-.demo-label button { min-height: 44px; color: var(--teal); text-decoration: underline; text-underline-offset: 4px; }
+.bank .demo-label {
+  display: flex; align-items: center; justify-content: center; gap: 14px;
+  font-size: 14px; color: #482f10; background: #ffebaa; width: 100%;
+  padding: 4px 12px; min-height: 38px; text-align: center; flex-wrap: wrap;
+}
+.demo-label > b { font-weight: 800; }
+.demo-label > div { display: flex; gap: 14px; }
+.demo-label button { min-height: 30px; text-decoration: underline; text-underline-offset: 3px; }
+.bank .demo-label button:focus-visible { outline-color: #102f43; }
+@media(max-width:760px) {
+  .bank .demo-label { font-size: 13px; gap: 0 12px; padding-block: 2px; }
+  .demo-label > span { order: 2; font-size: 12px; padding-bottom: 5px; }
+}
 .headline button.try-lost {
   margin-top: 14px; padding: 0 16px; min-height: 41px; font-size: 14px;
   background: #fff4c9; color: #123848; border-radius: 24px; box-shadow: 0 2px 1px #14394128;
@@ -10,12 +21,7 @@
   color: var(--ink); cursor: pointer; font-weight: 550; margin: 10px 0 -7px; min-height: 42px;
 }
 .simulate input { accent-color: #006458; margin: 0; width: 19px; height: 19px; flex-shrink: 0; }
-@media(max-width:1150px) {
-  .demo-label { flex-direction: column; gap: 0; position: relative; min-width: 100px; }
-  .demo-label button { min-height: 26px; }
-}
 @media(max-width:760px) {
-  .demo-label { font-size: 12px; }
   .headline button.try-lost { font-size: 13px; margin-top: 9px; padding-inline: 13px; min-height: 38px; }
   .simulate { margin-top: 8px; font-size: 13px; }
 }

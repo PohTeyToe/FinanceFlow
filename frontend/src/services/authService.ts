@@ -1,4 +1,4 @@
-import { refreshKey } from './storageKeys';
+import { storage, refreshKey } from './storageKeys';
 import api from './api';
 import type { AuthResponse, LoginRequest, RegisterRequest, User } from '../types';
 
@@ -24,7 +24,7 @@ export const authService = {
   },
 
   async logout(): Promise<void> {
-    const refreshToken = localStorage.getItem(refreshKey);
+    const refreshToken = storage().getItem(refreshKey);
     if (refreshToken) {
       await api.post('/auth/logout', { refreshToken });
     }

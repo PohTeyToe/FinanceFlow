@@ -27,7 +27,7 @@ async function request(path: string, data?: object, key?: string) {
 let accountId: string;
 let toAccountId: string;
 beforeEach(async () => {
-  if (!gateway) { localStorage.clear(); install(); }
+  if (!gateway) { localStorage.clear(); await install(); }
   token = '';
   const auth = await request('/auth/register', { firstName: 'Alex', lastName: 'Example',
     email: crypto.randomUUID() + '@example.com', password: 'password123' });
@@ -90,3 +90,18 @@ test.skipIf(!!gateway)('a lost reply and missed automatic check leave one transf
   expect(await request('/transactions/settle', check, key)).toMatchObject({ status: 201, data: { balanceAfter: 60 } });
   expect((await request('/transactions')).data.totalElements).toBe(2);
 });
+
+test('account UUID case does not change the movement, receipt or opening instant', async () => {
+  const upper = accountId.toUpperCase();
+  const key = crypto.randomUUID();
+  const accounts = (await request('/accounts')).data;
+  const summary = accounts.find((item: { id: string }) => item.id === accountId);
+  expect(Date.parse(summary.createdAt)).toBeGreaterThan(0);
+  const first = await request('/transactions/transfer', {
+    fromAccountId: upper, toAccountId: toAccountId.toUpperCase(), amount: 5,
+  }, key);
+  expect(first).toMatchObject({ status: 201, data: { accountId, recipientAccountId: toAccountId, balanceAfter: 95 } });
+  expect(await request('/transactions/settle', { action: 'transfer', accountId, toAccountId, amount: 5 }, key)).toEqual(first);
+  expect((await request('/accounts/' + upper)).data.balance).toBe(95);
+  expect((await request('/transactions?accountId=' + upper)).data.totalElements).toBe(1);
+}, 20000);
