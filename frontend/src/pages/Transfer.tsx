@@ -159,7 +159,7 @@ function TransferForm() {
   const validPair = from && to && from !== to;
   const isStep2Valid = amount > 0 && !isTooMuch && !exceedsLimit && !hasExtraDecimals;
   const confirm = () => {
-    if (demo && loseReply) armLoss();
+    if (demo) armLoss(loseReply);
     send({ action: 'transfer', data: formData });
   };
 

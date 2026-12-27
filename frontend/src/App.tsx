@@ -12,7 +12,7 @@ import Dashboard from './pages/Dashboard';
 import Accounts from './pages/Accounts';
 import Transactions from './pages/Transactions';
 import Transfer from './pages/Transfer';
-import { lazy, Suspense } from 'react';
+import { Component, lazy, Suspense, type ReactNode } from 'react';
 
 const Analytics = lazy(() => import('./pages/Analytics'));
 
@@ -27,6 +27,21 @@ const queryClient = new QueryClient({
 });
 
 const Router = import.meta.env.MODE === 'demo' ? HashRouter : BrowserRouter;
+
+// A tab left open across releases can refer to a retired Analytics file.
+// Keep navigation and the payment provider mounted while offering recovery.
+class AnalyticsBoundary extends Component<{ children: ReactNode }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return <div role="alert">
+      <p>We couldn’t load Analytics. Reload to try again.</p>
+      <button className="solid" onClick={() => window.location.reload()}>Reload</button>
+    </div>;
+  }
+}
 
 function App() {
   return (
@@ -50,7 +65,11 @@ function App() {
                 <Route path="/dashboard" element={<Dashboard />} />
                 <Route path="/accounts" element={<Accounts />} />
                 <Route path="/transactions" element={<Transactions />} />
-                <Route path="/analytics" element={<Suspense fallback={<p role="status">Loading analytics…</p>}><Analytics /></Suspense>} />
+                <Route path="/analytics" element={
+                  <AnalyticsBoundary>
+                    <Suspense fallback={<p role="status">Loading analytics…</p>}><Analytics /></Suspense>
+                  </AnalyticsBoundary>
+                } />
                 <Route path="/transfer" element={<Transfer />} />
               </Route>
 

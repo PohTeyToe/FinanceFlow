@@ -1,4 +1,4 @@
-import { useContext, useMemo, useState } from 'react';
+import { useContext, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Skeleton } from '@mui/material';
 import { useAccounts } from '../hooks/useAccounts';
@@ -34,6 +34,7 @@ export default function Dashboard() {
   const { data: current, error: accountsError, refetch } = useAccounts();
   const { data: summary, error: summaryError, refetch: refreshSummary } = useAccountSummary();
   const { data, error: historyError, refetch: refreshHistory } = useTransactions({ size: 5 });
+  const accountPicker = useRef<HTMLSelectElement>(null);
   const [selected, setSelected] = useState('');
   const [index, setIndex] = useState(days - 1);
   const start = startDate(new Date());
@@ -63,7 +64,7 @@ export default function Dashboard() {
         <h1 className="sr-only">Welcome back, {user?.firstName}</h1>
         <div className="balance-label">
           {accounts?.length ? <label><b>{account?.accountName || 'Total balance'}</b> <Icon name="down" size={17} />
-            <select aria-label="Balance for" value={account?.id ?? ''} onChange={e => setSelected(e.target.value)}>
+            <select ref={accountPicker} aria-label="Balance for" value={account?.id ?? ''} onChange={e => setSelected(e.target.value)}>
               <option value="">Total balance</option>
               {accounts?.map(a => <option key={a.id} value={a.id}>{a.accountName} · {a.accountNumber}</option>)}
             </select>
@@ -84,7 +85,7 @@ export default function Dashboard() {
           <button disabled={!!payments?.pending} className="glass" onClick={() => cash('withdraw')}>
             <Icon name="withdraw" />Withdraw
           </button>
-        </div> : <button className="glass" onClick={() => setIndex(days - 1)}><Icon name="reset"/>Back to today</button>}
+        </div> : <button className="glass" onClick={() => { setIndex(days - 1); accountPicker.current?.focus(); }}><Icon name="reset"/>Back to today</button>}
         {live && import.meta.env.MODE === 'demo' && canTry && <button className="try-lost"
           disabled={!!payments?.pending} onClick={() => { payments?.dismiss(); navigate('/transfer', { state: { lose: true, from: account?.id } }); }}>
           Try a lost reply · See money move once <Icon name="next" size={17} />

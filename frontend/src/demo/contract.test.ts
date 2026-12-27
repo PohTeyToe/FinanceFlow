@@ -83,7 +83,7 @@ test('settle first, insufficient funds and missing accounts return durable refus
 
 test.skipIf(!!gateway)('a lost reply and missed automatic check leave one transfer for Check now', async () => {
   const key = crypto.randomUUID();
-  armLoss();
+  armLoss(true);
   await expect(request('/transactions/transfer', { fromAccountId: accountId, toAccountId, amount: 40 }, key)).rejects.toThrow();
   const check = { action: 'transfer', accountId, toAccountId, amount: 40 };
   await expect(request('/transactions/settle', check, key)).rejects.toThrow();

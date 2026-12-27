@@ -55,7 +55,7 @@
   position: absolute; left: var(--x); height: var(--level); bottom: 0;
   border-left: 1px dashed #fffbe5b3; pointer-events: none;
 }
-.float { left: var(--x); bottom: var(--level); width: var(--boat); transform: translate(-53%, 16%); touch-action: none; }
+.float { left: var(--x); bottom: var(--level); width: var(--boat); transform: translate(-53%, 16%); touch-action: pan-y; }
 .float img { width: 100%; display: block; -webkit-user-drag: none; cursor: grab; }
 .tide-track:active img { cursor: grabbing; }
 .trace { top: calc(100% + 4px); width: 100%; height: 39px; }

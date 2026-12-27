@@ -6,14 +6,15 @@ import tug from '../art/tug.svg';
 import './tide.css';
 
 const last = days - 1;
-const mark = (n: number) => n % 1000000 === 0 && n ? '$' + n / 1000000 + 'm' :
-  n % 1000 === 0 && n ? '$' + n / 1000 + 'k' : '$' + Number(n.toFixed(2)).toLocaleString('en-US');
+const mark = (n: number) => n >= 1_000_000 ? '$' + n / 1_000_000 + 'm' :
+  n >= 1000 ? '$' + n / 1000 + 'k' : '$' + n.toLocaleString('en-US');
 
 export default function BalanceTide({ tide, index, onChange }: {
   tide: Tide; index: number; onChange: (day: number) => void;
 }) {
   const ruler = useRef<HTMLDivElement>(null);
   const offset = useRef(0);
+  const touch = useRef<{ x: number; y: number; day: number; swipe?: 'across' | 'scroll' }>();
   const slider = useRef<HTMLDivElement>(null);
   const { ticks, height, high, low } = scale(tide);
   const { date, balance } = tide[index];
@@ -47,12 +48,33 @@ export default function BalanceTide({ tide, index, onChange }: {
       onPointerDown={e => {
         if (!e.isPrimary || e.button !== 0) return;
         e.currentTarget.setPointerCapture(e.pointerId);
-        e.currentTarget.focus({ preventScroll: true });
+        // A vertical gesture belongs to the browser, even if it starts on the boat.
+        e.preventDefault();
         const { left, width } = ruler.current!.getBoundingClientRect();
         offset.current = e.target instanceof HTMLImageElement ? e.clientX - left - width * index / last : 0;
-        point(e);
+        if (e.pointerType === 'touch') touch.current = { x: e.clientX, y: e.clientY, day: index };
+        else point(e);
       }}
-      onPointerMove={e => { if (e.currentTarget.hasPointerCapture(e.pointerId)) point(e); }}>
+      onPointerMove={e => {
+        if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+        const start = touch.current;
+        if (start && !start.swipe) {
+          const dx = Math.abs(e.clientX - start.x), dy = Math.abs(e.clientY - start.y);
+          if (Math.max(dx, dy) < 7) return;
+          start.swipe = dx > dy ? 'across' : 'scroll';
+        }
+        if (!start || start.swipe === 'across') point(e);
+      }}
+      onPointerUp={e => {
+        if (!e.isPrimary || !touch.current) return;
+        if (touch.current.swipe !== 'scroll') point(e);
+        touch.current = undefined;
+      }}
+      onPointerCancel={e => {
+        if (!e.isPrimary || !touch.current) return;
+        move(touch.current.day);
+        touch.current = undefined;
+      }}>
       <div className="rail" ref={ruler}>
         <div className="guide" aria-hidden="true" />
         <div className="float"><img alt="" draggable="false" src={tug} /></div>
