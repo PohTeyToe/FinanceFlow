@@ -52,6 +52,8 @@ test('the build stops when the gateway or the lock wait stops matching the model
     ['fallback', 'HttpStatus.SERVICE_UNAVAILABLE)', 'HttpStatus.ACCEPTED)'],
     // A payment goes out once. After that the app only asks.
     ['payments', 'if (!pending.length && submission', 'if (submission'],
+    ['payments', 'submission && clicked === withdrawals', 'submission'],
+    ['payments', 'const clicked = withdrawals;', 'const clicked = 0;'],
     ['payments', 'if (!decision && stillSignedIn()) decision = await ask(sent);', ''],
     ['payments', 'if (!decision && stillSignedIn()) decision = await ask(sent);', 'if (!decision && stillSignedIn()) decision = await ask(sent, original);'],
     ['payments', 'if (!decision && stillSignedIn()) decision = await ask(sent);', 'if (!decision && stillSignedIn()) decision = await ask(sent);\n      if (!decision) decision = await ask(sent);'],
