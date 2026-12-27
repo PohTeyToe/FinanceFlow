@@ -45,7 +45,8 @@ const APP = {
     'letdecision=original?awaitask(sent,original):undefined;if(!decision&&stillSignedIn())decision=awaitask(sent);',
     'constopen=journal.open.map((entry)=>entry===sent?{...entry,unreachable:true}:entry);save({...journal,open},publish);return;',
     // Only a matching receipt or a refusal the bank recorded counts as an answer.
-    "if(receipt?.id&&receipt.status==='COMPLETED'&&receipt.transactionType===receiptTypes[action]",
+    "if(receipt?.id&&receipt.status==='COMPLETED'&&receipt.transactionType===receiptTypes[action]&&receipt.accountId===accountId"
+      +'&&(receipt.recipientAccountId??undefined)===toAccountId&&receipt.amount===amount){',
     "error.response?.data?.outcome==='REFUSED'&&[400,404].includes(error.response.status)"],
   notice:['if(sent||queued)return;', 'sent&&(sent.unreachable||problem)&&online&&!checking&&<Button', 'onClick={check}>Checknow</Button>',
     'if(checkInProgress.current||(!pending&&current.damaged===undefined))return;'],
@@ -99,18 +100,31 @@ export function gatewayLimits({ application, profiles, fallback, java, transacti
   if (transactions.some(text => /lock[._]timeout|statement[._]timeout|QueryHint|SKIP LOCKED|NOWAIT|@Transactional\([^)]*timeout|default-timeout|jdbc:\S*\?|max(?:imum)?-?pool-?size|connection-?(?:timeout|init-?sql)|data-?source-?properties/i.test(code(settings(text))))) stop('Payments no longer wait for a locked account.')
   // A question waits for a payment with the same key, but never for an account.
   const bank = transactions.map(text => code(text).replace(/\s+/g, ''))
-  for (const part of ['@RequestMapping("/api/transactions")', '@PostMapping("/settle")', '.body(transactionService.settle(request.movement(),user.userId(),key));',
-    'returnlockAndFindDecision(request,scopedKey).orElseThrow(()->refuse(scopedKey,request,400,"Cancelledbeforeitwasmade"));',
+  for (const part of ['@RequestMapping("/api/transactions")', '@PostMapping("/settle")',
+    // Every payment endpoint hands its key to the service.
+    ...['deposit', 'withdraw', 'transfer'].map(name => 'TransactionDtotransaction=transactionService.'+name+'(request,user.userId(),idempotencyKey);'), '.body(transactionService.settle(request.movement(),user.userId(),key));',
+    // The lock comes first, so an answer never overtakes the payment.
+    'transactionRepository.lockRequest(Long.parseUnsignedLong(scopedKey,0,16,16));varreceipt=transactionRepository.findByIdempotencyKey(scopedKey);',
+    'publicTransactionDtosettle(MoneyMoverequest,UUIDuserId,Stringkey){StringscopedKey=scopeIdempotencyKey(userId,key);if(scopedKey==null){thrownewIllegalArgumentException("Idempotency-Keyisrequiredforsettlement");}'
+      +'returnlockAndFindDecision(request,scopedKey).orElseThrow(()->refuse(scopedKey,request,400,"Cancelledbeforeitwasmade"));',
+    // A payment holds its key before it waits for an account, so a question can't overtake it.
+    'privateTransactionDtomove(MoneyMoverequest,UUIDuserId,Stringkey){StringscopedKey=scopeIdempotencyKey(userId,key);if(scopedKey!=null){varresult=lockAndFindDecision(request,scopedKey);'
+      +'if(result.isPresent()){returnresult.get();}}LockedAccountsaccounts;try{accounts=lockAndCheck(request,userId);}',
     '@Query(value="SELECT1FROMpg_advisory_xact_lock(:key)",nativeQuery=true)intlockRequest(longkey);']) {
-    if (!bank.some(text => text.includes(part))) stop('The bank answers a question about a payment differently.')
+    if (!bank.some(text => text.includes(part))) stop('The bank takes or looks up a payment differently.')
   }
+  // Settle and the three payment endpoints read the same header.
+  if (!bank.some(text => text.split('@RequestHeader(value="Idempotency-Key",required=false)String').length === 5)) stop('The bank reads the key from another place.')
   const app = { payments, notice, page, client }
   for (const [name, parts] of Object.entries(APP)) {
     const text = code(app[name]).replace(/\s+/g, '')
     for (const part of parts) if (text.split(part).length !== 2) stop('The app handles a missing answer differently in its '+name+': '+part)
   }
+  // One place sends the payment, one asks, and only the sign-in renewal repeats a request.
+  const count = (text, pattern) => code(text).match(pattern)?.length
+  if (count(payments, /\bask\(/g) !== 3 || count(payments, /\bapi\b\s*[.(]/g) !== 1 || count(client, /interceptors\.response\.use\(/g) !== 1 || count(client, /\bapi\(/g) !== 1) stop('The app sends or asks in another place.')
   // It asks again when Jo comes back or taps Check now. Nothing repeats on a timer.
-  if (/setInterval|setTimeout|retry/i.test(code(payments)) || /setInterval/.test(code(notice))
+  if (/setInterval|setTimeout|retry/i.test(code(payments)) || /setInterval/.test(code(notice)) || count(notice, /setTimeout/g) !== 1
     || notice.match(/addEventListener\('(\w+)', check\)/g)?.join() !== ['online', 'focus', 'pageshow', 'visibilitychange'].map(name => `addEventListener('${name}', check)`).join()) stop('The app asks the bank at other times.')
   const says = Object.fromEntries(Object.entries(SAYS).map(([name, pattern]) => {
     const text = pattern.exec(notice)?.[1].replace(/\$\{(?:name|label)\}/, '%s').replace('${accountName}', '')

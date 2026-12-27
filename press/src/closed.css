@@ -12,7 +12,7 @@
 .retry-reply { display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin-bottom:14px;
   font:500 clamp(13px,1.1vw,17px) var(--mono); text-transform:uppercase; color:#d2d0c4 }
 .retry-reply strong { font:800 clamp(26px,2.9vw,46px) 'DM Sans Variable',Arial,sans-serif; letter-spacing:-.05em; text-transform:none; color:var(--mint) }
-.retry-reply [data-kind=missing], .retry-reply [data-kind=short] { color:var(--orange) }
+.retry-reply [data-kind=missing], .retry-reply [data-kind=short], .retry-reply [data-kind=refused] { color:var(--orange) }
 .retry-reply [data-kind=missing]::before { content:'✕ '; font-size:.7em }
 .retry-reply [data-kind=repeat]::before, .retry-reply [data-kind=paid]::before { content:'✓ '; font-size:.7em }
 .closed-balances { display:grid; grid-template-columns:repeat(3,1fr); gap:10px }
@@ -35,7 +35,7 @@
 .closed-board .sam { background:#ff875921 }
 .closed-board .sam th { color:var(--orange) }
 .closed-board td[data-kind] { color:var(--sheet) }
-.closed-board td[data-kind=missing], .closed-board td[data-kind=short], .closed-board td[data-kind=open] { color:var(--orange) }
+.closed-board td[data-kind=missing], .closed-board td[data-kind=short], .closed-board td[data-kind=refused], .closed-board td[data-kind=open] { color:var(--orange) }
 .closed-start { margin-top:22px; font-weight:600; letter-spacing:-.02em }
 #closed-reset { background:var(--sun); padding:11px; border-radius:6px; font-size:14px }
 #closed-stage .field > p { font-weight:650; font-size:17px; letter-spacing:-.03em }

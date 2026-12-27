@@ -307,6 +307,11 @@ class PressGatewayPostgresTest extends PostgresIntegrationTest {
             assertThat(reply.at()).as(name + " heard back").isBetween(tap.replied() - 0.25, tap.replied() + SLACK);
             assertThat(ARRIVED.contains(name)).as(name + " reached transaction-service").isEqualTo(tap.arrives());
             if (tap.status() == 201) {
+                // The app takes a receipt only if all of this matches its payment.
+                assertThat(List.of("status", "transactionType", "accountId", "recipientAccountId").stream().map(field -> reply.body().get(field).asString()).toList())
+                        .as(name + "'s receipt").containsExactly("COMPLETED", "TRANSFER_OUT", checking.toString(), cafe.toString());
+                assertThat(reply.body().get("amount").isNumber()).isTrue();
+                assertThat(reply.body().get("amount").decimalValue()).isEqualByComparingTo(PRICE);
                 assertThat(reply.body().get("id").asString()).as(name + "'s receipt").isEqualTo(receipts.get(run + " call " + tap.receipt()).get("id"));
             } else if (tap.status() == 400) {
                 cancelled(reply);

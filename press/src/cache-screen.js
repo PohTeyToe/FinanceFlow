@@ -80,7 +80,7 @@ export function renderCache(code, { share, java }) {
           <tbody></tbody>
         </table>
       </div>
-      <p class="cache-start">This is how FinanceFlow’s Dashboard and Transfer page worked before December 25, 2026. Jo has ${dollars(OPENING)} in Checking and pays the Cafe with key A. The reply is lost.
+      <p class="cache-start">Before December 25, 2026, FinanceFlow’s Dashboard took Total Balance from a saved summary. Jo has ${dollars(OPENING)} in Checking and pays the Cafe with key A. The reply is lost.
         Each look reloads the Dashboard. Its totals come from a summary Redis keeps for ${minutes}. The Checking line is live.</p>
       <p class="cache-start">Today a reload adds up Total Balance from the live accounts. This month’s expenses still come from the saved summary.
         If a reply goes missing, the Transfer page asks the bank about that key. Asking never pays. A new form gets a new key and pays again.</p>

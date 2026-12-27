@@ -15,7 +15,7 @@ export const EXAMPLES = {
   'Same words':'Q,12,4,0.11.16',
   'Slow bank':'Q,12,0,0',
   'Never sent':'Q,29,5,11.16.17',
-  'Before Dec 25':'_,12,4,0.11.16'
+  'Paid twice':'_,12,4,0.11.16'
 }
 const DEFAULT = EXAMPLES['Same words']
 // The app's own words for a payment it's still asking about, and for both answers.
@@ -231,7 +231,7 @@ export function explain(run, call) {
   // Jo's taps alone can't shut it the first time. The other customers' payments count too.
   const again = frames.some(frame => frame.at < call.at && frame.breaker === 'testing')
   const refused = (call.breaker !== 'open' ? 'The gateway only lets a few calls through to test the bank, and every place is taken. '
-    : 'The gateway is shut for '+WAIT+' seconds because '+(again ? 'more payments timed out while it tested the bank. ' : 'too many payments timed out, other customers’ included. '))
+    : 'The gateway is shut for '+WAIT+' seconds because '+(again ? 'more calls timed out while it tested the bank. ' : 'too many calls timed out, other customers’ included. '))
   if (call.asks) {
     const { payment } = call, start = call.auto ? 'At '+clock(call.at)+' the app asks the bank by itself what happened to the payment. ' : 'Jo taps Check now at '+clock(call.at)+'. '
     if (call.status === 'refused') return start+refused+'The question never reaches the bank.'+(call.auto ? ' The app shows a Check now button.' : '')
@@ -245,9 +245,11 @@ export function explain(run, call) {
   if (call.status === 'refused') return start+refused+(asks ? 'It never sends this payment, so the app asks the bank what happened.'
     : 'It answers at once with the same message, but this payment was never sent.')
   const landed = paid(call) ? 'pays '+dollars(PRICE) : 'finds the retry key already used and returns receipt #'+call.receipt.ref+', so nothing more is paid'
-  if (call.status === 'late') return start+'The payment reaches the bank and waits for the Cafe’s account. The gateway gives up at '+clock(call.replied)
+  // A repeat never gets to the accounts. It waits for the first payment, which holds the key.
+  const copy = !paid(call)
+  if (call.status === 'late') return start+'The payment reaches the bank and waits for '+(copy ? 'the first one with key A' : 'the Cafe’s account')+'. The gateway gives up at '+clock(call.replied)
     +', but the bank doesn’t. At '+clock(free)+' the transfer '+landed+'. '+(asks ? 'That reply is lost, so the app asks the bank what happened.' : 'Jo never sees that reply.')
-  return start+(call.at < free ? 'The payment waits for the Cafe’s account until '+clock(free)+', inside the '+TIMEOUT+' seconds. It ' : 'The Cafe’s account is free, so the bank answers at once. The transfer ')
+  return start+(call.at < free ? 'The payment waits for '+(copy ? 'the first one with key A' : 'the Cafe’s account')+' until '+clock(free)+', inside the '+TIMEOUT+' seconds. It ' : (copy ? 'The first payment is done' : 'The Cafe’s account is free')+', so the bank answers at once. The transfer ')
     +landed+'.'+(!asks && paid(call) && earlier ? ' Tap '+earlier.number+' already paid, so this is another '+dollars(PRICE)+'.' : '')
 }
 

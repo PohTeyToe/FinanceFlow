@@ -47,7 +47,7 @@ test('cut the power on any line, try again and replay a shared run', async ({ pa
 
   // Cut the second try too, then put its power back.
   await line(/^Cut the power after: Jo’s balance/).press('Enter')
-  await expect(page).toHaveURL(/#power\/t_6000,63$/)
+  await expect(page).toHaveURL(/#power\/t_6000,64$/)
   await expect(tries).toHaveCount(3)
   await line(/^Keep the power on\./).click()
   await expect(page).toHaveURL(/#power\/t_6000,6$/)
@@ -248,7 +248,7 @@ test('nothing below the headline moves between tries', async ({ page }) => {
 test('examples work after visiting every other experiment', async ({ page }) => {
   await page.emulateMedia({ reducedMotion:'reduce' })
   await page.goto('/#receipts')
-  const examples = { session:'Lost phone', gateway:'Before Dec 25', confirm:'Money later', month:'Empty month', power:'After the save' }
+  const examples = { session:'Lost phone', gateway:'Paid twice', confirm:'Money later', month:'Empty month', power:'After the save' }
   for (const round of [1, 2]) for (const [view, name] of Object.entries(examples)) {
     await page.evaluate(hash => { location.hash = hash }, view)
     const example = page.locator('#'+view+'-stage .examples').getByRole('button', { name, exact:true })

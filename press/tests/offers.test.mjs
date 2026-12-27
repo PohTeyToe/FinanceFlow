@@ -97,6 +97,8 @@ test('every short run keeps its offers, payments, words and link consistent', ()
 
 test('a new offer only promises what a yes would find', () => {
   assert.match(explain(run('40,a'), 1), /Offer #1 is still open too\.$/)
+  // The bank's no is final, even when Jo never heard it.
+  assert.doesNotMatch(explain(run('40,y1x,a'), 2), /still open/)
   assert.match(explain(run('500,a,a'), 2), /Offer #1 and #2 are still open too\.$/)
   assert.doesNotMatch(explain(run('500,y1,a'), 2), /still open/)
   assert.match(explain(run('500,m,m,m,m,a'), 5), /new payment\. Offer #1 ran out\.$/)

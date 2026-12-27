@@ -117,7 +117,7 @@ export function renderSession(code, { share, java }) {
     $('#session-remove').disabled = settings.steps.length === 1
     $('#session-add').disabled = settings.steps.length === MAX_STEPS || settings.steps.at(-1).at === LAST
     for (const b of $('#session-share').children) b.ariaPressed = String((b.value === '1') === settings.share)
-    $('.overlap-note').textContent = settings.share ? 'Requests share one refresh, and a payment never signs Jo out.'
+    $('.overlap-note').textContent = settings.share ? 'Requests share one refresh, and sending a payment never signs Jo out.'
       : 'Each request sent its own refresh, and any refused one signed Jo out.'
     for (const b of $('#session-stage .examples').children) b.ariaPressed = String('session/'+EXAMPLES[b.textContent] === run.path)
     settings.steps.forEach((step, i) => {

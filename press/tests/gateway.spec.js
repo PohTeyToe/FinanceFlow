@@ -40,10 +40,10 @@ test('follow two identical errors, set the delay and replay a shared run', async
   await expect(reason).toContainText('if the payment still turns up late, the bank refuses it')
   await expect(card('Checking')).toContainText('$500')
 
-  // Before December 25, 2026 the app sent the payment again without a key.
-  await page.getByRole('button', { name:'Before Dec 25' }).click()
+  // Without a key, every tap is a new payment.
+  await page.getByRole('button', { name:'Paid twice' }).click()
   await expect(page).toHaveURL(/#gateway\/_,12,4,0\.11\.16$/)
-  await expect(keys).toHaveAccessibleDescription('How FinanceFlow’s app worked before December 25, 2026.')
+  await expect(keys).toHaveAccessibleDescription('Every tap sends the payment again. FinanceFlow’s app had no retry key before December 25, 2026.')
   await expect(title).toHaveText('2 errors. 2 payments.')
   await expect(app).toHaveText(['Error 0:10','Error 0:11','Paid 0:16'])
   await expect(bank).toHaveText(['Paid $60 0:12.5','Never sent','Paid $60 0:16'])
@@ -69,7 +69,7 @@ test('follow two identical errors, set the delay and replay a shared run', async
 
   // The first fix: the same payment again, with one key.
   await choose('Same key')
-  await expect(keys).toHaveAccessibleDescription('FinanceFlow’s first fix, from December 25, 2026.')
+  await expect(keys).toHaveAccessibleDescription('Every tap sends the payment again. FinanceFlow’s first fix, from December 25, 2026, reused the key after an error.')
   await expect(title).toHaveText('2 errors. 1 payment.')
   await expect(bank.last()).toHaveText('Copy of #1 0:16')
   await expect(app.last()).toHaveText('Paid 0:16')

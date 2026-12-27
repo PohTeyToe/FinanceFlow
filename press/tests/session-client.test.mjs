@@ -10,6 +10,7 @@ import { authenticate } from '../engine/target/machine.js'
 import auth from '../engine/target/auth.json' with { type: 'json' }
 import { SAYS, SLOT, clock } from '../src/session.js'
 import { sessionRuns } from './session-fixtures.mjs'
+import { EXAMPLES, readGateway, timedOut } from '../src/gateway.js'
 
 // What each action asks the gateway for once Jo is signed in.
 const ASKS = {
@@ -19,6 +20,29 @@ const ASKS = {
 
 const CHECKING = '5eed0000-0000-4000-8000-000000000001', CAFE = '5eed0000-0000-4000-8000-000000000002'
 const press = fileURLToPath(new URL('..', import.meta.url))
+
+// The app's services in one file, talking to a server on this port. Each device gets its own storage.
+async function appOn(server) {
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  const { outputFiles:[{ text }] } = await build({
+    stdin:{ resolveDir:press+'../frontend/src/services', contents:`
+      export { authService } from './authService'
+      export { accountService } from './accountService'
+      export { analyticsService } from './analyticsService'
+      export { transactionService } from './transactionService'
+      export { readJournal, transact } from './unansweredTransactions'` },
+    bundle:true, write:false, platform:'node', format:'cjs', nodePaths:[press+'node_modules'],
+    define:{ 'import.meta.env.VITE_API_URL':JSON.stringify('http://127.0.0.1:'+server.address().port+'/api') }
+  })
+  return () => {
+    const saved = new Map(), window = { location:{ href:'/transfer' } }, module = { exports:{} }
+    const localStorage = { getItem:k => saved.get(k) ?? null, setItem:(k, v) => saved.set(k, String(v)), removeItem:k => saved.delete(k) }
+    // One tab a device, so its locks are always free.
+    const navigator = { locks:{ request:async (name, work) => work() } }
+    new Function('require', 'module', 'exports', 'localStorage', 'window', 'navigator', text)(createRequire(import.meta.url), module, module.exports, localStorage, window, navigator)
+    return { ...module.exports, saved, window }
+  }
+}
 
 function bank() {
   const state = { minute:0, lose:false, asks:0, tape:[], ops:[], transfers:0, asked:[], served:[], tried:[], keys:[] }
@@ -63,26 +87,8 @@ function bank() {
 
 test('the front end signs out, refreshes and pays exactly as the browser model says', { timeout:30000 }, async () => {
   const { state, server } = bank()
-  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
   try {
-    const { outputFiles:[{ text }] } = await build({
-      stdin:{ resolveDir:press+'../frontend/src/services', contents:`
-        export { authService } from './authService'
-        export { accountService } from './accountService'
-        export { analyticsService } from './analyticsService'
-        export { transactionService } from './transactionService'
-        export { readJournal, transact } from './unansweredTransactions'` },
-      bundle:true, write:false, platform:'node', format:'cjs', nodePaths:[press+'node_modules'],
-      define:{ 'import.meta.env.VITE_API_URL':JSON.stringify('http://127.0.0.1:'+server.address().port+'/api') }
-    })
-    const device = () => {
-      const saved = new Map(), window = { location:{ href:'/transfer' } }, module = { exports:{} }
-      const localStorage = { getItem:k => saved.get(k) ?? null, setItem:(k, v) => saved.set(k, String(v)), removeItem:k => saved.delete(k) }
-      // One tab a device, so its locks are always free.
-      const navigator = { locks:{ request:async (name, work) => work() } }
-      new Function('require', 'module', 'exports', 'localStorage', 'window', 'navigator', text)(createRequire(import.meta.url), module, module.exports, localStorage, window, navigator)
-      return { ...module.exports, saved, window }
-    }
+    const device = await appOn(server)
     const today = sessionRuns.filter(run => run.settings.share), seen = new Set(today.flatMap(run => run.steps.map(s => s.act+' '+s.status)))
     for (const kind of ['p swapped','p lost','p refused','c swapped','c lost','c refused','r swapped','r lost','r refused','o out','o lost']) assert.ok(seen.has(kind), kind)
     for (const run of today) {
@@ -132,6 +138,77 @@ test('the front end signs out, refreshes and pays exactly as the browser model s
         }
         assert.equal(state.transfers * 6000, 50000 - step.checking, label)
       }
+    }
+  } finally {
+    server.closeAllConnections()
+    server.close()
+  }
+})
+
+test('after a missing answer the app only asks, exactly as Timed out says', { timeout:30000 }, async () => {
+  const asked = [], replies = []
+  const server = createServer(async (req, res) => {
+    let text = ''
+    for await (const chunk of req) text += chunk
+    const body = JSON.parse(text)
+    asked.push({ path:req.url.replace('/api/transactions/', ''), key:req.headers['idempotency-key'], body })
+    const [status, reply] = replies.shift()(body)
+    res.writeHead(status, { 'Content-Type':'application/json' })
+    res.end(JSON.stringify(reply))
+  })
+  const request = { action:'transfer', data:{ fromAccountId:CHECKING, toAccountId:CAFE, amount:60 } }
+  const receipt = { id:'receipt', status:'COMPLETED', transactionType:'TRANSFER_OUT', accountId:CHECKING, recipientAccountId:CAFE, amount:60 }
+  const ok = () => [201, receipt], down = () => [503, { message:'Transaction service is temporarily unavailable' }]
+  const no = () => [400, { outcome:'REFUSED', message:'Cancelled before it was made' }]
+  try {
+    const device = await appOn(server)
+    const jo = () => {
+      const app = device()
+      app.saved.set('accessToken', 'token')
+      app.saved.set('refreshToken', '1')
+      app.saved.set('sessionUser', 'jo')
+      return {
+        ...app,
+        // A tap sends the form. If a payment is still open, the app has to turn that into a question.
+        async tap(submission = { request, revision:app.readJournal().revision }) {
+          let decision
+          await app.transact('jo', (_, answer) => { decision = answer }, submission)
+          return decision
+        }
+      }
+    }
+    for (const code of [...Object.values(EXAMPLES), 'Q,29,5,11.12.16.17', 'Q,20,0,0.25']) {
+      const run = timedOut(readGateway(code))
+      if (run.settings.key !== 'Q') continue
+      const app = jo()
+      asked.length = 0
+      replies.push(...run.calls.map(call => call.status !== 'ok' ? down : call.receipt.status === 'cancelled' ? no : ok))
+      for (const tap of run.taps.filter(tap => !tap.idle)) {
+        const last = run.calls.findLast(call => call.number === tap.number), decision = await app.tap()
+        assert.equal(!!decision, last.status === 'ok', run.path)
+        if (decision) assert.equal(!!decision.receipt, last.receipt.status !== 'cancelled', run.path)
+        assert.equal(app.readJournal().open.length, decision ? 0 : 1, run.path)
+      }
+      assert.equal(replies.length, 0, run.path)
+      assert.deepEqual(asked.map(call => call.path), run.calls.map(call => call.asks ? 'settle' : 'transfer'), run.path)
+      // One key for a payment and every question about it, and a new one for the next payment.
+      const names = [...new Set(asked.map(call => call.key))]
+      assert.deepEqual(asked.map(call => 'ABCD'[names.indexOf(call.key)]), run.calls.map(call => call.key), run.path)
+      for (const { path, body } of asked) assert.deepEqual(body, path === 'settle' ? { action:'transfer', accountId:CHECKING, toAccountId:CAFE, amount:60 } : request.data, run.path)
+    }
+    // Anything but a matching receipt or a recorded refusal leaves the payment open, and Check now still only asks.
+    const unclear = [...Object.entries({ id:'', status:'PENDING', transactionType:'TRANSFER_IN', accountId:CAFE, recipientAccountId:CHECKING, amount:600 }).map(([field, value]) => () => [201, { ...receipt, [field]:value }]),
+      () => [400, { message:'Invalid request' }], () => [404, {}], () => [500, { outcome:'REFUSED', message:'No' }]]
+    for (const odd of unclear) {
+      const app = jo()
+      asked.length = 0
+      replies.push(odd, odd, odd, ok)
+      assert.equal(await app.tap(), undefined, String(odd()))
+      assert.equal(app.readJournal().open[0].unreachable, true)
+      assert.equal(await app.tap(null), undefined)
+      assert.ok((await app.tap(null)).receipt)
+      assert.deepEqual(asked.map(call => call.path), ['transfer', 'settle', 'settle', 'settle'])
+      assert.equal(new Set(asked.map(call => call.key)).size, 1)
     }
   } finally {
     server.closeAllConnections()

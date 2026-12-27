@@ -118,7 +118,7 @@ function describe({ steps }, index) {
   const open = sent.filter(o => !o.paid && !o.refused).map(o => o.number), shut = offers.filter(o => o.refused).map(o => o.number)
   if (op === 'a') {
     if (offer === 1) return 'Jo asked the assistant to pay the Cafe '+price+'. It can only offer. Jo says yes or no before it runs out at '+clock(mine.until)+'.'
-    const earlier = offers.filter(o => o.number < offer && ['SENT','AWAITING_CONFIRMATION'].includes(o.state)).map(o => o.number)
+    const earlier = offers.filter(o => o.number < offer && !o.refused && ['SENT','AWAITING_CONFIRMATION'].includes(o.state)).map(o => o.number)
     return 'The assistant makes a new offer. Each offer has its own retry key, so the bank would treat a yes to #'+offer+' as a new payment.'
       +(earlier.length ? ' Offer '+list(earlier)+(earlier.length > 1 ? ' are' : ' is')+' still open too.' : '')
   }
@@ -131,7 +131,7 @@ function describe({ steps }, index) {
   }
   if (op === 'y') {
     const late = step.at >= mine.until && bank !== 'none' ? ' The '+TTL+' minutes were up at '+clock(mine.until)+', but they stop counting at the first yes.' : ''
-    const unsure = 'The app can’t tell if money moved, so it marks the offer Sent.'
+    const unsure = 'The app can’t tell if money moved, so the offer stays Sent.'
     if (bank === 'paid') return (answer === 'x' ? 'The bank paid the Cafe '+price+', but its answer got lost. '+unsure : 'The bank paid the Cafe '+price+' and the app knows it.')
       +(payments > 1 ? ' '+name+' has its own retry key, so the bank saw a new payment.' : '')+late
     if (bank === 'copy') return (answer === 'x' ? 'The same offer sends the same key, so the bank returned a copy of receipt #'+step.receipt+'. That answer got lost too.'
