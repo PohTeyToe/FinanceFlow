@@ -26,6 +26,7 @@ page address and shows any open amount for this session while hiding balances.
 **Check now** asks for the decision. It never sends money. New payments wait for
 the open one to be settled. Tabs share a lock for sending and checking. A decision
 invalidates forms prepared before it, including a click queued in another tab.
+Signing out while a click waits for another tab withdraws that payment.
 
 The saved request stays in this browser until the bank answers. Other devices
 and browsers, or a browser whose data was cleared, do not have that key. Check
@@ -91,7 +92,8 @@ a request again, for example when resetting the entire demo database.
 
 ## Deploying the transaction service
 
-Use the [Recreate deployment](../k8s/transaction-service/deployment.yaml) and
+Use the [Recreate deployment](../k8s/transaction-service/deployment.yaml), or on
+ECS the [stop-first limits](../terraform/modules/ecs/main.tf), and
 allow a short outage. Drain and stop every old instance before accepting
 requests on new ones. Old instances ignore deposit and withdrawal keys, so
 a mixed rollout could cancel a request on one instance after another instance

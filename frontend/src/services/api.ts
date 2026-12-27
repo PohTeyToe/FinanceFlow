@@ -59,12 +59,22 @@ function renewSession(refreshToken: string) {
   const existing = renewals.get(refreshToken);
   if (existing) return existing;
 
+  const replaced = () => refreshToken !== localStorage.getItem('refreshToken');
   const renew = async () => {
-    if (refreshToken !== localStorage.getItem('refreshToken')) return;
-    const { data } = await axios.post(`${API_BASE_URL}/auth/refresh`, { refreshToken }, { timeout: TIMEOUT_MS });
-    if (refreshToken !== localStorage.getItem('refreshToken')) return;
-    localStorage.setItem('accessToken', data.accessToken);
-    localStorage.setItem('refreshToken', data.refreshToken);
+    if (replaced()) return;
+    try {
+      const { data } = await axios.post(`${API_BASE_URL}/auth/refresh`, { refreshToken }, { timeout: TIMEOUT_MS });
+      if (replaced()) return;
+      localStorage.setItem('accessToken', data.accessToken);
+      localStorage.setItem('refreshToken', data.refreshToken);
+    } catch (error) {
+      // Without Web Locks another tab can use the token first. Give it time to save the new one.
+      const usedElsewhere = !navigator.locks && axios.isAxiosError(error) && error.response?.status === 401;
+      for (let i = 0; i < 20 && usedElsewhere && !replaced(); i++) {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      if (!replaced()) throw error;
+    }
   };
   const rotation = navigator.locks ? navigator.locks.request('financeflow-renew', renew) : renew();
   const pending = Promise.resolve(rotation).finally(() => renewals.delete(refreshToken));

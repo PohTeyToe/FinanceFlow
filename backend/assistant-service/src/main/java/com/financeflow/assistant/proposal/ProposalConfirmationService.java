@@ -37,8 +37,8 @@ public class ProposalConfirmationService {
 
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(ProposalConfirmationService.class);
 
-    static final String SENT_MESSAGE = "It is not known yet whether the money moved. Press confirm again to "
-            + "check the same transfer. The bank will only make it once.";
+    static final String SENT_MESSAGE = "It is not known yet whether the money moved. Confirm again to finish "
+            + "this transfer. If it wasn't made, this makes it. The bank will only make it once.";
 
     /** How far past the HTTP timeouts a CHECKING claim must be before another confirm may take it over. */
     private static final Duration CLAIM_MARGIN = Duration.ofSeconds(30);

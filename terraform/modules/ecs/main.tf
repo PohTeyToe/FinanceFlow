@@ -288,6 +288,10 @@ resource "aws_ecs_service" "backend_services" {
   desired_count   = each.value.desired_count
   launch_type     = "FARGATE"
 
+  # Stop every old transaction-service task before starting a new one. See docs/money-retries.md.
+  deployment_minimum_healthy_percent = each.key == "transaction-service" ? 0 : 100
+  deployment_maximum_percent         = each.key == "transaction-service" ? 100 : 200
+
   network_configuration {
     subnets          = var.private_subnet_ids
     security_groups  = [aws_security_group.ecs_tasks.id]

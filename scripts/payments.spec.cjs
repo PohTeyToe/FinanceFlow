@@ -531,6 +531,25 @@ async function expire(page, owner) {
   await page.waitForTimeout((owner.expiresIn + 1) * 1000)
 }
 
+test('without Web Locks two tabs renewing together stay signed in', async ({ page, request, context }) => {
+  await context.addInitScript(() => Object.defineProperty(navigator, 'locks', { value: undefined }))
+  const owner = await start(page, request, 1280)
+  const other = await context.newPage()
+  await other.goto(site + '/dashboard')
+  await expect(other.getByText(/Welcome back, Robin/)).toBeVisible()
+  await expire(page, owner)
+  const refresh = api + '/auth/refresh'
+  const first = await hold(page, refresh)
+  await page.goto(site + '/dashboard')
+  expect((await first.arrived).status()).toBe(200)
+  const second = other.waitForResponse(r => r.url() === refresh)
+  await other.reload()
+  expect((await second).status()).toBe(401)
+  first.release()
+  await expect(other.getByText(/Welcome back, Robin/)).toBeVisible()
+  await expect(page.getByText(/Welcome back, Robin/)).toBeVisible()
+})
+
 test('logout after expiry clears the refreshed session', async ({ page, request }) => {
   const owner = await start(page, request, 1280)
   await expire(page, owner)
@@ -710,6 +729,29 @@ for (const fallback of [false, true]) {
     await sam.verify(sam.checking, 5070, 1)
   })
 }
+
+test('signing out withdraws a payment still waiting for another tab', async ({ page, request, context }) => {
+  await start(page, request, 1280)
+  const sam = await person(request, 'Sam')
+  const other = await context.newPage()
+  await other.goto(site + '/login')
+  const held = await hold(page, transfer)
+  await (await prepare(page)).click()
+  expect((await held.arrived).status()).toBe(201)
+  await sam.login(other)
+  await navigate(other, 'Transactions')
+  await (await prepare(other, 'deposit', 70)).click()
+  await expect(other.getByText(/Waiting for the other tab/)).toContainText('$70.00')
+  await logout(other)
+  await sam.login(other)
+  await navigate(other, 'Transactions')
+  // This payment queues behind the withdrawn one, so its receipt proves the first had its turn.
+  await (await prepare(other, 'deposit', 30)).click()
+  await expect(other.getByText(/Waiting for the other tab/)).toContainText('$30.00')
+  held.release()
+  await expect(other.getByText(/Your \$30.00 deposit went through/)).toBeVisible()
+  await sam.verify(sam.checking, 5030, 1)
+})
 
 test('sign-in outage on reload preserves the URL and the pending notice', async ({ page, request }) => {
   const owner = await start(page, request, 390)

@@ -23,6 +23,7 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
   const [online, setOnline] = useState(navigator.onLine);
   const [checking, setChecking] = useState(false);
   const checkInProgress = useRef(false);
+  const signedOut = useRef(false);
   const refresh = useRefreshBalances();
   const refreshOnReturn = useRef(false);
   const sent = journal.open.find((entry) => entry.userId === userId);
@@ -99,6 +100,11 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
     };
   }, [check, publish]);
 
+  useEffect(() => {
+    signedOut.current = false;
+    return () => { signedOut.current = true; };
+  }, []);
+
   const send = (request: MoneyRequest) => {
     if (sent || queued) return;
     setOnline(navigator.onLine);
@@ -107,7 +113,7 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
     setQueued(details(request));
     // Avoid announcing another tab for the ordinary asynchronous lock acquisition.
     const wait = window.setTimeout(() => setWaitingForTab(true), 200);
-    transact(userId, publish, { request, revision: journal.revision })
+    transact(userId, publish, { request, revision: journal.revision, withdrawn: () => signedOut.current })
       .catch(() => setProblem(details(request)))
       .finally(() => {
         window.clearTimeout(wait);
