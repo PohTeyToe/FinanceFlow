@@ -14,8 +14,15 @@ the money moved. A recorded refusal confirms that it did not. The app refreshes
 balances on a decision, immediately in a visible tab or when a hidden tab returns.
 A balance change alone cannot answer the question.
 
+If the gateway refuses the original request with a 401, the bank never saw it.
+The app renews the sign-in and retries once with the same key and body. If renewal
+fails, it keeps the form in this tab for another try. A 401 while **checking** a
+missing answer says nothing about the original. The saved key stays open.
+
 If the bank is unreachable, the app keeps the request and checks again when the
 connection or tab returns, on reload, or when the same person signs back in.
+If sign-in verification is temporarily unavailable on reload, the app keeps the
+page address and shows any open amount for this session while hiding balances.
 **Check now** asks for the decision. It never sends money. New payments wait for
 the open one to be settled. Tabs share a lock for sending and checking. A decision
 invalidates forms prepared before it, including a click queued in another tab.
@@ -24,7 +31,10 @@ The saved request stays in this browser until the bank answers. Other devices
 and browsers, or a browser whose data was cleared, do not have that key. Check
 the account history before starting a new payment there. Signing out hides the
 person’s data and notices across tabs while keeping any unresolved request for
-their next sign-in.
+their next sign-in. If part of the saved data is unreadable, the app preserves
+the raw text separately, checks any usable requests and asks the person to check
+recent transactions before proceeding. If the browser cannot save the request,
+the app sends nothing.
 
 ## API
 
@@ -98,10 +108,15 @@ Keep schema validation enabled.
 
 ## Browser checks
 
+The [payment browser job](../.github/workflows/payments.yml) runs on pull requests.
+It applies the schema as its owner and starts the transaction service with
+initialization disabled and a database role that cannot create tables.
+
 Run [the payment scenarios](../scripts/payments.spec.cjs) with Playwright Test
 and Chromium against a fresh, disposable stack at `http://localhost:3000`.
 Set `JWT_EXPIRATION=25000` on the disposable auth service to include the
-mid-transfer expiry case. The suite creates fictional users and accounts, drops replies after the bank
-commits, and checks receipts, balances and ledger entries through the gateway.
+expiry cases. The suite creates fictional users and accounts, drops replies
+after the bank commits, and checks receipts, balances and ledger entries through
+the gateway.
 From a directory containing a copy of the script and `@playwright/test`, run
 `npx playwright test payments.spec.cjs --workers=1`. Screenshots go in `pictures/`.
