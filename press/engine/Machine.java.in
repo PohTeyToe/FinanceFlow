@@ -26,6 +26,7 @@ public class Machine {
     private final Machine accountRepository = this;
     private final Machine transactionRepository = this;
     private final Machine log = this;
+    private Power power; // Power cut only: notes each write
 
     private enum Layout { PAIR, RETRY, SPENDING, CLOSING }
 
@@ -80,12 +81,15 @@ public class Machine {
 
     private Transaction saveAndFlush(Transaction tx) {
         if (tx.getIdempotencyKey() != null) keys.put(tx.getIdempotencyKey(), tx);
-        return save(tx);
+        save(tx);
+        if (power != null) power.flush(wallet, till);
+        return tx;
     }
 
     private Transaction save(Transaction tx) {
         tx.setId(new UUID(0, rows.size() + 1L));
         rows.add(tx);
+        if (power != null) power.insert(tx, tx.getAccountId().equals(wallet.getId()));
         return tx;
     }
 
@@ -239,6 +243,24 @@ public class Machine {
         Machine m = new Machine(openingCents, Layout.PAIR);
         m.till.setUserId(SAM);
         return m;
+    }
+
+    // Power cut: the bank starts again with only what was saved.
+    static Machine restarted(Power disk) {
+        Machine m = cafe(cents(disk.wallet));
+        m.till.setBalance(disk.till);
+        for (Transaction row : disk.rows) {
+            m.rows.add(row);
+            if (row.getIdempotencyKey() != null) m.keys.put(row.getIdempotencyKey(), row);
+            if (row.getReferenceNumber().endsWith("-OUT")) m.references++;
+        }
+        m.power = disk;
+        return m;
+    }
+
+    @JSExport
+    public static String interrupt(int openingCents, int amount, String key, boolean together, String cuts) {
+        return Power.run(openingCents, amount, key, together, cuts);
     }
 
     String pay(String entry) {

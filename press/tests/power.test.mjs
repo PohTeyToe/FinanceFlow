@@ -1,0 +1,107 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { EXAMPLES, MAX_CUTS, aftermath, explain, headline, label, powerCuts, readPower } from '../src/power.js'
+import { checkPower, powerFiles } from '../engine/power.mjs'
+import { OPENING } from '../src/tape.js'
+
+const play = code => powerCuts(readPower(code))
+const end = run => [run.end.jo, run.end.cafe, run.end.out, run.end.in]
+
+test('a cut before the save leaves nothing and a retry pays once', () => {
+  const run = play('tA6000,5'), [first, second] = run.tries
+  assert.deepEqual(first.lines.map(l => l.id), ['tap','look','out','jo','cafe','in','save','reply'])
+  assert.deepEqual(first.lines.map(l => l.state), ['done','done','lost','lost','lost','lost','never','never'])
+  assert.deepEqual(first.after, { jo:50000, cafe:0, out:0, in:0 })
+  assert.equal(second.status, 'paid')
+  assert.deepEqual(end(run), [44000, 6000, 1, 1])
+  assert.equal(headline(run), 'Jo paid once.')
+  assert.match(aftermath(first, run.settings), /^All 4 lines are gone\./)
+})
+
+test('a cut after the save keeps the payment, and only the key stops a second one', () => {
+  const same = play('tA6000,6')
+  assert.deepEqual(same.tries.map(t => t.status), ['paid','repeat'])
+  assert.deepEqual(end(same), [44000, 6000, 1, 1])
+  assert.equal(same.tries[1].ref, 1)
+  const none = play('t_6000,6')
+  assert.deepEqual(end(none), [38000, 12000, 2, 2])
+  assert.equal(headline(none), 'Jo paid twice.')
+  assert.equal(headline(play('t_6000,666')), 'Jo paid four times.')
+})
+
+test('saving line by line can lose money, and the key then hides it', () => {
+  const run = play('eA6000,3')
+  assert.deepEqual(run.tries.map(t => t.status), ['paid','repeat'])
+  assert.deepEqual(end(run), [44000, 0, 1, 0])
+  assert.equal(headline(run), '$60 is missing.')
+  assert.match(explain(run), /trying again never fixes it/)
+  assert.equal(headline(play('eA6000,2')), 'Nobody got paid.')
+  assert.equal(play('eA6000,2').tries[1].receiptBalance, 44000)
+  assert.deepEqual(end(play('e_6000,3')), [38000, 6000, 2, 1])
+  assert.match(explain(play('eA6000,4')), /Jo’s shows one payment and the Cafe’s shows no payment/)
+  assert.match(explain(play('e_6000,2')), /Jo’s shows 2 payments and the Cafe’s shows one payment/)
+})
+
+test('one transaction never loses money, whatever gets cut', () => {
+  const cuts = ['']
+  for (let i = 0; i < cuts.length; i++) if (cuts[i].length < MAX_CUTS) for (let c = 0; c <= 6; c++) cuts.push(cuts[i]+c)
+  assert.equal(cuts.length, 400)
+  for (const list of cuts) for (const mode of ['t','e']) for (const key of ['A','_']) for (const amount of [1, 6000, 20000, 50000]) {
+    const code = mode+key+amount+(list && ','+list), run = play(code)
+    // A shared link opens the same run.
+    assert.deepEqual(play(run.path.split('/')[1]), run, code)
+    assert.equal(run.tries.at(-1).cut, null)
+    assert.ok(run.end.jo >= 0 && run.missing >= 0, code)
+    if (mode === 't') {
+      assert.equal(run.missing, 0, code)
+      assert.equal(run.end.out, run.times, code)
+      assert.equal(run.end.in, run.times, code)
+      if (key === 'A') assert.equal(run.times, 1, code)
+    }
+    for (const t of run.tries) {
+      assert.equal(t.lines.filter(l => l.state === 'lost').length > 0, mode === 't' && t.written > 0 && t.cut > 1 && t.cut < 6, code)
+      assert.ok(aftermath(t, run.settings))
+      for (const line of t.lines) assert.equal(label(line, t, run.settings).length, 2)
+    }
+    assert.ok(explain(run) && headline(run) && !/undefined|NaN/.test(explain(run)+headline(run)), code)
+  }
+})
+
+test('a cut past the end of a shorter try lands on its last line', () => {
+  assert.equal(play('tA6000,666').path, 'power/tA6000,611')
+  assert.equal(play('eA6000,6').path, 'power/eA6000,5')
+  assert.equal(play('t_30000,66').path, 'power/t_30000,61')
+})
+
+test('invalid links fall back to the first example', () => {
+  for (const code of ['x6000', 'tB6000', 'tA0', 'tA50001', 'tA6000,7', 'tA6000,5555', 'tA6000,', '']) {
+    assert.equal(play(code).path, 'power/'+EXAMPLES['Before the save'], code)
+  }
+  const good = readPower()
+  for (const bad of [{ key:'B' }, { amount:OPENING + 1 }, { amount:null }, { cuts:[7] }, { cuts:[1,1,1,1] }, { together:'t' }]) {
+    assert.throws(() => powerCuts({ ...good, ...bad }))
+  }
+})
+
+test('the build stops when a transfer stops being one saved transaction', () => {
+  const files = powerFiles()
+  checkPower(files)
+  const swap = (name, from, to) => {
+    assert.ok(files[name].includes(from), from)
+    return { ...files, [name]:files[name].replace(from, to) }
+  }
+  const inCode = (path, from, to) => ({ ...files, code:files.code.map(file => file.path.endsWith(path) ? { ...file, text:file.text.replace(from, to) } : file) })
+  const broken = [
+    swap('service', '    @Transactional\n    public TransactionDto transfer(', '    public TransactionDto transfer('),
+    swap('service', 'transactionRepository.saveAndFlush(outTransaction)', 'transactionRepository.save(outTransaction)'),
+    swap('service', '        transactionRepository.save(inTransaction);', '        transactionRepository.saveAndFlush(inTransaction);'),
+    inCode('/model/Transaction.java', 'GenerationType.UUID', 'GenerationType.IDENTITY'),
+    inCode('/model/Account.java', '    private String accountNumber;', '    @Version private long version;'),
+    { ...files, settings:[...files.settings, { path:'application-x.yml', text:'hibernate.order_updates: true' }] },
+    swap('compose', '    image: postgres:19-alpine\n    container_name: financeflow-postgres\n', '    image: postgres:19-alpine\n    container_name: financeflow-postgres\n    command: postgres -c fsync=off\n'),
+    swap('schema', 'CREATE TABLE IF NOT EXISTS transactions', 'CREATE UNLOGGED TABLE IF NOT EXISTS transactions')
+  ]
+  for (const [i, changed] of broken.entries()) assert.throws(() => checkPower(changed), /Review the Power cut model/, 'change '+i)
+  // Comments don't count.
+  checkPower({ ...files, schema:files.schema+'\n-- no TRIGGER here' })
+})
