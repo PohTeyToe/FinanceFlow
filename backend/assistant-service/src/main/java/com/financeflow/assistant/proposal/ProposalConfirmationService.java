@@ -29,21 +29,16 @@ import com.financeflow.assistant.trace.TraceRecorder;
  * <p>transaction-service makes at most one transfer per Idempotency-Key, and the key is the proposal id, so the only
  * dangerous state is "a transfer call may have been made". That state is SENT, and it is written before the call:
  * a confirm claims the proposal (CHECKING), re-runs the policy, and sends only if it still holds the claim when it
- * writes SENT. From SENT the proposal can only become CONFIRMED; confirm re-sends the same transfer under the same
- * key, and reject, expiry and the policy no longer apply.
- *
- * <p>A refusal (4xx) does not settle a SENT proposal. transaction-service does not store a refusal under the key, so
- * an earlier call still queued at the bank can commit after a later call was refused for insufficient funds. Only a
- * 2xx under the key settles it.
+ * writes SENT. A checked receipt or the bank's stored refusal settles SENT. An unmarked error does not
+ * say whether another attempt with the same key committed. Confirm can still retry that key at any age.
  */
 @Service
 public class ProposalConfirmationService {
 
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(ProposalConfirmationService.class);
 
-    static final String SENT_MESSAGE = "The transfer was sent, but transaction-service did not give a clear answer, so "
-            + "it is not known yet whether the money moved. Press confirm again to find out. It sends the same transfer "
-            + "with the same Idempotency-Key, so it cannot be paid twice.";
+    static final String SENT_MESSAGE = "It is not known yet whether the money moved. Press confirm again to "
+            + "check the same transfer. The bank will only make it once.";
 
     /** How far past the HTTP timeouts a CHECKING claim must be before another confirm may take it over. */
     private static final Duration CLAIM_MARGIN = Duration.ofSeconds(30);
@@ -119,30 +114,50 @@ public class ProposalConfirmationService {
         try {
             Transaction tx = transfers.transfer(caller.bearerToken(), id.toString(), p.fromAccountId(),
                     p.toAccountId(), p.amount(), p.memo());
-            store.markConfirmed(id, tx == null ? null : tx.id(), clock.instant());
+            if (tx == null || tx.id() == null || !"COMPLETED".equals(tx.status())
+                    || !"TRANSFER_OUT".equals(tx.transactionType()) || !p.fromAccountId().equals(tx.accountId())
+                    || !p.toAccountId().equals(tx.recipientAccountId()) || tx.amount() == null
+                    || p.amount().compareTo(tx.amount()) != 0) {
+                return sentWithoutAnswer(p, new IllegalStateException("Missing or mismatched receipt"), decisions);
+            }
+            store.markConfirmed(id, tx.id(), clock.instant());
             return record(p, "confirmed", new Decision(HttpStatus.OK, id, Status.CONFIRMED, "Transfer completed.",
                     decisions, tx));
         } catch (HttpClientErrorException e) {
-            // This call moved nothing, but an earlier call under the same key may still be queued at the bank.
-            log.warn("Transfer for proposal {} was refused; it stays SENT: {}", id, e.getStatusCode());
-            return record(p, "confirmed", new Decision(HttpStatus.UNPROCESSABLE_ENTITY, id, Status.SENT,
-                    refusedMessage(e), decisions, null));
+            String reason = recordedRefusal(e);
+            if (reason == null) {
+                return record(p, "confirmed", new Decision(HttpStatus.UNPROCESSABLE_ENTITY, id, Status.SENT,
+                        SENT_MESSAGE, decisions, null));
+            }
+            store.markRefused(id, reason, clock.instant());
+            return record(p, "confirmed", new Decision(HttpStatus.UNPROCESSABLE_ENTITY, id, Status.REFUSED,
+                    refusedMessage(reason), decisions, null));
         } catch (RuntimeException e) {
             // Timeout, connection reset, 5xx or an unreadable reply: the transfer may have committed.
             return sentWithoutAnswer(p, e, decisions);
         }
     }
 
-    private static String refusedMessage(HttpClientErrorException e) {
-        String body = e.getResponseBodyAsString().strip();
-        String reason = e.getStatusCode().value() + (body.isEmpty() ? "" : " " + truncate(body, 300));
-        return "transaction-service refused this attempt (" + reason + "), so this attempt moved no money. An earlier "
-                + "confirm of this proposal may still be in progress at transaction-service and may still complete. "
-                + "Confirming again retries with the same Idempotency-Key, so the transfer cannot be paid twice.";
+    // Validation, authentication and gateway errors can use the same status as a stored refusal.
+    private String recordedRefusal(HttpClientErrorException e) {
+        int status = e.getStatusCode().value();
+        if (status != 400 && status != 404) {
+            return null;
+        }
+        try {
+            var body = traces.mapper().readTree(e.getResponseBodyAsByteArray());
+            if (!"REFUSED".equals(body.path("outcome").asString("")) || !body.path("message").isString()) {
+                return null;
+            }
+            String reason = body.path("message").asString().strip();
+            return reason.isEmpty() ? null : reason;
+        } catch (tools.jackson.core.JacksonException e1) {
+            return null;
+        }
     }
 
-    private static String truncate(String s, int max) {
-        return s.length() <= max ? s : s.substring(0, max) + "...";
+    private static String refusedMessage(String reason) {
+        return "No money moved. The bank refused the transfer. " + reason + ". Ask for a new proposal to try again.";
     }
 
     private Decision sentWithoutAnswer(Proposal p, RuntimeException e, List<GuardDecision> decisions) {
@@ -180,6 +195,8 @@ public class ProposalConfirmationService {
             case AWAITING_CONFIRMATION, CHECKING -> new Decision(HttpStatus.CONFLICT, id, p.status(),
                     "Proposal is being confirmed by another request.", List.of(), null);
             case SENT -> new Decision(HttpStatus.CONFLICT, id, p.status(), SENT_MESSAGE, List.of(), null);
+            case REFUSED -> new Decision(HttpStatus.CONFLICT, id, p.status(),
+                    refusedMessage(p.failureReason()), List.of(), null);
             case EXPIRED -> new Decision(HttpStatus.GONE, id, p.status(),
                     "Proposal expired at " + p.expiresAt() + "; each proposal can be used once.", List.of(), null);
             default -> new Decision(HttpStatus.CONFLICT, id, p.status(),

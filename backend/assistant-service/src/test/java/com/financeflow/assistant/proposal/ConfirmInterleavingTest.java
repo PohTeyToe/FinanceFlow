@@ -212,10 +212,9 @@ class ConfirmInterleavingTest extends IntegrationTestBase {
     }
 
     @Test
-    void refusalDoesNotSettleItWhileAConcurrentReSendCommits() throws Exception {
+    void anUnmarkedErrorDoesNotSettleItWhileAConcurrentReSendCommits() throws Exception {
         UUID id = propose();
-        // The first call is refused as insufficient funds; a concurrent re-send under the same key then commits
-        // (money arrived in between). The refusal leaves the proposal SENT and the 2xx confirms it.
+        // A 400 with no recorded outcome cannot rule out a concurrent successful call.
         BANK.stubFor(post(urlPathEqualTo("/api/transactions/transfer")).inScenario("funds")
                 .whenScenarioStateIs(Scenario.STARTED).willSetStateTo("second")
                 .willReturn(aResponse().withStatus(400).withBody("{\"message\":\"Insufficient funds\"}")

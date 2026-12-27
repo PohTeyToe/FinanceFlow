@@ -10,8 +10,7 @@ public record Proposal(UUID id, UUID userId, UUID fromAccountId, UUID toAccountI
 
     /**
      * The only state that matters for money is {@link #SENT}: it is written before the transfer call is made, and
-     * from it a proposal can only become CONFIRMED. Nothing can reject, expire or block it, and a refusal from
-     * transaction-service leaves it SENT, since an earlier call under the same key may still commit.
+     * only a receipt or recorded bank refusal can settle it. Nothing can reject, expire or block it.
      */
     public enum Status {
         /** Stored and waiting for the person. Confirm and reject both accept it until it expires. */
@@ -24,11 +23,13 @@ public record Proposal(UUID id, UUID userId, UUID fromAccountId, UUID toAccountI
         /**
          * The policy passed and a transfer call may have been made. Confirm re-sends the same transfer with the same
          * Idempotency-Key at any age, with no expiry and no new policy check; transaction-service returns the
-         * original transfer if one committed. Reject and expiry do not apply.
+         * original receipt or refusal if one exists. Reject and expiry do not apply.
          */
         SENT,
         /** transaction-service returned the transfer. */
         CONFIRMED,
+        /** The bank recorded a final refusal for this key. No money moved. */
+        REFUSED,
         REJECTED,
         EXPIRED,
         /** The policy blocked it when it was re-run at confirm time; nothing was sent. */

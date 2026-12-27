@@ -102,6 +102,13 @@ public class ProposalStore {
                 .param("tx", transactionId).param("now", ts(now)).param("id", id).update();
     }
 
+    /** Only an explicit, durable bank refusal ends a sent proposal without a payment. */
+    public void markRefused(UUID id, String reason, Instant now) {
+        jdbc.sql("UPDATE transfer_proposals SET status = 'REFUSED', failure_reason = :reason, decided_at = :now "
+                        + "WHERE id = :id AND status = 'SENT'")
+                .param("reason", truncate(reason)).param("now", ts(now)).param("id", id).update();
+    }
+
     /** Rejects an open, unexpired proposal. False if it is not open (in particular, if it is SENT) or expired. */
     public boolean reject(UUID id, UUID userId, Instant now, Instant staleBefore) {
         return jdbc.sql("UPDATE transfer_proposals SET status = 'REJECTED', claim_id = NULL, decided_at = :now "
