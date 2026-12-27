@@ -2,6 +2,8 @@ package com.financeflow.auth.service;
 
 import java.time.Instant;
 
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -35,12 +37,13 @@ public class AuthService {
 
     @Transactional
     public AuthResponse register(RegisterRequest request) {
-        if (userRepository.existsByEmail(request.getEmail())) {
-            throw new UserAlreadyExistsException(request.getEmail());
+        String email = request.getEmail().toLowerCase();
+        if (userRepository.existsByEmail(email)) {
+            throw new UserAlreadyExistsException(email);
         }
 
         User user = User.builder()
-                .email(request.getEmail().toLowerCase())
+                .email(email)
                 .passwordHash(passwordEncoder.encode(request.getPassword()))
                 .firstName(request.getFirstName())
                 .lastName(request.getLastName())
@@ -49,7 +52,17 @@ public class AuthService {
                 .emailVerified(false)
                 .build();
 
-        user = userRepository.save(user);
+        try {
+            // Flush now: sign-ups at the same moment all pass the check above, and only the
+            // unique email column can tell them apart
+            user = userRepository.saveAndFlush(user);
+        } catch (DataIntegrityViolationException e) {
+            // Email is the only constraint a valid sign-up can break. Anything else is a real error.
+            if (e.getCause() instanceof ConstraintViolationException) {
+                throw new UserAlreadyExistsException(email);
+            }
+            throw e;
+        }
 
         return generateAuthResponse(user);
     }

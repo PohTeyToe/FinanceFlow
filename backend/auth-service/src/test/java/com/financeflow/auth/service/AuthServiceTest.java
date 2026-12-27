@@ -94,7 +94,7 @@ class AuthServiceTest {
     void shouldRegisterNewUserSuccessfully() {
         when(userRepository.existsByEmail(anyString())).thenReturn(false);
         when(passwordEncoder.encode(anyString())).thenReturn("encodedPassword");
-        when(userRepository.save(any(User.class))).thenReturn(testUser);
+        when(userRepository.saveAndFlush(any(User.class))).thenReturn(testUser);
         when(jwtService.generateAccessToken(any(User.class))).thenReturn("accessToken");
         when(jwtService.generateRefreshToken(any(User.class))).thenReturn("refreshToken");
         when(jwtService.getAccessTokenExpiration()).thenReturn(3600000L);
@@ -109,7 +109,7 @@ class AuthServiceTest {
         assertThat(response.getTokenType()).isEqualTo("Bearer");
         assertThat(response.getUser().getEmail()).isEqualTo(testUser.getEmail());
         
-        verify(userRepository).save(any(User.class));
+        verify(userRepository).saveAndFlush(any(User.class));
         verify(refreshTokenRepository).save(any(RefreshToken.class));
     }
 
@@ -121,7 +121,7 @@ class AuthServiceTest {
         assertThatThrownBy(() -> authService.register(registerRequest))
                 .isInstanceOf(UserAlreadyExistsException.class);
 
-        verify(userRepository, never()).save(any(User.class));
+        verify(userRepository, never()).saveAndFlush(any(User.class));
     }
 
     @Test
