@@ -211,7 +211,9 @@ test('a vertical swipe from the water scrolls without moving the boat', async ({
       await frame()
       await touch('touchMove', 180 + i, top - i * 15)
     }
-    await touch('touchEnd')
+    // WebKit needs the released contact ID. Chromium requires an empty list.
+    if (browserName === 'webkit') await touch('touchEnd', 190, top - 150)
+    else await touch('touchEnd')
     await frame()
   }
   await swipe(y)
@@ -227,8 +229,7 @@ test('a vertical swipe from the water scrolls without moving the boat', async ({
     await swipe(200)
     await frame()
     expect(await page.evaluate(() => scrollY)).toBe(0)
-    await page.mouse.move(180, y)
-    await page.mouse.wheel(0, 150)
+    await page.keyboard.press('PageDown')
     console.log('Headless WebKit delivered touch and scrolling separately')
   }
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(40)
@@ -266,10 +267,14 @@ test('the chosen account follows every action and keyboard focus survives Back',
 })
 
 test('a retired Analytics file leaves navigation and Reload available', async ({ page }) => {
-  await page.route(/\/Analytics-[\w-]+\.js$/, route => route.abort(), { times: 1 })
+  // Vite can preload and then request the module again after a failed preload.
+  const chunk = /\/Analytics-[\w-]+\.js$/
+  await page.route(chunk, route => route.fulfill({ status: 404, body: 'Missing' }))
   await page.goto(url)
   await button(page, 'Analytics').click()
   await expect(button(page, 'Dashboard')).toBeVisible()
+  await expect(button(page, 'Reload')).toBeVisible()
+  await page.unroute(chunk)
   await button(page, 'Reload').click()
   await expect(page.locator('.periods')).toBeVisible()
   await page.locator('.periods button').nth(1).click()
@@ -368,6 +373,7 @@ for (const width of [1440, 390]) {
         await expect(page.getByRole('dialog')).toBeVisible()
         await picture(name, false)
         await button(page, 'Cancel').click()
+        await expect(page.getByRole('dialog', { includeHidden: true })).toHaveCount(0)
       }
       await visit('Transactions')
       await expect(page.locator('.entries li')).toHaveCount(10)
@@ -380,6 +386,7 @@ for (const width of [1440, 390]) {
         await expect(page.getByRole('spinbutton')).toBeVisible()
         await picture(name.toLowerCase(), false)
         await button(page, 'Cancel').click()
+        await expect(page.getByRole('dialog', { includeHidden: true })).toHaveCount(0)
       }
       await visit('Analytics')
       await expect(page.locator('.ring')).toBeVisible()
@@ -412,6 +419,33 @@ for (const width of [1440, 390]) {
       await picture('signin')
       await page.getByText('Sign Up', { exact: true }).click()
       await picture('signup')
+
+      // Reconnect to an outstanding transfer. Checking it after a reload must
+      // restore keyboard focus without painting a ring around the heading.
+      page.once('dialog', dialog => dialog.accept())
+      await button(page, 'Start over').click()
+      await page.locator('.try-lost').click()
+      await button(page, 'Continue').click()
+      await button(page, 'Continue').click()
+      await button(page, 'Confirm Transfer').click()
+      await expect(button(page, 'Check now')).toBeVisible()
+      await page.reload()
+      const heading = page.getByRole('heading', { name: 'Transfer Successful!' })
+      await expect(heading).toBeFocused()
+      await expect(heading).toHaveCSS('outline-style', 'none')
+      await expect(page.locator('.proof-row')).toHaveCount(2)
+      await picture('reconnected', false)
+      await page.clock.setFixedTime(new Date(Date.now() + 35 * 86400000))
+      await button(page, 'FinanceFlow').click()
+      await page.reload()
+      await expect(page.locator('.trace')).toBeVisible()
+      await expect(button(page, 'Refresh the sample')).toBeVisible()
+      await expect(page.getByText('No spending yet')).toBeVisible()
+      await picture('refresh', false)
+      await button(page, 'Refresh the sample').click()
+      await expect(button(page, 'Refresh the sample')).toHaveCount(0)
+      await expect(page.locator('.ledger-row.account').first()).toContainText('$9,937.83')
+      await expect(page.getByText('Bean There Cafe').first()).toBeVisible()
       await page.close()
     })
   }
