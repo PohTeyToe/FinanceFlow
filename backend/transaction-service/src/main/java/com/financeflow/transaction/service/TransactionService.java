@@ -12,7 +12,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -28,9 +27,11 @@ import com.financeflow.transaction.dto.WithdrawRequest;
 import com.financeflow.transaction.exception.AccountNotFoundException;
 import com.financeflow.transaction.exception.IdempotencyKeyConflictException;
 import com.financeflow.transaction.exception.InsufficientFundsException;
+import com.financeflow.transaction.exception.MoneyRefusedException;
 import com.financeflow.transaction.exception.TransactionNotFoundException;
-import com.financeflow.transaction.exception.UnauthorizedAccessException;
 import com.financeflow.transaction.model.Account;
+import com.financeflow.transaction.model.MoneyMove;
+import com.financeflow.transaction.model.MoneyRefusal;
 import com.financeflow.transaction.model.Transaction;
 import com.financeflow.transaction.model.TransactionStatus;
 import com.financeflow.transaction.model.TransactionType;
@@ -38,16 +39,19 @@ import com.financeflow.transaction.repository.AccountRepository;
 import com.financeflow.transaction.repository.TransactionRepository;
 import com.financeflow.transaction.repository.TransactionSpecification;
 
+import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 @Service
+@Transactional(noRollbackFor = MoneyRefusedException.class)
 @RequiredArgsConstructor
 @Slf4j
 public class TransactionService {
 
     private final TransactionRepository transactionRepository;
     private final AccountRepository accountRepository;
+    private final EntityManager entityManager;
 
     @Transactional(readOnly = true)
     public PagedResponse<TransactionDto> listTransactions(
@@ -109,218 +113,168 @@ public class TransactionService {
         return TransactionDto.fromEntity(transaction);
     }
 
-    @Transactional
     public TransactionDto deposit(DepositRequest request, UUID userId) {
-        log.info("Processing deposit of {} to account {} for user {}", 
-                request.getAmount(), request.getAccountId(), userId);
-
-        // Get account with lock to ensure atomicity
-        Account account = accountRepository.findByIdAndUserIdWithLock(request.getAccountId(), userId)
-                .orElseThrow(() -> new AccountNotFoundException(request.getAccountId()));
-
-        // Update balance
-        BigDecimal newBalance = account.getBalance().add(request.getAmount());
-        account.setBalance(newBalance);
-        accountRepository.save(account);
-
-        // Create transaction record
-        Transaction transaction = Transaction.builder()
-                .accountId(account.getId())
-                .transactionType(TransactionType.DEPOSIT)
-                .amount(request.getAmount())
-                .balanceAfter(newBalance)
-                .currency(account.getCurrency())
-                .category(request.getCategory() != null ? request.getCategory() : "Income")
-                .description(request.getDescription())
-                .referenceNumber(generateReferenceNumber())
-                .status(TransactionStatus.COMPLETED)
-                .build();
-
-        Transaction savedTransaction = transactionRepository.save(transaction);
-        log.info("Deposit completed: {} balance now {}", savedTransaction.getReferenceNumber(), newBalance);
-
-        return TransactionDto.fromEntity(savedTransaction);
+        return deposit(request, userId, null);
     }
 
-    @Transactional
+    public TransactionDto deposit(DepositRequest request, UUID userId, String key) {
+        return move(new MoneyMove(TransactionType.DEPOSIT, request.getAccountId(), null, request.getAmount(),
+                request.getCategory() != null ? request.getCategory() : "Income", request.getDescription()), userId, key);
+    }
+
     public TransactionDto withdraw(WithdrawRequest request, UUID userId) {
-        log.info("Processing withdrawal of {} from account {} for user {}", 
-                request.getAmount(), request.getAccountId(), userId);
-
-        // Get account with lock
-        Account account = accountRepository.findByIdAndUserIdWithLock(request.getAccountId(), userId)
-                .orElseThrow(() -> new AccountNotFoundException(request.getAccountId()));
-
-        // Check sufficient funds
-        if (account.getBalance().compareTo(request.getAmount()) < 0) {
-            throw new InsufficientFundsException(
-                    account.getId(),
-                    request.getAmount(),
-                    account.getBalance()
-            );
-        }
-
-        // Update balance
-        BigDecimal newBalance = account.getBalance().subtract(request.getAmount());
-        account.setBalance(newBalance);
-        accountRepository.save(account);
-
-        // Create transaction record
-        Transaction transaction = Transaction.builder()
-                .accountId(account.getId())
-                .transactionType(TransactionType.WITHDRAWAL)
-                .amount(request.getAmount())
-                .balanceAfter(newBalance)
-                .currency(account.getCurrency())
-                .category(request.getCategory() != null ? request.getCategory() : "Other")
-                .description(request.getDescription())
-                .referenceNumber(generateReferenceNumber())
-                .status(TransactionStatus.COMPLETED)
-                .build();
-
-        Transaction savedTransaction = transactionRepository.save(transaction);
-        log.info("Withdrawal completed: {} balance now {}", savedTransaction.getReferenceNumber(), newBalance);
-
-        return TransactionDto.fromEntity(savedTransaction);
+        return withdraw(request, userId, null);
     }
 
-    @Transactional
-    public TransactionDto transfer(TransferRequest request, UUID userId, String idempotencyKey) {
-        log.info("Processing transfer of {} from account {} to account {} for user {} (idempotencyKey={})",
-                request.getAmount(), request.getFromAccountId(), request.getToAccountId(), userId, idempotencyKey);
+    public TransactionDto withdraw(WithdrawRequest request, UUID userId, String key) {
+        return move(new MoneyMove(TransactionType.WITHDRAWAL, request.getAccountId(), null, request.getAmount(),
+                request.getCategory() != null ? request.getCategory() : "Other", request.getDescription()), userId, key);
+    }
 
-        UUID fromId = request.getFromAccountId();
-        UUID toId = request.getToAccountId();
-        if (fromId.equals(toId)) {
-            throw new IllegalArgumentException("Cannot transfer to the same account");
+    public TransactionDto transfer(TransferRequest request, UUID userId, String key) {
+        return move(new MoneyMove(TransactionType.TRANSFER_OUT, request.getFromAccountId(), request.getToAccountId(),
+                request.getAmount(), "Transfer", request.getDescription()), userId, key);
+    }
+
+    /** A check can close the key, but it can never move money. A late original sees the same refusal. */
+    public TransactionDto settle(MoneyMove request, UUID userId, String key) {
+        String scopedKey = scopeIdempotencyKey(userId, key);
+        if (scopedKey == null) {
+            throw new IllegalArgumentException("Idempotency-Key is required for settlement");
         }
+        return lockAndFindDecision(request, scopedKey)
+                .orElseThrow(() -> refuse(scopedKey, request, 400, "Cancelled before it was made"));
+    }
 
-        // Lock both rows in ascending id order, whichever way the money moves. Locking
-        // source-then-destination let A->B and B->A each hold one row while waiting for
-        // the other, and Postgres aborted one of them as a deadlock (issue #9).
-        Optional<Account> source;
-        Optional<Account> dest;
-        if (fromId.compareTo(toId) < 0) {
-            source = accountRepository.findByIdWithLock(fromId);
-            dest = accountRepository.findByIdWithLock(toId);
-        } else {
-            dest = accountRepository.findByIdWithLock(toId);
-            source = accountRepository.findByIdWithLock(fromId);
+    private Optional<TransactionDto> lockAndFindDecision(MoneyMove request, String scopedKey) {
+        // The lock lasts until commit or rollback. A collision in these 64 bits only causes a wait.
+        // Compare all 256 bits for the actual lookup. Receipts and refusals never expire.
+        transactionRepository.lockRequest(Long.parseUnsignedLong(scopedKey, 0, 16, 16));
+        var receipt = transactionRepository.findByIdempotencyKey(scopedKey);
+        if (receipt.isPresent()) {
+            requireSameRequest(request, MoneyMove.from(receipt.get()));
+            return receipt.map(TransactionDto::fromEntity);
         }
+        MoneyRefusal previous = entityManager.find(MoneyRefusal.class, scopedKey);
+        if (previous != null) {
+            requireSameRequest(request, previous.getRequest());
+            throw new MoneyRefusedException(previous);
+        }
+        return Optional.empty();
+    }
 
-        // Source must belong to the caller; destination can be any active account
-        Account sourceAccount = source
-                .filter(account -> account.getUserId().equals(userId))
-                .orElseThrow(() -> new AccountNotFoundException(fromId));
-        Account destAccount = dest
-                .orElseThrow(() -> new AccountNotFoundException(toId));
+    private MoneyRefusedException refuse(String scopedKey, MoneyMove request, int status, String reason) {
+        MoneyRefusal refusal = new MoneyRefusal(scopedKey, request, status, reason);
+        entityManager.persist(refusal);
+        return new MoneyRefusedException(refusal);
+    }
 
-        // Checked after the locks, so a concurrent retry of the same transfer waits for the
-        // first to commit and then finds its row here instead of inserting a duplicate (#10).
-        String scopedKey = scopeIdempotencyKey(userId, idempotencyKey);
+    private TransactionDto move(MoneyMove request, UUID userId, String key) {
+        String scopedKey = scopeIdempotencyKey(userId, key);
         if (scopedKey != null) {
-            Optional<Transaction> existing = transactionRepository.findByIdempotencyKey(scopedKey);
-            if (existing.isPresent()) {
-                return replayTransfer(existing.get(), request);
+            var result = lockAndFindDecision(request, scopedKey);
+            if (result.isPresent()) {
+                return result.get();
             }
         }
 
-        return executeTransfer(sourceAccount, destAccount, request, userId, scopedKey);
-    }
-
-    private TransactionDto executeTransfer(
-            Account sourceAccount, Account destAccount, TransferRequest request, UUID userId, String scopedKey) {
-
-        // Verify destination is either owned by same user or is a valid internal account
-        boolean isInternalTransfer = destAccount.getUserId().equals(userId);
-        if (!isInternalTransfer && !destAccount.getIsActive()) {
-            throw new UnauthorizedAccessException("Cannot transfer to this account");
-        }
-
-        // Check sufficient funds
-        if (sourceAccount.getBalance().compareTo(request.getAmount()) < 0) {
-            throw new InsufficientFundsException(
-                    sourceAccount.getId(),
-                    request.getAmount(),
-                    sourceAccount.getBalance()
-            );
-        }
-
-        // Generate a shared reference number for the transfer pair
-        String referenceNumber = generateReferenceNumber();
-
-        // Update source account
-        BigDecimal sourceNewBalance = sourceAccount.getBalance().subtract(request.getAmount());
-        sourceAccount.setBalance(sourceNewBalance);
-        accountRepository.save(sourceAccount);
-
-        // Update destination account
-        BigDecimal destNewBalance = destAccount.getBalance().add(request.getAmount());
-        destAccount.setBalance(destNewBalance);
-        accountRepository.save(destAccount);
-
-        // Create TRANSFER_OUT transaction for source account
-        Transaction outTransaction = Transaction.builder()
-                .accountId(sourceAccount.getId())
-                .transactionType(TransactionType.TRANSFER_OUT)
-                .amount(request.getAmount())
-                .balanceAfter(sourceNewBalance)
-                .currency(sourceAccount.getCurrency())
-                .category("Transfer")
-                .description(request.getDescription())
-                .recipientAccountId(destAccount.getId())
-                .referenceNumber(referenceNumber + "-OUT")
-                .status(TransactionStatus.COMPLETED)
-                .idempotencyKey(scopedKey)
-                .build();
-
-        Transaction savedOutTransaction;
+        // Only business decisions made before the first write can commit as refusals.
+        LockedAccounts accounts;
         try {
-            // Flush now so that losing a same-key race to a request that locked other
-            // accounts shows up here as a unique-key violation rather than at commit
-            savedOutTransaction = transactionRepository.saveAndFlush(outTransaction);
-        } catch (DataIntegrityViolationException e) {
-            // With random reference numbers (#24) the only unique column this insert can
-            // collide on is idempotency_key, so a violation here means a same-key race.
+            accounts = lockAndCheck(request, userId);
+        } catch (AccountNotFoundException | InsufficientFundsException | IllegalArgumentException ex) {
             if (scopedKey == null) {
-                throw e;
+                throw ex;
             }
-            log.warn("Unique-key violation on transfer with an idempotency key", e);
-            throw new IdempotencyKeyConflictException("Idempotency key is already used by another transfer", e);
+            int status = ex instanceof AccountNotFoundException ? 404 : 400;
+            throw refuse(scopedKey, request, status, ex.getMessage());
         }
 
-        // Create TRANSFER_IN transaction for destination account
-        Transaction inTransaction = Transaction.builder()
-                .accountId(destAccount.getId())
-                .transactionType(TransactionType.TRANSFER_IN)
-                .amount(request.getAmount())
-                .balanceAfter(destNewBalance)
-                .currency(destAccount.getCurrency())
-                .category("Transfer")
-                .description(request.getDescription())
-                .recipientAccountId(sourceAccount.getId())
-                .referenceNumber(referenceNumber + "-IN")
-                .status(TransactionStatus.COMPLETED)
-                .build();
+        Account source = accounts.source();
+        Account destination = accounts.destination();
+        BigDecimal delta = request.transactionType() == TransactionType.DEPOSIT
+                ? request.amount() : request.amount().negate();
+        source.setBalance(source.getBalance().add(delta));
+        accountRepository.save(source);
+        String reference = generateReferenceNumber();
+        if (destination != null) {
+            destination.setBalance(destination.getBalance().add(request.amount()));
+            accountRepository.save(destination);
+        }
 
-        transactionRepository.save(inTransaction);
-
-        log.info("Transfer completed: {} from {} to {}", referenceNumber, 
-                sourceAccount.getId(), destAccount.getId());
-
-        // Return the TRANSFER_OUT transaction
-        return TransactionDto.fromEntity(savedOutTransaction);
+        // The ledger entry is the receipt. Both legs, the key and the balances commit together.
+        Transaction receipt = transactionRepository.save(entry(source, request.transactionType(), request,
+                request.recipientAccountId(), destination == null ? reference : reference + "-OUT", scopedKey));
+        if (destination != null) {
+            transactionRepository.save(entry(destination, TransactionType.TRANSFER_IN, request,
+                    source.getId(), reference + "-IN", null));
+        }
+        if (scopedKey != null) {
+            // Return the database's timestamp precision on the first response as well as on replay.
+            entityManager.flush();
+            entityManager.refresh(receipt);
+        }
+        return TransactionDto.fromEntity(receipt);
     }
 
-    private TransactionDto replayTransfer(Transaction existing, TransferRequest request) {
-        boolean sameTransfer = existing.getAccountId().equals(request.getFromAccountId())
-                && request.getToAccountId().equals(existing.getRecipientAccountId())
-                && existing.getAmount().compareTo(request.getAmount()) == 0;
-        if (!sameTransfer) {
-            throw new IdempotencyKeyConflictException("Idempotency key was already used for a different transfer");
+    private static void requireSameRequest(MoneyMove request, MoneyMove previous) {
+        if (!previous.sameMovement(request)) {
+            throw new IdempotencyKeyConflictException("Idempotency key was already used for a different request");
         }
-        log.info("Duplicate transfer request, returning existing transaction {}", existing.getId());
-        return TransactionDto.fromEntity(existing);
+    }
+
+    private record LockedAccounts(Account source, Account destination) {}
+
+    private LockedAccounts lockAndCheck(MoneyMove request, UUID userId) {
+        UUID fromId = request.accountId();
+        UUID toId = request.recipientAccountId();
+        Account source;
+        Account destination = null;
+        if (request.transactionType() != TransactionType.TRANSFER_OUT) {
+            source = accountRepository.findByIdAndUserIdWithLock(fromId, userId)
+                    .orElseThrow(() -> new AccountNotFoundException(fromId));
+        } else {
+            if (toId == null) {
+                throw new IllegalArgumentException("Destination account ID is required");
+            }
+            if (fromId.equals(toId)) {
+                throw new IllegalArgumentException("Cannot transfer to the same account");
+            }
+            // Always lock both active rows in id order, including for opposite transfers (#9).
+            Optional<Account> from;
+            Optional<Account> to;
+            if (fromId.compareTo(toId) < 0) {
+                from = accountRepository.findByIdWithLock(fromId);
+                to = accountRepository.findByIdWithLock(toId);
+            } else {
+                to = accountRepository.findByIdWithLock(toId);
+                from = accountRepository.findByIdWithLock(fromId);
+            }
+            source = from.filter(account -> account.getUserId().equals(userId))
+                    .orElseThrow(() -> new AccountNotFoundException(fromId));
+            destination = to.orElseThrow(() -> new AccountNotFoundException(toId));
+        }
+        if (request.transactionType() != TransactionType.DEPOSIT && source.getBalance().compareTo(request.amount()) < 0) {
+            throw new InsufficientFundsException(fromId, request.amount(), source.getBalance());
+        }
+        return new LockedAccounts(source, destination);
+    }
+
+    private Transaction entry(Account account, TransactionType type, MoneyMove request, UUID otherAccount,
+            String reference, String key) {
+        return Transaction.builder()
+                .accountId(account.getId())
+                .transactionType(type)
+                .amount(request.amount())
+                .balanceAfter(account.getBalance())
+                .currency(account.getCurrency())
+                .category(request.category())
+                .description(request.description())
+                .recipientAccountId(otherAccount)
+                .referenceNumber(reference)
+                .status(TransactionStatus.COMPLETED)
+                .idempotencyKey(key)
+                .build();
     }
 
     /**

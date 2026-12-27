@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.financeflow.transaction.config.JwtAuthFilter.AuthenticatedUser;
 import com.financeflow.transaction.dto.DepositRequest;
 import com.financeflow.transaction.dto.PagedResponse;
+import com.financeflow.transaction.dto.SettlementRequest;
 import com.financeflow.transaction.dto.TransactionDto;
 import com.financeflow.transaction.dto.TransferRequest;
 import com.financeflow.transaction.dto.WithdrawRequest;
@@ -68,23 +69,36 @@ public class TransactionController {
         return ResponseEntity.ok(transaction);
     }
 
+    @PostMapping("/settle")
+    @Operation(summary = "Return a previous receipt or refusal, or cancel a request that never arrived")
+    public ResponseEntity<TransactionDto> settle(
+            @Valid @RequestBody SettlementRequest request,
+            @RequestHeader(value = "Idempotency-Key", required = false) String key,
+            @AuthenticationPrincipal AuthenticatedUser user
+    ) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(transactionService.settle(request.movement(), user.userId(), key));
+    }
+
     @PostMapping("/deposit")
     public ResponseEntity<TransactionDto> deposit(
             @Valid @RequestBody DepositRequest request,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @AuthenticationPrincipal AuthenticatedUser user
     ) {
         log.debug("REST request to deposit to account {} for user {}", request.getAccountId(), user.userId());
-        TransactionDto transaction = transactionService.deposit(request, user.userId());
+        TransactionDto transaction = transactionService.deposit(request, user.userId(), idempotencyKey);
         return ResponseEntity.status(HttpStatus.CREATED).body(transaction);
     }
 
     @PostMapping("/withdraw")
     public ResponseEntity<TransactionDto> withdraw(
             @Valid @RequestBody WithdrawRequest request,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @AuthenticationPrincipal AuthenticatedUser user
     ) {
         log.debug("REST request to withdraw from account {} for user {}", request.getAccountId(), user.userId());
-        TransactionDto transaction = transactionService.withdraw(request, user.userId());
+        TransactionDto transaction = transactionService.withdraw(request, user.userId(), idempotencyKey);
         return ResponseEntity.status(HttpStatus.CREATED).body(transaction);
     }
 
@@ -94,8 +108,8 @@ public class TransactionController {
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @AuthenticationPrincipal AuthenticatedUser user
     ) {
-        log.debug("REST request to transfer from account {} to {} for user {} (idempotencyKey={})",
-                request.getFromAccountId(), request.getToAccountId(), user.userId(), idempotencyKey);
+        log.debug("REST request to transfer from account {} to {} for user {}",
+                request.getFromAccountId(), request.getToAccountId(), user.userId());
         TransactionDto transaction = transactionService.transfer(request, user.userId(), idempotencyKey);
         return ResponseEntity.status(HttpStatus.CREATED).body(transaction);
     }

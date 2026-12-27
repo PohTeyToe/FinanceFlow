@@ -37,7 +37,6 @@ import com.financeflow.transaction.dto.TransactionDto;
 import com.financeflow.transaction.dto.TransferRequest;
 import com.financeflow.transaction.dto.WithdrawRequest;
 import com.financeflow.transaction.exception.AccountNotFoundException;
-import com.financeflow.transaction.exception.IdempotencyKeyConflictException;
 import com.financeflow.transaction.exception.InsufficientFundsException;
 import com.financeflow.transaction.exception.TransactionNotFoundException;
 import com.financeflow.transaction.model.Account;
@@ -48,6 +47,8 @@ import com.financeflow.transaction.model.TransactionType;
 import com.financeflow.transaction.repository.AccountRepository;
 import com.financeflow.transaction.repository.TransactionRepository;
 
+import jakarta.persistence.EntityManager;
+
 @ExtendWith(MockitoExtension.class)
 class TransactionServiceTest {
 
@@ -56,6 +57,9 @@ class TransactionServiceTest {
 
     @Mock
     private AccountRepository accountRepository;
+
+    @Mock
+    private EntityManager entityManager;
 
     @InjectMocks
     private TransactionService transactionService;
@@ -143,8 +147,8 @@ class TransactionServiceTest {
         void shouldNotReuseReferenceNumbersAcrossInstances() {
             // Two replicas (or a restart) used to seed the same millisecond counter and
             // hand out the same number to a UNIQUE column (#24)
-            TransactionService replicaA = new TransactionService(transactionRepository, accountRepository);
-            TransactionService replicaB = new TransactionService(transactionRepository, accountRepository);
+            TransactionService replicaA = new TransactionService(transactionRepository, accountRepository, entityManager);
+            TransactionService replicaB = new TransactionService(transactionRepository, accountRepository, entityManager);
             DepositRequest request = DepositRequest.builder()
                     .accountId(accountId)
                     .amount(new BigDecimal("1.00"))
@@ -308,7 +312,7 @@ class TransactionServiceTest {
                     .thenReturn(Optional.of(destAccount));
             when(accountRepository.save(any(Account.class)))
                     .thenAnswer(inv -> inv.getArgument(0));
-            when(transactionRepository.saveAndFlush(any(Transaction.class)))
+            when(transactionRepository.save(any(Transaction.class)))
                     .thenAnswer(inv -> {
                         Transaction t = inv.getArgument(0);
                         t.setId(UUID.randomUUID());
@@ -326,8 +330,7 @@ class TransactionServiceTest {
             // Verify both accounts were saved
             verify(accountRepository, times(2)).save(any(Account.class));
             // Verify both transactions were created
-            verify(transactionRepository).saveAndFlush(any(Transaction.class));
-            verify(transactionRepository).save(any(Transaction.class));
+            verify(transactionRepository, times(2)).save(any(Transaction.class));
         }
 
         @Test
@@ -372,7 +375,7 @@ class TransactionServiceTest {
             destAccount.setUserId(userId);
             when(accountRepository.findByIdWithLock(accountId)).thenReturn(Optional.of(testAccount));
             when(accountRepository.findByIdWithLock(destAccountId)).thenReturn(Optional.of(destAccount));
-            when(transactionRepository.saveAndFlush(any(Transaction.class))).thenAnswer(inv -> inv.getArgument(0));
+            when(transactionRepository.save(any(Transaction.class))).thenAnswer(inv -> inv.getArgument(0));
 
             transactionService.transfer(TransferRequest.builder()
                     .fromAccountId(accountId).toAccountId(destAccountId)
@@ -408,8 +411,8 @@ class TransactionServiceTest {
         }
 
         @Test
-        @DisplayName("Should map a same-key unique-constraint race to a conflict")
-        void shouldMapIdempotencyKeyRaceToConflict() {
+        @DisplayName("An unrelated database error with a key must roll back, not become a refusal")
+        void shouldRethrowConstraintViolationWithKey() {
             TransferRequest request = TransferRequest.builder()
                     .fromAccountId(accountId)
                     .toAccountId(destAccountId)
@@ -419,11 +422,11 @@ class TransactionServiceTest {
             when(accountRepository.findByIdWithLock(accountId)).thenReturn(Optional.of(testAccount));
             when(accountRepository.findByIdWithLock(destAccountId)).thenReturn(Optional.of(destAccount));
             when(transactionRepository.findByIdempotencyKey(any())).thenReturn(Optional.empty());
-            when(transactionRepository.saveAndFlush(any(Transaction.class)))
+            when(transactionRepository.save(any(Transaction.class)))
                     .thenThrow(new DataIntegrityViolationException("duplicate key"));
 
             assertThatThrownBy(() -> transactionService.transfer(request, userId, "client-key"))
-                    .isInstanceOf(IdempotencyKeyConflictException.class);
+                    .isInstanceOf(DataIntegrityViolationException.class);
         }
 
         @Test
@@ -437,7 +440,7 @@ class TransactionServiceTest {
 
             when(accountRepository.findByIdWithLock(accountId)).thenReturn(Optional.of(testAccount));
             when(accountRepository.findByIdWithLock(destAccountId)).thenReturn(Optional.of(destAccount));
-            when(transactionRepository.saveAndFlush(any(Transaction.class)))
+            when(transactionRepository.save(any(Transaction.class)))
                     .thenThrow(new DataIntegrityViolationException("duplicate key"));
 
             assertThatThrownBy(() -> transactionService.transfer(request, userId, null))

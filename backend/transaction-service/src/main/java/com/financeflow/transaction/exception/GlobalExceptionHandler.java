@@ -43,6 +43,19 @@ public class GlobalExceptionHandler {
         return buildErrorResponse(HttpStatus.FORBIDDEN, ex.getMessage());
     }
 
+    @ExceptionHandler(MoneyRefusedException.class)
+    public ResponseEntity<Map<String, Object>> handleRefusal(MoneyRefusedException ex) {
+        var refusal = ex.getRefusal();
+        // Only a recorded decision is final. A gateway or sign-in failure can have the same HTTP status.
+        HttpStatus status = HttpStatus.valueOf(refusal.getStatus());
+        return ResponseEntity.status(status).body(Map.of(
+                "timestamp", refusal.getRefusedAt().toString(),
+                "status", status.value(),
+                "error", status.getReasonPhrase(),
+                "message", refusal.getMessage(),
+                "outcome", "REFUSED"));
+    }
+
     @ExceptionHandler(IdempotencyKeyConflictException.class)
     public ResponseEntity<Map<String, Object>> handleIdempotencyKeyConflict(IdempotencyKeyConflictException ex) {
         log.warn("Idempotency key conflict: {}", ex.getMessage());

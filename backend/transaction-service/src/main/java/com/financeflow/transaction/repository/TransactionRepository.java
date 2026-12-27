@@ -7,6 +7,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
 import com.financeflow.transaction.model.Transaction;
@@ -28,6 +29,10 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID>,
      * Count transactions for an account
      */
     long countByAccountId(UUID accountId);
+
+    // Before any account lock. Even different accounts or actions can contend for the same key.
+    @Query(value = "SELECT 1 FROM pg_advisory_xact_lock(:key)", nativeQuery = true)
+    int lockRequest(long key);
 
     /**
      * Find transaction by idempotency key to prevent duplicate processing

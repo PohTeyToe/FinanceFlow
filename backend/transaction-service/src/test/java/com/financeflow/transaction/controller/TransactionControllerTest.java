@@ -106,7 +106,7 @@ class TransactionControllerTest {
                     .createdAt(Instant.now())
                     .build();
 
-            when(transactionService.deposit(any(DepositRequest.class), eq(userId)))
+            when(transactionService.deposit(any(DepositRequest.class), eq(userId), isNull()))
                     .thenReturn(response);
 
             mockMvc.perform(post("/api/transactions/deposit")
@@ -204,7 +204,7 @@ class TransactionControllerTest {
                     .createdAt(Instant.now())
                     .build();
 
-            when(transactionService.withdraw(any(WithdrawRequest.class), eq(userId)))
+            when(transactionService.withdraw(any(WithdrawRequest.class), eq(userId), isNull()))
                     .thenReturn(response);
 
             mockMvc.perform(post("/api/transactions/withdraw")
@@ -229,7 +229,7 @@ class TransactionControllerTest {
                     .amount(new BigDecimal("10000.00"))
                     .build();
 
-            when(transactionService.withdraw(any(WithdrawRequest.class), eq(userId)))
+            when(transactionService.withdraw(any(WithdrawRequest.class), eq(userId), isNull()))
                     .thenThrow(new InsufficientFundsException(accountId, 
                             new BigDecimal("10000.00"), new BigDecimal("1000.00")));
 

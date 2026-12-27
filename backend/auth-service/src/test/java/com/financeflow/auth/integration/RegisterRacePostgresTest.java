@@ -90,13 +90,14 @@ class RegisterRacePostgresTest {
     }
 
     @Test
-    @DisplayName("Any other refusal by the database is not reported as a taken email")
-    void otherDatabaseErrorsAreNotATakenEmail() throws Exception {
-        // PostgreSQL text can't hold a zero character
+    @DisplayName("A null character in a name is refused before it reaches PostgreSQL")
+    void nullCharactersAreNotATakenEmail() throws Exception {
+        long before = userRepository.count();
         MockHttpServletResponse answer = register("zero@example.com", "Ze\u0000ro");
 
-        assertThat(answer.getStatus()).isEqualTo(500);
-        assertThat(answer.getContentAsString()).doesNotContain("already registered");
+        assertThat(answer.getStatus()).isEqualTo(400);
+        assertThat(answer.getContentAsString()).contains("null character").doesNotContain("already registered");
+        assertThat(userRepository.count()).isEqualTo(before);
     }
 
     @Test
