@@ -3,8 +3,8 @@ import type { Books } from './ledger';
 
 const DAY = 86400000;
 const round = (n: number) => Math.round(n * 100) / 100;
-const isSpending = (t: Transaction) => t.transactionType === TransactionType.WITHDRAWAL;
-const isIncome = (t: Transaction) => t.transactionType === TransactionType.DEPOSIT;
+const isSpending = (t: Transaction) => t.transactionType === TransactionType.WITHDRAWAL || (t.transactionType === TransactionType.TRANSFER_OUT);
+const isIncome = (t: Transaction) => t.transactionType === TransactionType.DEPOSIT || (t.transactionType === TransactionType.TRANSFER_IN);
 const total = (list: Transaction[]) => round(list.reduce((sum, t) => sum + t.amount, 0));
 const monthOf = (t: Transaction) => t.createdAt.slice(0, 7);
 const today = () => new Date().toISOString().slice(0, 10);
@@ -40,7 +40,7 @@ function byCategory(list: Transaction[]) {
 
 export function analytics(books: Books, report: string, query: URLSearchParams) {
   const active = new Set(books.accounts.map(account => account.id));
-  books = { ...books, transactions: books.transactions.filter(t => active.has(t.accountId)) };
+  books = { ...books, transactions: books.transactions.filter(t => active.has(t.accountId) && !active.has(t.recipientAccountId ?? '')) };
   if (report === 'spending-by-category') {
     const { start, end, list } = between(books, query);
     return { startDate: start, endDate: end, totalSpending: total(list.filter(isSpending)), categories: byCategory(list) };

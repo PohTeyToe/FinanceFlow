@@ -1,3 +1,4 @@
+import { accessKey, refreshKey, ownerKey } from '../services/storageKeys';
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { AuthResponse, User, LoginRequest, RegisterRequest } from '../types';
@@ -31,14 +32,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let active = true;
     const checkAuth = async () => {
-      const token = localStorage.getItem('accessToken');
+      const token = localStorage.getItem(accessKey);
       if (token) {
         try {
           const userData = await authService.getCurrentUser();
-          const owner = localStorage.getItem('sessionUser');
-          if (active && localStorage.getItem('accessToken') && (owner === userData.id ||
-              (!owner && token === localStorage.getItem('accessToken')))) {
-            localStorage.setItem('sessionUser', userData.id);
+          const owner = localStorage.getItem(ownerKey);
+          if (active && localStorage.getItem(accessKey) && (owner === userData.id ||
+              (!owner && token === localStorage.getItem(accessKey)))) {
+            localStorage.setItem(ownerKey, userData.id);
             bindSession(userData.id);
             setSessionUnavailable(false);
             setUser(userData);
@@ -46,7 +47,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         } catch {
           // A refused session is cleared by the interceptor. A temporary outage
           // must preserve the current route without revealing cached balances.
-          if (active) setSessionUnavailable(!!localStorage.getItem('accessToken'));
+          if (active) setSessionUnavailable(!!localStorage.getItem(accessKey));
         }
       } else if (active) {
         setSessionUnavailable(false);
@@ -60,7 +61,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const checkOwner = () => {
-      if (user && (!localStorage.getItem('accessToken') || localStorage.getItem('sessionUser') !== user.id)) {
+      if (user && (!localStorage.getItem(accessKey) || localStorage.getItem(ownerKey) !== user.id)) {
         setUser(null);
         queryClient.clear();
       }
@@ -78,10 +79,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const startSession = useCallback((response: AuthResponse) => {
     // Someone else may have used this tab, so forget their balances
     queryClient.clear();
-    localStorage.removeItem('sessionUser');
-    localStorage.setItem('accessToken', response.accessToken);
-    localStorage.setItem('refreshToken', response.refreshToken);
-    localStorage.setItem('sessionUser', response.user.id);
+    localStorage.removeItem(ownerKey);
+    localStorage.setItem(accessKey, response.accessToken);
+    localStorage.setItem(refreshKey, response.refreshToken);
+    localStorage.setItem(ownerKey, response.user.id);
     bindSession(response.user.id);
     setSessionUnavailable(false);
     setUser(response.user);
@@ -96,18 +97,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [startSession]);
 
   const logout = useCallback(async () => {
-    const owner = user?.id ?? localStorage.getItem('sessionUser');
+    const owner = user?.id ?? localStorage.getItem(ownerKey);
     try {
-      if (localStorage.getItem('sessionUser') === owner) await authService.logout();
+      if (localStorage.getItem(ownerKey) === owner) await authService.logout();
     } catch (error) {
       // Ignore logout errors
     } finally {
       // The logout request itself can rotate the token. Protect a later sign-in
       // by comparing the person, even if another tab changed during the request.
-      if (localStorage.getItem('sessionUser') === owner) {
-        localStorage.removeItem('sessionUser');
-        localStorage.removeItem('accessToken');
-        localStorage.removeItem('refreshToken');
+      if (localStorage.getItem(ownerKey) === owner) {
+        localStorage.removeItem(ownerKey);
+        localStorage.removeItem(accessKey);
+        localStorage.removeItem(refreshKey);
       }
       setUser(null);
       queryClient.clear();

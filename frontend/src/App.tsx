@@ -11,7 +11,8 @@ import Register from './pages/Register';
 import Dashboard from './pages/Dashboard';
 import Accounts from './pages/Accounts';
 import Transactions from './pages/Transactions';
-import Analytics from './pages/Analytics';
+import { lazy, Suspense } from 'react';
+const Analytics = lazy(() => import('./pages/Analytics'));
 import Transfer from './pages/Transfer';
 
 const queryClient = new QueryClient({
@@ -48,7 +49,7 @@ function App() {
                 <Route path="/dashboard" element={<Dashboard />} />
                 <Route path="/accounts" element={<Accounts />} />
                 <Route path="/transactions" element={<Transactions />} />
-                <Route path="/analytics" element={<Analytics />} />
+                <Route path="/analytics" element={<Suspense fallback={<p role="status">Loading analytics…</p>}><Analytics /></Suspense>} />
                 <Route path="/transfer" element={<Transfer />} />
               </Route>
 

@@ -72,8 +72,12 @@ async function person(request, firstName = 'Robin') {
 }
 
 async function navigate(page, name) {
-  if (page.viewportSize().width === 390) await page.locator('header button').first().click()
-  await button(page, name).click()
+  if (page.viewportSize().width === 390) {
+    await button(page, 'Menu').click()
+    await page.getByRole('menuitem', { name, exact: true }).click()
+  } else {
+    await button(page, name).click()
+  }
   await expect(page).toHaveURL(new RegExp('/' + name.toLowerCase() + '$'))
 }
 
@@ -110,7 +114,7 @@ async function start(page, request, width, action = 'transfer') {
 }
 
 async function logout(page) {
-  await page.locator('header button').last().click()
+  await page.locator('header .avatar:visible, header .mobile-menu:visible').click()
   await page.getByRole('menuitem', { name: 'Logout' }).click()
   await expect(button(page, 'Sign In')).toBeVisible()
 }
@@ -293,7 +297,7 @@ test('a confirmation prepared in another tab is retired when the first tab settl
   await button(page, 'Check now').click()
   await expect(other.getByText(/went through/)).toBeVisible()
   await expect(stale).toHaveCount(0)
-  await expect(other.getByRole('combobox', { name: 'From Account' })).toHaveText('')
+  await expect(other.getByRole('combobox', { name: 'From Account' })).toHaveText('Select account')
   await picture(other, 'tabs-resolved-elsewhere')
   await owner.verify(owner.checking, 4960, 1)
 })

@@ -2,9 +2,6 @@ import { useState } from 'react';
 import {
   Box,
   Typography,
-  Grid,
-  Card,
-  CardContent,
   Button,
   Dialog,
   DialogTitle,
@@ -16,7 +13,8 @@ import {
   Alert,
   Snackbar,
 } from '@mui/material';
-import { Add as AddIcon } from '@mui/icons-material';
+import AddIcon from '@mui/icons-material/Add';
+import { Harbor, Shoreline } from '../components/BankArt';
 import { useAccounts, useCreateAccount, useUpdateAccount, useDeleteAccount } from '../hooks/useAccounts';
 import AccountCard from '../components/AccountCard';
 import { ErrorAlert } from '../components/common';
@@ -110,94 +108,28 @@ export default function Accounts() {
   };
 
   const totalBalance = accounts?.reduce((sum, acc) => sum + acc.balance, 0) || 0;
+  const deposit = formData.initialDeposit ?? 0;
+  const invalidDeposit = deposit < 0 || deposit > 1_000_000 || Number(deposit.toFixed(2)) !== deposit;
   const accountCount = accounts?.length || 0;
 
   return (
     <Box>
-      {/* Header */}
-      <Box
-        sx={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          mb: 4,
-        }}
-      >
-        <Box>
-          <Typography variant="h4" fontWeight={700} gutterBottom>
-            Accounts
-          </Typography>
-          <Typography variant="body1" color="text.secondary">
-            Manage your bank accounts and cards
-          </Typography>
-        </Box>
-        <Button
-          variant="contained"
-          startIcon={<AddIcon />}
-          onClick={handleCreateOpen}
-        >
-          Add Account
-        </Button>
-      </Box>
-
-      {/* Total Balance Card */}
-      <Card sx={{ mb: 4, background: 'linear-gradient(135deg, #2563eb 0%, #7c3aed 100%)' }}>
-        <CardContent sx={{ color: 'white', py: 4 }}>
-          <Typography variant="body1" sx={{ opacity: 0.9 }} gutterBottom>
-            Total Balance
-          </Typography>
-          <Typography variant="h3" fontWeight={700}>
-            {isLoading ? <Skeleton width={200} sx={{ bgcolor: 'rgba(255,255,255,0.2)' }} /> : formatCurrency(totalBalance)}
-          </Typography>
-          <Typography variant="body2" sx={{ opacity: 0.8, mt: 1 }}>
-            Across {accountCount} active account{accountCount !== 1 ? 's' : ''}
-          </Typography>
-        </CardContent>
-      </Card>
-
-      {error && (
-        <ErrorAlert
-          message="Failed to load accounts"
-          onRetry={() => refetch()}
-        />
-      )}
-
-      {/* Accounts Grid */}
-      <Grid container spacing={3}>
-        {isLoading ? (
-          [1, 2, 3, 4].map((i) => (
-            <Grid item xs={12} sm={6} md={4} key={i}>
-              <Skeleton variant="rounded" height={180} />
-            </Grid>
-          ))
-        ) : accounts && accounts.length > 0 ? (
-          accounts.map((account) => (
-            <Grid item xs={12} sm={6} md={4} key={account.id}>
-              <AccountCard
-                account={account}
-                onEdit={() => handleEditOpen(account)}
-                onDelete={() => handleDeleteOpen(account)}
-              />
-            </Grid>
-          ))
-        ) : (
-          <Grid item xs={12}>
-            <Card>
-              <CardContent sx={{ py: 8, textAlign: 'center' }}>
-                <Typography variant="h6" color="text.secondary" gutterBottom>
-                  No accounts yet
-                </Typography>
-                <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-                  Create your first account to start tracking your finances
-                </Typography>
-                <Button variant="contained" startIcon={<AddIcon />} onClick={handleCreateOpen}>
-                  Create Account
-                </Button>
-              </CardContent>
-            </Card>
-          </Grid>
-        )}
-      </Grid>
+      <div className="page-heading">
+        <h1>Accounts</h1>
+        <Button variant="contained" startIcon={<AddIcon />} onClick={handleCreateOpen}>Add Account</Button>
+      </div>
+      <section className="account-total">
+        <Harbor /><Shoreline />
+        <div>Total balance</div>
+        <b>{accounts ? formatCurrency(totalBalance) : '—'}</b>
+        {accounts && <p>Across {accountCount} active account{accountCount !== 1 ? 's' : ''}</p>}
+      </section>
+      {error ? <ErrorAlert message="Failed to load accounts" onRetry={() => refetch()} /> :
+        isLoading ? <Skeleton height={220} /> : accounts?.length ? accounts.map(account =>
+          <AccountCard key={account.id} account={account} onEdit={() => handleEditOpen(account)}
+            onDelete={() => handleDeleteOpen(account)} />) :
+          <div className="quiet"><h2>No accounts yet</h2><p>Create your first account to start tracking your finances.</p>
+            <Button variant="contained" onClick={handleCreateOpen}>Create Account</Button></div>}
 
       {/* Create Account Dialog */}
       <Dialog open={createDialogOpen} onClose={() => setCreateDialogOpen(false)} maxWidth="sm" fullWidth>
@@ -206,6 +138,7 @@ export default function Accounts() {
           <TextField
             fullWidth
             label="Account Name"
+            inputProps={{ maxLength: 100 }}
             value={formData.accountName}
             onChange={(e) => setFormData({ ...formData, accountName: e.target.value })}
             sx={{ mt: 2 }}
@@ -227,6 +160,9 @@ export default function Accounts() {
           <TextField
             fullWidth
             label="Initial Deposit"
+            inputProps={{ inputMode: 'decimal', min: 0, step: '0.01' }}
+            error={invalidDeposit}
+            helperText={invalidDeposit ? 'Enter $0 to $1,000,000 with at most two decimal places.' : undefined}
             type="number"
             value={formData.initialDeposit}
             onChange={(e) => setFormData({ ...formData, initialDeposit: parseFloat(e.target.value) || 0 })}
@@ -241,7 +177,7 @@ export default function Accounts() {
           <Button
             variant="contained"
             onClick={handleCreateSubmit}
-            disabled={!formData.accountName || createAccount.isPending}
+            disabled={!formData.accountName.trim() || invalidDeposit || createAccount.isPending}
           >
             {createAccount.isPending ? 'Creating...' : 'Create Account'}
           </Button>
@@ -255,6 +191,7 @@ export default function Accounts() {
           <TextField
             fullWidth
             label="Account Name"
+            inputProps={{ maxLength: 100 }}
             value={editName}
             onChange={(e) => setEditName(e.target.value)}
             sx={{ mt: 2 }}
@@ -265,7 +202,7 @@ export default function Accounts() {
           <Button
             variant="contained"
             onClick={handleEditSubmit}
-            disabled={!editName || updateAccount.isPending}
+            disabled={!editName.trim() || updateAccount.isPending}
           >
             {updateAccount.isPending ? 'Saving...' : 'Save Changes'}
           </Button>
@@ -277,7 +214,8 @@ export default function Accounts() {
         <DialogTitle>Deactivate Account</DialogTitle>
         <DialogContent>
           <Typography>
-            Are you sure you want to deactivate "{selectedAccount?.accountName}"? This action can be undone by contacting support.
+            {selectedAccount?.balance ? 'The balance must be $0.00 before you can deactivate this account.' :
+              <>Deactivate “{selectedAccount?.accountName}”? It will disappear from your accounts.</>}
           </Typography>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
@@ -286,7 +224,7 @@ export default function Accounts() {
             variant="contained"
             color="error"
             onClick={handleDeleteSubmit}
-            disabled={deleteAccount.isPending}
+            disabled={!!selectedAccount?.balance || deleteAccount.isPending}
           >
             {deleteAccount.isPending ? 'Deactivating...' : 'Deactivate'}
           </Button>

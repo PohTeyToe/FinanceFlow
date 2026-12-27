@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { Icon } from '../components/BankArt';
 import {
   Alert,
   Box,
@@ -21,7 +23,6 @@ import {
 import {
   FilterList as FilterIcon,
   Clear as ClearIcon,
-  Add as AddIcon,
 } from '@mui/icons-material';
 import { useTransactions, usePayments } from '../hooks/useTransactions';
 import { useAccounts } from '../hooks/useAccounts';
@@ -52,11 +53,13 @@ const categories = [
 ];
 
 export default function Transactions() {
+  const [params, setParams] = useSearchParams();
   const [filters, setFilters] = useState<TransactionFilters>({
     page: 0,
     size: 10,
+    accountId: params.get('account') || undefined,
   });
-  const [showFilters, setShowFilters] = useState(false);
+  const [showFilters, setShowFilters] = useState(!!filters.accountId);
   const [action, setAction] = useState<'deposit' | 'withdraw' | null>(null);
   const { pending, revision, dismiss, draft } = usePayments();
   // Invalidate a dialog prepared before a send or a decision in another tab.
@@ -64,7 +67,13 @@ export default function Transactions() {
     setAction(draft && draft.action !== 'transfer' ? draft.action : null);
   }, [pending, revision, draft]);
 
-  const { data: accounts } = useAccounts();
+  const { data: accounts, error: accountsError, refetch: reloadAccounts } = useAccounts();
+  useEffect(() => {
+    const intent = params.get('action');
+    if (intent !== 'deposit' && intent !== 'withdraw') return;
+    if (!pending && !draft && accounts?.length) setAction(intent);
+    if (pending || draft || accounts) setParams({}, { replace: true });
+  }, [params, setParams, accounts, pending, draft]);
   const { data: transactionsData, isLoading, error, refetch } = useTransactions(filters);
 
   const handleFilterChange = (key: keyof TransactionFilters, value: string | number) => {
@@ -77,6 +86,7 @@ export default function Transactions() {
 
   const clearFilters = () => {
     setFilters({ page: 0, size: 10 });
+    setParams({}, { replace: true });
   };
 
   const hasActiveFilters = filters.accountId || filters.type || filters.category || filters.startDate || filters.endDate;
@@ -88,38 +98,19 @@ export default function Transactions() {
 
   return (
     <Box>
-      {/* Header */}
-      <Box
-        sx={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          mb: 4,
-          flexWrap: 'wrap',
-          gap: 2,
-        }}
-      >
-        <Box>
-          <Typography variant="h4" fontWeight={700} gutterBottom>
-            Transactions
-          </Typography>
-          <Typography variant="body1" color="text.secondary">
-            View and manage your transaction history
-          </Typography>
-        </Box>
-        <Box sx={{ display: 'flex', gap: 1 }}>
-          <Button variant="outlined" disabled={!!pending} startIcon={<AddIcon />} onClick={() => openDialog('deposit')}>
-            Deposit
-          </Button>
-          <Button variant="outlined" color="error" disabled={!!pending} startIcon={<AddIcon />} onClick={() => openDialog('withdraw')}>
-            Withdraw
-          </Button>
-        </Box>
-      </Box>
-
+      <div className="page-heading">
+        <h1>Transactions</h1>
+        <div className="cash">
+          <Button variant="contained" disabled={!!pending || !accounts?.length} startIcon={<Icon name="deposit" />} onClick={() => openDialog('deposit')}>Deposit</Button>
+          <Button variant="outlined" disabled={!!pending || !accounts?.length} startIcon={<Icon name="withdraw" />} onClick={() => openDialog('withdraw')}>Withdraw</Button>
+        </div>
+      </div>
+      {accountsError && <ErrorAlert message="Failed to load accounts" onRetry={() => reloadAccounts()} />}
+      {accounts && !accounts.length && <p className="quiet">Open an account to deposit or withdraw money.</p>}
       {/* Filters Toggle */}
-      <Box sx={{ mb: 3, display: 'flex', alignItems: 'center', gap: 2 }}>
+      <Box className="filter-line">
         <Button
+          aria-expanded={showFilters}
           startIcon={<FilterIcon />}
           onClick={() => setShowFilters(!showFilters)}
           variant={showFilters ? 'contained' : 'outlined'}
@@ -129,6 +120,7 @@ export default function Transactions() {
         {hasActiveFilters && (
           <Chip
             label="Clear filters"
+            onClick={clearFilters}
             onDelete={clearFilters}
             deleteIcon={<ClearIcon />}
             size="small"
@@ -146,7 +138,7 @@ export default function Transactions() {
         <Card sx={{ mb: 3 }}>
           <CardContent>
             <Grid container spacing={2}>
-              <Grid item xs={12} sm={6} md={3}>
+              <Grid item xs={12} sm={6} md={2.4}>
                 <TextField
                   fullWidth
                   select
@@ -165,11 +157,12 @@ export default function Transactions() {
                   ))}
                 </TextField>
               </Grid>
-              <Grid item xs={12} sm={6} md={3}>
+              <Grid item xs={12} sm={6} md={2.4}>
                 <TextField
                   fullWidth
                   select
                   label="Type"
+                  InputLabelProps={{ shrink: true }} SelectProps={{ displayEmpty: true }}
                   value={filters.type || ''}
                   onChange={(e) => handleFilterChange('type', e.target.value)}
                   size="small"
@@ -181,11 +174,12 @@ export default function Transactions() {
                   ))}
                 </TextField>
               </Grid>
-              <Grid item xs={12} sm={6} md={3}>
+              <Grid item xs={12} sm={6} md={2.4}>
                 <TextField
                   fullWidth
                   select
                   label="Category"
+                  InputLabelProps={{ shrink: true }} SelectProps={{ displayEmpty: true }}
                   value={filters.category || ''}
                   onChange={(e) => handleFilterChange('category', e.target.value)}
                   size="small"
@@ -198,7 +192,7 @@ export default function Transactions() {
                   ))}
                 </TextField>
               </Grid>
-              <Grid item xs={12} sm={6} md={3}>
+              <Grid item xs={12} sm={6} md={2.4}>
                 <TextField
                   fullWidth
                   label="Start Date"
@@ -209,7 +203,7 @@ export default function Transactions() {
                   InputLabelProps={{ shrink: true }}
                 />
               </Grid>
-              <Grid item xs={12} sm={6} md={3}>
+              <Grid item xs={12} sm={6} md={2.4}>
                 <TextField
                   fullWidth
                   label="End Date"
@@ -232,9 +226,7 @@ export default function Transactions() {
         />
       )}
 
-      {/* Transactions List */}
-      <Card>
-        <CardContent>
+      {!error && <>
           {isLoading ? (
             <Box>
               {[1, 2, 3, 4, 5].map((i) => (
@@ -249,10 +241,9 @@ export default function Transactions() {
               ))}
             </Box>
           ) : (
-            <TransactionList transactions={transactionsData?.content || []} />
+            <TransactionList accounts={accounts} transactions={transactionsData?.content || []} />
           )}
-        </CardContent>
-      </Card>
+      </>}
 
       {/* Pagination */}
       {transactionsData && transactionsData.totalPages > 1 && (
@@ -329,7 +320,7 @@ function CashDialog({ action, onClose }: CashDialogProps) {
           onChange={(event) => setAmount(event.target.value)}
           error={!!amount && !valid}
           helperText={overdrawn ? 'Amount exceeds available balance' : amount && !valid ? 'Enter $0.01 to $1,000,000 with at most two decimal places.' : ''}
-          inputProps={{ min: 0.01, max: 1000000, step: 0.01 }}
+          inputProps={{ inputMode: 'decimal', min: 0.01, max: 1000000, step: 0.01 }}
           InputProps={{ startAdornment: <InputAdornment position="start">$</InputAdornment> }}
           sx={{ mt: 2 }}
         />
@@ -349,6 +340,7 @@ function CashDialog({ action, onClose }: CashDialogProps) {
           onChange={(event) => setCategory(event.target.value)}
           sx={{ mt: 2 }}
         >
+          <MenuItem value="">Default category</MenuItem>
           {categories.map((cat) => (
             <MenuItem key={cat} value={cat}>{cat}</MenuItem>
           ))}

@@ -1,0 +1,39 @@
+name: Bank frontend
+on:
+  pull_request:
+    branches: [main, develop, fix/retry-money-moves]
+    paths: ['frontend/**', '.github/workflows/harbour.yml']
+permissions:
+  contents: read
+jobs:
+  frontend:
+    name: App and standalone bank
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm run build
+      - run: npm run build:demo
+      - name: Check the live bundle excludes demo accounts, adapter and controls
+        run: |
+          for pattern in 'maya.okafor@seed-v1.example' 'harbour.bank.v1' 'Try a lost reply' 'Made-up data'; do
+            grep -rFq "$pattern" dist-demo/assets || exit 1
+            if grep -rFq "$pattern" dist/assets; then exit 1; fi
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bank-demo
+          path: frontend/dist-demo/
+          retention-days: 7
+      - run: npm test
+        if: always()

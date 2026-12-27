@@ -1,3 +1,4 @@
+import { accessKey, ownerKey, journalKey } from './storageKeys';
 import { isAxiosError } from 'axios';
 import api, { PaymentSignInError } from './api';
 import type { MoneyRequest, Transaction } from '../types';
@@ -14,7 +15,7 @@ export interface Pending {
   unreachable?: boolean;
 }
 
-export type Payment = Pick<Pending, 'action' | 'accountId' | 'amount'>;
+export type Payment = Pick<Pending, 'action' | 'accountId' | 'amount' | 'toAccountId' | 'unreachable'>;
 
 export function details({ action, data }: MoneyRequest): Payment {
   return { action, amount: data.amount, accountId: action === 'transfer' ? data.fromAccountId : data.accountId };
@@ -43,7 +44,7 @@ interface Journal {
 }
 
 // Keep the original storage key so upgrading doesn't forget earlier unanswered transfers.
-export const storageKey = 'unansweredTransfers';
+export const storageKey = journalKey;
 const newKey = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');
 
@@ -181,7 +182,7 @@ export function transact(
   submission?: { request: MoneyRequest; revision: string; withdrawn?: () => boolean },
 ): Promise<void> {
   return exclusive(async () => {
-    const stillSignedIn = () => localStorage.getItem('sessionUser') === userId && !!localStorage.getItem('accessToken');
+    const stillSignedIn = () => localStorage.getItem(ownerKey) === userId && !!localStorage.getItem(accessKey);
     if (!stillSignedIn()) return;
     let journal = readJournal();
     if (journal.damaged !== undefined) {

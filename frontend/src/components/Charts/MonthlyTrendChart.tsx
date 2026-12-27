@@ -23,7 +23,7 @@ export default function MonthlyTrendChart({ data }: MonthlyTrendChartProps) {
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
       currency: 'USD',
-      maximumFractionDigits: 0,
+      maximumFractionDigits: 2,
     }).format(value);
   };
 
@@ -42,17 +42,17 @@ export default function MonthlyTrendChart({ data }: MonthlyTrendChartProps) {
   }
 
   return (
-    <ResponsiveContainer width="100%" height={350}>
-      <BarChart data={chartData} margin={{ top: 20, right: 10, left: 0, bottom: 5 }}>
+    <ResponsiveContainer width="100%" height={290}>
+      <BarChart data={chartData} margin={{ top: 12, right: 15, left: -6, bottom: 5 }}>
         <CartesianGrid strokeDasharray="3 3" stroke={theme.palette.divider} />
         <XAxis
           dataKey="name"
           stroke={theme.palette.text.secondary}
-          fontSize={12}
+          fontSize={13}
         />
         <YAxis
           stroke={theme.palette.text.secondary}
-          fontSize={12}
+          fontSize={13}
           tickFormatter={formatTick}
         />
         <Tooltip
@@ -64,8 +64,8 @@ export default function MonthlyTrendChart({ data }: MonthlyTrendChartProps) {
           }}
         />
         <Legend />
-        <Bar dataKey="income" name="Income" fill="#10b981" radius={[4, 4, 0, 0]} />
-        <Bar dataKey="expenses" name="Expenses" fill="#ef4444" radius={[4, 4, 0, 0]} />
+        <Bar isAnimationActive={false} maxBarSize={43} dataKey="income" name="Income" fill={theme.palette.primary.main} radius={[4, 4, 0, 0]} />
+        <Bar isAnimationActive={false} maxBarSize={43} dataKey="expenses" name="Expenses" fill={theme.palette.error.main} radius={[4, 4, 0, 0]} />
       </BarChart>
     </ResponsiveContainer>
   );

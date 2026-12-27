@@ -7,7 +7,7 @@
       <path d="M0 14q74 20 150-4" fill="none" stroke-width="7"/>
       <path d="M44 20l-26-24m84 24 34-26" fill="none" stroke="#a05433" stroke-width="5"/>
     </g>
-    <g transform="translate(566 74) rotate(24)" fill="none" stroke-width="9">
+    <g transform="translate(566 48) rotate(24)" fill="none" stroke-width="9">
       <path d="M0 0v62M-20 14h40M-34 38q6 26 34 26t34-26"/>
       <circle cy="-9" r="8" stroke-width="6"/>
     </g>

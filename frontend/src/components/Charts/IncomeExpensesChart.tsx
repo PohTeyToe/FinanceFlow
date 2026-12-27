@@ -23,7 +23,7 @@ export default function IncomeExpensesChart({ data }: IncomeExpensesChartProps) 
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
       currency: 'USD',
-      maximumFractionDigits: 0,
+      maximumFractionDigits: 2,
     }).format(value);
   };
 
@@ -36,27 +36,27 @@ export default function IncomeExpensesChart({ data }: IncomeExpensesChartProps) 
   }
 
   return (
-    <ResponsiveContainer width="100%" height={350}>
-      <AreaChart data={data} margin={{ top: 20, right: 10, left: 0, bottom: 5 }}>
+    <ResponsiveContainer width="100%" height={290}>
+      <AreaChart data={data} margin={{ top: 12, right: 15, left: -6, bottom: 5 }}>
         <defs>
           <linearGradient id="incomeGradient" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="5%" stopColor="#10b981" stopOpacity={0.3} />
-            <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
+            <stop offset="5%" stopColor={theme.palette.primary.main} stopOpacity={0.3} />
+            <stop offset="95%" stopColor={theme.palette.primary.main} stopOpacity={0} />
           </linearGradient>
           <linearGradient id="expensesGradient" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="5%" stopColor="#ef4444" stopOpacity={0.3} />
-            <stop offset="95%" stopColor="#ef4444" stopOpacity={0} />
+            <stop offset="5%" stopColor={theme.palette.error.main} stopOpacity={0.3} />
+            <stop offset="95%" stopColor={theme.palette.error.main} stopOpacity={0} />
           </linearGradient>
         </defs>
         <CartesianGrid strokeDasharray="3 3" stroke={theme.palette.divider} />
         <XAxis
           dataKey="period"
           stroke={theme.palette.text.secondary}
-          fontSize={12}
+          fontSize={13}
         />
         <YAxis
           stroke={theme.palette.text.secondary}
-          fontSize={12}
+          fontSize={13}
           tickFormatter={formatTick}
         />
         <Tooltip
@@ -69,18 +69,20 @@ export default function IncomeExpensesChart({ data }: IncomeExpensesChartProps) 
         />
         <Legend />
         <Area
-          type="monotone"
+          isAnimationActive={false}
+          type="linear"
           dataKey="income"
           name="Income"
-          stroke="#10b981"
+          stroke={theme.palette.primary.main}
           fill="url(#incomeGradient)"
           strokeWidth={2}
         />
         <Area
-          type="monotone"
+          isAnimationActive={false}
+          type="linear"
           dataKey="expenses"
           name="Expenses"
-          stroke="#ef4444"
+          stroke={theme.palette.error.main}
           fill="url(#expensesGradient)"
           strokeWidth={2}
         />

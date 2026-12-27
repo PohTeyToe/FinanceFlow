@@ -58,7 +58,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
           },
           background: {
             default: mode === 'light' ? '#fffdf5' : '#102f43',
-            paper: mode === 'light' ? '#ffffff' : '#102f43',
+            paper: mode === 'light' ? '#fffef9' : '#14354a',
           },
           text: {
             primary: mode === 'light' ? '#102f43' : '#f1f5f9',
@@ -96,21 +96,26 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
               root: {
                 textTransform: 'none',
                 fontWeight: 600,
-                borderRadius: 8,
+                borderRadius: 32,
+                minHeight: 44,
+                boxShadow: 'none',
                 padding: '10px 20px',
               },
             },
           },
-          MuiCard: {
-            styleOverrides: {
-              root: {
-                borderRadius: 16,
-                boxShadow: mode === 'light' 
-                  ? '0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)'
-                  : '0 1px 3px 0 rgb(0 0 0 / 0.3), 0 1px 2px -1px rgb(0 0 0 / 0.3)',
-              },
-            },
-          },
+          MuiCard: { styleOverrides: { root: {
+            borderRadius: 16, boxShadow: 'none', border: '1px solid ' + (mode === 'light' ? '#c1d2ce' : '#456879'),
+          } } },
+          MuiDialog: { styleOverrides: { paper: {
+            borderRadius: 22, overflowWrap: 'anywhere',
+            '@media(max-width:600px)': { margin: 15, width: 'calc(100% - 30px)' },
+          } } },
+          MuiDialogTitle: { styleOverrides: { root: {
+            font: '600 30px/1.1 Fraunces, Georgia, serif', letterSpacing: '-.035em', paddingTop: 28,
+          } } },
+          MuiDialogActions: { styleOverrides: { root: { borderTop: '1px dashed #7d969f', paddingTop: 16 } } },
+          MuiOutlinedInput: { styleOverrides: { notchedOutline: { borderColor: mode === 'light' ? '#718f96' : '#8aabb8' } } },
+          MuiMenuItem: { styleOverrides: { root: { whiteSpace: 'normal', overflowWrap: 'anywhere', minHeight: 44 } } },
           MuiTextField: {
             styleOverrides: {
               root: {

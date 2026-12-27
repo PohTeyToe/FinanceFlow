@@ -1,9 +1,7 @@
+import Entrance from '../components/Entrance';
 import { useState } from 'react';
 import { useNavigate, Link as RouterLink } from 'react-router-dom';
 import {
-  Box,
-  Card,
-  CardContent,
   TextField,
   Button,
   Typography,
@@ -16,7 +14,6 @@ import {
 import {
   Visibility,
   VisibilityOff,
-  AccountBalance as LogoIcon,
 } from '@mui/icons-material';
 import { useAuth } from '../hooks/useAuth';
 import { describeError } from '../services/api';
@@ -30,11 +27,13 @@ interface FormErrors {
   lastName?: string;
 }
 
+const demo = import.meta.env.MODE === 'demo';
+
 export default function Register() {
   const [formData, setFormData] = useState<RegisterRequest & { confirmPassword: string }>({
     email: '',
-    password: '',
-    confirmPassword: '',
+    password: demo ? 'password123' : '',
+    confirmPassword: demo ? 'password123' : '',
     firstName: '',
     lastName: '',
   });
@@ -106,148 +105,114 @@ export default function Register() {
   };
 
   return (
-    <Box
-      sx={{
-        minHeight: '100vh',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        bgcolor: 'background.default',
-        p: 2,
-      }}
-    >
-      <Card sx={{ maxWidth: 480, width: '100%' }}>
-        <CardContent sx={{ p: 4 }}>
-          <Box sx={{ textAlign: 'center', mb: 4 }}>
-            <Box
-              sx={{
-                width: 56,
-                height: 56,
-                borderRadius: 3,
-                background: 'linear-gradient(135deg, #2563eb 0%, #7c3aed 100%)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                mx: 'auto',
-                mb: 2,
-              }}
-            >
-              <LogoIcon sx={{ color: 'white', fontSize: 32 }} />
-            </Box>
-            <Typography variant="h4" fontWeight={700} gutterBottom>
-              Create Account
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              Start managing your finances today
-            </Typography>
-          </Box>
+    <Entrance title="Create Account">
+      {error && (
+        <Alert severity="error" sx={{ mb: 3 }}>
+          {error}
+        </Alert>
+      )}
 
-          {error && (
-            <Alert severity="error" sx={{ mb: 3 }}>
-              {error}
-            </Alert>
-          )}
-
-          <form onSubmit={handleSubmit}>
-            <Grid container spacing={2}>
-              <Grid item xs={12} sm={6}>
-                <TextField
-                  fullWidth
-                  label="First Name"
-                  name="firstName"
-                  value={formData.firstName}
-                  onChange={handleChange}
-                  required
-                  error={!!formErrors.firstName}
-                  helperText={formErrors.firstName}
-                  autoComplete="given-name"
-                />
-              </Grid>
-              <Grid item xs={12} sm={6}>
-                <TextField
-                  fullWidth
-                  label="Last Name"
-                  name="lastName"
-                  value={formData.lastName}
-                  onChange={handleChange}
-                  required
-                  error={!!formErrors.lastName}
-                  helperText={formErrors.lastName}
-                  autoComplete="family-name"
-                />
-              </Grid>
-            </Grid>
+      {demo && <p className="entry-note">Use made-up details only. All demo profiles use the same sample password, filled in below.</p>}
+      <form onSubmit={handleSubmit} autoComplete={demo ? 'off' : 'on'}>
+        <Grid container spacing={2}>
+          <Grid item xs={12} sm={6}>
             <TextField
               fullWidth
-              label="Email Address"
-              name="email"
-              type="email"
-              value={formData.email}
+              label="First Name"
+              name="firstName"
+              value={formData.firstName}
               onChange={handleChange}
               required
-              error={!!formErrors.email}
-              helperText={formErrors.email}
-              sx={{ mt: 2 }}
-              autoComplete="email"
+              error={!!formErrors.firstName}
+              helperText={formErrors.firstName}
+              autoComplete="given-name"
             />
+          </Grid>
+          <Grid item xs={12} sm={6}>
             <TextField
               fullWidth
-              label="Password"
-              name="password"
-              type={showPassword ? 'text' : 'password'}
-              value={formData.password}
+              label="Last Name"
+              name="lastName"
+              value={formData.lastName}
               onChange={handleChange}
               required
-              error={!!formErrors.password}
-              helperText={formErrors.password || 'Minimum 8 characters'}
-              sx={{ mt: 2 }}
-              autoComplete="new-password"
-              InputProps={{
-                endAdornment: (
-                  <InputAdornment position="end">
-                    <IconButton
-                      onClick={() => setShowPassword(!showPassword)}
-                      edge="end"
-                    >
-                      {showPassword ? <VisibilityOff /> : <Visibility />}
-                    </IconButton>
-                  </InputAdornment>
-                ),
-              }}
+              error={!!formErrors.lastName}
+              helperText={formErrors.lastName}
+              autoComplete="family-name"
             />
-            <TextField
-              fullWidth
-              label="Confirm Password"
-              name="confirmPassword"
-              type={showPassword ? 'text' : 'password'}
-              value={formData.confirmPassword}
-              onChange={handleChange}
-              required
-              error={!!formErrors.confirmPassword}
-              helperText={formErrors.confirmPassword}
-              sx={{ mt: 2, mb: 3 }}
-              autoComplete="new-password"
-            />
-            <Button
-              type="submit"
-              variant="contained"
-              fullWidth
-              size="large"
-              disabled={isLoading}
-              sx={{ mb: 2 }}
-            >
-              {isLoading ? 'Creating Account...' : 'Create Account'}
-            </Button>
-          </form>
+          </Grid>
+        </Grid>
+        <TextField
+          fullWidth
+          label="Email Address"
+          name="email"
+          type="email"
+          value={formData.email}
+          onChange={handleChange}
+          required
+          error={!!formErrors.email}
+          helperText={formErrors.email}
+          sx={{ mt: 2 }}
+          autoComplete={demo ? 'off' : 'email'}
+        />
+        <TextField
+          fullWidth
+          label="Password"
+          name="password"
+          type={showPassword ? 'text' : 'password'}
+          value={formData.password}
+          onChange={handleChange}
+          required
+          error={!!formErrors.password}
+          helperText={formErrors.password || 'Minimum 8 characters'}
+          sx={{ mt: 2 }}
+          autoComplete="new-password"
+          InputProps={{
+            readOnly: demo,
+            endAdornment: (
+              <InputAdornment position="end">
+                <IconButton aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  onClick={() => setShowPassword(!showPassword)}
+                  edge="end"
+                >
+                  {showPassword ? <VisibilityOff /> : <Visibility />}
+                </IconButton>
+              </InputAdornment>
+            ),
+          }}
+        />
+        <TextField
+          fullWidth
+          label="Confirm Password"
+          name="confirmPassword"
+          InputProps={{ readOnly: demo }}
+          type={showPassword ? 'text' : 'password'}
+          value={formData.confirmPassword}
+          onChange={handleChange}
+          required
+          error={!!formErrors.confirmPassword}
+          helperText={formErrors.confirmPassword}
+          sx={{ mt: 2, mb: 3 }}
+          autoComplete="new-password"
+        />
+        <Button
+          type="submit"
+          variant="contained"
+          fullWidth
+          size="large"
+          disabled={isLoading}
+          sx={{ mb: 2 }}
+        >
+          {isLoading ? 'Creating Account...' : 'Create Account'}
+        </Button>
+      </form>
 
-          <Typography variant="body2" textAlign="center" color="text.secondary">
-            Already have an account?{' '}
-            <Link component={RouterLink} to="/login" fontWeight={600}>
-              Sign In
-            </Link>
-          </Typography>
-        </CardContent>
-      </Card>
-    </Box>
+      <Typography variant="body2" textAlign="center" color="text.secondary">
+        Already have an account?{' '}
+        <Link component={RouterLink} to="/login" fontWeight={600}>
+          Sign In
+        </Link>
+      </Typography>
+    </Entrance>
   );
 }

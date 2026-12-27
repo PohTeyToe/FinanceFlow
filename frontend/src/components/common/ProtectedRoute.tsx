@@ -1,5 +1,7 @@
+import { ownerKey } from '../../services/storageKeys';
 import { useEffect } from 'react';
-import { Alert, Button, Container } from '@mui/material';
+import Entrance from '../Entrance';
+import { Alert, Button } from '@mui/material';
 import { paymentLabel, readJournal } from '../../services/unansweredTransactions';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
@@ -30,7 +32,7 @@ export default function ProtectedRoute({ children }: ProtectedRouteProps) {
 // saved session until /me confirms who is signed in.
 function SignInUnavailable() {
   const { retrySession } = useAuth();
-  const owner = localStorage.getItem('sessionUser');
+  const owner = localStorage.getItem(ownerKey);
   const pending = readJournal().open.find((entry) => entry.userId === owner);
   useEffect(() => {
     const retry = () => { if (!document.hidden) retrySession(); };
@@ -48,12 +50,12 @@ function SignInUnavailable() {
     };
   }, [retrySession]);
   return (
-    <Container maxWidth="sm" sx={{ py: 4 }}>
+    <Entrance title="Sign in">
       <Alert severity="warning">
         We can’t verify your sign-in right now.
         {pending && ` Your ${paymentLabel(pending)} is still unconfirmed. We’ll check when you reconnect.`}
       </Alert>
-      <Button onClick={retrySession}>Try again</Button>
-    </Container>
+      <Button variant="contained" sx={{ mt: 2 }} onClick={retrySession}>Try again</Button>
+    </Entrance>
   );
 }

@@ -1,3 +1,4 @@
+import { ownerKey } from '../../services/storageKeys';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Alert, Button } from '@mui/material';
 import { useLocation } from 'react-router-dom';
@@ -38,7 +39,7 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
   }, [sent, queued, answer, problem, damaged, pathname]);
 
   const publish = useCallback((next: ReturnType<typeof readJournal>, decision?: Decision) => {
-    if (userId !== localStorage.getItem('sessionUser')) return;
+    if (userId !== localStorage.getItem(ownerKey)) return;
     const previous = latest.current;
     latest.current = next;
     setJournal(next);

@@ -2,7 +2,7 @@
   --depth: clamp(128px, 11vw, 190px);
   --sky-height: clamp(304px, 22vw, 386px);
   --table: 126px;
-  --inset: 13%;
+  --inset: 18%;
   --boat: clamp(126px, 12.5vw, 208px);
   overflow: clip;
   height: calc(var(--depth) + var(--sky-height) + var(--table));
@@ -36,7 +36,7 @@
 .basin, .sand, .water, .tide-track, .rail, .trace, .float, .finds { position: absolute; }
 .basin { height: var(--depth); inset: 0 0 auto; }
 .sand { inset: 0; background: url(../art/shore.svg) center / 100% 114% no-repeat; }
-.finds { width: min(56%, 750px); height: 96%; left: 24%; top: 6%; background: url(../art/finds.svg) center top / contain no-repeat; }
+.finds { width: min(56%, 750px); height: 67%; left: 24%; top: 4%; background: url(../art/finds.svg) center top / contain no-repeat; }
 .water { width: 100%; bottom: 0; height: var(--level); background: url(../art/water.svg) center / 100% 100% no-repeat; }
 .dark :is(.water,.finds,.sand) { filter: brightness(.66) saturate(.88); }
 .dark .tide::before { background: linear-gradient(#045160, #073549 60%, #102c3e); }
@@ -69,8 +69,8 @@
   .gauge { left: 7.2%; }
 }
 @media(max-width:760px) {
-  .overview { --sky-height: 272px; --depth: 104px; --table: 118px; --inset: 15%; --boat: 97px; }
-  .overview .harbor { height: 256px; }
+  .overview { --sky-height: 320px; --depth: 104px; --table: 118px; --inset: 24%; --boat: 97px; }
+  .overview .harbor { height: 224px; }
   .overview .east { background-position: right -60px top; }
   .headline { padding-top: 16px; }
   .balance-label { font-size: 15px; gap: 4px; }
