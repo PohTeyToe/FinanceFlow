@@ -19,7 +19,7 @@ import {
 import { Add as AddIcon } from '@mui/icons-material';
 import { useAccounts, useCreateAccount, useUpdateAccount, useDeleteAccount } from '../hooks/useAccounts';
 import AccountCard from '../components/AccountCard';
-import { ErrorAlert } from '../components/common';
+import { ErrorAlert, UnansweredTransferNotice } from '../components/common';
 import { AccountType, type CreateAccountRequest, type Account } from '../types';
 
 const accountTypes = [
@@ -139,6 +139,8 @@ export default function Accounts() {
           Add Account
         </Button>
       </Box>
+
+      <UnansweredTransferNotice />
 
       {/* Total Balance Card */}
       <Card sx={{ mb: 4, background: 'linear-gradient(135deg, #2563eb 0%, #7c3aed 100%)' }}>

@@ -23,9 +23,9 @@ import {
   CheckCircle as SuccessIcon,
 } from '@mui/icons-material';
 import { useAccounts } from '../hooks/useAccounts';
-import { useTransfer } from '../hooks/useTransactions';
+import { useTransfer, useTransferUnanswered } from '../hooks/useTransactions';
 import { describeError, gotNoAnswer } from '../services/api';
-import { ErrorAlert } from '../components/common';
+import { ErrorAlert, UnansweredTransferNotice } from '../components/common';
 import type { TransferRequest } from '../types';
 
 const steps = ['Select Accounts', 'Enter Amount', 'Confirm'];
@@ -48,6 +48,7 @@ export default function Transfer() {
 
   const { data: accounts, error: accountsError, refetch } = useAccounts();
   const transfer = useTransfer();
+  const unanswered = useTransferUnanswered();
   const isPhone = useMediaQuery(useTheme().breakpoints.down('sm'));
 
   const fromAccount = accounts?.find((a) => a.id === formData.fromAccountId);
@@ -293,17 +294,20 @@ export default function Transfer() {
                 )}
               </Grid>
             </Paper>
-            <Alert severity="info" sx={{ mt: 3 }}>
-              After this transfer, your balances will be:
-              <Box sx={{ mt: 1 }}>
-                <Typography variant="body2">
-                  {fromAccount?.accountName}: {formatCurrency((fromAccount?.balance || 0) - formData.amount)}
-                </Typography>
-                <Typography variant="body2">
-                  {toAccount?.accountName}: {formatCurrency((toAccount?.balance || 0) + formData.amount)}
-                </Typography>
-              </Box>
-            </Alert>
+            {/* The balances may already include an unanswered transfer, so don't count it twice */}
+            {!unanswered && (
+              <Alert severity="info" sx={{ mt: 3 }}>
+                After this transfer, your balances will be:
+                <Box sx={{ mt: 1 }}>
+                  <Typography variant="body2">
+                    {fromAccount?.accountName}: {formatCurrency((fromAccount?.balance || 0) - formData.amount)}
+                  </Typography>
+                  <Typography variant="body2">
+                    {toAccount?.accountName}: {formatCurrency((toAccount?.balance || 0) + formData.amount)}
+                  </Typography>
+                </Box>
+              </Alert>
+            )}
           </Box>
         );
 
@@ -323,6 +327,8 @@ export default function Transfer() {
           Move money between your accounts instantly
         </Typography>
       </Box>
+
+      {activeStep < steps.length - 1 && <UnansweredTransferNotice />}
 
       <Card>
         <CardContent sx={{ p: { xs: 2, sm: 4 } }}>

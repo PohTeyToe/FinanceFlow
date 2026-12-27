@@ -31,7 +31,8 @@ export function serve(answer: (method: string, path: string) => Answer) {
 }
 
 export function Providers({ children }: { children: ReactNode }) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  // Answers stay fresh for 5 minutes, as in App.tsx, so a test sees a changed balance only if the app refetches
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 1000 * 60 * 5 } } });
   return (
     <QueryClientProvider client={client}>
       <MemoryRouter>{children}</MemoryRouter>

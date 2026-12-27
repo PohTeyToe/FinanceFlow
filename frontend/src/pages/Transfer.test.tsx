@@ -1,6 +1,9 @@
 import { afterEach, expect, test } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
+import { Link, Route, Routes } from 'react-router-dom';
+import { AuthProvider } from '../context/AuthContext';
+import Dashboard from './Dashboard';
 import Transfer from './Transfer';
 import { accounts, CHECKING, Providers, SAVINGS, serve } from '../test/server';
 
@@ -91,4 +94,72 @@ test('says when the bank refused, without inviting a retry', async () => {
   await user.click(button('Confirm Transfer'));
 
   await screen.findByText("The transfer wasn't made: there isn't enough money in that account.");
+}, 20_000);
+
+function renderDashboardAndTransfer() {
+  render(
+    <AuthProvider>
+      <Link to="/">Go to dashboard</Link>
+      <Link to="/transfer">Go to transfer</Link>
+      <Routes>
+        <Route path="/" element={<Dashboard />} />
+        <Route path="/transfer" element={<Transfer />} />
+      </Routes>
+    </AuthProvider>,
+    { wrapper: Providers }
+  );
+}
+
+/** A bank that makes the transfer but whose first answer to it is lost. */
+function serveLostAnswer(lost: 'timeout' | 'down' | { status: number }) {
+  let balance = 5420.5;
+  let sent = 0;
+  serve((method, path) => {
+    if (method === 'POST') {
+      if (sent++ === 0) balance -= 40;
+      return sent === 1 ? lost : { status: 201, data: {} };
+    }
+    if (path === '/accounts') return { status: 200, data: [{ ...accounts[0], balance }, accounts[1]] };
+    return { status: 200, data: path === '/transactions' ? { content: [] } : {} };
+  });
+}
+
+test.each([['timeout'], ['down'], [{ status: 503 }]] as const)(
+  'after no answer (%j), the dashboard shows the new balance and says it may change',
+  async (lost) => {
+    const user = userEvent.setup();
+    serveLostAnswer(lost);
+    renderDashboardAndTransfer();
+    await screen.findByText('$20,420.50');
+
+    await user.click(screen.getByRole('link', { name: 'Go to transfer' }));
+    await fillIn(user, '40');
+    screen.getByText(/your balances will be/);
+    await user.click(button('Confirm Transfer'));
+    await screen.findByText(/may already have gone through/);
+    expect(screen.queryByText(/wasn't made/)).toBeNull();
+    // The balance may already include it, so subtracting it again would mislead
+    expect(screen.queryByText(/your balances will be/)).toBeNull();
+
+    await user.click(screen.getByRole('link', { name: 'Go to dashboard' }));
+    await screen.findByText('$20,380.50');
+    screen.getByText(/balances may be out of date/);
+  },
+  20_000
+);
+
+test('the warning goes once sending it again gets an answer', async () => {
+  const user = userEvent.setup();
+  serveLostAnswer('timeout');
+  renderDashboardAndTransfer();
+  await user.click(screen.getByRole('link', { name: 'Go to transfer' }));
+  await fillIn(user, '40');
+  await user.click(button('Confirm Transfer'));
+  await screen.findByText(/may already have gone through/);
+  await user.click(button('Confirm Transfer'));
+  await screen.findByText('Transfer Successful!');
+
+  await user.click(screen.getByRole('link', { name: 'Go to dashboard' }));
+  await screen.findByText('$20,380.50');
+  await waitFor(() => expect(screen.queryByText(/balances may be out of date/)).toBeNull());
 }, 20_000);

@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import type { User, LoginRequest, RegisterRequest } from '../types';
+import { useQueryClient } from '@tanstack/react-query';
+import type { AuthResponse, User, LoginRequest, RegisterRequest } from '../types';
 import authService from '../services/authService';
 
 interface AuthContextType {
@@ -16,6 +17,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const queryClient = useQueryClient();
 
   const isAuthenticated = !!user;
 
@@ -37,19 +39,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     checkAuth();
   }, []);
 
-  const login = useCallback(async (credentials: LoginRequest) => {
-    const response = await authService.login(credentials);
+  const startSession = useCallback((response: AuthResponse) => {
+    // The last person to sign in on this tab may have been someone else, so forget their balances
+    queryClient.clear();
     localStorage.setItem('accessToken', response.accessToken);
     localStorage.setItem('refreshToken', response.refreshToken);
     setUser(response.user);
-  }, []);
+  }, [queryClient]);
+
+  const login = useCallback(async (credentials: LoginRequest) => {
+    startSession(await authService.login(credentials));
+  }, [startSession]);
 
   const register = useCallback(async (data: RegisterRequest) => {
-    const response = await authService.register(data);
-    localStorage.setItem('accessToken', response.accessToken);
-    localStorage.setItem('refreshToken', response.refreshToken);
-    setUser(response.user);
-  }, []);
+    startSession(await authService.register(data));
+  }, [startSession]);
 
   const logout = useCallback(async () => {
     try {
