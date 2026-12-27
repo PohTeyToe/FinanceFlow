@@ -9,15 +9,23 @@ import { dayLabel, days, history, startDate } from '../bank/tides';
 import { useAccountSummary } from '../hooks/useAnalytics';
 import { useAuth } from '../hooks/useAuth';
 import { ErrorAlert } from '../components/common';
-import { Icon, Harbor, Shoreline, Stamp } from '../components/BankArt';
+import { CategoryIcon, Icon, Harbor, Shoreline, Stamp } from '../components/BankArt';
 import BalanceTide from '../components/BalanceTide';
-import { description, isIncoming, money, signedAmount } from '../bank/format';
+import { description, format, isIncoming, money as formatCurrency, signedAmount } from '../bank/format';
 import './dashboard.css';
 
-const symbols: Record<string, 'food' | 'shopping' | 'power' | 'film' | 'transfer' | 'deposit'> = {
-  'Food & Dining': 'food', Shopping: 'shopping', 'Bills & Utilities': 'power',
-  Entertainment: 'film', Transfer: 'transfer', Income: 'deposit',
-};
+function MonthlyFigure({ title, value, trend }: {
+  title: string; value: string; trend?: { percent: number; isGood: boolean };
+}) {
+  return <div>
+    <dt>{title}</dt>
+    <dd>{value}
+      {trend && <small className={trend.isGood ? 'positive' : ''}>
+        {trend.percent > 0 ? '↑' : '↓'} {Math.abs(trend.percent)}% vs last month
+      </small>}
+    </dd>
+  </div>;
+}
 
 export default function Dashboard() {
   const { user } = useAuth();
@@ -44,7 +52,8 @@ export default function Dashboard() {
     action, ...(account && { account: account.id }),
   }));
   const canTry = import.meta.env.MODE === 'demo' && (accounts?.length ?? 0) >= 2 && accounts?.some(a => a.balance >= 40);
-  const trend = summary?.comparedToLastMonth || 0;
+  const totalExpenses = summary?.thisMonthSpending || 0;
+  const spendingChangePercent = summary?.comparedToLastMonth || 0;
 
   return <>
     <section className={empty ? 'overview no-accounts' : 'overview'}>
@@ -61,8 +70,8 @@ export default function Dashboard() {
           </label> : 'Total balance'}
           {!live && <span> · {dateLabel}</span>}{balance < 0 && <span> · Debt</span>}
         </div>
-        <div className={'balance' + (money(balance).length > 12 ? ' compact' : '')}>
-          {accounts ? money(balance) : '—'}
+        <div className={'balance' + (formatCurrency(balance).length > 12 ? ' compact' : '')}>
+          {accounts ? formatCurrency(balance) : '—'}
         </div>
         {empty ? <button className="solid" onClick={() => navigate('/accounts')}>Create your first account</button> :
           live ? <div className="actions">
@@ -104,17 +113,20 @@ export default function Dashboard() {
               <Stamp account={account} />
               <span className="row-label"><strong>{account.accountName}</strong>
                 <small>{account.accountType.toLowerCase()} · {account.accountNumber}</small></span>
-              <b className="value">{money(account.balance)}</b><Icon name="right" size={16} />
+              <b className="value">{formatCurrency(account.balance)}</b><Icon name="right" size={16} />
             </button>)}
         <div className="monthly">
           <div className="ledger-title"><h2>This month</h2>
             <button aria-label="View analytics" onClick={() => navigate('/analytics')}>Analytics <Icon name="next" size={17} /></button></div>
           {summaryError ? <ErrorAlert message="Failed to load analytics" onRetry={() => refreshSummary()} /> :
             !summary ? <Skeleton height={64} /> : <dl>
-              <div><dt>Income</dt><dd>{money(summary.thisMonthIncome || 0)}</dd></div>
-              <div><dt>Expenses</dt><dd>{money(summary.thisMonthSpending || 0)}
-                {trend !== 0 && <small>{trend > 0 ? '↑' : '↓'} {Math.abs(trend)}% vs last month</small>}</dd></div>
-              <div><dt>Top category</dt><dd>{summary.topSpendingCategory || 'N/A'}</dd></div>
+              <MonthlyFigure title="Income This Month" value={formatCurrency(summary.thisMonthIncome || 0)} />
+              <MonthlyFigure title="Expenses This Month" value={formatCurrency(totalExpenses)}
+                trend={spendingChangePercent !== 0 ? {
+                  percent: spendingChangePercent,
+                  isGood: spendingChangePercent < 0,
+                } : undefined} />
+              <MonthlyFigure title="Top category" value={summary.topSpendingCategory || 'N/A'} />
             </dl>}
         </div>
       </section>
@@ -126,10 +138,10 @@ export default function Dashboard() {
           !transactions.length ? <p className="empty">No transactions found</p> :
           transactions.map(row => <button className="ledger-row activity" key={row.id}
             onClick={() => navigate('/transactions?account=' + encodeURIComponent(row.accountId))}>
-            <span className="symbol"><Icon name={symbols[row.category || ''] ?? 'receipt'} size={22} /></span>
+            <span className="symbol"><CategoryIcon category={row.category} /></span>
             <span className="row-label"><strong>{description(row)}</strong>
               <small>{row.category || row.transactionType.toLowerCase()} · <time dateTime={row.createdAt}>
-                {new Date(row.createdAt).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}
+                {format(new Date(row.createdAt), 'MMM dd, yyyy • h:mm a')}
               </time></small></span>
             <span className={'value' + (isIncoming(row) ? ' positive' : '')}>{signedAmount(row)}
               <small>{row.status.toLowerCase()}</small></span>

@@ -43,7 +43,7 @@ export default function Layout() {
             aria-current={name.toLowerCase() === page ? 'page' : undefined}>{name}</button>)}
         </nav>
         <div className="tools">
-          <button className="avatar" title="Profile and settings" aria-haspopup="menu"
+          <button className="avatar" aria-label="Profile and settings" title="Profile and settings" aria-haspopup="menu"
             onClick={e => { setMobile(false); setAnchor(e.currentTarget); }}>
             {user?.firstName?.charAt(0) || '?'}
           </button>

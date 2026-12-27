@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/BankArt';
+import { money } from '../bank/format';
 import {
   Alert,
   Box,
@@ -316,7 +317,7 @@ function CashDialog({ action, onClose, preferred }: CashDialogProps) {
         >
           {accounts?.map((account) => (
             <MenuItem key={account.id} value={account.id}>
-              {account.accountName} ({deposit ? account.accountNumber : `$${account.balance.toFixed(2)}`})
+              {account.accountName} ({deposit ? account.accountNumber : money(account.balance)})
             </MenuItem>
           ))}
         </TextField>

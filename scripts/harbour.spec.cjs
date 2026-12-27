@@ -124,7 +124,7 @@ for (const width of [1440, 390]) {
     for (const value of ['$9,977.83', '−$40.00', '$9,937.83']) await expect(proof.first()).toContainText(value)
     for (const value of ['$7,415.96', '+$40.00', '$7,455.96']) await expect(proof.last()).toContainText(value)
     await page.getByText('View transactions').click()
-    await expect(page.locator('.entries li').first()).toContainText('-$40.00')
+    await expect(page.locator('.entries li').first()).toContainText('−$40.00')
     await expect(page.locator('.entries li').nth(1)).toContainText('+$40.00')
     await expect(page.locator('.entries li').nth(2)).not.toContainText('$40.00')
     await accessible(page)

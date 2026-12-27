@@ -9,4 +9,4 @@ export const themeKey = prefix + 'themeMode';
 export type SessionStore = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 let alternate: SessionStore | undefined;
 export const storage = () => alternate ?? window.localStorage;
-export function useSessionStore(store: SessionStore) { alternate = store; }
+export function bindSessionStore(store: SessionStore) { alternate = store; }

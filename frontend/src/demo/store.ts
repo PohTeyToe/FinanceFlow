@@ -1,5 +1,5 @@
 import { AccountType, TransactionStatus, TransactionType, type Account, type User } from '../types';
-import { accessKey, refreshKey, ownerKey, journalKey, useSessionStore, type SessionStore } from '../services/storageKeys';
+import { accessKey, refreshKey, ownerKey, journalKey, bindSessionStore, type SessionStore } from '../services/storageKeys';
 import { exclusive } from '../services/unansweredTransactions';
 import type { Books } from './ledger';
 import { demoStatus } from './status';
@@ -150,7 +150,7 @@ export async function openBank() {
     open();
     demoStatus.notice = 'Storage is unavailable. This fresh demo lasts until you reload.';
   }
-  useSessionStore(session);
+  bindSessionStore(session);
   window.addEventListener('storage', onReset);
 }
 

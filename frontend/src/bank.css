@@ -351,3 +351,8 @@
 @media(max-width:760px) {
   .bank .account-total p { font-size: 13px; }
 }
+.bank.dark button.solid:not(.MuiButtonBase-root) { background: #83e0ca; color: #102c3e; }
+.bank.dark button.solid:hover:not(:disabled) { background: #abeeda; }
+.bank.dark button.solid:disabled:not(.MuiButtonBase-root) { background: #345468; color: #cadde2; }
+.bank.dark .swap:disabled { opacity: 1; color: var(--muted); }
+.bank.dark button.glass:disabled { background: #345468; color: #cadde2; }

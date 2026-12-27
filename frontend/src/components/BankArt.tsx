@@ -28,6 +28,14 @@ const icons = {
   bank: 'M2 9h20L12 3 2 9ZM5 9v9m14-9v9M3 21h18m-11-3V9m4 9V9',
 };
 
+const categories: Record<string, keyof typeof icons> = {
+  'Food & Dining': 'food', Shopping: 'shopping', 'Bills & Utilities': 'power',
+  Entertainment: 'film', Transfer: 'transfer', Income: 'deposit',
+};
+export function CategoryIcon({ category }: { category?: string }) {
+  return <Icon name={categories[category || ''] || 'receipt'} size={22} />;
+}
+
 export function Icon({ name, size = 20 }: { name: keyof typeof icons; size?: number }) {
   return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none"
     stroke="currentColor" strokeWidth="1.95" strokeLinecap="round" strokeLinejoin="round">
