@@ -13,7 +13,7 @@ import { useAccountSummary } from '../hooks/useAnalytics';
 import { useAuth } from '../hooks/useAuth';
 import AccountCard from '../components/AccountCard';
 import TransactionList from '../components/TransactionList';
-import { ErrorAlert, UnansweredTransferNotice } from '../components/common';
+import { ErrorAlert } from '../components/common';
 
 interface StatCardProps {
   title: string;
@@ -118,8 +118,6 @@ export default function Dashboard() {
           Here's an overview of your financial status
         </Typography>
       </Box>
-
-      <UnansweredTransferNotice />
 
       {/* Stats Grid */}
       <Grid container spacing={3} sx={{ mb: 4 }}>

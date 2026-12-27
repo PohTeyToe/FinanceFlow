@@ -33,6 +33,7 @@ import {
 } from '@mui/icons-material';
 import { useAuth } from '../../hooks/useAuth';
 import { useTheme } from '../../context/ThemeContext';
+import UnansweredTransfers from './UnansweredTransfers';
 
 const drawerWidth = 280;
 
@@ -74,6 +75,8 @@ export default function Layout() {
 
   const handleNavigation = (path: string) => {
     navigate(path);
+    // The router keeps the last page's scroll position, which would hide the top of a warning
+    window.scrollTo(0, 0);
     if (isMobile) {
       setMobileOpen(false);
     }
@@ -253,6 +256,7 @@ export default function Layout() {
           minHeight: '100vh',
         }}
       >
+        <UnansweredTransfers />
         <Outlet />
       </Box>
     </Box>

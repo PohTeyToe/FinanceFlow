@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import {
   Box,
   Typography,
@@ -23,32 +23,30 @@ import {
   CheckCircle as SuccessIcon,
 } from '@mui/icons-material';
 import { useAccounts } from '../hooks/useAccounts';
-import { useTransfer, useTransferUnanswered } from '../hooks/useTransactions';
-import { describeError, gotNoAnswer } from '../services/api';
-import { ErrorAlert, UnansweredTransferNotice } from '../components/common';
+import { useTransfer, useUnansweredTransfers } from '../hooks/useTransactions';
+import { describeError } from '../services/api';
+import { isSameTransfer, NoAnswerError } from '../services/unansweredTransfers';
+import { ErrorAlert } from '../components/common';
 import type { TransferRequest } from '../types';
 
 const steps = ['Select Accounts', 'Enter Amount', 'Confirm'];
 
 const emptyForm: TransferRequest = { fromAccountId: '', toAccountId: '', amount: 0, description: '' };
 
-// getRandomValues rather than randomUUID, which browsers only offer over HTTPS and on localhost
-const newKey = () =>
-  Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');
+// The warning at the top of the page can push the message by the button off a phone's screen
+const bringIntoView = (element: HTMLElement | null) => element?.scrollIntoView({ block: 'center' });
 
 export default function Transfer() {
   const [activeStep, setActiveStep] = useState(0);
   const [formData, setFormData] = useState<TransferRequest>(emptyForm);
-  // The last form sent and its key. Sending the same form again reuses the key, so a transfer that
-  // went through without us hearing back is returned instead of being made twice.
-  const lastSent = useRef<{ form: string; key: string } | null>(null);
   const [error, setError] = useState('');
   const [snackbar, setSnackbar] = useState({ open: false, message: '' });
   const [transferComplete, setTransferComplete] = useState(false);
 
   const { data: accounts, error: accountsError, refetch } = useAccounts();
   const transfer = useTransfer();
-  const unanswered = useTransferUnanswered();
+  // Set when this form was sent before and may have gone through. Confirming it again finishes that transfer.
+  const unanswered = useUnansweredTransfers().find((sent) => !sent.pending && isSameTransfer(formData, sent));
   const isPhone = useMediaQuery(useTheme().breakpoints.down('sm'));
 
   const fromAccount = accounts?.find((a) => a.id === formData.fromAccountId);
@@ -71,20 +69,16 @@ export default function Transfer() {
   };
 
   const handleSubmit = async () => {
-    const form = JSON.stringify(formData);
-    if (lastSent.current?.form !== form) {
-      lastSent.current = { form, key: newKey() };
-    }
     setError('');
     try {
-      await transfer.mutateAsync({ data: formData, idempotencyKey: lastSent.current.key });
-      lastSent.current = null;
+      await transfer.mutateAsync({ data: formData, promised: unanswered });
       setTransferComplete(true);
       setSnackbar({ open: true, message: 'Transfer completed successfully' });
     } catch (err) {
       const reason = describeError(err, 'The bank refused it.');
-      if (gotNoAnswer(err)) {
-        setError("The bank didn't answer, so this transfer may already have gone through. You can safely press Confirm Transfer again: it won't be made twice.");
+      if (err instanceof NoAnswerError) {
+        // Shown only once the record of it is gone. Until then the message by the button says it's safe.
+        setError('This transfer may already have gone through. Check your transactions first: confirming it now makes a new one.');
       } else if (reason.startsWith('Insufficient funds')) {
         setError("The transfer wasn't made: there isn't enough money in that account.");
       } else {
@@ -102,7 +96,8 @@ export default function Transfer() {
   const isStep1Valid = formData.fromAccountId && formData.toAccountId && formData.fromAccountId !== formData.toAccountId;
   const available = fromAccount?.balance || 0;
   const hasExtraDecimals = Number(formData.amount.toFixed(2)) !== formData.amount;
-  const isTooMuch = formData.amount > available;
+  // The balance may already be without an unanswered transfer, so it can't rule out sending that one again
+  const isTooMuch = !unanswered && formData.amount > available;
   const isStep2Valid = formData.amount > 0 && !isTooMuch && !hasExtraDecimals;
 
   const renderStepContent = () => {
@@ -243,6 +238,7 @@ export default function Transfer() {
                   label="Description (optional)"
                   value={formData.description}
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                  inputProps={{ maxLength: 500 }}
                   placeholder="e.g., Monthly savings transfer"
                 />
               </Grid>
@@ -294,8 +290,7 @@ export default function Transfer() {
                 )}
               </Grid>
             </Paper>
-            {/* The balances may already include an unanswered transfer, so don't count it twice */}
-            {!unanswered && (
+            {!unanswered && !isTooMuch && (
               <Alert severity="info" sx={{ mt: 3 }}>
                 After this transfer, your balances will be:
                 <Box sx={{ mt: 1 }}>
@@ -328,8 +323,6 @@ export default function Transfer() {
         </Typography>
       </Box>
 
-      {activeStep < steps.length - 1 && <UnansweredTransferNotice />}
-
       <Card>
         <CardContent sx={{ p: { xs: 2, sm: 4 } }}>
           {!transferComplete && (
@@ -346,7 +339,14 @@ export default function Transfer() {
 
           {renderStepContent()}
 
-          {error && !transferComplete && (
+          {unanswered && activeStep === steps.length - 1 && !transferComplete && (
+            <Alert ref={bringIntoView} severity="warning" sx={{ mt: 3 }}>
+              The bank didn't answer, so this transfer may already have gone through. You can safely press Confirm
+              Transfer again: it won't be made twice.
+            </Alert>
+          )}
+
+          {error && !unanswered && !transferComplete && (
             <Alert severity="error" sx={{ mt: 3 }}>
               {error}
             </Alert>

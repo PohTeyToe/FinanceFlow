@@ -41,9 +41,10 @@
 - Every service refuses a token with no `type`. The allowance for tokens issued before the #28 fix is over (#44)
 
 ### Fixed
-- Sign-ups with one email at the same moment make one account, and the others hear "Email already registered" instead of a 500. So does a sign-up whose email differs from an existing one only in capitals (#95)
-- React app: after a transfer that got no answer, balances are fetched again and keep being checked, with a warning that they may be out of date. The dashboard could show the old balance for 5 minutes (#95)
-- React app: signing in on a tab someone else just signed out of no longer shows their balances (#95)
+- Sign-ups with one email at the same moment make one account, and the others hear "Email already registered" instead of a 500. So does a sign-up whose email differs from an existing one only in capitals (#96)
+- React app: a transfer that got no answer is remembered for a day, through page changes, reloads and signing in again. Within that day, sending the same transfer again doesn't make it twice. Every page warns that it may have gone through, and the balances are checked again. The dashboard could show the old balance for 5 minutes (#96)
+- React app: a transfer confirmed offline says so at once, and no longer sends itself on reconnect (#96)
+- React app: signing in on a tab someone else just signed out of no longer shows their balances (#96)
 - An amount such as `1e999999999` no longer runs the assistant out of memory. The transfer policy and the tool refuse it at once, and account-service refuses an opening deposit over 1,000,000 (#82)
 - Assistant failures answer 502 or 504 as documented, and a bad request 400. They used to come back as 401 (#82)
 - Two sign-ins by one person in the same second no longer fail with a 500: their refresh tokens were identical (#82)

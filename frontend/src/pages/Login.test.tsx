@@ -1,8 +1,9 @@
 import { afterEach, expect, test } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, renderHook, screen } from '@testing-library/react';
+import { useQueryClient } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
 import { Link, Route, Routes } from 'react-router-dom';
-import { AuthProvider } from '../context/AuthContext';
+import { AuthProvider, useAuth } from '../context/AuthContext';
 import Dashboard from './Dashboard';
 import Login from './Login';
 import { accounts, Providers, serve } from '../test/server';
@@ -66,3 +67,19 @@ test("signing in on the same tab doesn't show the last person's balances", async
   expect(await screen.findAllByText('$77.00')).not.toHaveLength(0);
   expect(screen.queryByText('$5,420.50')).toBeNull();
 }, 20_000);
+
+test('signing out forgets what the app fetched', async () => {
+  serve(() => ({ status: 200, data: {} }));
+  const { result } = renderHook(() => ({ auth: useAuth(), client: useQueryClient() }), {
+    wrapper: ({ children }) => (
+      <Providers>
+        <AuthProvider>{children}</AuthProvider>
+      </Providers>
+    ),
+  });
+  result.current.client.setQueryData(['accounts'], accounts);
+
+  await act(() => result.current.auth.logout());
+
+  expect(result.current.client.getQueryData(['accounts'])).toBeUndefined();
+});

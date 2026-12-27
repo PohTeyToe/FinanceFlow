@@ -1,7 +1,18 @@
-import { useCallback } from 'react';
-import { useQuery, useMutation, useMutationState, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useMemo, useSyncExternalStore } from 'react';
+import { isAxiosError } from 'axios';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useAuth } from './useAuth';
 import { gotNoAnswer } from '../services/api';
 import transactionService from '../services/transactionService';
+import {
+  forgetTransfer,
+  listUnanswered,
+  NoAnswerError,
+  rememberTransfer,
+  stopWaiting,
+  subscribe,
+  type UnansweredTransfer,
+} from '../services/unansweredTransfers';
 import type { TransactionFilters, DepositRequest, WithdrawRequest, TransferRequest } from '../types';
 
 export function useTransactions(filters?: TransactionFilters) {
@@ -56,39 +67,44 @@ export function useRefreshBalances() {
   }, [queryClient]);
 }
 
-interface TransferVariables {
-  data: TransferRequest;
-  idempotencyKey: string;
+/** Transfers by the signed-in person that the bank hasn't answered. */
+export function useUnansweredTransfers(): UnansweredTransfer[] {
+  const { user } = useAuth();
+  const snapshot = useSyncExternalStore(subscribe, () => JSON.stringify(user ? listUnanswered(user.id) : []));
+  return useMemo(() => JSON.parse(snapshot), [snapshot]);
 }
 
 export function useTransfer() {
+  const { user } = useAuth();
   const refreshBalances = useRefreshBalances();
 
   return useMutation({
-    mutationKey: ['transfer'],
-    mutationFn: ({ data, idempotencyKey }: TransferVariables) => transactionService.transfer(data, idempotencyKey),
-    // Not only on success: a transfer that got no answer may have gone through
+    mutationFn: async ({ data, promised }: { data: TransferRequest; promised?: UnansweredTransfer }) => {
+      const { key, sentBefore } = rememberTransfer(user!.id, data, promised);
+      try {
+        const transaction = await transactionService.transfer(data, key);
+        forgetTransfer(key);
+        return transaction;
+      } catch (error) {
+        if (wasNotMade(error, sentBefore)) {
+          forgetTransfer(key);
+          throw error;
+        }
+        stopWaiting(key);
+        throw new NoAnswerError();
+      }
+    },
+    // Offline, fail now. By default it would wait in silence and send itself on reconnect.
+    networkMode: 'always',
     onSettled: refreshBalances,
   });
 }
 
 /**
- * True while a transfer may or may not have been made: it got no answer, and sending it again hasn't got one yet.
- * The query client forgets a transfer 5 minutes after its page closes, long after the bank would have finished it.
+ * Whether the bank decided against this transfer. Its refusals are 400 and 404, and for one key they are final, so the
+ * same details need a new key after them. Any other error on sending it again says nothing about the first time.
  */
-export function useTransferUnanswered(): boolean {
-  const answers = useMutationState({
-    filters: {
-      mutationKey: ['transfer'],
-      predicate: ({ state }) => state.status === 'success' || state.status === 'error',
-    },
-    select: ({ state }) => ({
-      key: (state.variables as TransferVariables).idempotencyKey,
-      unanswered: state.status === 'error' && gotNoAnswer(state.error),
-    }),
-  });
-
-  // Oldest first, so the last answer for a key wins
-  const latest = new Map(answers.map(({ key, unanswered }) => [key, unanswered]));
-  return [...latest.values()].includes(true);
+function wasNotMade(error: unknown, sentBefore: boolean): boolean {
+  if (gotNoAnswer(error)) return false;
+  return !sentBefore || (isAxiosError(error) && [400, 404].includes(error.response!.status));
 }
