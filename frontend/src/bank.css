@@ -25,6 +25,7 @@
   font-size: 16px;
 }
 .bank.dark {
+  color-scheme: dark;
   --ink: #fff8e2;
   --teal: #90ecd1;
   --paper: #102c3e;

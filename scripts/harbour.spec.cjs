@@ -103,7 +103,17 @@ for (const width of [1440, 390]) {
     await accessible(page)
     await button(page, 'Confirm Transfer').click()
     await expect(page.getByText(/can’t reach the bank/)).toBeVisible()
-    await expect(page.locator('.fog')).toBeInViewport({ ratio: 1 })
+    // WebKit counts the ticket's rounded corners as clipped pixels. Check
+    // every edge of the illustration against the viewport independently.
+    const crossing = page.locator('.fog')
+    await expect(crossing).toBeVisible()
+    const rect = await crossing.boundingBox()
+    expect(rect.x).toBeGreaterThanOrEqual(0)
+    expect(rect.y).toBeGreaterThanOrEqual(0)
+    expect(rect.x + rect.width).toBeLessThanOrEqual(page.viewportSize().width)
+    expect(rect.y + rect.height).toBeLessThanOrEqual(page.viewportSize().height)
+    await expect(crossing.locator('.port').first()).toContainText('Everyday Checking')
+    await expect(crossing.locator('.port').last()).toContainText('Rainy Day Savings')
     await expect(button(page, 'Check now')).toBeInViewport({ ratio: 1 })
     await accessible(page)
     await button(page, 'Check now').click()
