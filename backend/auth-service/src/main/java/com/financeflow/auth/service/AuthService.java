@@ -29,6 +29,9 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class AuthService {
 
+    /** PostgreSQL's name for the UNIQUE rule on users.email. */
+    private static final String UNIQUE_EMAIL = "users_email_key";
+
     private final UserRepository userRepository;
     private final RefreshTokenRepository refreshTokenRepository;
     private final PasswordEncoder passwordEncoder;
@@ -37,7 +40,7 @@ public class AuthService {
 
     @Transactional
     public AuthResponse register(RegisterRequest request) {
-        String email = request.getEmail().toLowerCase();
+        String email = request.getEmail().toLowerCase(java.util.Locale.ROOT);
         if (userRepository.existsByEmail(email)) {
             throw new UserAlreadyExistsException(email);
         }
@@ -57,8 +60,8 @@ public class AuthService {
             // unique email column can tell them apart
             user = userRepository.saveAndFlush(user);
         } catch (DataIntegrityViolationException e) {
-            // Email is the only constraint a valid sign-up can break. Anything else is a real error.
-            if (e.getCause() instanceof ConstraintViolationException) {
+            if (e.getCause() instanceof ConstraintViolationException broken
+                    && UNIQUE_EMAIL.equals(broken.getConstraintName())) {
                 throw new UserAlreadyExistsException(email);
             }
             throw e;
@@ -69,14 +72,15 @@ public class AuthService {
 
     @Transactional
     public AuthResponse login(LoginRequest request) {
+        String email = request.getEmail().toLowerCase(java.util.Locale.ROOT);
         authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(
-                        request.getEmail().toLowerCase(),
+                        email,
                         request.getPassword()
                 )
         );
 
-        User user = userRepository.findByEmail(request.getEmail().toLowerCase())
+        User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new AuthException("Invalid email or password"));
 
         return generateAuthResponse(user);

@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -18,6 +19,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -59,6 +61,9 @@ class RegisterRacePostgresTest {
     @Autowired
     private UserRepository userRepository;
 
+    @Autowired
+    private JdbcTemplate jdbc;
+
     @Test
     @DisplayName("Fifty sign-ups at once with one email make one account, and the rest hear it is taken")
     void simultaneousSignUps() throws Exception {
@@ -92,6 +97,36 @@ class RegisterRacePostgresTest {
 
         assertThat(answer.getStatus()).isEqualTo(500);
         assertThat(answer.getContentAsString()).doesNotContain("already registered");
+    }
+
+    @Test
+    @DisplayName("Another broken rule on the users table is not reported as a taken email either")
+    void otherConstraintsAreNotATakenEmail() throws Exception {
+        jdbc.execute("ALTER TABLE users ADD CONSTRAINT no_robots CHECK (first_name <> 'Robot')");
+        try {
+            MockHttpServletResponse answer = register("robot@example.com", "Robot");
+
+            assertThat(answer.getStatus()).isEqualTo(500);
+            assertThat(answer.getContentAsString()).doesNotContain("already registered");
+        } finally {
+            jdbc.execute("ALTER TABLE users DROP CONSTRAINT no_robots");
+        }
+    }
+
+    @Test
+    @DisplayName("Capitals are folded the same way whatever language the server runs in")
+    void capitalsFoldTheSameInTurkish() throws Exception {
+        Locale before = Locale.getDefault();
+        Locale.setDefault(Locale.of("tr"));
+        try {
+            assertThat(register("ISMAIL@EXAMPLE.COM", "Test").getContentAsString())
+                    .contains("\"email\":\"ismail@example.com\"");
+            assertThat(mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"email\":\"ISMAIL@EXAMPLE.COM\",\"password\":\"securePassword123\"}"))
+                    .andReturn().getResponse().getStatus()).isEqualTo(200);
+        } finally {
+            Locale.setDefault(before);
+        }
     }
 
     private void assertOneCreatedAndTheRestTaken(List<MockHttpServletResponse> answers) throws Exception {
