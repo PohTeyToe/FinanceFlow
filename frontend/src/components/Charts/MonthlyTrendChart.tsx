@@ -9,6 +9,7 @@ import {
   ResponsiveContainer,
 } from 'recharts';
 import { Box, Typography, useTheme } from '@mui/material';
+import { money, monthLabel } from '../../bank/format';
 import { formatTick } from './formatTick';
 import type { MonthlyTrend } from '../../types';
 
@@ -19,18 +20,9 @@ interface MonthlyTrendChartProps {
 export default function MonthlyTrendChart({ data }: MonthlyTrendChartProps) {
   const theme = useTheme();
 
-  const formatCurrency = (value: number) => {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: 'USD',
-      maximumFractionDigits: 2,
-    }).format(value);
-  };
-
-  // Month is in "YYYY-MM" format from backend
   const chartData = data.map((item) => ({
     ...item,
-    name: item.month,
+    name: monthLabel(item.month),
   }));
 
   if (data.length === 0) {
@@ -56,7 +48,7 @@ export default function MonthlyTrendChart({ data }: MonthlyTrendChartProps) {
           tickFormatter={formatTick}
         />
         <Tooltip
-          formatter={(value: number) => formatCurrency(value)}
+          formatter={(value: number) => money(value)}
           contentStyle={{
             backgroundColor: theme.palette.background.paper,
             border: `1px solid ${theme.palette.divider}`,

@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { TextField, MenuItem, Skeleton } from '@mui/material';
-import { money } from '../bank/format';
+import SavingsHarbour from '../components/SavingsHarbour';
+import { money, monthLabel } from '../bank/format';
 import { useSpendingByCategory, useMonthlyTrend } from '../hooks/useAnalytics';
 import { useAccounts } from '../hooks/useAccounts';
-import { SpendingPieChart, MonthlyTrendChart, IncomeExpensesChart } from '../components/Charts';
+import { SpendingPieChart, MonthlyTrendChart } from '../components/Charts';
 import { ErrorAlert } from '../components/common';
 
 /** First day of the period the monthly trend covers, in UTC like the API. */
@@ -28,21 +29,9 @@ export default function Analytics() {
     error: trendError, refetch: fetchTrend,
   } = useMonthlyTrend({ accountId: selectedAccountId, months });
 
-  // Transform MonthlyTrend data for the IncomeExpenses area chart
-  // The backend /income-vs-expenses returns a single aggregate, not time series,
-  // so we reuse the monthly trend data which already has income vs expenses per month
-  const incomeExpensesData = trendData?.map((item) => ({
-    period: item.month,
-    income: item.income,
-    expenses: item.expenses,
-    savings: item.netSavings,
-    savingsRate: item.income > 0 ? (item.netSavings / item.income) * 100 : 0,
-  })) || [];
-
   // Added up from the months in the charts, so the cards and the charts always agree
   const totalIncome = trendData?.reduce((sum, month) => sum + month.income, 0) || 0;
   const totalExpenses = trendData?.reduce((sum, month) => sum + month.expenses, 0) || 0;
-  const netSavings = totalIncome - totalExpenses;
   const totalBalance = accounts
     ?.filter((account) => !selectedAccountId || account.id === selectedAccountId)
     .reduce((sum, account) => sum + account.balance, 0) || 0;
@@ -51,12 +40,6 @@ export default function Analytics() {
     { title: 'Balance', when: 'Now', value: totalBalance, loading: accountsLoading },
     { title: 'Income', when: `Last ${months} months`, value: totalIncome, loading: trendLoading },
     { title: 'Expenses', when: `Last ${months} months`, value: totalExpenses, loading: trendLoading },
-    {
-      title: 'Net Savings',
-      when: `Last ${months} months`,
-      value: netSavings,
-      loading: trendLoading,
-    },
   ];
 
   return (
@@ -95,6 +78,8 @@ export default function Analytics() {
           </TextField>
         </div>
       </div>
+      {!trendError && (trendLoading ? <Skeleton height={300} /> :
+        <SavingsHarbour key={selectedAccountId + '-' + months} rows={trendData ?? []} months={months} />)}
       <dl className="report-totals">
         {stats.map((stat, i) => <div key={stat.title}>
           <dt>{stat.title}</dt>
@@ -114,17 +99,13 @@ export default function Analytics() {
             trendLoading ? <Skeleton height={240}/> : <MonthlyTrendChart data={trendData || []} />}
         </section>
       </div>
-      {!trendError && <section>
-        <h2>Income &amp; expenses trend</h2>
-        {trendLoading ? <Skeleton height={240}/> : <IncomeExpensesChart data={incomeExpensesData} />}
         {!!trendData?.length && <details><summary>Monthly figures</summary>
           <table>
             <thead><tr><th>Month</th><th>Income</th><th>Expenses</th><th>Net savings</th></tr></thead>
-            <tbody>{trendData.map(row => <tr key={row.month}><th>{row.month}</th><td>{money(row.income)}</td>
+            <tbody>{trendData.map(row => <tr key={row.month}><th>{monthLabel(row.month, true)}</th><td>{money(row.income)}</td>
               <td>{money(row.expenses)}</td><td>{money(row.netSavings)}</td></tr>)}</tbody>
           </table>
         </details>}
-      </section>}
       <section>
         <h2>Account summary</h2>
         {accountsError ? <ErrorAlert message="Failed to load accounts" onRetry={() => fetchAccounts()} /> :

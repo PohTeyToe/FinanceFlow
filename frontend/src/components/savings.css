@@ -1,0 +1,46 @@
+.reports section.savings-harbour {
+  margin: 0; padding: 0; border: 0; border-radius: 24px 24px 0 0; overflow: hidden;
+}
+.savings-scene {
+  --depth: 90px; height: 309px; isolation: isolate; position: relative;
+  background: linear-gradient(var(--sky),var(--sky-mid),var(--horizon) 75%);
+}
+.savings-scene .harbor { height: 250px; }
+.savings-caption { text-align: center; padding: 22px 8px 0; }
+.savings-caption h2 { font: 650 17px/1.4 'DM Sans', sans-serif; margin: 0; letter-spacing: -.02em; }
+.savings-caption b { display: block; font: 600 clamp(42px,4.6vw,68px)/1.1 Fraunces,serif; letter-spacing: -.045em; }
+.savings-caption p {
+  display: inline-block; border-radius: 15px; font-weight: 650; font-size: 15px;
+  background: var(--paper); color: var(--ink); margin-top: 9px; padding: 3px 12px;
+}
+.savings-basin { height: var(--depth); position: absolute; inset: auto 0 0; }
+.savings-basin .water { transition: height .38s ease; }
+.savings-basin img {
+  position: absolute; width: 130px; left: var(--x); bottom: var(--level); transform: translate(-53%,16%);
+  transition: bottom .38s ease, left .38s ease;
+}
+.savings-basin span {
+  position: absolute; left: 0; background: #103549; color: white; font-size: 12px; font-weight: 700;
+  padding: 2px 7px; border-radius: 0 5px 5px 0; transform: translateY(-50%);
+}
+.savings-basin span:last-child { top: 100%; z-index: 1; }
+.periods { display: flex; flex-wrap: wrap; justify-content: center; position: relative; gap: 4px; padding: 12px 15px 25px; background: #073c50; }
+.periods button { min-width: 58px; min-height: 40px; border-radius: 22px; color: white; }
+.periods button:hover { background: #155d68; }
+.periods button[aria-pressed=true] { background: #ffefb9; color: #102f43; }
+.periods .shoreline { height: 17px; }
+.periods button:focus-visible { outline-color: #ffefb9; }
+@media(max-width:760px) {
+  .savings-scene { --depth: 72px; height: 282px; }
+  .savings-scene .harbor { height: 164px; }
+  .savings-scene .west { background-position: left -20px top; }
+  .savings-scene .east { background-position: right -21px top; }
+  .savings-scene { --left-shore: left -20px top; --right-shore: right -21px top; }
+  .savings-caption h2 { font-size: 15px; margin: 0 0 3px; }
+  .savings-caption b { font-size: min(10vw,43px); }
+  .savings-caption p { font-size: 13px; }
+  .savings-basin img { width: 90px; }
+  .savings-basin span { font-size: 10px; padding-inline: 4px; }
+  .periods { gap: 3px; padding: 10px 4px 20px; }
+  .periods button { min-width: 42px; min-height: 37px; font-size: 13px; }
+}

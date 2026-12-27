@@ -255,7 +255,7 @@
 .manage button:last-child { color: var(--muted); }
 .report-filters { width: min(100%, 448px); gap: 16px; }
 .report-filters .MuiTextField-root { min-width: 0; }
-.report-totals { display: grid; grid-template-columns: repeat(4,1fr); border-block: 1px solid var(--line); padding-block: 26px; gap: 20px; }
+.report-totals { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); border-bottom: 1px solid var(--line); padding-block: 26px; gap: 20px; }
 .report-totals small, .monthly small { font-weight: 500; letter-spacing: normal; }
 .report-totals dt { font-weight: 650; }
 .report-totals dd { font-size: clamp(24px,2.6vw,37px); font-weight: 750; letter-spacing: -.05em; }
@@ -325,8 +325,9 @@
   .entries strong { font-size: 16px; }
   .entries small { font-size: 12px; }
   .report-filters { gap: 10px; margin-top: 6px; }
-  .report-totals { grid-template-columns: repeat(2,1fr); gap: 18px 8px; }
-  .report-totals dd { font-size: clamp(20px,6vw,29px); }
+  .report-totals { gap: 16px 7px; padding-block: 18px; }
+  .report-totals dt { font-size: 14px; }
+  .report-totals dd { font-size: clamp(16px,4.65vw,27px); }
   .report-totals small { font-size: 12px; }
   .reports section { padding-block: 24px; }
   .reports h2 { margin-bottom: 20px; }
