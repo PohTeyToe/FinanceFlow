@@ -10,6 +10,10 @@ const key = 'harbour.bank.v2';
 const sample = () => changeBank(false, people => people[seed.user.id]);
 
 beforeEach(() => {
+  Object.defineProperty(navigator, 'locks', {
+    configurable: true,
+    value: { request: (_: string, work: () => Promise<void>) => work() },
+  });
   localStorage.clear();
   vi.useFakeTimers();
   vi.setSystemTime(new Date('2026-12-27T17:00:00Z'));
@@ -39,6 +43,15 @@ test('an older schema is retired and explained once', async () => {
   expect(demoStatus.notice).toContain('fresh');
   await openBank();
   expect(demoStatus.notice).toBe('');
+});
+
+test('an invalid currency cannot reach the currency formatter', async () => {
+  await openBank();
+  const saved = JSON.parse(localStorage.getItem(key)!);
+  saved.people[seed.user.id].transactions[0].currency = 'broken';
+  localStorage.setItem(key, JSON.stringify(saved));
+  await openBank();
+  expect(demoStatus.notice).toContain('fresh');
 });
 
 test('blocked storage gives the visitor a working temporary bank', async () => {

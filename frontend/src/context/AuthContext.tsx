@@ -1,4 +1,4 @@
-import { storage, accessKey, refreshKey, ownerKey } from '../services/storageKeys';
+import { storage } from '../services/storageKeys';
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { AuthResponse, User, LoginRequest, RegisterRequest } from '../types';
@@ -25,6 +25,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [attempt, setAttempt] = useState(0);
   const retrySession = useCallback(() => setAttempt((value) => value + 1), []);
   const queryClient = useQueryClient();
+  const localStorage = storage();
 
   const isAuthenticated = !!user;
 
@@ -32,14 +33,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let active = true;
     const checkAuth = async () => {
-      const token = storage().getItem(accessKey);
+      const token = localStorage.getItem('accessToken');
       if (token) {
         try {
           const userData = await authService.getCurrentUser();
-          const owner = storage().getItem(ownerKey);
-          if (active && storage().getItem(accessKey) && (owner === userData.id ||
-              (!owner && token === storage().getItem(accessKey)))) {
-            storage().setItem(ownerKey, userData.id);
+          const owner = localStorage.getItem('sessionUser');
+          if (active && localStorage.getItem('accessToken') && (owner === userData.id ||
+              (!owner && token === localStorage.getItem('accessToken')))) {
+            localStorage.setItem('sessionUser', userData.id);
             bindSession(userData.id);
             setSessionUnavailable(false);
             setUser(userData);
@@ -47,7 +48,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         } catch {
           // A refused session is cleared by the interceptor. A temporary outage
           // must preserve the current route without revealing cached balances.
-          if (active) setSessionUnavailable(!!storage().getItem(accessKey));
+          if (active) setSessionUnavailable(!!localStorage.getItem('accessToken'));
         }
       } else if (active) {
         setSessionUnavailable(false);
@@ -57,11 +58,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     checkAuth();
     return () => { active = false; };
-  }, [attempt]);
+  }, [attempt, localStorage]);
 
   useEffect(() => {
     const checkOwner = () => {
-      if (user && (!storage().getItem(accessKey) || storage().getItem(ownerKey) !== user.id)) {
+      if (user && (!localStorage.getItem('accessToken') || localStorage.getItem('sessionUser') !== user.id)) {
         setUser(null);
         queryClient.clear();
       }
@@ -74,19 +75,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       window.removeEventListener('pageshow', checkOwner);
       document.removeEventListener('visibilitychange', checkOwner);
     };
-  }, [user, queryClient]);
+  }, [user, queryClient, localStorage]);
 
   const startSession = useCallback((response: AuthResponse) => {
     // Someone else may have used this tab, so forget their balances
     queryClient.clear();
-    storage().removeItem(ownerKey);
-    storage().setItem(accessKey, response.accessToken);
-    storage().setItem(refreshKey, response.refreshToken);
-    storage().setItem(ownerKey, response.user.id);
+    localStorage.removeItem('sessionUser');
+    localStorage.setItem('accessToken', response.accessToken);
+    localStorage.setItem('refreshToken', response.refreshToken);
+    localStorage.setItem('sessionUser', response.user.id);
     bindSession(response.user.id);
     setSessionUnavailable(false);
     setUser(response.user);
-  }, [queryClient]);
+  }, [queryClient, localStorage]);
 
   const login = useCallback(async (credentials: LoginRequest) => {
     startSession(await authService.login(credentials));
@@ -97,23 +98,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [startSession]);
 
   const logout = useCallback(async () => {
-    const owner = user?.id ?? storage().getItem(ownerKey);
+    const owner = user?.id ?? localStorage.getItem('sessionUser');
     try {
-      if (storage().getItem(ownerKey) === owner) await authService.logout();
+      if (localStorage.getItem('sessionUser') === owner) await authService.logout();
     } catch (error) {
       // Ignore logout errors
     } finally {
       // The logout request itself can rotate the token. Protect a later sign-in
       // by comparing the person, even if another tab changed during the request.
-      if (storage().getItem(ownerKey) === owner) {
-        storage().removeItem(ownerKey);
-        storage().removeItem(accessKey);
-        storage().removeItem(refreshKey);
+      if (localStorage.getItem('sessionUser') === owner) {
+        localStorage.removeItem('sessionUser');
+        localStorage.removeItem('accessToken');
+        localStorage.removeItem('refreshToken');
       }
       setUser(null);
       queryClient.clear();
     }
-  }, [user, queryClient]);
+  }, [user, queryClient, localStorage]);
 
   return (
     <AuthContext.Provider

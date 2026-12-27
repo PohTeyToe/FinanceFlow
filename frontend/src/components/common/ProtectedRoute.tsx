@@ -55,7 +55,7 @@ function SignInUnavailable() {
         We can’t verify your sign-in right now.
         {pending && ` Your ${paymentLabel(pending)} is still unconfirmed. We’ll check when you reconnect.`}
       </Alert>
-      <Button variant="contained" sx={{ mt: 2 }} onClick={retrySession}>Try again</Button>
+      <Button onClick={retrySession}>Try again</Button>
     </Entrance>
   );
 }

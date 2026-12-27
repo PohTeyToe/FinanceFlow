@@ -47,7 +47,9 @@ export default function Dashboard() {
     [account, accounts, loaded]);
   const empty = accounts?.length === 0;
   const live = index === days - 1 || !loaded || !accounts?.length;
-  const { date, balance } = tide[live ? days - 1 : index];
+  const totalBalance = accounts?.reduce((sum, account) => sum + account.balance, 0) || 0;
+  const { date, balance: close } = tide[live ? days - 1 : index];
+  const balance = live ? account?.balance ?? totalBalance : close;
   const dateLabel = dayLabel(date);
   const cash = (action: string) => navigate('/transactions?' + new URLSearchParams({
     action, ...(account && { account: account.id }),

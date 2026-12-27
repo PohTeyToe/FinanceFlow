@@ -46,7 +46,7 @@ function signOut() {
   storage().removeItem(ownerKey);
   storage().removeItem(accessKey);
   storage().removeItem(refreshKey);
-  window.location.href = import.meta.env.MODE === 'demo' ? '#/login' : '/login';
+  window.location.href = import.meta.env?.MODE === 'demo' ? '#/login' : '/login';
 }
 
 // A gateway 401 on an original payment means it never reached the bank. A 401 on

@@ -1,4 +1,4 @@
-import { storage, ownerKey } from '../../services/storageKeys';
+import { storage, ownerKey, storageEventKey } from '../../services/storageKeys';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Alert, Button } from '@mui/material';
 import { useLocation } from 'react-router-dom';
@@ -81,7 +81,7 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
 
   useEffect(() => {
     const sync = (event: StorageEvent) => {
-      if (event.key === storageKey || event.key === null) publish(readJournal());
+      if (event.key === storageEventKey(storageKey) || event.key === null) publish(readJournal());
     };
     const offline = () => setOnline(false);
     window.addEventListener('storage', sync);

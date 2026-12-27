@@ -8,6 +8,7 @@ import seed from './seed.json';
 interface Person extends Books { user: User }
 export type Bank = Record<string, Person>;
 interface Saved { generation: string; asOf: string; changed: boolean; people: Bank }
+const prefix = 'harbour.';
 const store = 'harbour.bank.v2';
 const previous = 'harbour.bank.v1';
 const generationKey = 'harbour.generation';
@@ -17,7 +18,7 @@ const strings = (object: object, keys: string[]) => keys.every(key => typeof Ref
 const record = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
 const instant = (value: unknown) => typeof value === 'string' && Number.isFinite(Date.parse(value));
 const validRow = (t: unknown) => record(t) && strings(t, ['id', 'accountId', 'currency', 'referenceNumber']) &&
-  Object.values(TransactionType).includes(t.transactionType as TransactionType) && t.status === TransactionStatus.COMPLETED &&
+  t.currency === 'USD' && Object.values(TransactionType).includes(t.transactionType as TransactionType) && t.status === TransactionStatus.COMPLETED &&
   instant(t.createdAt) && typeof t.amount === 'number' && Number.isFinite(t.amount) && t.amount > 0 &&
   (!t.description || typeof t.description === 'string') && (!t.category || typeof t.category === 'string');
 
@@ -59,9 +60,9 @@ const current = () => backing.getItem(generationKey) === generation;
 // Session and journal writes from an old page must not resurrect the previous
 // bank, even when a payment was waiting behind a lock in another tab.
 const session: SessionStore = {
-  getItem: key => current() ? backing.getItem(key) : null,
-  setItem: (key, value) => { if (current()) backing.setItem(key, value); },
-  removeItem: key => { if (current()) backing.removeItem(key); },
+  getItem: key => current() ? backing.getItem(prefix + key) : null,
+  setItem: (key, value) => { if (current()) backing.setItem(prefix + key, value); },
+  removeItem: key => { if (current()) backing.removeItem(prefix + key); },
 };
 
 const write = (saved: Saved) => backing.setItem(store, JSON.stringify(saved));
@@ -72,15 +73,15 @@ function fresh() {
   const saved = { generation: next, asOf: stamp(), changed: false, people: { [user.id]: person } };
   backing.removeItem(previous);
   backing.removeItem(store);
-  backing.removeItem(journalKey);
+  backing.removeItem(prefix + journalKey);
   for (const key of Object.keys(backing)) {
-    if (key.startsWith(journalKey + '.unreadable.')) backing.removeItem(key);
+    if (key.startsWith(prefix + journalKey + '.unreadable.')) backing.removeItem(key);
   }
   write(saved);
   backing.setItem(generationKey, next);
-  backing.setItem(accessKey, token(user));
-  backing.setItem(refreshKey, token(user));
-  backing.setItem(ownerKey, user.id);
+  backing.setItem(prefix + accessKey, token(user));
+  backing.setItem(prefix + refreshKey, token(user));
+  backing.setItem(prefix + ownerKey, user.id);
   return saved;
 }
 
@@ -110,7 +111,7 @@ function open() {
     }
     saved = fresh();
   } else if (saved.asOf !== stamp()) {
-    if (!saved.changed && !backing.getItem(journalKey)) refresh(saved);
+    if (!saved.changed && !backing.getItem(prefix + journalKey)) refresh(saved);
     else demoStatus.canRefresh = true;
   }
   generation = saved.generation;
@@ -126,7 +127,7 @@ function onReset(event: StorageEvent) {
 
 function locked<T>(work: () => T): Promise<T> {
   // The in-memory fallback cannot be shared with another page.
-  if (temporary || (!navigator.locks && !window.indexedDB)) return Promise.resolve(work());
+  if (temporary) return Promise.resolve(work());
   return exclusive(async () => work(), lock);
 }
 
@@ -135,6 +136,7 @@ export async function openBank() {
   demoStatus.canRefresh = false;
   temporary = false;
   try {
+    if (!navigator.locks && !window.indexedDB) throw new Error('No shared lock available');
     backing = window.localStorage;
     backing.setItem('harbour.probe', '1');
     backing.removeItem('harbour.probe');
@@ -150,7 +152,7 @@ export async function openBank() {
     open();
     demoStatus.notice = 'Storage is unavailable. This fresh demo lasts until you reload.';
   }
-  bindSessionStore(session);
+  bindSessionStore(session, prefix);
   window.addEventListener('storage', onReset);
 }
 
