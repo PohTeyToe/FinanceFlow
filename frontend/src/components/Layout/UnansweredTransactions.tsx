@@ -2,66 +2,86 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import { Alert, Button } from '@mui/material';
 import { useLocation } from 'react-router-dom';
 import type { MoneyRequest } from '../../types';
+import { useAccounts } from '../../hooks/useAccounts';
 import { useAuth } from '../../hooks/useAuth';
 import { PaymentContext, useRefreshBalances } from '../../hooks/useTransactions';
-import { readJournal, storageKey, transact, type Decision } from '../../services/unansweredTransactions';
-
-const nouns = { transfer: 'transfer', deposit: 'deposit', withdraw: 'withdrawal' };
+import {
+  details, paymentLabel, readJournal, storageKey, transact, type Decision, type Payment,
+} from '../../services/unansweredTransactions';
 
 export default function PaymentsProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const userId = user!.id;
   const { pathname } = useLocation();
   const [journal, setJournal] = useState(() => readJournal());
+  const latest = useRef(journal);
+  const [damaged, setDamaged] = useState(journal.damaged !== undefined);
   const [answer, setAnswer] = useState<Decision>();
-  const [problem, setProblem] = useState(false);
+  const [queued, setQueued] = useState<Payment>();
+  const [problem, setProblem] = useState<Payment>();
+  const [online, setOnline] = useState(navigator.onLine);
+  const [checking, setChecking] = useState(false);
+  const checkInProgress = useRef(false);
   const refresh = useRefreshBalances();
   const refreshOnReturn = useRef(false);
+  const { data: accounts } = useAccounts(false);
   const sent = journal.open.find((entry) => entry.userId === userId);
   const dismiss = () => setAnswer(undefined);
 
   // Keep the new notice below the fixed header, including when a dialog returns focus
   // or a transfer form unmounts on a small screen.
   useLayoutEffect(() => {
-    if (sent || answer || problem) window.scrollTo(0, 0);
-  }, [sent, answer, problem, pathname]);
+    if (sent || queued || answer || problem || damaged) window.scrollTo(0, 0);
+  }, [sent, queued, answer, problem, damaged, pathname]);
 
   const publish = useCallback((next: ReturnType<typeof readJournal>, decision?: Decision) => {
     if (userId !== localStorage.getItem('sessionUser')) return;
+    const previous = latest.current;
+    latest.current = next;
     setJournal(next);
-    setProblem(false);
-    setAnswer(decision);
-    if (decision) {
+    if (next.damaged !== undefined) setDamaged(true);
+    // The original provider may have unmounted while its request was in flight.
+    // Match only a key we saw for this person, never another person's result.
+    const retired = previous.open.find((entry) => entry.userId === userId && entry.key === next.result?.key);
+    if (retired && next.result && previous.revision !== next.revision) {
+      decision ??= { ...retired, ...next.result };
+    }
+    if (decision || next.open.some((entry) => entry.userId === userId) || previous.revision !== next.revision) {
+      setAnswer(decision);
+      setProblem(undefined);
+    }
+    if (decision && !decision.draft) {
       if (document.hidden) refreshOnReturn.current = true;
       else refresh();
     }
   }, [userId, refresh]);
 
   const check = useCallback(() => {
+    const current = readJournal();
+    publish(current);
+    setOnline(navigator.onLine);
     if (document.hidden) return;
     if (refreshOnReturn.current) {
       refreshOnReturn.current = false;
       refresh();
     }
-    if (readJournal().open.some((entry) => entry.userId === userId)) {
-      transact(userId, publish).catch(() => setProblem(true));
-    }
+    const pending = current.open.find((entry) => entry.userId === userId);
+    if (checkInProgress.current || (!pending && current.damaged === undefined)) return;
+    checkInProgress.current = true;
+    setChecking(true);
+    transact(userId, publish).catch(() => setProblem(pending)).finally(() => {
+      checkInProgress.current = false;
+      setChecking(false);
+    });
   }, [userId, publish, refresh]);
 
   useEffect(() => {
     const sync = (event: StorageEvent) => {
-      // An older change may still be queued after a later decision in either tab.
-      if (event.key !== storageKey || event.newValue !== localStorage.getItem(storageKey)) return;
-      const next = readJournal();
-      const previous = readJournal(event.oldValue);
-      const retired = previous.open.find((entry) => entry.userId === userId);
-      if (next.result && retired && next.revision !== previous.revision) {
-        publish(next, { action: retired.action, ...next.result });
-      } else {
-        publish(next);
-      }
+      if (event.key === storageKey || event.key === null) publish(readJournal());
     };
+    const offline = () => setOnline(false);
     window.addEventListener('storage', sync);
+    window.addEventListener('offline', offline);
     window.addEventListener('online', check);
     window.addEventListener('focus', check);
     window.addEventListener('pageshow', check);
@@ -69,42 +89,64 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
     check();
     return () => {
       window.removeEventListener('storage', sync);
+      window.removeEventListener('offline', offline);
       window.removeEventListener('online', check);
       window.removeEventListener('focus', check);
       window.removeEventListener('pageshow', check);
       document.removeEventListener('visibilitychange', check);
     };
-  }, [check, publish, userId]);
+  }, [check, publish]);
 
   const send = (request: MoneyRequest) => {
-    if (sent) return check();
-    setProblem(false);
-    transact(userId, publish, { request, revision: journal.revision }).catch(() => setProblem(true));
+    if (sent || queued) return;
+    setOnline(navigator.onLine);
+    setProblem(undefined);
+    setAnswer(undefined);
+    setQueued(details(request));
+    transact(userId, publish, { request, revision: journal.revision })
+      .catch(() => setProblem(details(request)))
+      .finally(() => setQueued(undefined));
   };
   const receipt = answer?.receipt;
   const successScreen = receipt?.transactionType === 'TRANSFER_OUT' && pathname === '/transfer';
   const made = receipt || answer?.made;
+  const pending = sent ?? queued;
+  const payment = pending ?? problem ?? answer;
+  const label = payment && paymentLabel(payment);
+  const account = accounts?.find((a) => a.id === payment?.accountId);
+  const accountName = account ? ` (${account.accountName})` : '';
+  const notice = made ? `Your ${label} went through${accountName}.`
+    : `Your ${label} wasn’t made. No money moved.${accountName}${answer?.reason ? ' ' + answer.reason : ''}`;
   return (
-    <PaymentContext.Provider value={{ pending: sent, revision: journal.revision, send, receipt, dismiss }}>
-      {sent && (
-        <Alert severity="warning" sx={{ mb: 2 }} action={
-          sent.unreachable && <Button color="inherit" size="small" sx={{ whiteSpace: 'nowrap' }} onClick={check}>Check now</Button>
-        }>
-          {sent.unreachable
-            ? navigator.onLine
-              ? `We can’t reach the bank to check your ${nouns[sent.action]}.`
-              : `You’re offline. We’ll check your ${nouns[sent.action]} when you reconnect.`
-            : `Waiting for the bank to confirm your ${nouns[sent.action]}.`}
+    <PaymentContext.Provider value={{
+      pending, revision: journal.revision, send, receipt, dismiss, draft: answer?.draft, notice,
+    }}>
+      {damaged && (
+        <Alert severity="warning" sx={{ mb: 2 }} onClose={() => setDamaged(false)}>
+          We couldn’t read some saved payments. Check recent transactions before paying again.
         </Alert>
       )}
-      {problem && !sent && <Alert sx={{ mb: 2 }} severity="error">Your browser couldn’t save the request. Nothing was sent.</Alert>}
-      {!sent && answer && !successScreen && (
-        <Alert sx={{ mb: 2 }} severity={made ? 'success' : 'info'} onClose={dismiss}>
-          {made
-            ? `Your ${nouns[answer.action]} went through.`
-            : `Your ${nouns[answer.action]} wasn't made. No money moved.`}
-          {answer.reason && ' ' + answer.reason}
+      {pending && (
+        <Alert severity="warning" sx={{ mb: 2 }} action={
+          sent && (sent.unreachable || problem) && online && !checking &&
+          <Button color="inherit" size="small" sx={{ whiteSpace: 'nowrap' }} onClick={check}>Check now</Button>
+        }>
+          {!sent ? `Waiting for the other tab before sending your ${label}.`
+            : !online ? `You’re offline. We’ll check your ${label} when you reconnect.`
+            : problem ? `Your browser couldn’t save the answer for your ${label}. Check again.`
+            : !sent.unreachable ? `Waiting for the bank to confirm your ${label}.`
+            : checking ? `Checking with the bank about your ${label}…`
+            : `We can’t reach the bank to check your ${label}.`}
+          {accountName}
         </Alert>
+      )}
+      {problem && !pending && (
+        <Alert sx={{ mb: 2 }} severity="error">
+          Your browser couldn’t save the request for your {label}{accountName}. Nothing was sent.
+        </Alert>
+      )}
+      {!pending && answer && !successScreen && (
+        <Alert sx={{ mb: 2 }} severity={made ? 'success' : 'info'} onClose={dismiss}>{notice}</Alert>
       )}
       {children}
     </PaymentContext.Provider>

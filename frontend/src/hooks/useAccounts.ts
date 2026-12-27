@@ -2,10 +2,11 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import accountService from '../services/accountService';
 import type { CreateAccountRequest, UpdateAccountRequest } from '../types';
 
-export function useAccounts() {
+export function useAccounts(enabled = true) {
   return useQuery({
     queryKey: ['accounts'],
     queryFn: accountService.getAccounts,
+    enabled,
   });
 }
 

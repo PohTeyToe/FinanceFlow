@@ -1,7 +1,7 @@
 import { createContext, useContext, useCallback } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import transactionService from '../services/transactionService';
-import type { Pending } from '../services/unansweredTransactions';
+import type { Payment } from '../services/unansweredTransactions';
 import type { MoneyRequest, Transaction, TransactionFilters } from '../types';
 
 export function useTransactions(filters?: TransactionFilters) {
@@ -31,7 +31,9 @@ export function useRefreshBalances() {
 }
 
 interface Payments {
-  pending?: Pending;
+  pending?: Payment;
+  draft?: MoneyRequest;
+  notice: string;
   revision: string;
   send: (request: MoneyRequest) => void;
   receipt?: Transaction;

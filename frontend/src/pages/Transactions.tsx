@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
+  Alert,
   Box,
   Typography,
   Card,
@@ -57,9 +58,11 @@ export default function Transactions() {
   });
   const [showFilters, setShowFilters] = useState(false);
   const [action, setAction] = useState<'deposit' | 'withdraw' | null>(null);
-  const { pending, revision, dismiss } = usePayments();
+  const { pending, revision, dismiss, draft } = usePayments();
   // Invalidate a dialog prepared before a send or a decision in another tab.
-  useEffect(() => setAction(null), [pending, revision]);
+  useEffect(() => {
+    setAction(draft && draft.action !== 'transfer' ? draft.action : null);
+  }, [pending, revision, draft]);
 
   const { data: accounts } = useAccounts();
   const { data: transactionsData, isLoading, error, refetch } = useTransactions(filters);
@@ -277,11 +280,12 @@ interface CashDialogProps {
 
 function CashDialog({ action, onClose }: CashDialogProps) {
   const { data: accounts } = useAccounts();
-  const [accountId, setAccountId] = useState(accounts?.[0]?.id ?? '');
-  const [amount, setAmount] = useState('');
-  const [description, setDescription] = useState('');
-  const [category, setCategory] = useState('');
-  const { send } = usePayments();
+  const { send, draft, notice } = usePayments();
+  const restored = draft?.action === action ? draft.data : undefined;
+  const [accountId, setAccountId] = useState(restored?.accountId ?? accounts?.[0]?.id ?? '');
+  const [amount, setAmount] = useState(restored?.amount.toString() ?? '');
+  const [description, setDescription] = useState(restored?.description ?? '');
+  const [category, setCategory] = useState(restored?.category ?? '');
   const deposit = action === 'deposit';
   const value = Number(amount);
   const balance = accounts?.find((account) => account.id === accountId)?.balance ?? 0;
@@ -297,6 +301,7 @@ function CashDialog({ action, onClose }: CashDialogProps) {
     <Dialog open onClose={onClose} maxWidth="sm" fullWidth>
       <DialogTitle>{deposit ? 'Make a Deposit' : 'Make a Withdrawal'}</DialogTitle>
       <DialogContent>
+        {restored && <Alert severity="info">{notice}</Alert>}
         <TextField
           fullWidth
           select

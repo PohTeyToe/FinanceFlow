@@ -48,54 +48,51 @@ function signOut() {
   window.location.href = '/login';
 }
 
+// A gateway 401 on an original payment means it never reached the bank. A 401 on
+// a later status check says nothing about the original, so keep that key open.
+export class PaymentSignInError extends Error {}
+
 // Response interceptor to handle token refresh
 api.interceptors.response.use(
   (response) => response,
   async (error: AxiosError) => {
     const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean };
 
-    // If error is 401 and we haven't tried to refresh yet
-    if (
-      error.response?.status === 401 &&
-      originalRequest?.headers.Authorization === `Bearer ${localStorage.getItem('accessToken')}` &&
-      !originalRequest._retry &&
-      !SIGN_IN_PATHS.includes(originalRequest.url ?? '')
-    ) {
-      originalRequest._retry = true;
-
-      const refreshToken = localStorage.getItem('refreshToken');
-      if (!refreshToken) {
-        signOut();
-        return Promise.reject(error);
-      }
-
-      try {
-        const response = await axios.post(
-          `${API_BASE_URL}/auth/refresh`,
-          { refreshToken },
-          { timeout: TIMEOUT_MS }
-        );
-
-        if (refreshToken !== localStorage.getItem('refreshToken')) return Promise.reject(error);
-        const { accessToken, refreshToken: newRefreshToken } = response.data;
-        localStorage.setItem('accessToken', accessToken);
-        localStorage.setItem('refreshToken', newRefreshToken);
-      } catch (refreshError) {
-        // Only a refused refresh ends the session. A server that is down doesn't.
-        if (refreshToken === localStorage.getItem('refreshToken') && axios.isAxiosError(refreshError) && refreshError.response?.status === 401) {
-          signOut();
-        }
-        return Promise.reject(refreshError);
-      }
-
-      // Check the key after a 401 rather than sending the payment a second time.
-      if (/^\/transactions\/(deposit|withdraw|transfer)$/.test(originalRequest.url ?? '')) {
-        return Promise.reject(error);
-      }
-      return api(originalRequest);
+    if (error.response?.status !== 401 || !originalRequest || SIGN_IN_PATHS.includes(originalRequest.url ?? '')) {
+      throw error;
     }
 
-    return Promise.reject(error);
+    const payment = /^\/transactions\/(deposit|withdraw|transfer)$/.test(originalRequest.url ?? '');
+    const current = () => originalRequest.headers.Authorization === `Bearer ${localStorage.getItem('accessToken')}`;
+    const refreshToken = localStorage.getItem('refreshToken');
+    if (originalRequest._retry || !refreshToken) {
+      if (payment) throw new PaymentSignInError();
+      if (current()) signOut();
+      throw error;
+    }
+    originalRequest._retry = true;
+
+    // Another tab may already have renewed this session. The request interceptor
+    // checks the owner again before using the new token.
+    if (current()) {
+      try {
+        const { data } = await axios.post(`${API_BASE_URL}/auth/refresh`, { refreshToken }, { timeout: TIMEOUT_MS });
+        if (refreshToken === localStorage.getItem('refreshToken')) {
+          localStorage.setItem('accessToken', data.accessToken);
+          localStorage.setItem('refreshToken', data.refreshToken);
+        }
+      } catch (refreshError) {
+        if (payment) throw new PaymentSignInError();
+        if (refreshToken === localStorage.getItem('refreshToken') && axios.isAxiosError(refreshError)
+          && refreshError.response?.status === 401) signOut();
+        throw refreshError;
+      }
+    }
+    if (originalRequest.url === '/auth/logout') {
+      originalRequest.data = { refreshToken: localStorage.getItem('refreshToken') };
+    }
+    // Preserve the original body and Idempotency-Key on the one allowed retry.
+    return api(originalRequest);
   }
 );
 

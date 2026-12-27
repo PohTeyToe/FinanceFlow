@@ -1,5 +1,5 @@
 import { isAxiosError } from 'axios';
-import api from './api';
+import api, { PaymentSignInError } from './api';
 import type { MoneyRequest, Transaction } from '../types';
 
 type Action = MoneyRequest['action'];
@@ -14,9 +14,21 @@ export interface Pending {
   unreachable?: boolean;
 }
 
-export interface Decision {
+export type Payment = Pick<Pending, 'action' | 'accountId' | 'amount'>;
+
+export function details({ action, data }: MoneyRequest): Payment {
+  return { action, amount: data.amount, accountId: action === 'transfer' ? data.fromAccountId : data.accountId };
+}
+
+const nouns = { transfer: 'transfer', deposit: 'deposit', withdraw: 'withdrawal' };
+const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+export function paymentLabel({ action, amount }: Payment) {
+  return `${currency.format(amount)} ${nouns[action]}`;
+}
+
+export interface Decision extends Payment {
   made?: boolean;
-  action: Action;
+  draft?: MoneyRequest;
   receipt?: Transaction;
   reason?: string;
 }
@@ -25,8 +37,9 @@ interface Journal {
   // Forms prepared before a decision in another tab must never become fresh money requests.
   revision: string;
   open: Pending[];
-  // Other tabs receive the retired request in the storage event's oldValue.
-  result?: { made: boolean; reason?: string };
+  // A returning tab can match this to its last pending key, even after missing a storage event.
+  result?: { key: string; made: boolean; reason?: string };
+  damaged?: string;
 }
 
 // Keep the original storage key so upgrading doesn't forget earlier unanswered transfers.
@@ -34,15 +47,48 @@ export const storageKey = 'unansweredTransfers';
 const newKey = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');
 
+function nonblank(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0;
+}
+
+function validEntry(entry: Pending) {
+  return entry && nonblank(entry.userId) && nonblank(entry.key) && nonblank(entry.accountId)
+    && (entry.action === 'transfer' ? nonblank(entry.toAccountId) :
+      (entry.action === 'deposit' || entry.action === 'withdraw') && entry.toAccountId === undefined)
+    && Number.isFinite(entry.amount) && entry.amount > 0 && entry.amount <= 1_000_000
+    && Number(entry.amount.toFixed(2)) === entry.amount
+    && (entry.unreachable === undefined || typeof entry.unreachable === 'boolean');
+}
+
 export function readJournal(value = localStorage.getItem(storageKey)): Journal {
-  const saved = JSON.parse(value ?? '[]');
-  if (!Array.isArray(saved)) return saved;
-  return {
-    revision: '',
-    open: saved.map(({ userId, key, action, accountId, fromAccountId, toAccountId, amount }) => ({
-      userId, key, action: action ?? 'transfer', accountId: accountId ?? fromAccountId, toAccountId, amount,
-    })),
-  };
+  const journal: Journal = { revision: '', open: [] };
+  if (value === null) return journal;
+  try {
+    const saved = JSON.parse(value);
+    const legacy = Array.isArray(saved);
+    const entries = legacy ? saved : saved?.open;
+    if (!legacy) {
+      if (typeof saved?.revision === 'string') journal.revision = saved.revision;
+      else journal.damaged = value;
+    }
+    if (!Array.isArray(entries)) return { ...journal, damaged: value };
+    for (const entry of entries) {
+      const pending = legacy ? {
+        ...entry, action: entry?.action ?? 'transfer', accountId: entry?.accountId ?? entry?.fromAccountId,
+      } : entry;
+      if (validEntry(pending)) journal.open.push(pending);
+      else journal.damaged = value;
+    }
+    const result = saved.result;
+    if (result !== undefined) {
+      if (nonblank(result?.key) && typeof result.made === 'boolean'
+          && (result.reason === undefined || typeof result.reason === 'string')) journal.result = result;
+      else journal.damaged = value;
+    }
+  } catch {
+    journal.damaged = value;
+  }
+  return journal;
 }
 
 type Publish = (journal: Journal, answer?: Decision) => void;
@@ -55,10 +101,8 @@ function save(journal: Journal, publish: Publish, answer?: Decision) {
 // Web Locks cover the entire request, including token refresh. On older browsers an open IndexedDB
 // connection blocks deletion until the owner closes or its tab dies. Only the creator can proceed
 // if two opens queue together. The empty database holds no application data.
-async function exclusive(work: () => Promise<void>): Promise<void> {
-  const name = 'financeflow-money';
-  if (navigator.locks) return navigator.locks.request(name, work);
-  const lock = await new Promise<IDBDatabase>((resolve, reject) => {
+function acquire(name: string): Promise<IDBDatabase> {
+  return new Promise<IDBDatabase>((resolve, reject) => {
     const remove = indexedDB.deleteDatabase(name);
     remove.onerror = () => reject(remove.error);
     remove.onsuccess = () => {
@@ -69,10 +113,17 @@ async function exclusive(work: () => Promise<void>): Promise<void> {
       open.onsuccess = () => {
         if (created) return resolve(open.result);
         open.result.close();
-        reject(new Error('Another tab is using the bank'));
+        // Another queued open created it first. Wait for that owner to close.
+        resolve(acquire(name));
       };
     };
   });
+}
+
+async function exclusive(work: () => Promise<void>): Promise<void> {
+  const name = 'financeflow-money';
+  if (navigator.locks) return navigator.locks.request(name, work);
+  const lock = await acquire(name);
   try {
     await work();
   } finally {
@@ -93,16 +144,19 @@ async function ask(sent: Pending, original?: MoneyRequest): Promise<Decision | u
     if (receipt?.id && receipt.status === 'COMPLETED' && receipt.transactionType === receiptTypes[action]
       && receipt.accountId === accountId && (receipt.recipientAccountId ?? undefined) === toAccountId
       && receipt.amount === amount) {
-      return { action, receipt };
+      return { action, accountId, amount, receipt };
     }
   } catch (error) {
+    if (original && error instanceof PaymentSignInError) {
+      return { action, accountId, amount, draft: original, reason: 'We couldn’t renew your sign-in. Try again or sign in again.' };
+    }
     if (isAxiosError(error) && error.config?.url === url && error.response?.data?.outcome === 'REFUSED'
       && [400, 404].includes(error.response.status)) {
       const message = error.response.data.message;
       const reason = message?.startsWith('Insufficient funds') ? 'There wasn’t enough money in that account.'
         : message?.startsWith('Account not found') ? 'The account is unavailable.'
         : message === 'Cancelled before it was made' ? undefined : 'The bank declined the request.';
-      return { action, reason };
+      return { action, accountId, amount, reason };
     }
   }
 }
@@ -120,14 +174,21 @@ export function transact(
     const stillSignedIn = () => localStorage.getItem('sessionUser') === userId && !!localStorage.getItem('accessToken');
     if (!stillSignedIn()) return;
     let journal = readJournal();
+    if (journal.damaged !== undefined) {
+      // Preserve the entire original before replacing anything. A full store stops the send.
+      localStorage.setItem(storageKey + '.unreadable.' + newKey(), journal.damaged);
+      delete journal.damaged;
+      save(journal, publish);
+    }
+    // Another tab or an earlier sign-in may have finished while we waited for the lock.
+    publish(journal);
     const pending = journal.open.filter((sent) => sent.userId === userId);
     let original: MoneyRequest | undefined;
     if (!pending.length && submission && submission.revision === journal.revision) {
       original = submission.request;
       const { action, data } = original;
       const sent: Pending = {
-        userId, key: newKey(), action, amount: data.amount,
-        accountId: action === 'transfer' ? data.fromAccountId : data.accountId,
+        userId, key: newKey(), ...details(original),
         toAccountId: action === 'transfer' ? data.toAccountId : undefined,
       };
       pending.push(sent);
@@ -150,7 +211,7 @@ export function transact(
       journal = {
         revision: newKey(),
         open: journal.open.filter((entry) => entry.key !== sent.key || entry.userId !== userId),
-        result: { made: !!decision.receipt, reason: decision.reason },
+        result: { key: sent.key, made: !!decision.receipt, reason: decision.reason },
       };
       save(journal, publish, decision);
     }

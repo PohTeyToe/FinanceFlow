@@ -41,7 +41,7 @@ test('a transfer cannot exceed the balance or include fractional cents', async (
   expect(next.hasAttribute('disabled')).toBe(true);
 }, 20_000);
 
-test.each([400, 401, 403, 404, 408, 409, 422, 429, 500, 502, 503, 504])(
+test.each([400, 403, 404, 408, 409, 422, 429, 500, 502, 503, 504])(
   'unmarked %i on the original and the check cannot discard the first receipt',
   async (status) => {
     const bank = openBank();

@@ -54,10 +54,11 @@ export default function Transfer() {
 }
 
 function TransferForm() {
-  const { receipt, send, dismiss } = usePayments();
+  const { receipt, send, dismiss, draft } = usePayments();
+  const restored = draft?.action === 'transfer' ? draft.data : undefined;
   const transfer = receipt?.transactionType === 'TRANSFER_OUT' ? receipt : undefined;
-  const [activeStep, setActiveStep] = useState(0);
-  const [formData, setFormData] = useState<TransferRequest>(emptyForm);
+  const [activeStep, setActiveStep] = useState(restored ? 2 : 0);
+  const [formData, setFormData] = useState<TransferRequest>(restored ?? emptyForm);
   const { data: accounts, error: accountsError, refetch } = useAccounts();
   const isPhone = useMediaQuery(useTheme().breakpoints.down('sm'));
 

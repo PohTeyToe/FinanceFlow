@@ -92,7 +92,7 @@ function holdAnswer() {
 }
 
 describe.each(actions)('$action', ({ action, noun, label, page, balance }) => {
-  const made = action === 'transfer' ? 'Transfer Successful!' : `Your ${noun} went through.`;
+  const made = action === 'transfer' ? 'Transfer Successful!' : `Your $40.00 ${noun} went through (Primary Checking).`;
   test('a lost answer is checked by key and the balance is refreshed', async () => {
     await openApp(bank, page);
     bank.next = 'timeout';
@@ -149,7 +149,7 @@ describe.each(actions)('$action', ({ action, noun, label, page, balance }) => {
     await screen.findByText(WARNING);
     bank.check = 'answer';
     await act(async () => { window.dispatchEvent(new Event('online')); });
-    await screen.findByText(`Your ${noun} went through.`);
+    await screen.findByText(`Your $40.00 ${noun} went through (Primary Checking).`);
     expect(bank.keys).toHaveLength(1);
     expect(outstanding()).toHaveLength(0);
   });
@@ -158,7 +158,7 @@ describe.each(actions)('$action', ({ action, noun, label, page, balance }) => {
     await openApp(bank, page);
     bank.refuse = status;
     await submit(label);
-    await screen.findByText(/wasn't made. No money moved/);
+    await screen.findByText(/wasn’t made. No money moved/);
     expect(bank.checks).toHaveLength(0);
     expect(bank.made('Robin')).toBe(0);
     bank.refuse = 0;
@@ -180,7 +180,7 @@ describe.each(actions)('$action', ({ action, noun, label, page, balance }) => {
     bank.check = 'answer';
     onlineManager.setOnline(true);
     await act(async () => { window.dispatchEvent(new Event('online')); });
-    await screen.findByText(/wasn't made. No money moved/);
+    await screen.findByText(/wasn’t made. No money moved/);
     bank.finish();
     expect(bank.made('Robin')).toBe(0);
     expect(bank.keys).toHaveLength(1);
@@ -193,7 +193,7 @@ test('a 404 after payment cannot deny a receipt, even with the entire balance al
   bank.check = { status: 404 };
   await submit('Confirm Transfer', '5420.5');
   await screen.findByText(WARNING);
-  expect(screen.queryByText(/wasn't made/)).toBeNull();
+  expect(screen.queryByText(/wasn’t made/)).toBeNull();
   bank.check = 'answer';
   await check();
   await screen.findByText(/\$5,420.50 has been transferred/);
@@ -255,7 +255,43 @@ test('a transfer saved before the upgrade is checked with the original key, howe
     fromAccountId: CHECKING, toAccountId: SAVINGS,
   }]));
   await openApp(bank, '/transfer');
-  await screen.findByText(/wasn't made. No money moved/);
+  await screen.findByText(/wasn’t made. No money moved/);
   expect(bank.checks).toEqual(['previous-transfer']);
   expect(bank.keys).toHaveLength(0);
 });
+
+test.each(['null', '{}', 'x', '[null,{"key":"missing-fields"}]'])(
+  'a damaged payment record (%s) is preserved before the next send',
+  async (raw) => {
+    localStorage.setItem('unansweredTransfers', raw);
+    await openApp(bank, '/transactions');
+    await screen.findByText(/Check recent transactions/);
+    await waitFor(() => expect(Object.values(localStorage)).toContain(raw));
+    await submit('Deposit');
+    await screen.findByText(/Your \$40.00 deposit went through/);
+    expect(Object.values(localStorage)).toContain(raw);
+    expect(bank.keys).toHaveLength(1);
+    expect(bank.checks).toHaveLength(0);
+  }
+);
+
+test.each(['focus', 'online', 'pageshow', 'visibilitychange'])(
+  '%s picks up a decision even if the storage event was missed',
+  async (event) => {
+    await openApp(bank, '/transactions');
+    bank.next = 'timeout';
+    bank.check = 'down';
+    await submit('Deposit');
+    await screen.findByText(WARNING);
+    const [key] = bank.keys;
+    localStorage.setItem('unansweredTransfers', JSON.stringify({
+      revision: 'next', open: [], result: { key, made: true },
+    }));
+    await act(async () => {
+      (event === 'visibilitychange' ? document : window).dispatchEvent(new Event(event));
+    });
+    await screen.findByText(/Your \$40.00 deposit went through/);
+    expect(button('Withdraw').hasAttribute('disabled')).toBe(false);
+    expect(bank.checks).toEqual([key]);
+  }
+);

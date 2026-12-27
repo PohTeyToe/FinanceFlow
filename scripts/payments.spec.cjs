@@ -8,7 +8,7 @@ const settle = api + '/transactions/settle'
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 const wait = page => page.getByText(/Waiting for the bank/)
 const unknown = page => page.getByText(/can’t reach the bank/)
-const refused = page => page.getByText(/wasn't made. No money moved/)
+const refused = page => page.getByText(/wasn’t made. No money moved/)
 const open = page => page.evaluate(() => JSON.parse(localStorage.unansweredTransfers).open)
 const transfer = api + '/transactions/transfer'
 
@@ -353,8 +353,8 @@ test('Robin returns to a paid transfer after Sam signs in', async ({ page, reque
   delayedCheck.release()
   await page.bringToFront()
   await page.evaluate(() => window.dispatchEvent(new Event('online')))
-  await expect(page.getByText(/Robin|\$4,960|wasn't made|can’t reach the bank/)).toHaveCount(0)
-  await expect(other.getByText(/Robin|wasn't made|can’t reach the bank/)).toHaveCount(0)
+  await expect(page.getByText(/Robin|\$4,960|wasn’t made|can’t reach the bank/)).toHaveCount(0)
+  await expect(other.getByText(/Robin|wasn’t made|can’t reach the bank/)).toHaveCount(0)
   await picture(page, 'tabs-logged-out')
   await picture(other, 'tabs-switched')
   expect(calls).toEqual([])
