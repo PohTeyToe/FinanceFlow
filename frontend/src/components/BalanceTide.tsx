@@ -1,12 +1,11 @@
 import { useRef, type PointerEvent, type CSSProperties } from 'react';
-import { position, scale, days, type Tide } from '../bank/tides';
+import { dayLabel, position, scale, days, type Tide } from '../bank/tides';
 import { money } from '../bank/format';
 import { Icon, Shoreline } from './BankArt';
 import tug from '../art/tug.svg';
 import './tide.css';
 
 const last = days - 1;
-const label = (date: string) => new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 const mark = (n: number) => n % 1000000 === 0 && n ? '$' + n / 1000000 + 'm' :
   n % 1000 === 0 && n ? '$' + n / 1000 + 'k' : '$' + Number(n.toFixed(2)).toLocaleString('en-US');
 
@@ -19,9 +18,7 @@ export default function BalanceTide({ tide, index, onChange }: {
   const { ticks, height, high, low } = scale(tide);
   const { date, balance } = tide[index];
   const debt = balance < 0;
-  const floor = Math.min(0, tide[low].balance);
-  const ceiling = Math.max(0, tide[high].balance);
-  const y = (value: number) => 100 - 100 * (value - floor) / (ceiling - floor || 1);
+  const y = (value: number) => 100 - height(value);
   const trace = tide.map((d, i) => position(i) + ',' + y(d.balance)).join(' ');
   const move = (i: number) => onChange(Math.max(0, Math.min(last, i)));
   function point(e: PointerEvent<HTMLDivElement>) {
@@ -39,11 +36,11 @@ export default function BalanceTide({ tide, index, onChange }: {
     <div className="basin" aria-hidden="true">
       <div className="sand" /><div className="finds" /><div className="water" />
       <div className="gauge">{ticks.map(n => <span key={n} style={{ bottom: height(n) + '%' }}>
-        {debt && n ? '−' : ''}{mark(n)}</span>)}</div>
+        {n < 0 ? '−' : ''}{mark(Math.abs(n))}</span>)}</div>
     </div>
     <div className="tide-track" role="slider" tabIndex={0} ref={slider}
       aria-label="Daily balance · 90 days" aria-valuemin={0} aria-valuemax={last} aria-valuenow={index}
-      aria-valuetext={label(date) + ' UTC, ' + money(balance)}
+      aria-valuetext={dayLabel(date) + ', ' + money(balance)}
       onKeyDown={event => {
         if (Object.prototype.hasOwnProperty.call(keys, event.key)) { event.preventDefault(); move(keys[event.key]); }
       }}
@@ -66,7 +63,7 @@ export default function BalanceTide({ tide, index, onChange }: {
           </svg>
           <i />
           {[0, 22, 44, 67, last].map(i => <span key={i} style={{ left: position(i) + '%' }}>
-            {i === last ? 'Today' : label(tide[i].date)}</span>)}
+            {i === last ? 'Today' : dayLabel(tide[i].date)}</span>)}
         </div>
       </div>
     </div>
@@ -74,7 +71,7 @@ export default function BalanceTide({ tide, index, onChange }: {
       <button className="drag-hint" onClick={() => { move(index ? index - 7 : last); slider.current?.focus({ preventScroll: true }); }}>
         <Icon name="drag" size={19} />Drag the boat<span> · 90 days</span>
       </button>
-      {stops.map(([title, i]) => <button key={title} aria-pressed={index === i}
+      {stops.map(([title, i]) => <button key={title} aria-pressed={index === i && (index === last ? title === 'Today' : title === (index === low ? 'Low tide' : 'High tide'))}
         onClick={() => move(i)}>{title}</button>)}
     </div>
     <Shoreline />

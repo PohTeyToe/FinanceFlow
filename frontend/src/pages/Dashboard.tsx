@@ -1,18 +1,17 @@
-import { useContext, useState } from 'react';
+import { useContext, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Skeleton } from '@mui/material';
 import { useAccounts } from '../hooks/useAccounts';
 import { useQuery } from '@tanstack/react-query';
 import { PaymentContext, useTransactions } from '../hooks/useTransactions';
-import transactionService from '../services/transactionService';
-import { days, history, isoDay } from '../bank/tides';
+import { snapshot } from '../bank/snapshot';
+import { dayLabel, days, history, startDate } from '../bank/tides';
 import { useAccountSummary } from '../hooks/useAnalytics';
 import { useAuth } from '../hooks/useAuth';
 import { ErrorAlert } from '../components/common';
 import { Icon, Harbor, Shoreline, Stamp } from '../components/BankArt';
 import BalanceTide from '../components/BalanceTide';
 import { description, isIncoming, money, signedAmount } from '../bank/format';
-import type { Transaction } from '../types';
 import './dashboard.css';
 
 const symbols: Record<string, 'food' | 'shopping' | 'power' | 'film' | 'transfer' | 'deposit'> = {
@@ -20,34 +19,30 @@ const symbols: Record<string, 'food' | 'shopping' | 'power' | 'film' | 'transfer
   Entertainment: 'film', Transfer: 'transfer', Income: 'deposit',
 };
 
-async function ledger(startDate: string) {
-  const rows: Transaction[] = [];
-  for (let page = 0; ; page++) {
-    const result = await transactionService.getTransactions({ startDate, page, size: 200 });
-    rows.push(...result.content);
-    if (result.last || !result.totalPages || page + 1 >= result.totalPages) return rows;
-  }
-}
-
 export default function Dashboard() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const payments = useContext(PaymentContext);
-  const { data: accounts, error: accountsError, refetch } = useAccounts();
+  const { data: current, error: accountsError, refetch } = useAccounts();
   const { data: summary, error: summaryError, refetch: refreshSummary } = useAccountSummary();
   const { data, error: historyError, refetch: refreshHistory } = useTransactions({ size: 5 });
   const [selected, setSelected] = useState('');
   const [index, setIndex] = useState(days - 1);
-  const now = new Date();
-  const start = isoDay(now, 1 - days);
-  const feed = useQuery({ queryKey: ['transactions', 'tide', start], queryFn: () => ledger(start) });
+  const start = startDate(new Date());
+  const feed = useQuery({ queryKey: ['transactions', 'tide', start], queryFn: () => snapshot(start) });
+  const loaded = !feed.error && !feed.isFetching ? feed.data : undefined;
+  const accounts = loaded?.accounts ?? current;
   const transactions = data?.content ?? [];
   const account = accounts?.find(a => a.id === selected);
-  const tide = history(account ? [account] : accounts ?? [], feed.data ?? [], now);
+  const tide = useMemo(() => history(account ? [account] : accounts ?? [], loaded?.entries ?? [], new Date()),
+    [account, accounts, loaded]);
   const empty = accounts?.length === 0;
-  const live = index === days - 1 || !feed.data || !accounts?.length;
+  const live = index === days - 1 || !loaded || !accounts?.length;
   const { date, balance } = tide[live ? days - 1 : index];
-  const dateLabel = new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  const dateLabel = dayLabel(date);
+  const cash = (action: string) => navigate('/transactions?' + new URLSearchParams({
+    action, ...(account && { account: account.id }),
+  }));
   const canTry = import.meta.env.MODE === 'demo' && (accounts?.length ?? 0) >= 2 && accounts?.some(a => a.balance >= 40);
   const trend = summary?.comparedToLastMonth || 0;
 
@@ -64,29 +59,29 @@ export default function Dashboard() {
               {accounts?.map(a => <option key={a.id} value={a.id}>{a.accountName} · {a.accountNumber}</option>)}
             </select>
           </label> : 'Total balance'}
-          {!live && <span> · {dateLabel} UTC</span>}{balance < 0 && <span> · Debt</span>}
+          {!live && <span> · {dateLabel}</span>}{balance < 0 && <span> · Debt</span>}
         </div>
         <div className={'balance' + (money(balance).length > 12 ? ' compact' : '')}>
           {accounts ? money(balance) : '—'}
         </div>
         {empty ? <button className="solid" onClick={() => navigate('/accounts')}>Create your first account</button> :
           live ? <div className="actions">
-          <button className="solid" aria-label="Transfer money" onClick={() => navigate('/transfer')}>
+          <button className="solid" aria-label="Transfer money" onClick={() => navigate('/transfer', { state: { from: account?.id } })}>
             <Icon name="transfer" />Transfer
           </button>
-          <button disabled={!!payments?.pending} className="glass" onClick={() => navigate('/transactions?action=deposit')}>
+          <button disabled={!!payments?.pending} className="glass" onClick={() => cash('deposit')}>
             <Icon name="deposit" />Deposit
           </button>
-          <button disabled={!!payments?.pending} className="glass" onClick={() => navigate('/transactions?action=withdraw')}>
+          <button disabled={!!payments?.pending} className="glass" onClick={() => cash('withdraw')}>
             <Icon name="withdraw" />Withdraw
           </button>
         </div> : <button className="glass" onClick={() => setIndex(days - 1)}><Icon name="reset"/>Back to today</button>}
         {live && import.meta.env.MODE === 'demo' && canTry && <button className="try-lost"
-          disabled={!!payments?.pending} onClick={() => { payments?.dismiss(); navigate('/transfer', { state: { lose: true } }); }}>
+          disabled={!!payments?.pending} onClick={() => { payments?.dismiss(); navigate('/transfer', { state: { lose: true, from: account?.id } }); }}>
           Try a lost reply · See money move once <Icon name="next" size={17} />
         </button>}
       </div>
-      {accounts?.length && feed.data ? <BalanceTide tide={tide} index={index} onChange={setIndex} /> :
+      {accounts?.length && loaded ? <BalanceTide tide={tide} index={index} onChange={setIndex} /> :
         <>
           {!empty && <div className="tide-fallback">
             {feed.error ? <ErrorAlert message="Failed to load balance history" onRetry={() => feed.refetch()} /> :

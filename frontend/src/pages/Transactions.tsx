@@ -264,7 +264,7 @@ export default function Transactions() {
       )}
 
       {action && !pending && (
-        <CashDialog key={revision} action={action} onClose={() => {
+        <CashDialog preferred={filters.accountId} key={revision} action={action} onClose={() => {
           setAction(null);
           if (draft?.action === action) dismiss();
         }} />
@@ -274,15 +274,16 @@ export default function Transactions() {
 }
 
 interface CashDialogProps {
+  preferred?: string;
   action: 'deposit' | 'withdraw';
   onClose: () => void;
 }
 
-function CashDialog({ action, onClose }: CashDialogProps) {
+function CashDialog({ action, onClose, preferred }: CashDialogProps) {
   const { send, draft, notice } = usePayments();
   const restored = draft?.action === action ? draft.data : undefined;
   const { data: accounts } = useAccounts(restored ? 'missing' : true);
-  const [choice, setAccountId] = useState(restored?.accountId);
+  const [choice, setAccountId] = useState(restored?.accountId ?? preferred);
   const accountId = choice ?? accounts?.[0]?.id ?? '';
   const [amount, setAmount] = useState(restored?.amount.toString() ?? '');
   const [description, setDescription] = useState(restored?.description ?? '');

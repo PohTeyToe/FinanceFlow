@@ -95,15 +95,20 @@ function TransferForm({ accounts, error, retry }: { accounts?: Account[]; error:
   const stepHeading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
-    if (!demo || !accounts || !location.state?.lose) return;
-    const from = accounts.find(account => account.balance >= 40);
-    const to = accounts.find(account => account.id !== from?.id);
-    if (from && to) {
-      setFormData({ fromAccountId: from.id, toAccountId: to.id, amount: 40, description: '' });
-      setLoseReply(true);
+    if (!accounts || restored || !location.state) return;
+    const selected = accounts.find(account => account.id === location.state.from);
+    if (demo && location.state.lose) {
+      const from = selected && selected.balance >= 40 ? selected : accounts.find(a => a.balance >= 40);
+      const to = accounts.find(a => a.id !== from?.id);
+      if (from && to) {
+        setFormData({ fromAccountId: from.id, toAccountId: to.id, amount: 40, description: '' });
+        setLoseReply(true);
+      }
+    } else if (selected) {
+      setFormData({ ...emptyForm, fromAccountId: selected.id });
     }
     navigate('/transfer', { replace: true, state: null });
-  }, [accounts, location, navigate]);
+  }, [accounts, location, navigate, restored]);
 
   useEffect(() => {
     if (activeStep || transfer) {
