@@ -39,7 +39,7 @@
 .steps li + li::before { content: ''; height: 1px; border-top: 2px dashed var(--line); margin: 0 16px 0 26px; flex: 1; }
 .steps li + .reached::before { border-color: var(--teal); }
 .ticket-body { padding: 20px var(--pad); }
-.ticket-body h2 { margin-bottom: 17px; font-size: 36px; outline: 0 !important; }
+.ticket-body h2 { margin-bottom: 17px; font-size: 36px; }
 .ticket-body a { color: var(--teal); }
 .ticket-body p { margin: 0 auto 18px; }
 .picks, .details {
@@ -198,3 +198,54 @@
   .carrier { --start: 23%; --mid: 36.5%; --end: 51%; width: 27%; bottom: 11px; }
 }
 .account-name.placeholder::before { content: "Select account"; color: var(--muted); }
+
+/* Leave a strip of open water below the crossing even on a short screen. */
+.crossing { padding-bottom: clamp(94px, 13vh, 160px); }
+.crossing > .harbor { height: clamp(320px, 32vw, 540px); }
+.crossing > .ticket { position: relative; }
+.crossing h1[tabindex="-1"]:focus, .crossing h2[tabindex="-1"]:focus { outline: 0; }
+.crossing .details .MuiFormHelperText-root { text-align: left; margin-inline: 0; }
+.crossing .ticket-body.complete { padding-block: 32px 26px; }
+.bank .complete .MuiAlert-root {
+  align-items: center; gap: 8px; text-align: left; font-size: 16px;
+  font-weight: 650; background: #fff2c9; color: #5f3505;
+  margin: 24px auto 0; border: 1px solid #d8b465;
+}
+.complete .MuiAlert-action { padding: 0 6px; }
+.complete .MuiAlert-action .MuiButton-root { background: #12384b; color: white; padding-inline: 22px; }
+.complete .MuiAlert-action .MuiButton-root:hover { background: #00594f; }
+.complete .MuiAlert-action button:focus-visible { outline-color: #12384b; }
+.complete .checking-ledger { padding-top: 14px; font-size: 15px; color: var(--muted); }
+.checking-ledger button { color: var(--teal); text-decoration: underline; }
+.proof { margin-top: 20px; font-size: 16px; }
+.ticket .proof h2 {
+  font: 750 15px/1.5 'DM Sans', sans-serif; color: var(--teal); letter-spacing: normal;
+  display: flex; align-items: center; gap: 5px; margin: 0 0 6px;
+}
+.proof-row {
+  padding-block: 10px; border-top: 1px dashed var(--line); text-align: left;
+  display: grid; grid-template-columns: 1fr auto minmax(42%,auto); align-items: center;
+  gap: 8px 20px; font-weight: 650; font-variant-numeric: tabular-nums;
+}
+.running-balance { display: flex; align-items: center; justify-content: flex-end; gap: 9px; color: var(--muted); font-size: 15px; }
+.proof-row strong { text-align: right; }
+.outcome:has(.proof) { padding-top: 24px; }
+.outcome .seal { margin-bottom: 12px; }
+@media(max-width:760px) {
+  .crossing { padding-bottom: 142px; }
+  .crossing > .harbor { height: 208px; }
+  .crossing > .harbor .west { background-position: left -30px top; }
+  .crossing > .harbor .east { background-position: right -38px top; }
+  .crossing > .harbor { --left-shore: left -30px top; --right-shore: right -38px top; }
+  .crossing .ticket-body.complete { padding-block: 22px 17px; }
+  .bank .complete .MuiAlert-root { padding: 8px 11px; font-size: 14px; margin-top: 18px; }
+  .complete .MuiAlert-icon { display: none; }
+  .complete .MuiAlert-action { padding: 0 8px 0 0; }
+  .complete .MuiAlert-action .MuiButton-root { padding-inline: 15px; }
+  .proof { margin-top: 13px; font-size: 15px; }
+  .proof-row { grid-template-columns: 1fr auto; gap: 2px 12px; padding-block: 7px; }
+  .running-balance { grid-column: 1/-1; justify-content: start; font-size: 14px; }
+  .outcome:has(.proof) { padding-top: 12px; }
+  .outcome .seal { width: 40px; height: 40px; margin-bottom: 8px; }
+  .outcome .complete h1 { font-size: 29px; margin-bottom: 8px; }
+}

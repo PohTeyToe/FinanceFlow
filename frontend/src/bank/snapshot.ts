@@ -11,11 +11,18 @@ function unchanged(before: Account[], after: Account[]) {
 // reject a shifting page boundary, so a retry always starts from scratch.
 export async function snapshot(startDate: string) {
   const before = await accountService.getAccounts();
+  const entries = await completeLedger(startDate);
+  const accounts = await accountService.getAccounts();
+  if (!unchanged(before, accounts)) throw new Error('Balances changed during refresh');
+  return { accounts, entries };
+}
+
+export async function completeLedger(startDate: string, endDate?: string) {
   const entries: Transaction[] = [];
   const ids = new Set<string>();
   let count: number | undefined;
   for (let page = 0; ; page++) {
-    const result = await transactionService.getTransactions({ startDate, page, size: 200 });
+    const result = await transactionService.getTransactions({ startDate, endDate, page, size: 200 });
     count ??= result.totalElements;
     if (count !== result.totalElements) throw new Error('History changed during refresh');
     for (const row of result.content) {
@@ -25,7 +32,6 @@ export async function snapshot(startDate: string) {
     }
     if (result.last || !result.totalPages || page + 1 >= result.totalPages) break;
   }
-  const accounts = await accountService.getAccounts();
-  if (entries.length !== count || !unchanged(before, accounts)) throw new Error('Balances changed during refresh');
-  return { accounts, entries };
+  if (entries.length !== count) throw new Error('History incomplete');
+  return entries;
 }

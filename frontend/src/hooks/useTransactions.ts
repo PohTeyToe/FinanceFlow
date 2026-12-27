@@ -1,4 +1,4 @@
-import { createContext, useContext, useCallback } from 'react';
+import { createContext, useContext, useCallback, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import transactionService from '../services/transactionService';
 import type { Payment } from '../services/unansweredTransactions';
@@ -32,6 +32,7 @@ export function useRefreshBalances() {
 
 interface Payments {
   pending?: Payment;
+  pendingNotice?: ReactNode;
   draft?: MoneyRequest;
   notice: string;
   revision: string;

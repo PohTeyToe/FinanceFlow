@@ -144,23 +144,25 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
     return `We can’t reach the bank to check your ${name}.`;
   }
 
+  const pendingNotice = pending && (
+    <Alert severity="warning" sx={{ mb: 2 }} action={
+      sent && (sent.unreachable || problem) && online && !checking &&
+      <Button color="inherit" size="small" sx={{ whiteSpace: 'nowrap' }} onClick={check}>Check now</Button>
+    }>
+      {progress()}
+    </Alert>
+  );
+
   return (
     <PaymentContext.Provider value={{
-      pending, revision: journal.revision, send, receipt, dismiss, draft: answer?.draft, notice,
+      pending, pendingNotice, revision: journal.revision, send, receipt, dismiss, draft: answer?.draft, notice,
     }}>
       {damaged && (
         <Alert severity="warning" sx={{ mb: 2 }} onClose={() => setDamaged(false)}>
           We couldn’t read some saved payments. Check recent transactions before paying again.
         </Alert>
       )}
-      {pending && (
-        <Alert severity="warning" sx={{ mb: 2 }} action={
-          sent && (sent.unreachable || problem) && online && !checking &&
-          <Button color="inherit" size="small" sx={{ whiteSpace: 'nowrap' }} onClick={check}>Check now</Button>
-        }>
-          {progress()}
-        </Alert>
-      )}
+      {pathname !== '/transfer' && pendingNotice}
       {problem && !pending && (
         <Alert sx={{ mb: 2 }} severity="error">
           Your browser couldn’t save the request for your {label}{accountName}. Nothing was sent.

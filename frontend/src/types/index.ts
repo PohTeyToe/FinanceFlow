@@ -81,6 +81,7 @@ export interface Transaction {
   category?: string;
   status: TransactionStatus;
   referenceNumber: string;
+  balanceAfter?: number;
   createdAt: string;
   updatedAt: string;
 }

@@ -7,8 +7,11 @@ import { armLoss } from '../demo/loss';
 import tug from '../art/tug.svg';
 import { ErrorAlert } from '../components/common';
 import { Harbor, Icon, Shoreline, Stamp } from '../components/BankArt';
-import { money } from '../bank/format';
-import type { Account, TransferRequest } from '../types';
+import { useQuery } from '@tanstack/react-query';
+import { completeLedger } from '../bank/snapshot';
+import { matchTransfer } from '../bank/receipt';
+import { money, signedAmount } from '../bank/format';
+import type { Account, Transaction, TransferRequest } from '../types';
 import './transfer.css';
 
 const demo = import.meta.env.MODE === 'demo';
@@ -64,18 +67,43 @@ function Passage({ from, to, phase }: {
   </div>;
 }
 
+function LedgerProof({ receipt, accounts }: { receipt: Transaction; accounts?: Account[] }) {
+  const { data, isLoading, refetch } = useQuery({
+    queryKey: ['transactions', 'receipt', receipt.id],
+    queryFn: async () => {
+      const date = new Date(receipt.createdAt).toISOString().slice(0, 10);
+      return matchTransfer(receipt, await completeLedger(date, date)) ?? null;
+    },
+  });
+  if (isLoading) return <p className="checking-ledger">Checking both entries…</p>;
+  if (!data) return <p className="checking-ledger">Both entries aren’t available. <button onClick={() => refetch()}>Check entries</button></p>;
+  return <div className="proof">
+    <h2><Icon name="check" size={19}/>Moved once</h2>
+    {data.map(({ row, before, after }, i) => <div className="proof-row" key={row.id}>
+      <span>{accounts?.find(a => a.id === row.accountId)?.accountName || (i ? 'To' : 'From')}</span>
+      <strong className={i ? 'positive' : ''}>{signedAmount(row)}</strong>
+      <span className="running-balance">
+        <span className="sr-only">Before </span>{money(before)}
+        <Icon name="next" size={16} /><span className="sr-only">After </span>{money(after)}
+      </span>
+    </div>)}
+  </div>;
+}
+
 export default function Transfer() {
-  const { revision, pending, draft } = usePayments();
+  const { revision, pending, pendingNotice, draft } = usePayments();
   const { data: accounts, error, refetch } = useAccounts(pending ? false : draft?.action === 'transfer' ? 'missing' : true);
   if (!pending) return <TransferForm key={revision} accounts={accounts}
     error={!!error} retry={() => refetch()} />;
 
   const action = { transfer: 'Transfer', deposit: 'Deposit', withdraw: 'Withdrawal' }[pending.action];
   return <section className="crossing outcome">
+    <Harbor /><Shoreline />
     <div className="ticket">
       <div className="ticket-body complete">
         <h1>{action} of {money(pending.amount)}</h1>
         <p>You can start a new transfer once the bank confirms what happened.</p>
+        {pendingNotice}
       </div>
       {pending.action === 'transfer' && <Passage phase={pending.unreachable ? 'fog' : 'sailing'}
         from={accounts?.find(a => a.id === pending.accountId)} to={accounts?.find(a => a.id === pending.toAccountId)} />}
@@ -111,10 +139,8 @@ function TransferForm({ accounts, error, retry }: { accounts?: Account[]; error:
   }, [accounts, location, navigate, restored]);
 
   useEffect(() => {
-    if (activeStep || transfer) {
-      stepHeading.current?.focus({ preventScroll: true });
-      window.scrollTo(0, 0);
-    }
+    stepHeading.current?.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
   }, [activeStep, transfer]);
 
   const from = accounts?.find(a => a.id === (transfer?.accountId ?? formData.fromAccountId));
@@ -132,6 +158,7 @@ function TransferForm({ accounts, error, retry }: { accounts?: Account[]; error:
   };
 
   return <section className={'crossing' + (transfer ? ' outcome' : '')}>
+    <Harbor /><Shoreline />
     {!transfer && <h1>Transfer money</h1>}
     <div className="ticket">
       {!transfer && <ol className="steps" aria-label="Transfer steps">
@@ -146,6 +173,7 @@ function TransferForm({ accounts, error, retry }: { accounts?: Account[]; error:
           <span className="seal"><Icon name="check" size={32} /></span>
           <h1 ref={stepHeading} tabIndex={-1}>Transfer Successful!</h1>
           <p>{money(transfer.amount)} has been transferred{from && to ? ` from ${from.accountName} to ${to.accountName}` : ''}.</p>
+          <LedgerProof receipt={transfer} accounts={accounts} />
         </div> : <>
           <h2 ref={stepHeading} tabIndex={-1}>
             {['Choose your accounts', 'How much?', 'Review your transfer'][activeStep]}
