@@ -89,6 +89,7 @@ class AccountServiceTest {
 
             assertThat(result).hasSize(2);
             assertThat(result.get(0).getAccountType()).isEqualTo(AccountType.CHECKING);
+            assertThat(result.get(0).getCreatedAt()).isEqualTo(testAccount.getCreatedAt());
             assertThat(result.get(1).getAccountType()).isEqualTo(AccountType.SAVINGS);
         }
 

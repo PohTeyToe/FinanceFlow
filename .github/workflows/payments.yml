@@ -35,6 +35,9 @@ jobs:
         run: |
           unset SPRING_PROFILES_ACTIVE SPRING_DATASOURCE_URL
           mvn -B -ntp -f backend/pom.xml -pl auth-service,account-service,transaction-service,analytics-service,api-gateway -DskipTests package
+          if [ "$GITHUB_BASE_REF" = fix/retry-money-moves ]; then
+            mvn -B -ntp -f backend/pom.xml -pl account-service -Dtest=AccountServiceTest test
+          fi
       - name: Build app and prepare Chromium
         run: |
           npm ci --prefix frontend --no-audit --no-fund
