@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { EXAMPLES, MAX_CUTS, aftermath, explain, headline, label, powerCuts, readPower } from '../src/power.js'
+import { EXAMPLES, MAX_CUTS, explain, headline, label, powerCuts, readPower, story } from '../src/power.js'
 import { checkPower, powerFiles } from '../engine/power.mjs'
 import { OPENING } from '../src/tape.js'
 
@@ -15,7 +15,8 @@ test('a cut before the save leaves nothing and a retry pays once', () => {
   assert.equal(second.status, 'paid')
   assert.deepEqual(end(run), [44000, 6000, 1, 1])
   assert.equal(headline(run), 'Jo paid once.')
-  assert.match(aftermath(first, run.settings), /^All four lines are gone\./)
+  assert.deepEqual(story(run, first), { title:'Not paid. No answer.', reason:'All four lines are gone. They were never saved. Should Jo try again?' })
+  assert.equal(story(run, second).title, 'Jo paid once.')
 })
 
 test('a cut after the save keeps the payment, and only the key stops a second one', () => {
@@ -34,12 +35,12 @@ test('saving line by line can lose money, and the key then hides it', () => {
   assert.deepEqual(run.tries.map(t => t.status), ['paid','repeat'])
   assert.deepEqual(end(run), [44000, 0, 1, 0])
   assert.equal(headline(run), '$60 is missing.')
-  assert.match(explain(run), /trying again never fixes it/)
+  assert.match(explain(run), /every retry just returns a receipt/)
   assert.equal(headline(play('eA6000,2')), 'Nobody got paid.')
   assert.equal(play('eA6000,2').tries[1].receiptBalance, 44000)
   assert.deepEqual(end(play('e_6000,3')), [38000, 6000, 2, 1])
-  assert.match(explain(play('eA6000,4')), /Jo’s shows one payment and the Cafe’s shows no payment/)
-  assert.match(explain(play('e_6000,2')), /Jo’s shows two payments and the Cafe’s shows one payment/)
+  assert.match(explain(play('eA6000,4')), /Jo’s statement shows one payment and the Cafe’s shows no payment/)
+  assert.match(explain(play('e_6000,2')), /Jo’s statement shows two payments and the Cafe’s shows one payment/)
 })
 
 test('one transaction never loses money, whatever gets cut', () => {
@@ -60,7 +61,10 @@ test('one transaction never loses money, whatever gets cut', () => {
     }
     for (const t of run.tries) {
       assert.equal(t.lines.filter(l => l.state === 'lost').length > 0, mode === 't' && t.written > 0 && t.cut > 1 && t.cut < 6, code)
-      assert.ok(aftermath(t, run.settings))
+      const { title, reason } = story(run, t)
+      assert.doesNotMatch(title+reason, /undefined|NaN/, code)
+      // The headline agrees with the balances under it.
+      if (t.cut !== null) assert.equal(/^Not paid/.test(title), t.after.cafe === 0 && t.after.jo === OPENING, code)
       for (const line of t.lines) assert.equal(label(line, t, run.settings).length, 2)
     }
     assert.ok(explain(run) && headline(run) && !/undefined|NaN/.test(explain(run)+headline(run)), code)
