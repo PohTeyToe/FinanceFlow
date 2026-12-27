@@ -170,16 +170,20 @@ async function ask(sent: Pending, original?: MoneyRequest): Promise<Decision | u
   }
 }
 
+let withdrawals = 0;
+/** Signing out withdraws clicks that still wait for the lock. Nothing was saved, so nobody would hear of them. */
+export const withdrawWaiting = () => { withdrawals++; };
+
 /**
  * Checking never sends the original again. Read storage inside the lock, even if the caller
  * saw an empty list. A click that finds earlier work can only settle it, never start a second payment.
- * Signing out while a click waits for another tab withdraws it. Nothing was saved, so nobody would hear of it.
  */
 export function transact(
   userId: string,
   publish: Publish,
-  submission?: { request: MoneyRequest; revision: string; withdrawn?: () => boolean },
+  submission?: { request: MoneyRequest; revision: string },
 ): Promise<void> {
+  const clicked = withdrawals;
   return exclusive(async () => {
     const stillSignedIn = () => localStorage.getItem('sessionUser') === userId && !!localStorage.getItem('accessToken');
     if (!stillSignedIn()) return;
@@ -195,7 +199,7 @@ export function transact(
     }
     const pending = journal.open.filter((sent) => sent.userId === userId);
     let original: MoneyRequest | undefined;
-    if (!pending.length && submission && !submission.withdrawn?.() && submission.revision === journal.revision) {
+    if (!pending.length && submission && clicked === withdrawals && submission.revision === journal.revision) {
       original = submission.request;
       const { action, data } = original;
       const sent: Pending = {
