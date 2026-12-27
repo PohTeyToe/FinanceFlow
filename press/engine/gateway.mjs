@@ -36,7 +36,9 @@ function whole(values, key, suffix = '') {
 // How the app handles a payment without an answer. Each entry is code the model copies by hand.
 const APP = {
   // One lock covers sending and asking, and a tap that finds an open payment never sends a new one.
-  payments:['if(!pending.length&&submission&&!submission.withdrawn?.()&&submission.revision===journal.revision){',
+  payments:['if(!pending.length&&submission&&clicked===withdrawals&&submission.revision===journal.revision){',
+    // Signing out withdraws only the taps that still wait. A later tap counts from there.
+    'constclicked=withdrawals;returnexclusive(async()=>{',
     'userId,key:newKey(),...details(original),',
     "consturl='/transactions/'+(original?action:'settle');",
     'constdata=original?.data??{action,accountId,toAccountId,amount};',

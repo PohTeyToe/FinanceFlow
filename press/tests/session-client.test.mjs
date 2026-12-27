@@ -30,7 +30,7 @@ async function appOn(server) {
       export { accountService } from './accountService'
       export { analyticsService } from './analyticsService'
       export { transactionService } from './transactionService'
-      export { readJournal, transact } from './unansweredTransactions'` },
+      export { readJournal, transact, withdrawWaiting } from './unansweredTransactions'` },
     bundle:true, write:false, platform:'node', format:'cjs', nodePaths:[press+'node_modules'],
     define:{ 'import.meta.env.VITE_API_URL':JSON.stringify('http://127.0.0.1:'+server.address().port+'/api') }
   })
@@ -102,7 +102,7 @@ test('the front end signs out, refreshes and pays exactly as the browser model s
         const sent = {
           // AuthContext saves the tokens after a sign-in and drops them after a sign-out.
           i:async () => { const r = await app.authService.login({}); app.saved.set('accessToken', r.accessToken); app.saved.set('refreshToken', r.refreshToken); app.saved.set('sessionUser', 'jo') },
-          o:async () => { try { await app.authService.logout() } finally { for (const k of ['sessionUser','accessToken','refreshToken']) app.saved.delete(k) } },
+          o:async () => { app.withdrawWaiting(); try { await app.authService.logout() } finally { for (const k of ['sessionUser','accessToken','refreshToken']) app.saved.delete(k) } },
           r:async () => [await app.authService.getCurrentUser()],
           // React Query asks once more after an error.
           c:() => Promise.allSettled([() => app.accountService.getAccounts(), () => app.analyticsService.getSummary(),
