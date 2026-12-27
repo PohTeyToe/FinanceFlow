@@ -11,6 +11,7 @@ import {
   MenuItem,
   Grid,
   Pagination,
+  useMediaQuery,
   Skeleton,
   Chip,
   InputAdornment,
@@ -53,6 +54,7 @@ const categories = [
 ];
 
 export default function Transactions() {
+  const compact = useMediaQuery('(max-width:500px)');
   const [params, setParams] = useSearchParams();
   const [filters, setFilters] = useState<TransactionFilters>({
     page: 0,
@@ -249,10 +251,14 @@ export default function Transactions() {
           <Pagination
             count={transactionsData.totalPages}
             page={(filters.page || 0) + 1}
-            onChange={(_, page) => handleFilterChange('page', page - 1)}
+            onChange={(_, page) => {
+              handleFilterChange('page', page - 1);
+              window.scrollTo(0, 0);
+            }}
             color="primary"
-            showFirstButton
-            showLastButton
+            siblingCount={compact ? 0 : 1}
+            showFirstButton={!compact}
+            showLastButton={!compact}
           />
         </Box>
       )}

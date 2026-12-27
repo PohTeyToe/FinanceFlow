@@ -12,7 +12,7 @@
   height: calc(var(--depth) * 2.58);
 }
 .headline { text-align: center; position: relative; padding-top: clamp(10px,1.4vw,28px); }
-.balance-label { display: flex; justify-content: center; align-items: center; gap: 6px; font-size: 18px; font-weight: 650; }
+.balance-label { display: flex; justify-content: center; align-items: center; gap: 6px; min-height: 38px; font-size: 18px; font-weight: 650; }
 .balance-label label { position: relative; display: flex; gap: 6px; align-items: center; min-height: 38px; max-width: 48vw; }
 .balance-label label:has(select:focus-visible) { outline: 3px solid var(--teal); outline-offset: 2px; }
 .balance-label label:hover { text-decoration: underline; text-underline-offset: 4px; }
@@ -25,7 +25,13 @@
   letter-spacing: -.035em;
 }
 .balance.compact { font-size: min(5.6vw, 68px); }
-.tide-fallback { position: absolute; bottom: 5%; left: 50%; transform: translateX(-50%); }
+.overview.no-accounts { --table: 0px; }
+.tide-fallback {
+  position: absolute; inset: auto 0 0; height: var(--table); display: grid; place-items: center;
+  background: linear-gradient(#087988, #06354a); color: white; font-weight: 650;
+}
+.tide-fallback > div { max-width: 94%; }
+.dark .tide-fallback { background: linear-gradient(#045160, #102c3e); }
 .tide { position: absolute; inset: auto 0 0; height: calc(var(--depth) + var(--table)); }
 .tide::before { content: ''; position: absolute; inset: var(--depth) 0 0; background: linear-gradient(#087988, #064358 56%, #06354a); }
 .basin, .sand, .water, .tide-track, .rail, .trace, .float, .finds { position: absolute; }

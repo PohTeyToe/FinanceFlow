@@ -73,9 +73,11 @@ test('settle first, insufficient funds and missing accounts return durable refus
     expect(reply).toMatchObject({ status, data: { outcome: 'REFUSED', message: expect.stringContaining(message) } });
     expect(await request('/transactions/settle', check, key)).toEqual(reply);
   }
-  const invalid = await request('/transactions/deposit', { accountId, amount: 0.001 }, crypto.randomUUID());
-  expect(invalid.status).toBe(400);
-  expect(invalid.data.outcome).toBeUndefined();
+  for (const body of [{ accountId, amount: 0.001 }, { accountId: 'invalid', amount: 10 }]) {
+    const invalid = await request('/transactions/deposit', body, crypto.randomUUID());
+    expect(invalid.status).toBe(400);
+    expect(invalid.data.outcome).toBeUndefined();
+  }
   expect((await request('/transactions')).data.totalElements).toBe(0);
 }, 20000);
 

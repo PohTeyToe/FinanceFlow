@@ -33,6 +33,9 @@ const token = (user: User) => 'fiction-' + user.id;
 function reset() {
   const user = seed.user as User;
   localStorage.removeItem(journalKey);
+  for (const key of Object.keys(localStorage)) {
+    if (key.startsWith(journalKey + '.unreadable.')) localStorage.removeItem(key);
+  }
   localStorage.setItem(store, JSON.stringify(seedBank()));
   localStorage.setItem(accessKey, token(user));
   localStorage.setItem(refreshKey, token(user));

@@ -31,6 +31,7 @@ interface Request {
 }
 
 export const validAmount = (n: number) => Number.isFinite(n) && n >= 0 && n <= 1_000_000 && +n.toFixed(2) === n;
+const validId = (id?: string) => !!id && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(id);
 const cents = (n: number) => Math.round(n * 100);
 const types = { deposit: TransactionType.DEPOSIT, withdraw: TransactionType.WITHDRAWAL, transfer: TransactionType.TRANSFER_OUT };
 
@@ -42,7 +43,8 @@ export function move(books: Books, endpoint: string, request: Request, key = '')
   const { amount, toAccountId } = request;
   const accountId = settling ? request.accountId ?? request.fromAccountId :
     action === 'transfer' ? request.fromAccountId : request.accountId;
-  if (!accountId || !validAmount(amount) || !amount || !['withdraw', 'deposit', 'transfer'].includes(action ?? '') ||
+  if (!accountId || !validId(accountId) || (toAccountId != null && !validId(toAccountId)) ||
+      !validAmount(amount) || !amount || !['withdraw', 'deposit', 'transfer'].includes(action ?? '') ||
       (action === 'transfer') !== !!toAccountId || (settling && !key.trim()) ||
       (!settling && ((request.description?.length ?? 0) > 500 || (request.category?.length ?? 0) > 50))) {
     throw new Rejection(400, 'Invalid request');

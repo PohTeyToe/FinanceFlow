@@ -9,7 +9,7 @@ import { days, history, isoDay } from '../bank/tides';
 import { useAccountSummary } from '../hooks/useAnalytics';
 import { useAuth } from '../hooks/useAuth';
 import { ErrorAlert } from '../components/common';
-import { Icon, Harbor, Stamp } from '../components/BankArt';
+import { Icon, Harbor, Shoreline, Stamp } from '../components/BankArt';
 import BalanceTide from '../components/BalanceTide';
 import { description, isIncoming, money, signedAmount } from '../bank/format';
 import type { Transaction } from '../types';
@@ -44,31 +44,33 @@ export default function Dashboard() {
   const transactions = data?.content ?? [];
   const account = accounts?.find(a => a.id === selected);
   const tide = history(account ? [account] : accounts ?? [], feed.data ?? [], now);
-  const live = index === days - 1 || !feed.data;
+  const empty = accounts?.length === 0;
+  const live = index === days - 1 || !feed.data || !accounts?.length;
   const { date, balance } = tide[live ? days - 1 : index];
   const dateLabel = new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
   const canTry = import.meta.env.MODE === 'demo' && (accounts?.length ?? 0) >= 2 && accounts?.some(a => a.balance >= 40);
   const trend = summary?.comparedToLastMonth || 0;
 
   return <>
-    <section className="overview">
+    <section className={empty ? 'overview no-accounts' : 'overview'}>
       <div className="dawn" aria-hidden="true" style={{ opacity: live ? 0 : (days - 1 - index) / days }} />
       <Harbor />
       <div className="headline">
         <h1 className="sr-only">Welcome back, {user?.firstName}</h1>
         <div className="balance-label">
-          <label><b>{account?.accountName || 'Total balance'}</b> <Icon name="down" size={17} />
+          {accounts?.length ? <label><b>{account?.accountName || 'Total balance'}</b> <Icon name="down" size={17} />
             <select aria-label="Balance for" value={account?.id ?? ''} onChange={e => setSelected(e.target.value)}>
               <option value="">Total balance</option>
               {accounts?.map(a => <option key={a.id} value={a.id}>{a.accountName} · {a.accountNumber}</option>)}
             </select>
-          </label>
+          </label> : 'Total balance'}
           {!live && <span> · {dateLabel} UTC</span>}{balance < 0 && <span> · Debt</span>}
         </div>
         <div className={'balance' + (money(balance).length > 12 ? ' compact' : '')}>
           {accounts ? money(balance) : '—'}
         </div>
-        {live ? <div className="actions">
+        {empty ? <button className="solid" onClick={() => navigate('/accounts')}>Create your first account</button> :
+          live ? <div className="actions">
           <button className="solid" aria-label="Transfer money" onClick={() => navigate('/transfer')}>
             <Icon name="transfer" />Transfer
           </button>
@@ -85,7 +87,13 @@ export default function Dashboard() {
         </button>}
       </div>
       {accounts?.length && feed.data ? <BalanceTide tide={tide} index={index} onChange={setIndex} /> :
-        <div className="tide-fallback">{feed.error && <ErrorAlert message="Failed to load balance history" onRetry={() => feed.refetch()} />}</div>}
+        <>
+          {!empty && <div className="tide-fallback">
+            {feed.error ? <ErrorAlert message="Failed to load balance history" onRetry={() => feed.refetch()} /> :
+              !accountsError && <span role="status">Loading balances…</span>}
+          </div>}
+          <Shoreline />
+        </>}
     </section>
 
     <div className="wrap ledgers">
@@ -94,8 +102,7 @@ export default function Dashboard() {
           <button onClick={() => navigate('/accounts')}>View all <Icon name="next" size={17} /></button></div>
         {accountsError ? <ErrorAlert message="Failed to load accounts" onRetry={() => refetch()} /> :
           !accounts ? <Skeleton height={200} /> :
-          !accounts.length ? <div className="empty"><p>No accounts yet</p>
-            <button className="solid" onClick={() => navigate('/accounts')}>Create your first account</button></div> :
+          empty ? <p className="empty">No accounts yet</p> :
           accounts.slice(0,4).map(account =>
             <button className="ledger-row account" key={account.id}
               onClick={() => navigate('/transactions?account=' + encodeURIComponent(account.id))}>
