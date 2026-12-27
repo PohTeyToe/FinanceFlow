@@ -165,3 +165,28 @@ for (const [timezoneId, day] of [['America/Toronto', '2027-01-01'], ['Asia/Tokyo
     await page.close()
   })
 }
+
+test('a vertical swipe from the water scrolls without moving the boat', async ({ browser, browserName }) => {
+  test.skip(browserName === 'firefox', 'This driver exposes taps only')
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+  await page.goto(url)
+  const track = page.getByRole('slider')
+  await expect(track).toHaveAttribute('aria-valuenow', '89')
+  const rect = await track.boundingBox()
+  // Playwright's high-level touchscreen only has tap. Send a native sequence
+  // through each engine's input protocol so the browser decides pan vs drag.
+  const session = browserName === 'chromium'
+    ? await page.context().newCDPSession(page)
+    : page._connection.toImpl(page).delegate._pageProxySession
+  const touch = (type, x, y) => session.send('Input.dispatchTouchEvent', {
+    type, touchPoints: x === undefined ? [] : [{ id: 1, x: Math.round(x), y: Math.round(y) }],
+  })
+  const y = rect.y + 65
+  await touch('touchStart', 180, y)
+  for (let i = 1; i <= 10; i++) await touch('touchMove', 180 + i, y - i * 15)
+  await touch('touchEnd')
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(40)
+  await expect(track).toHaveAttribute('aria-valuenow', '89')
+  await expect(page.locator('.balance')).toHaveText('$16,126.51')
+  await page.close()
+})
