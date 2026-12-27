@@ -15,7 +15,7 @@ export function powerJunit(runs, revision) {
         if (line.id === 'jo' || line.id === 'cafe') seen[line.id] = line.cents
       }
       const written = t.lines.slice(0, t.cut + 1).filter(line => line.write).length
-      return `        cut(${t.cut}, ${written}, ${t.lines[t.cut].id === 'save'}, ${state(seen)}, ${state(t.after)});`
+      return `        cut("${t.status}", ${t.cut}, ${written}, ${t.lines[t.cut].id === 'save'}, ${state(seen)}, ${state(t.after)});`
     })
     return `    // ${path}
     @Test
@@ -81,7 +81,8 @@ class PressPowerPostgresTest extends PostgresIntegrationTest {
     /** Watches the statements Hibernate sends for one transfer. Lines are numbered as in the browser. */
     class Wire {
         final int stop;
-        final int lookups = key == null ? 2 : 3;
+        // Without a key, both accounts. With one, first its lock, its receipt and its refusal. A receipt ends the search.
+        final int lookups;
         final List<String> sent = new ArrayList<>();
         int reads;
         Bank seen;
@@ -89,8 +90,9 @@ class PressPowerPostgresTest extends PostgresIntegrationTest {
         boolean crashed;
         Throwable problem;
 
-        Wire(int stop) {
+        Wire(int stop, String status) {
             this.stop = stop;
+            lookups = key == null || status.equals("repeat") ? 2 : 5;
         }
 
         int line() {
@@ -253,10 +255,10 @@ class PressPowerPostgresTest extends PostgresIntegrationTest {
                 .accountNumber(UUID.randomUUID().toString().substring(0, 19)).balance(BigDecimal.ZERO).build()).getId();
     }
 
-    private void cut(int line, int writes, boolean committed, Bank seen, Bank left) throws Exception {
+    private void cut(String status, int line, int writes, boolean committed, Bank seen, Bank left) throws Exception {
         var before = saved();
         int crashes = crashes();
-        var power = wire = new Wire(line);
+        var power = wire = new Wire(line, status);
         try {
             assertThatThrownBy(() -> service.transfer(request, jo, key)).as("Jo gets no answer").isNotNull();
         } finally {
@@ -267,7 +269,7 @@ class PressPowerPostgresTest extends PostgresIntegrationTest {
         assertThat(crashes()).as("PostgreSQL recovered from one crash").isEqualTo(crashes + 1);
         assertThat(power.seen).as("the bank's own view on line " + line).isEqualTo(seen);
         assertThat(power.outside).as("everyone else's view").isEqualTo(!together || committed ? seen : before);
-        var sent = new ArrayList<>(List.of("insert", "update", "update", "insert").subList(0, writes));
+        var sent = new ArrayList<>(List.of("insert", "insert", "update", "update").subList(0, writes));
         if (committed) sent.add("commit");
         assertThat(power.sent).isEqualTo(sent);
         restart();
@@ -289,7 +291,7 @@ class PressPowerPostgresTest extends PostgresIntegrationTest {
 
     private void answered(String status, Integer receiptCents, int writes, Bank left) throws Exception {
         var before = references();
-        var power = wire = new Wire(-1);
+        var power = wire = new Wire(-1, status);
         try {
             if (status.equals("short")) {
                 assertThatThrownBy(() -> service.transfer(request, jo, key)).isInstanceOf(InsufficientFundsException.class);
@@ -303,7 +305,7 @@ class PressPowerPostgresTest extends PostgresIntegrationTest {
             wire = null;
         }
         assertThat(power.sent.stream().filter(verb -> !verb.equals("commit")))
-                .isEqualTo(List.of("insert", "update", "update", "insert").subList(0, writes));
+                .isEqualTo(List.of("insert", "insert", "update", "update").subList(0, writes));
         assertThat(references()).hasSize(before.size() + (status.equals("paid") ? 1 : 0));
         assertThat(saved()).isEqualTo(left);
     }

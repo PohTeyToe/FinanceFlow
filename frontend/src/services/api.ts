@@ -16,10 +16,21 @@ export const api = axios.create({
   },
 });
 
-// Request interceptor to add auth token
+// Storage is shared across tabs. Bind requests to the person whose data this tab is showing,
+// even in the gap before a storage event arrives.
+let tabOwner: string | undefined;
+export function bindSession(userId?: string) {
+  tabOwner = userId;
+}
+
 api.interceptors.request.use(
-  (config: InternalAxiosRequestConfig) => {
+  (config: InternalAxiosRequestConfig & { moneyOwner?: string }) => {
     const token = localStorage.getItem('accessToken');
+    if (SIGN_IN_PATHS.includes(config.url ?? '')) return config;
+    const owner = config.moneyOwner ?? tabOwner;
+    if (owner && owner !== localStorage.getItem('sessionUser')) {
+      throw new Error('The signed-in person changed');
+    }
     if (token && config.headers) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -31,9 +42,44 @@ api.interceptors.request.use(
 );
 
 function signOut() {
+  localStorage.removeItem('sessionUser');
   localStorage.removeItem('accessToken');
   localStorage.removeItem('refreshToken');
   window.location.href = '/login';
+}
+
+// A gateway 401 on an original payment means it never reached the bank. A 401 on
+// a later status check says nothing about the original, so keep that key open.
+export class PaymentSignInError extends Error {}
+
+// A stale account read and a payment can both meet a 401. The server consumes
+// a refresh token once. Share its result here and recheck storage across tabs.
+const renewals = new Map<string, Promise<void>>();
+function renewSession(refreshToken: string) {
+  const existing = renewals.get(refreshToken);
+  if (existing) return existing;
+
+  const replaced = () => refreshToken !== localStorage.getItem('refreshToken');
+  const renew = async () => {
+    if (replaced()) return;
+    try {
+      const { data } = await axios.post(`${API_BASE_URL}/auth/refresh`, { refreshToken }, { timeout: TIMEOUT_MS });
+      if (replaced()) return;
+      localStorage.setItem('accessToken', data.accessToken);
+      localStorage.setItem('refreshToken', data.refreshToken);
+    } catch (error) {
+      // Without Web Locks another tab can use the token first. Give it time to save the new one.
+      const usedElsewhere = !navigator.locks && axios.isAxiosError(error) && error.response?.status === 401;
+      for (let i = 0; i < 20 && usedElsewhere && !replaced(); i++) {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      if (!replaced()) throw error;
+    }
+  };
+  const rotation = navigator.locks ? navigator.locks.request('financeflow-renew', renew) : renew();
+  const pending = Promise.resolve(rotation).finally(() => renewals.delete(refreshToken));
+  renewals.set(refreshToken, pending);
+  return pending;
 }
 
 // Response interceptor to handle token refresh
@@ -42,42 +88,37 @@ api.interceptors.response.use(
   async (error: AxiosError) => {
     const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean };
 
-    // If error is 401 and we haven't tried to refresh yet
-    if (
-      error.response?.status === 401 &&
-      !originalRequest._retry &&
-      !SIGN_IN_PATHS.includes(originalRequest.url ?? '')
-    ) {
-      originalRequest._retry = true;
-
-      const refreshToken = localStorage.getItem('refreshToken');
-      if (!refreshToken) {
-        signOut();
-        return Promise.reject(error);
-      }
-
-      try {
-        const response = await axios.post(
-          `${API_BASE_URL}/auth/refresh`,
-          { refreshToken },
-          { timeout: TIMEOUT_MS }
-        );
-
-        const { accessToken, refreshToken: newRefreshToken } = response.data;
-        localStorage.setItem('accessToken', accessToken);
-        localStorage.setItem('refreshToken', newRefreshToken);
-      } catch (refreshError) {
-        // Only a refused refresh ends the session. A server that is down doesn't.
-        if (axios.isAxiosError(refreshError) && refreshError.response?.status === 401) {
-          signOut();
-        }
-        return Promise.reject(refreshError);
-      }
-
-      return api(originalRequest);
+    if (error.response?.status !== 401 || !originalRequest || SIGN_IN_PATHS.includes(originalRequest.url ?? '')) {
+      throw error;
     }
 
-    return Promise.reject(error);
+    const payment = /^\/transactions\/(deposit|withdraw|transfer)$/.test(originalRequest.url ?? '');
+    const current = () => originalRequest.headers.Authorization === `Bearer ${localStorage.getItem('accessToken')}`;
+    const refreshToken = localStorage.getItem('refreshToken');
+    if (originalRequest._retry || !refreshToken) {
+      if (payment) throw new PaymentSignInError();
+      if (current()) signOut();
+      throw error;
+    }
+    originalRequest._retry = true;
+
+    // Another tab may already have renewed this session. The request interceptor
+    // checks the owner again before using the new token.
+    if (current()) {
+      try {
+        await renewSession(refreshToken);
+      } catch (refreshError) {
+        if (payment) throw new PaymentSignInError();
+        if (refreshToken === localStorage.getItem('refreshToken') && axios.isAxiosError(refreshError)
+          && refreshError.response?.status === 401) signOut();
+        throw refreshError;
+      }
+    }
+    if (originalRequest.url === '/auth/logout') {
+      originalRequest.data = { refreshToken: localStorage.getItem('refreshToken') };
+    }
+    // Preserve the original body and Idempotency-Key on the one allowed retry.
+    return api(originalRequest);
   }
 );
 

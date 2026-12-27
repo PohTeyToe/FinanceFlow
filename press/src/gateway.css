@@ -33,7 +33,8 @@
 .plot .locked em { position:absolute; z-index:1; right:8px; bottom:4%; padding:0 5px; background:var(--ink); border-radius:3px; font:500 12px/1.4 var(--mono); letter-spacing:-.03em; color:#d2d0c4; white-space:nowrap }
 .plot b { position:absolute; width:22px; height:22px; margin:-11px 0 0 -11px; display:grid; place-content:center; border-radius:50%; font:700 13px/1 var(--mono); color:var(--ink); z-index:2 }
 .plot .tap { background:var(--sheet); border-radius:6px }
-.plot .yes,.plot .coin { background:var(--mint) } .plot .no { background:var(--orange) } .plot .copy { background:#d2d0c4 }
+.plot .yes,.plot .coin { background:var(--mint) } .plot .no { background:var(--orange) } .plot :is(.copy,.void) { background:#d2d0c4 }
+.plot .idle { opacity:.45 }
 .plot b.chosen { outline:3px solid var(--sheet); outline-offset:1px; z-index:3 }
 .plot .playhead { position:absolute; top:-2%; bottom:-6px; width:0; border-left:2px solid #ff6235; z-index:1; font-style:normal }
 .plot .playhead span { position:absolute; top:100%; left:-1px; transform:translateX(-50%); padding:1px 5px; border-radius:4px; background:#ff6235; color:var(--ink); font:600 13px/1.4 var(--mono); letter-spacing:-.03em }
@@ -55,8 +56,11 @@
 .gateway-board :is(th,td) { font-weight:500; text-align:left; padding:0 .4em; height:42px; border-bottom:1px dashed #fffdf34d }
 .gateway-board thead th { height:28px; font-size:.85em; color:#d2d0c4; text-transform:uppercase }
 .gateway-board tbody tr { cursor:pointer }
-.gateway-board tbody th button { display:flex; align-items:center; gap:9px; width:100%; min-height:40px; font-weight:500; text-decoration:underline; text-decoration-color:#fffdf366; text-underline-offset:4px }
+.gateway-board tbody th button { display:flex; align-items:center; gap:9px; width:100%; min-height:40px; font-weight:500; text-decoration:underline; text-decoration-color:#fffdf366; text-underline-offset:4px; text-align:left }
 .gateway-board tbody th b { width:22px; height:22px; border-radius:6px; background:var(--sheet); color:var(--ink); display:grid; place-content:center; font-size:14px }
+.gateway-board tbody th .auto { background:none; box-shadow:inset 0 0 0 1.5px #d2d0c4; color:var(--sheet) }
+.gateway-board .when small { display:block; font-size:.8em; line-height:1.15; color:#d2d0c4 }
+.gateway-board.asks tbody th button { text-decoration:none }
 .gateway-board td span { color:#d2d0c4; margin-left:.3em }
 .gateway-board td[data-kind=yes] { color:var(--mint) } .gateway-board td[data-kind=no] { color:var(--orange) }
 .gateway-board tr:has([aria-pressed=true]) { background:#fffdf321 }
@@ -73,6 +77,10 @@
 .taps button { width:44px; height:40px; border-radius:6px; background:var(--sun); font-size:22px; line-height:1 }
 .taps button:disabled { background:#e6e2d4; color:#8e8a7c; opacity:1 }
 .gateway-key { padding:12px 0 0; border-top:1px solid var(--faint) }
+.gateway-key > p { margin-bottom:8px; font-weight:650; font-size:17px; letter-spacing:-.035em }
+#gateway-key { padding:3px; gap:3px }
+#gateway-key button { flex:1 1 auto; min-height:44px; padding:0 6px; border-radius:5px; font-size:15px; letter-spacing:-.03em }
+#gateway-key [aria-pressed=true] { background:var(--ink); color:var(--sheet) }
 #gateway-key-note { margin:7px 0 16px; font-size:14px; font-weight:500; color:#565348 }
 #gateway-stage .buttons { flex-wrap:wrap; column-gap:16px }
 #gateway-stage .buttons button { min-height:40px }
@@ -101,6 +109,7 @@
   .pips { gap:2px }
   .gateway-board table { margin-top:6px; font-size:min(3.4vw,14px); letter-spacing:-.05em }
   .gateway-board :is(th,td) { padding:0 .15em; height:44px }
+  .gateway-board.asks td { font-size:.93em } .gateway-board.asks td span { display:block; margin:0; font-size:.86em; line-height:1.15 }
   .gateway-board tbody th button { min-height:44px; gap:6px }
   .gateway-start { font-size:14px; margin-top:14px }
   /* The board is off screen while someone changes the settings, so the result comes along. */

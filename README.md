@@ -36,7 +36,7 @@ Before giving an AI any write path, the money code I already had needed another 
 AI agents found these faults while building on the code or reviewing it, not me. Each fix landed with a test that fails on the old code. The test output is in the PR.
 
 - **Crossing transfers deadlocked** ([#18](https://github.com/PohTeyToe/FinanceFlow/pull/18)). A transfer locked the source row, then the destination. A to B and B to A at the same time each held one lock and waited on the other. Now both rows are locked in id order. On real Postgres, 186 of 200 crossing transfers failed with `deadlock detected` before the fix. After it, 200 of 200 pass and the money adds up.
-- **One user's idempotency key could return another user's transfer** ([#18](https://github.com/PohTeyToe/FinanceFlow/pull/18)). Keys were global, and the duplicate check ran before any lock, so two retries at once could both miss it and the second got a 500. Keys are now scoped to the user, and the check runs after the locks.
+- **One user's idempotency key could return another user's transfer** ([#18](https://github.com/PohTeyToe/FinanceFlow/pull/18)). Keys were global, and the duplicate check ran before any lock, so two retries at once could both miss it and the second got a 500. Keys are scoped to the user. All three actions now lock the key before looking up the [original receipt or refusal](docs/money-retries.md).
 - **Reference numbers could repeat** across two instances or a restart ([#18](https://github.com/PohTeyToe/FinanceFlow/pull/18)), because they came from an in-memory counter.
 - **An empty account could never be closed** ([#25](https://github.com/PohTeyToe/FinanceFlow/pull/25)): `BigDecimal.equals` says `0.00` isn't `0`. The reviewer found a worse bug next door. Renaming an account saved the whole row, so a rename that read the balance before a transfer committed wrote the old balance back and the transfer's money vanished. account-service now never writes the balance column.
 - **A user with no accounts could list everyone's transactions** ([#27](https://github.com/PohTeyToe/FinanceFlow/pull/27)). An empty account list dropped the filter instead of matching nothing. The query now fails closed. The same PR stops a transaction at exactly midnight from being counted in two date ranges.
@@ -122,11 +122,13 @@ GET  /api/accounts      GET /api/accounts/{id}   GET /api/accounts/{id}/balance
 POST /api/accounts      PUT /api/accounts/{id}   DELETE /api/accounts/{id}
 GET  /api/transactions?accountId&startDate&endDate&type&category&page&size
 GET  /api/transactions/{id}
-POST /api/transactions/deposit | /withdraw
-POST /api/transactions/transfer        header: Idempotency-Key
+POST /api/transactions/deposit | /withdraw | /transfer    optional header: Idempotency-Key
+POST /api/transactions/settle                            required header: Idempotency-Key
 GET  /api/analytics/spending-by-category | /monthly-trend | /summary | /income-vs-expenses
 POST /api/assistant/chat   POST /api/assistant/proposals/{id}/confirm | /reject
 ```
+
+If a payment gets no answer, [check the original key](docs/money-retries.md). The bank returns the first receipt or refusal, or cancels the request before it can move money.
 
 The assistant reads through the services above with your token and can only propose a transfer; code decides and you confirm. See [docs/assistant](docs/assistant/README.md).
 

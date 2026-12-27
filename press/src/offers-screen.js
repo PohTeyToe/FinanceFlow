@@ -9,7 +9,7 @@ const $ = selector => document.querySelector(selector)
 const blob = (from, to) => 'https://github.com/PohTeyToe/FinanceFlow/blob/'+source.revision+'/'+facts.service+'#L'+from+'-L'+to
 const states = {
   AWAITING_CONFIRMATION:o => ['Waiting', 'Runs out '+clock(o.until)], SENT:() => ['Sent', 'Can’t say no now'],
-  CONFIRMED:() => ['Paid', 'Finished'], REJECTED:() => ['Closed', 'Jo said no'], EXPIRED:o => ['Ran out', 'At '+clock(o.until)]
+  CONFIRMED:() => ['Paid', 'Finished'], REJECTED:() => ['Closed', 'Jo said no'], REFUSED:() => ['Refused', 'Nothing was paid'], EXPIRED:o => ['Ran out', 'At '+clock(o.until)]
 }
 const actions = { y:s => 'Yes to #'+s.offer, n:s => 'No to #'+s.offer, a:s => s.offer === 1 ? 'Assistant offers' : 'Jo asks again', m:() => 'Money arrives', w:() => 'Jo waits' }
 
@@ -31,7 +31,7 @@ function wire(step) {
     return `<p class="quiet">${step.op === 'n' ? 'A no never goes to the bank.' : step.op === 'y' ? 'FinanceFlow didn’t call the bank.' : 'Nothing sent this time.'}</p>`
   }
   const got = step.bank !== 'never', back = step.answer !== 'x'
-  const said = { paid:'Paid', copy:'Copy of #'+step.receipt, short:'Low funds' }[step.bank]
+  const said = { paid:'Paid', copy:'Copy of #'+step.receipt, short:'Low funds', still:'Still no' }[step.bank]
   return `<p class="lane"><span>Yes #${step.offer}</span><i class="${got ? 'there' : 'cut'}"><b>${got ? '' : '✕'}</b></i><span>${got ? 'Arrived' : 'Lost'}</span></p>
     <p class="lane back">${got ? `<span>${back ? 'Heard' : 'Not heard'}</span><i class="${back ? 'there' : 'cut'}"><b>${back ? '' : '✕'}</b></i><span>${said}</span>`
       : '<span>–</span><i></i><span>Never asked</span>'}</p>`

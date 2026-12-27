@@ -25,6 +25,7 @@ const UPDATES = {
   block:"SET status = 'BLOCKED', failure_reason = :reason, decided_at = :now WHERE id = :id AND claim_id = :claim AND status = 'CHECKING'",
   markSent:"SET status = 'SENT', sent_at = :now WHERE id = :id AND claim_id = :claim AND status = 'CHECKING'",
   markConfirmed:"SET status = 'CONFIRMED', transaction_id = :tx, decided_at = :now WHERE id = :id AND status = 'SENT'",
+  markRefused:"SET status = 'REFUSED', failure_reason = :reason, decided_at = :now WHERE id = :id AND status = 'SENT'",
   reject:"SET status = 'REJECTED', claim_id = NULL, decided_at = :now WHERE id = :id AND user_id = :userId AND expires_at > :now AND "+OPEN,
   expire:"SET status = 'EXPIRED', claim_id = NULL, decided_at = :now WHERE id = :id AND expires_at <= :now AND "+OPEN
 }
@@ -45,6 +46,8 @@ export function readOffers(files) {
   if (!files.store.includes('"SELECT * FROM transfer_proposals WHERE id = :id AND user_id = :userId"')) throw changed('The proposal lookup')
   if (!files.client.includes('h.set("Idempotency-Key", idempotencyKey);')) throw changed('The transfer call')
   if (!/handleInsufficientFunds\([^)]*\) \{\n.*\n +return buildErrorResponse\(HttpStatus\.BAD_REQUEST,/.test(files.errors)) throw changed('The reply to a short account')
+  // The adapter answers a recorded refusal with these fields. The assistant believes no other refusal.
+  if (!/handleRefusal\(MoneyRefusedException ex\) \{\n +var refusal = ex\.getRefusal\(\);\n(?: +\/\/.*\n)* +HttpStatus status = HttpStatus\.valueOf\(refusal\.getStatus\(\)\);\n +return ResponseEntity\.status\(status\)\.body\(Map\.of\([^;]*"message", refusal\.getMessage\(\),\s+"outcome", "REFUSED"\)\);/.test(files.errors)) throw changed('The reply to a recorded refusal')
 
   const ttl = seconds(/^ {4}proposal-ttl: (\S+)$/m.exec(files.yml)?.[1])
   const limit = /^ {4}per-transfer-limit: \$\{ASSISTANT_TRANSFER_LIMIT:([\d.]+)\}$/m.exec(files.yml)?.[1]
@@ -76,7 +79,7 @@ export function prepareOffers(output) {
   for (const path of ['guard/TransferPolicy', 'guard/GuardDecision', 'bank/AccountRecord', 'bank/BankDtos', 'proposal/Proposal', 'security/AuthenticatedUser']) {
     writeFileSync(output+path.split('/')[1]+'.java', stub(readFileSync(root+assistant+path+'.java', 'utf8').replaceAll('\r\n', '\n')))
   }
-  for (const name of ['Duration', 'HttpClientErrorException']) writeFileSync(output+name+'.java', readFileSync('offers/'+name+'.java', 'utf8'))
+  for (const name of ['Duration', 'HttpClientErrorException', 'JacksonException']) writeFileSync(output+name+'.java', readFileSync('offers/'+name+'.java', 'utf8'))
   writeFileSync(output+'Offers.java', readFileSync('offers/Offers.java.in', 'utf8').replace('// POLICY_METHODS', () => evaluate)
     .replace('// CONFIRM_MEMBERS', () => members).replace('// PROPOSE_METHODS', () => propose))
   writeFileSync('target/offers.json', JSON.stringify(facts))

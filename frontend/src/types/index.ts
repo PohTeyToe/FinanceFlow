@@ -105,6 +105,11 @@ export interface TransferRequest {
   description?: string;
 }
 
+export type MoneyRequest =
+  | { action: 'transfer'; data: TransferRequest }
+  | { action: 'deposit'; data: DepositRequest }
+  | { action: 'withdraw'; data: WithdrawRequest };
+
 export interface TransactionFilters {
   accountId?: string;
   type?: TransactionType;

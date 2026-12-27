@@ -10,7 +10,7 @@ const field = (key,label) => `<label class="line">
 </label>`
 
 function explain({ key, ref, receiptBalance, wallet }) {
-  if (!ref) return ['No receipt.', 'Payment '+key+' failed twice. Low funds left the key unused.']
+  if (!ref) return ['No receipt.', 'The bank refused payment '+key+' for low funds. Retrying with the same key gets the same no.']
   if (receiptBalance === wallet) return ['Same balance.', 'No money moved between payment '+key+' and its retry. The copy matches the wallet at that point.']
   return [dollars(receiptBalance-wallet)+' too high.', 'Receipt #'+ref+' shows the balance before payment B. Retrying A returns that old balance.']
 }

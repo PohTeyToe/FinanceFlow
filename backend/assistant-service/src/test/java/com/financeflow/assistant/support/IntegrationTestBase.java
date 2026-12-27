@@ -172,9 +172,12 @@ public abstract class IntegrationTestBase {
 
     protected static Map<String, Object> tx(UUID id, UUID account, String type, String amount, String category,
             String description, String createdAt) {
-        return Map.of("id", id, "accountId", account, "transactionType", type, "amount", new java.math.BigDecimal(amount),
+        var row = new java.util.HashMap<String, Object>(Map.of("id", id, "accountId", account,
+                "transactionType", type, "amount", new java.math.BigDecimal(amount),
                 "balanceAfter", 0, "currency", "USD", "category", category, "description", description,
-                "status", "COMPLETED", "createdAt", createdAt);
+                "status", "COMPLETED", "createdAt", createdAt));
+        if (type.equals("TRANSFER_OUT")) row.put("recipientAccountId", MAYA_SAVINGS);
+        return row;
     }
 
     public static String token(UUID userId, String email) {

@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 
-test('retry three operations, isolate the transfer key and reproduce all three wallets', async ({page,context}) => {
+test('retry three operations, switch the key off and reproduce all three wallets', async ({page,context}) => {
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
   await page.emulateMedia({ reducedMotion:'reduce' })
@@ -13,11 +13,13 @@ test('retry three operations, isolate the transfer key and reproduce all three w
   const back = page.getByRole('button',{name:'One fewer attempt'})
   const amount = page.getByRole('textbox',{name:'Amount per try'})
   await expect(next).toBeInViewport({ratio:1})
-  await expect(wallets).toHaveText(['$300','$100','$900'])
+  await expect(wallets).toHaveText(['$300','$300','$700'])
+  await expect(page.locator('#compare-why')).toContainText('Nothing.')
   await expect(tries.nth(0).locator('li')).toHaveText(['#1','Copy #1'])
   await next.click()
-  await expect(wallets).toHaveText(['$300','$100','$1100'])
-  await expect(tries.nth(1).locator('li')).toHaveText(['#1','#2','Low funds'])
+  await expect(wallets).toHaveText(['$300','$300','$700'])
+  await expect(tries.nth(1).locator('li')).toHaveText(['#1','Copy #1','Copy #1'])
+  await expect(tries.nth(2).locator('li')).toHaveText(['#1','Copy #1','Copy #1'])
   await page.getByRole('button',{name:'Off',exact:true}).press('Enter')
   await expect(wallets).toHaveText(['$100','$100','$1100'])
   await expect(tries.nth(0).locator('li')).toHaveText(['#1','#2','Low funds'])
@@ -35,8 +37,8 @@ test('retry three operations, isolate the transfer key and reproduce all three w
   await page.locator('#compare-test').click()
   const java = await readFile(await (await file).path(),'utf8')
   expect(java).toContain('send(20000, null, 0, 1, null, "short", 0, null, null, 4, 10000, 40000);')
-  expect(java).toContain('cash(false, 20000, true, 0, null, 2, 10000);')
-  expect(java).toContain('cash(true, 20000, false, 3, 110000, 3, 110000);')
+  expect(java).toContain('cash(false, 20000, null, "short", 0, null, 2, 10000);')
+  expect(java).toContain('cash(true, 20000, null, "paid", 3, 110000, 3, 110000);')
   await amount.fill('0.001')
   await expect(amount).toHaveAttribute('aria-invalid','true')
   for (const id of ['share','compare-share','compare-test','compare-next','compare-back']) {
@@ -54,7 +56,11 @@ test('retry three operations, isolate the transfer key and reproduce all three w
   await expect(back).toBeDisabled()
   await expect(wallets).toHaveText(['$499.99','$499.99','$500.01'])
   await page.locator('#compare-reset').click()
-  await expect(wallets).toHaveText(['$300','$100','$900'])
+  await expect(wallets).toHaveText(['$300','$300','$700'])
+  await amount.fill('600')
+  await expect(tries.nth(1).locator('li')).toHaveText(['Low funds','Still no'])
+  // Both read as a no, not as a receipt.
+  for (const no of await tries.nth(1).locator('li').all()) await expect(no).toHaveCSS('background-color', 'rgb(255, 150, 116)')
   await page.goBack()
   await expect(page.locator('#ledger')).toBeVisible()
   expect(errors).toEqual([])

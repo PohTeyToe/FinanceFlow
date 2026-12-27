@@ -191,7 +191,7 @@ class ProposalLifecycleTest extends IntegrationTestBase {
 
         assertThat(first.status()).isEqualTo(502);
         assertThat(first.body().path("proposalStatus").asString()).isEqualTo("SENT");
-        assertThat(first.body().path("message").asString()).containsIgnoringCase("not known").contains("confirm")
+        assertThat(first.body().path("message").asString()).containsIgnoringCase("not known").containsIgnoringCase("confirm")
                 .doesNotContainIgnoringCase("nothing").doesNotContainIgnoringCase("no money");
         assertThat(status(id)).isEqualTo("SENT");
 
@@ -240,7 +240,7 @@ class ProposalLifecycleTest extends IntegrationTestBase {
 
         assertThat(r.status()).isEqualTo(409);
         assertThat(r.body().path("proposalStatus").asString()).isEqualTo("SENT");
-        assertThat(r.body().path("message").asString()).contains("confirm").doesNotContainIgnoringCase("no money");
+        assertThat(r.body().path("message").asString()).containsIgnoringCase("confirm").doesNotContainIgnoringCase("no money");
         assertThat(status(id)).isEqualTo("SENT");
         assertThat(transferCalls()).isEqualTo(1);
     }
@@ -307,14 +307,9 @@ class ProposalLifecycleTest extends IntegrationTestBase {
         verifyEveryTransferCallWasTheSameTransfer(id, 2);
     }
 
-    /**
-     * transaction-service does not store a refusal under the Idempotency-Key, so a refusal says nothing about an
-     * earlier call under the same key. Here the first call is still queued at the bank when our read timeout fires;
-     * the person confirms again and the bank, handling that call first, refuses it for insufficient funds; then a
-     * deposit lands and the queued first call commits. The proposal must not be settled by the refusal.
-     */
+    // A gateway error without an outcome cannot settle a transfer whose first reply timed out.
     @Test
-    void refusalWhileAnEarlierSendIsQueuedLeavesItSentAndTheCommitLaterConfirmsIt() throws Exception {
+    void unmarkedErrorWhileAnEarlierSendIsQueuedLeavesItSentAndTheCommitLaterConfirmsIt() throws Exception {
         UUID id = propose("250.00");
         String transfer = "/api/transactions/transfer";
         BANK.stubFor(post(urlPathEqualTo(transfer)).inScenario("bank").whenScenarioStateIs(Scenario.STARTED)
@@ -332,8 +327,7 @@ class ProposalLifecycleTest extends IntegrationTestBase {
         Reply b = decide(mayaToken, id, "confirm");
         assertThat(b.status()).isEqualTo(422);
         assertThat(b.body().path("proposalStatus").asString()).isEqualTo("SENT");
-        assertThat(b.body().path("message").asString()).contains("Insufficient funds").contains("moved no money")
-                .contains("may still complete").contains("same Idempotency-Key");
+        assertThat(b.body().path("message").asString()).contains("not known").doesNotContain("No money moved");
         assertThat(status(id)).isEqualTo("SENT");
 
         Reply c = decide(mayaToken, id, "confirm");
@@ -449,7 +443,7 @@ class ProposalLifecycleTest extends IntegrationTestBase {
 
     @ParameterizedTest
     @ValueSource(ints = {400, 403, 404})
-    void refusalLeavesItSentWithTheReasonAndConfirmRetriesWithTheSameKey(int code) throws Exception {
+    void unmarkedErrorsLeaveItSentAndConfirmRetriesWithTheSameKey(int code) throws Exception {
         UUID id = propose("250.00");
         BANK.stubFor(post(urlPathEqualTo("/api/transactions/transfer"))
                 .willReturn(aResponse().withStatus(code).withBody("{\"message\":\"refused " + code + "\"}")));
@@ -458,13 +452,54 @@ class ProposalLifecycleTest extends IntegrationTestBase {
 
         assertThat(r.status()).isEqualTo(422);
         assertThat(r.body().path("proposalStatus").asString()).isEqualTo("SENT");
-        assertThat(r.body().path("message").asString()).contains(code + " {\"message\":\"refused " + code + "\"}")
-                .contains("this attempt moved no money").contains("may still complete")
-                .contains("Confirming again retries with the same Idempotency-Key");
+        assertThat(r.body().path("message").asString()).contains("not known").doesNotContain("No money moved");
         assertThat(status(id)).isEqualTo("SENT");
 
         assertThat(decide(mayaToken, id, "confirm").status()).isEqualTo(422);
         assertThat(status(id)).isEqualTo("SENT");
+        verifyEveryTransferCallWasTheSameTransfer(id, 2);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {400, 404})
+    void aRecordedBankRefusalEndsTheProposalEvenIfFundsArriveLater(int code) throws Exception {
+        UUID id = propose("250.00");
+        String reason = code == 400 ? "Insufficient funds" : "Account not found";
+        transferFailsOnceWith(aResponse().withStatus(code).withHeader("Content-Type", "application/json")
+                .withBody("{\"outcome\":\"REFUSED\",\"message\":\"" + reason + "\"}"));
+        Reply first = decide(mayaToken, id, "confirm");
+        assertThat(first.status()).isEqualTo(422);
+        assertThat(first.body().path("proposalStatus").asString()).isEqualTo("REFUSED");
+        assertThat(first.body().path("message").asString()).contains("No money moved", reason, "new proposal");
+        assertThat(status(id)).isEqualTo("REFUSED");
+        for (String action : List.of("confirm", "reject")) {
+            Reply later = decide(mayaToken, id, action);
+            assertThat(later.status()).isEqualTo(409);
+            assertThat(later.body().path("message").asString()).contains(reason, "new proposal");
+        }
+        verifyEveryTransferCallWasTheSameTransfer(id, 1);
+        assertThat(decide(mayaToken, propose("250.00"), "confirm").status()).isEqualTo(200);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "{}", "not JSON"})
+    void aMissingOrUnreadableReceiptIsNotAConfirmation(String response) throws Exception {
+        UUID id = propose("250.00");
+        transferFailsOnceWith(aResponse().withStatus(201).withHeader("Content-Type", "application/json")
+                .withBody(response));
+        Reply reply = decide(mayaToken, id, "confirm");
+        assertThat(reply.status()).isEqualTo(502);
+        assertThat(status(id)).isEqualTo("SENT");
+        assertThat(decide(mayaToken, id, "confirm").status()).isEqualTo(200);
+        verifyEveryTransferCallWasTheSameTransfer(id, 2);
+    }
+
+    @Test
+    void anUnreadableBadRequestIsNotAStoredRefusal() throws Exception {
+        UUID id = propose("250.00");
+        transferFailsOnceWith(aResponse().withStatus(400).withBody("unreadable"));
+        assertThat(decide(mayaToken, id, "confirm").body().path("proposalStatus").asString()).isEqualTo("SENT");
+        assertThat(decide(mayaToken, id, "confirm").status()).isEqualTo(200);
         verifyEveryTransferCallWasTheSameTransfer(id, 2);
     }
 

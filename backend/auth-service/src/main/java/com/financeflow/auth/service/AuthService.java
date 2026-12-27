@@ -2,6 +2,8 @@ package com.financeflow.auth.service;
 
 import java.time.Instant;
 
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -27,6 +29,9 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class AuthService {
 
+    /** PostgreSQL's name for the UNIQUE rule on users.email. */
+    private static final String UNIQUE_EMAIL = "users_email_key";
+
     private final UserRepository userRepository;
     private final RefreshTokenRepository refreshTokenRepository;
     private final PasswordEncoder passwordEncoder;
@@ -35,12 +40,13 @@ public class AuthService {
 
     @Transactional
     public AuthResponse register(RegisterRequest request) {
-        if (userRepository.existsByEmail(request.getEmail())) {
-            throw new UserAlreadyExistsException(request.getEmail());
+        String email = request.getEmail().toLowerCase(java.util.Locale.ROOT);
+        if (userRepository.existsByEmail(email)) {
+            throw new UserAlreadyExistsException(email);
         }
 
         User user = User.builder()
-                .email(request.getEmail().toLowerCase())
+                .email(email)
                 .passwordHash(passwordEncoder.encode(request.getPassword()))
                 .firstName(request.getFirstName())
                 .lastName(request.getLastName())
@@ -49,21 +55,32 @@ public class AuthService {
                 .emailVerified(false)
                 .build();
 
-        user = userRepository.save(user);
+        try {
+            // Flush now: sign-ups at the same moment all pass the check above, and only the
+            // unique email column can tell them apart
+            user = userRepository.saveAndFlush(user);
+        } catch (DataIntegrityViolationException e) {
+            if (e.getCause() instanceof ConstraintViolationException broken
+                    && UNIQUE_EMAIL.equals(broken.getConstraintName())) {
+                throw new UserAlreadyExistsException(email);
+            }
+            throw e;
+        }
 
         return generateAuthResponse(user);
     }
 
     @Transactional
     public AuthResponse login(LoginRequest request) {
+        String email = request.getEmail().toLowerCase(java.util.Locale.ROOT);
         authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(
-                        request.getEmail().toLowerCase(),
+                        email,
                         request.getPassword()
                 )
         );
 
-        User user = userRepository.findByEmail(request.getEmail().toLowerCase())
+        User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new AuthException("Invalid email or password"));
 
         return generateAuthResponse(user);

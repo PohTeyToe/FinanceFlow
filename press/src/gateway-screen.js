@@ -1,6 +1,6 @@
 import './gateway.css'
 import { OPENING, dollars } from './tape.js'
-import { END, EXAMPLES, LAST, MAX_OTHERS, MAX_TAPS, PRICE, SHOWN, TIMEOUT, bands, clock, explain, frameAt, headline, paid, readGateway, summary, timedOut } from './gateway.js'
+import { APPS, END, EXAMPLES, LAST, MAX_OTHERS, MAX_TAPS, PRICE, SAYS, TIMEOUT, bands, clock, explain, frameAt, headline, idle, paid, readGateway, summary, timedOut } from './gateway.js'
 import { gatewayJunit } from './gateway-export.js'
 import source from '../engine/target/source.json' with { type: 'json' }
 import limits from '../engine/target/gateway.json' with { type: 'json' }
@@ -9,38 +9,58 @@ const $ = selector => document.querySelector(selector)
 const blob = (path, from, to) => 'https://github.com/PohTeyToe/FinanceFlow/blob/'+source.revision+'/backend/api-gateway/src/main/'+path+'#L'+from+'-L'+to
 const breakerSource = blob('resources/application.yml', limits.breakerStart, limits.breakerEnd)
 const fallbackSource = blob('java/com/financeflow/gateway/controller/FallbackController.java', limits.fallbackStart, limits.fallbackEnd)
+const appSource = 'https://github.com/PohTeyToe/FinanceFlow/blob/'+source.revision+'/frontend/src/services/unansweredTransactions.ts#L'+limits.appStart+'-L'+limits.appEnd
 const icons = { phone:'M7 2H17V22H7ZM11 19H13', gate:'M3 12H8M16 12H21M8 12L15 6M8 12V12.1M16 12V12.1', bank:'M3 9L12 3L21 9ZM5 9V18M10 9V18M14 9V18M19 9V18M3 21H21' }
 const icon = name => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[name]}"/></svg>`
 const doing = { closed:'Sending', open:'Shut', testing:'Testing' }
-// The app gets the same success for a copy, so it says the same thing.
-const said = tap => tap.status === 'ok' ? 'Paid' : 'Error'
+const notes = { Q:'What FinanceFlow’s app does today.', A:'Every tap sends the payment again. FinanceFlow’s first fix, from December 25, 2026, reused the key after an error.',
+  _:'Every tap sends the payment again. FinanceFlow’s app had no retry key before December 25, 2026.' }
+// What Jo's phone shows. Before today's app, a copy got the same success as a payment.
+const phoneSays = { ready:['Ready'], waiting:['Waiting'], checking:['Checking'], silent:['No answer','bad'], made:['Paid'], cancelled:['Not paid'], paid:['Paid'], error:['Error','bad'] }
+const said = (run, call) => run.settings.key !== 'Q' ? (call.status === 'ok' ? 'Paid' : 'Error')
+  : call.status !== 'ok' ? 'No answer' : call.receipt.status === 'cancelled' ? 'Not paid' : 'Paid'
+const did = call => call.auto ? 'App asks' : call.asks ? 'Check now' : 'Pay'
 const x = t => t / END * 100
 
-// Time runs right. Each tap drops from the phone through the gateway to the bank, waits there
+// Time runs right. Each call drops from the phone through the gateway to the bank, waits there
 // while the Cafe's account is locked, and comes back up. Heights are percentages.
 // Neighbors sit at different heights so none hides another.
 const GATE = 42, UNDER = 50
-const reply = tap => tap.number * 4.5 - 2, badge = tap => tap.number % 2 ? 23 : 28
+const reply = call => call.number * 4.5 - 2, badge = tap => tap.number % 2 ? 23 : 28
 function diagram(run, chosen) {
-  const lines = [], marks = []
+  const lines = [], marks = [], asks = run.settings.key === 'Q', heard = new Map()
   const line = (kind, d, tap) => lines.push(`<path class="${kind}${tap === chosen ? ' chosen' : ''}" d="${d}"/>`)
   const mark = (kind, t, y, text, tap) => marks.push(`<b class="${kind}${tap === chosen ? ' chosen' : ''}" style="left:${x(t)}%;top:${y}%">${text}</b>`)
   for (let i = 0; i < run.settings.others; i++) line('other', `M0 ${GATE}L.7 ${90 + i * 2}H${Math.max(.7, run.free)}`)
-  for (const tap of run.taps) {
-    const { at, number, status, settled, replied } = tap, lane = 62 + number * 6, REPLY = reply(tap), TAP = badge(tap)
-    if (status === 'refused') line('bad', `M${at} ${TAP}L${at + .3} ${GATE - 7}L${at + .6} ${REPLY}`, tap)
-    else {
+  for (const [i, call] of run.calls.entries()) {
+    const { number, status, settled, auto } = call, REPLY = reply(call) + (auto ? 9 : 0)
+    // The app asks by itself from where the missing answer left it.
+    const from = auto ? heard.get(call.payment) : { x:call.at, y:badge(call) }, at = from.x
+    const lane = 62 + (asks ? i % 4 + 1 : number) * 6
+    let back
+    if (status === 'refused') {
+      line('bad', `M${at} ${from.y}L${at + .3} ${GATE - 7}L${at + .6} ${REPLY}`, call)
+      back = at + .6
+    } else {
       const leaves = Math.max(at + .7, settled)
-      line('sent', `M${at} ${TAP}L${at + .35} ${GATE}L${at + .7} ${lane}H${leaves}`, tap)
+      line('sent', `M${at} ${from.y}L${at + .35} ${GATE}L${at + .7} ${lane}H${leaves}`, call)
       if (status === 'late') {
-        line('bad', `M${replied} ${GATE - 7}L${replied + .3} ${REPLY}`, tap)
-        line('unheard', `M${leaves} ${lane}L${leaves + .35} ${UNDER}`, tap)
-      } else line('good', `M${leaves} ${lane}L${leaves + .35} ${GATE}L${leaves + .7} ${REPLY}`, tap)
-      mark(paid(tap) ? 'coin' : 'copy', leaves, lane, paid(tap) ? '$' : '=', tap)
+        back = call.replied + .3
+        line('bad', `M${call.replied} ${GATE - 7}L${back} ${REPLY}`, call)
+        line('unheard', `M${leaves} ${lane}L${leaves + .35} ${UNDER}`, call)
+      } else {
+        back = leaves + .7
+        line('good', `M${leaves} ${lane}L${leaves + .35} ${GATE}L${back} ${REPLY}`, call)
+      }
+      const [kind, text] = { paid:['coin','$'], cancelled:['void','–'] }[call.receipt.status] ?? ['copy','=']
+      mark(kind, leaves, lane, text, call)
     }
-    mark('tap', at, TAP, number, tap)
-    mark(status === 'ok' ? 'yes' : 'no', status === 'ok' ? Math.max(at + .7, settled) + .7 : replied + (status === 'late' ? .3 : .6), REPLY, status === 'ok' ? '✓' : '✕', tap)
+    heard.set(call, { x:back, y:REPLY })
+    if (!auto) mark('tap', at, badge(call), number, call)
+    // The app asks the moment an answer goes missing. One mark covers both when the question fails too.
+    if (!auto || back - at > 1) mark(status !== 'ok' ? 'no' : call.receipt.status === 'cancelled' ? 'void' : 'yes', back, REPLY, status !== 'ok' ? '✕' : call.receipt.status === 'cancelled' ? '–' : '✓', call)
   }
+  for (const tap of run.taps) if (tap.idle) mark('tap idle', tap.at, badge(tap), tap.number, tap)
   return `<div class="zones">${icon('phone')}${icon('gate')}${icon('bank')}</div>
     <div class="plot">
       <i class="locked" style="width:${x(run.free)}%"><span>Cafe locked</span>${run.settings.others && run.free > 4 ? `<em>${run.settings.others} other${run.settings.others > 1 ? 's' : ''}</em>` : ''}</i>
@@ -53,16 +73,15 @@ function diagram(run, chosen) {
 // What each side knows at one moment.
 function moment(run, t, chosen) {
   const { breaker, seen, size, left, checking } = frameAt(run, t)
-  const answered = run.taps.filter(tap => tap.replied <= t).sort((a, b) => b.replied - a.replied || (b === chosen) - (a === chosen) || b.number - a.number)[0]
-  const sent = run.taps.filter(tap => tap.at <= t).at(-1)
-  // The phone shows whatever happened last. A reply beats a tap in the same second.
-  const waiting = sent && sent.replied > t && !(answered?.replied >= sent.at)
-  const phone = !sent ? ['Ready','No taps yet'] : waiting ? ['Waiting','Tap '+sent.number+' since '+clock(sent.at)]
-    : [said(answered), 'Tap '+answered.number+' at '+clock(answered.replied)]
+  // The phone shows whatever happened last.
+  const now = run.shows.filter(show => show.at <= t), last = now.at(-1), same = now.filter(show => show.at === last.at && show.state === last.state)
+  const show = same.find(({ call }) => chosen && call === chosen) ?? last
+  const [word, kind] = phoneSays[show.state]
+  const phone = [word, show.state === 'ready' ? 'No taps yet' : 'Tap '+show.number+(['waiting','checking'].includes(show.state) ? ' since ' : ' at ')+clock(show.at)]
   const failed = seen.filter(ok => !ok).length
   return {
     phone, gate:[doing[breaker], breaker === 'testing' ? left+' call'+(left === 1 ? '' : 's')+' left' : seen.length ? failed+'/'+seen.length+' timed out' : 'No answers yet'],
-    bank:[dollars(checking), t < run.free ? 'Cafe locked' : 'Cafe open'], breaker, seen, size, error:!waiting && answered && answered.status !== 'ok'
+    bank:[dollars(checking), t < run.free ? 'Cafe locked' : 'Cafe open'], breaker, seen, size, error:kind === 'bad'
   }
 }
 
@@ -75,7 +94,7 @@ function download(run) {
 }
 
 export function renderGateway(code, { share, java }) {
-  let settings = readGateway(code), run, chosen, now
+  let settings = readGateway(code), run, events, chosen, now
   $('#gateway-stage').innerHTML = `
     <section>
       <div class="eyebrow">Timed out · ${TIMEOUT} seconds at the gateway</div>
@@ -89,10 +108,10 @@ export function renderGateway(code, { share, java }) {
           <thead><tr><th>Tap</th><th>Jo’s app</th><th>The bank</th></tr></thead><tbody></tbody>
         </table>
       </div>
-      <p class="gateway-start">Jo has ${dollars(OPENING)} in Checking and pays the Cafe ${dollars(PRICE)} a tap. Something slow holds the Cafe’s account, so payments wait.
-        The gateway gives each one ${TIMEOUT} seconds, then answers with an error. When it has ${limits.minimum} answers and half or more timed out, it shuts for ${limits.wait} seconds. Other customers count too. Then it tests the bank with ${limits.trial} payments, and each timeout makes room for one more.</p>
-      <p class="gateway-start">Whichever error comes back, FinanceFlow’s app tells Jo “${SHOWN}” It sends the same retry key while the form stays the same.
-        Before December 25, 2026 it said “Transfer failed. Please try again.” and sent no key.</p>
+      <p class="gateway-start">Jo has ${dollars(OPENING)} in Checking and pays the Cafe ${dollars(PRICE)}. Something slow holds the Cafe’s account, so payments wait.
+        The gateway gives each one ${TIMEOUT} seconds, then answers with an error. When it has ${limits.minimum} answers and half or more timed out, it shuts for ${limits.wait} seconds. Other customers count too. Then it tests the bank with ${limits.trial} calls, and each timeout makes room for one more.</p>
+      <p class="gateway-start">FinanceFlow’s app sends a payment once. If no answer comes back, it asks the bank what happened. Asking can’t move money.
+        The bank returns the receipt, or cancels the payment for good. If the question gets no answer either, Jo reads “${SAYS.silent}” Jo can’t start another payment until the bank answers.</p>
     </section>
     <div class="paper-shadow">
       <section class="paper" aria-label="Gateway settings">
@@ -105,12 +124,13 @@ export function renderGateway(code, { share, java }) {
           <input class="range" id="gateway-others" type="range" min="0" max="${MAX_OTHERS}"></div>
         <ol class="taps" aria-label="Jo’s taps"></ol>
         <div class="buttons"><button id="gateway-remove">− Last tap</button><button id="gateway-add">+ Tap again</button></div>
-        <div class="line gateway-key"><label for="gateway-key">Same retry key on every tap</label>
-          <button class="switch" role="switch" id="gateway-key" aria-label="Same retry key on every tap" aria-describedby="gateway-key-note"></button></div>
-        <p id="gateway-key-note"></p>
+        <div class="gateway-key"><p id="gateway-key-label">When no answer comes, the app…</p>
+          <div role="group" aria-labelledby="gateway-key-label" aria-describedby="gateway-key-note" class="keys choice" id="gateway-key">${Object.entries(APPS).map(([value, text]) => `<button value="${value}">${text}</button>`).join('')}</div></div>
+        <p id="gateway-key-note" aria-live="polite"></p>
         <button id="share-gateway" class="primary">Share this run <span>↗</span></button>
         <div class="buttons"><a href="${breakerSource}" target="_blank" rel="noopener">Gateway limits ↗</a>
           <a href="${fallbackSource}" target="_blank" rel="noopener">Error reply ↗</a>
+          <a href="${appSource}" target="_blank" rel="noopener">App code ↗</a>
           <a href="${java}" target="_blank" rel="noopener">Java transfer ↗</a>
           <button id="gateway-test">Save JUnit test ↓</button></div>
         <div class="paper-note">Fictional accounts · Local replay</div>
@@ -124,12 +144,17 @@ export function renderGateway(code, { share, java }) {
     history.replaceState(null, '', '#'+run.path)
     $('#gateway-title').innerHTML = headline(run).replace(/\d[^.]+\./g, '<span>$&</span>')
     $('.gateway-result').textContent = headline(run)
-    $('.gateway-board tbody').innerHTML = run.taps.map((tap, i) => `<tr>
-        <th scope="row"><button data-tap="${i}"><b aria-hidden="true">${tap.number}</b><span class="sr">Tap ${tap.number} at </span>${clock(tap.at)}</button></th>
-        <td data-kind="${tap.status === 'ok' ? 'yes' : 'no'}">${said(tap)} <span>${clock(tap.replied)}</span></td>
-        <td data-kind="${!tap.sent ? 'never' : paid(tap) ? 'yes' : 'copy'}">${!tap.sent ? 'Never sent' : (paid(tap) ? 'Paid '+dollars(PRICE) : 'Copy of #'+tap.receipt.ref)+` <span>${clock(tap.settled)}</span>`}</td></tr>`).join('')
+    const asks = settings.key === 'Q'
+    // Every call in order, and the taps that couldn't send one.
+    events = [...run.calls, ...run.taps.filter(tap => tap.idle)].sort((a, b) => a.at - b.at)
+    const reached = call => !call.sent ? 'Never sent' : { paid:'Paid '+dollars(PRICE), repeat:(call.asks ? 'Found #' : 'Copy of #')+call.receipt.ref, cancelled:'Cancelled' }[call.receipt.status]
+    $('.gateway-board').classList.toggle('asks', asks)
+    $('.gateway-board tbody').innerHTML = events.map((call, i) => `<tr>
+        <th scope="row"><button data-tap="${i}"><b aria-hidden="true" ${call.auto ? 'class="auto"' : ''}>${call.auto ? '↻' : call.number}</b><span class="sr">${call.auto ? 'The app asks' : 'Tap '+call.number} at </span><span class="when">${clock(call.at)}${asks && !call.auto ? `<small>${call.idle ? 'Nothing' : did(call)}</small>` : asks ? '<small aria-hidden="true">App asks</small>' : ''}</span></button></th>
+        ${call.idle ? `<td>${call.idle === 'made' ? 'Paid' : 'Waiting'}</td><td data-kind="never">Nothing sent</td>` : `<td data-kind="${call.status !== 'ok' ? 'no' : call.receipt.status === 'cancelled' ? 'never' : 'yes'}">${said(run, call)} <span>${clock(call.replied)}</span></td>
+        <td data-kind="${!call.sent ? 'never' : paid(call) ? 'yes' : 'copy'}">${reached(call)}${call.sent ? ` <span>${clock(call.settled)}</span>` : ''}</td>`}</tr>`).join('')
     // The button is there for the keyboard. The whole row takes a tap.
-    ;[...$('.gateway-board tbody').rows].forEach((row, i) => { row.onclick = () => follow(run.taps[i]) })
+    ;[...$('.gateway-board tbody').rows].forEach((row, i) => { row.onclick = () => follow(events[i]) })
     for (const [id, value, text] of [['lock', settings.lock, run.free+' s'], ['others', settings.others, settings.others]]) {
       const input = $('#gateway-'+id)
       input.value = value
@@ -137,8 +162,8 @@ export function renderGateway(code, { share, java }) {
       input.setAttribute('aria-valuetext', id === 'lock' ? run.free+' seconds' : value+' customer'+(value === 1 ? '' : 's'))
       $(`output[for=gateway-${id}]`).textContent = text
     }
-    $('#gateway-key').setAttribute('aria-checked', String(settings.key === 'A'))
-    $('#gateway-key-note').textContent = settings.key === 'A' ? 'What FinanceFlow’s app does today after an error.' : 'How FinanceFlow’s app worked before December 25, 2026.'
+    for (const b of $('#gateway-key').children) b.ariaPressed = String(b.value === settings.key)
+    $('#gateway-key-note').textContent = notes[settings.key]
     $('#gateway-remove').disabled = settings.taps.length === 1
     $('#gateway-add').disabled = settings.taps.length === MAX_TAPS || settings.taps.at(-1) === LAST
     for (const b of $('#gateway-stage .examples').children) b.ariaPressed = String('gateway/'+EXAMPLES[b.textContent] === run.path)
@@ -151,9 +176,9 @@ export function renderGateway(code, { share, java }) {
     paint()
   }
   function paint() {
-    $('#gateway-reason').textContent = chosen ? explain(run, chosen) : summary(run)
+    $('#gateway-reason').textContent = !chosen ? summary(run) : chosen.idle ? idle(chosen) : explain(run, chosen)
     $('.trace').innerHTML = diagram(run, chosen)
-    for (const b of document.querySelectorAll('[data-tap]')) b.ariaPressed = String(run.taps[+b.dataset.tap] === chosen)
+    for (const b of document.querySelectorAll('[data-tap]')) b.ariaPressed = String(events[+b.dataset.tap] === chosen)
     seek(now)
   }
   function seek(t) {
@@ -169,10 +194,10 @@ export function renderGateway(code, { share, java }) {
       +card('gate', 'Gateway', gate, breaker, `<div class="pips" aria-hidden="true">${Array.from({ length:size }, (_, i) => `<i class="${seen[i] === undefined ? '' : seen[i] ? 'yes' : 'no'}"></i>`).join('')}</div>`)
       +card('bank', 'Checking', bank, '')
   }
-  // Choosing a tap again goes back to the whole run.
-  function follow(tap) {
-    chosen = chosen === tap ? undefined : tap
-    if (chosen) now = tap.replied
+  // Choosing a call again goes back to the whole run.
+  function follow(call) {
+    chosen = chosen === call ? undefined : call
+    if (chosen) now = call.replied ?? call.at
     paint()
   }
   function rows() {
@@ -189,15 +214,15 @@ export function renderGateway(code, { share, java }) {
   }
   function load(next) {
     settings = readGateway(next)
-    // Open on the first error, when nobody can tell yet.
-    now = timedOut(settings).taps.find(tap => tap.status !== 'ok')?.replied ?? 0
+    // Open on the first missing answer, when nobody can tell yet.
+    now = timedOut(settings).calls.find(call => call.status !== 'ok')?.replied ?? 0
     rows()
     update()
   }
   time.oninput = () => seek(+time.value)
   $('#gateway-lock').oninput = e => { settings.lock = +e.target.value; update() }
   $('#gateway-others').oninput = e => { settings.others = +e.target.value; update() }
-  $('#gateway-key').onclick = () => { settings.key = settings.key === 'A' ? '_' : 'A'; update() }
+  for (const b of $('#gateway-key').children) b.onclick = () => { settings.key = b.value; update() }
   for (const b of $('#gateway-stage .examples').children) b.onclick = () => load(EXAMPLES[b.textContent])
   $('#gateway-reset').onclick = () => load()
   $('#gateway-add').onclick = () => {

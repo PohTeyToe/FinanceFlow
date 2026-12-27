@@ -1,0 +1,80 @@
+name: Payment browser tests
+on:
+  pull_request:
+    branches: [main, develop]
+  push:
+    branches: [main, develop]
+permissions:
+  contents: read
+jobs:
+  payments:
+    name: Payment replies in Chromium
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SPRING_PROFILES_ACTIVE: docker
+      SPRING_DATASOURCE_URL: jdbc:postgresql://127.0.0.1:5432/financeflow
+      SPRING_DATA_REDIS_HOST: 127.0.0.1
+      AUTH_SERVICE_URL: http://127.0.0.1:8081
+      ACCOUNT_SERVICE_URL: http://127.0.0.1:8082
+      TRANSACTION_SERVICE_URL: http://127.0.0.1:8083
+      ANALYTICS_SERVICE_URL: http://127.0.0.1:8084
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Build the gateway and bank services
+        run: |
+          unset SPRING_PROFILES_ACTIVE SPRING_DATASOURCE_URL
+          mvn -B -ntp -f backend/pom.xml -pl auth-service,account-service,transaction-service,analytics-service,api-gateway -DskipTests package
+      - name: Build app and prepare Chromium
+        run: |
+          npm ci --prefix frontend --no-audit --no-fund
+          npm --prefix frontend run build
+          cd scripts
+          npm install --no-save --no-audit --no-fund @playwright/test@1.65.1 wait-on@9.0.3
+          npx playwright install --only-shell chromium
+      - name: Run the live bank and browser on loopback
+        timeout-minutes: 7
+        run: |
+          docker compose up -d --wait --wait-timeout 90 postgres redis
+          # Install once as the owner, then start the service as a role without CREATE.
+          docker compose exec -T postgres psql -U financeflow -v ON_ERROR_STOP=1 < backend/transaction-service/src/main/resources/schema.sql
+          docker compose exec -T postgres psql -U financeflow -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE payments LOGIN PASSWORD 'demo-only';
+          GRANT SELECT, UPDATE ON accounts TO payments;
+          GRANT SELECT, INSERT ON transactions, money_refusals TO payments;
+          SQL
+          docker compose exec -T postgres psql -U financeflow -Atc "SELECT has_schema_privilege('payments','public','CREATE')" | grep -x f
+          export JWT_SECRET="$(openssl rand -base64 48)"
+          export JAVA_TOOL_OPTIONS="-XX:ActiveProcessorCount=2 -Xmx460m"
+          JWT_EXPIRATION=25000 java -jar backend/auth-service/target/auth-service-*.jar > "$RUNNER_TEMP/auth.log" 2>&1 &
+          java -jar backend/account-service/target/account-service-*.jar > "$RUNNER_TEMP/accounts.log" 2>&1 &
+          SPRING_DATASOURCE_USERNAME=payments SPRING_DATASOURCE_PASSWORD=demo-only SPRING_SQL_INIT_MODE=never \
+            java -jar backend/transaction-service/target/transaction-service-*.jar > "$RUNNER_TEMP/bank.log" 2>&1 &
+          java -jar backend/analytics-service/target/analytics-service-*.jar > "$RUNNER_TEMP/analytics.log" 2>&1 &
+          java -jar backend/api-gateway/target/api-gateway-*.jar > "$RUNNER_TEMP/gateway.log" 2>&1 &
+          npm --prefix frontend run preview -- --host 127.0.0.1 --port 3000 > "$RUNNER_TEMP/web.log" 2>&1 &
+          cd scripts
+          npx wait-on --timeout 100000 tcp:127.0.0.1:8081 tcp:127.0.0.1:8082 tcp:127.0.0.1:8083 tcp:127.0.0.1:8084 tcp:127.0.0.1:8080 http-get://127.0.0.1:3000
+          npx playwright test payments.spec.cjs --workers=1 --timeout=30000 --reporter=line
+      - name: Capture any startup problems
+        if: failure()
+        run: grep -ihE 'ERROR|Caused by:|Build failure|address already in use|proxy error' "$RUNNER_TEMP"/*.log | tail -15 | cut -c1-195 || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: payment-pictures
+          path: scripts/pictures/
+          retention-days: 7
+      - name: Remove disposable database
+        if: always()
+        run: docker compose down --volumes

@@ -77,7 +77,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Every payment goes over HTTP through a gateway with the settings docker-compose uses, to
+ * This plays Jo's app: it sends each payment and asks about it with POST /api/transactions/settle at
+ * the moments the timeline says. Every call goes over HTTP through a gateway with the settings docker-compose uses, to
  * transaction-service and PostgreSQL. A separate connection locks the Cafe's account row, so
  * payments wait for it the way they would behind any slow transaction. Nothing is sped up. A run
  * takes up to 31 seconds. Each test has its own gateway and accounts, so JUnit may run them at
@@ -102,7 +103,7 @@ class PressGatewayPostgresTest extends PostgresIntegrationTest {
         registry.add("jwt.secret", () -> SECRET);
     }
 
-    /** Notes which payments reach transaction-service, whatever happens to them there. */
+    /** Notes which calls reach transaction-service, whatever happens to them there. */
     @TestConfiguration
     static class Arrivals {
         @Bean
@@ -198,31 +199,45 @@ class PressGatewayPostgresTest extends PostgresIntegrationTest {
         }
     }
 
-    /** "at" is when Jo taps, "breaker" its state just before, "replied" when the app hears back and "settled" when the bank is done. */
-    private record Tap(double at, String breaker, boolean arrives, int status, double replied, double settled, boolean ahead) {
+    /**
+     * One call from Jo's app. "breaker" is its state just before, "replied" is when the app hears back,
+     * "settled" when the bank is done with it and "receipt" the call that made the payment, or 0.
+     */
+    private record Tap(String kind, String key, double at, String breaker, int status, double replied, double settled, int receipt, boolean ahead) {
         // Its time limit and the breaker's own clock run out in the same second. The time limit goes first.
         Tap early() {
-            return new Tap(at, breaker, arrives, status, replied, settled, true);
+            return new Tap(kind, key, at, breaker, status, replied, settled, receipt, true);
+        }
+
+        boolean arrives() {
+            return settled >= 0;
+        }
+
+        boolean pays() {
+            return kind.equals("pay");
         }
     }
 
-    private static Tap late(double at, String breaker, double settled) {
-        return new Tap(at, breaker, true, 503, at + TIME_LIMIT, settled, false);
+    // Jo pays.
+    private static Tap pay(String key, double at, String breaker, int status, double replied, double settled, int receipt) {
+        return new Tap("pay", key, at, breaker, status, replied, settled, receipt, false);
     }
 
-    private static Tap refused(double at, String breaker) {
-        return new Tap(at, breaker, false, 503, at, Double.MAX_VALUE, false);
+    // Jo taps Check now.
+    private static Tap check(String key, double at, String breaker, int status, double replied, double settled, int receipt) {
+        return new Tap("check", key, at, breaker, status, replied, settled, receipt, false);
     }
 
-    private static Tap answered(double at, String breaker, double replied) {
-        return new Tap(at, breaker, true, 201, replied, replied, false);
+    // The app asks by itself, the moment the call before it goes unanswered.
+    private static Tap asks(String key, double at, String breaker, int status, double replied, double settled, int receipt) {
+        return new Tap("asks", key, at, breaker, status, replied, settled, receipt, false);
     }
 
     private record Reply(int status, JsonNode body, double at, List<String> paidByThen) {}
 
     private record Sent(double due, CompletableFuture<Reply> reply) {}
 
-    private void replay(String key, double unlocked, int others, int payments, String finalState, Tap... taps) throws Exception {
+    private void replay(double unlocked, int others, int payments, String finalState, Tap... taps) throws Exception {
         Gateway gateway = gateways.take();
         String run = UUID.randomUUID().toString();
         UUID jo = UUID.randomUUID(), cafe = open(UUID.randomUUID(), "0.00"), checking = open(jo, "500.00");
@@ -252,15 +267,16 @@ class PressGatewayPostgresTest extends PostgresIntegrationTest {
             }, workers);
             double othersDue = Math.min(TIME_LIMIT, unlocked);
             for (UUID[] customer : customers) {
-                sent.add(new Sent(othersDue, pay(gateway, customer[0], customer[1], cafe, null, run + " other", start)));
+                sent.add(new Sent(othersDue, call(gateway.url, "pay", customer[0], customer[1], cafe, null, run + " other", start)));
             }
             for (int i = 0; i < taps.length; i++) {
                 Tap tap = taps[i];
-                sleepUntil(start, tap.ahead() ? tap.at() - 0.2 : tap.at());
+                if (!tap.kind().equals("asks")) sleepUntil(start, tap.ahead() ? tap.at() - 0.2 : tap.at());
+                else sent.getLast().reply().get(15, TimeUnit.SECONDS);
                 // Everything due by now has happened, so a tap never races the second it lands in.
                 for (Sent call : sent) if (call.due() <= tap.at()) call.reply().get(2, TimeUnit.SECONDS);
-                gateway.waitFor(tap.breaker(), "before tap " + (i + 1));
-                var reply = pay(gateway, jo, checking, cafe, key, run + " tap " + (i + 1), start);
+                gateway.waitFor(tap.breaker(), "before call " + (i + 1));
+                var reply = call(gateway.url, tap.kind(), jo, checking, cafe, tap.key(), run + " call " + (i + 1), start);
                 sent.add(new Sent(tap.replied(), reply));
             }
             release.get(40, TimeUnit.SECONDS);
@@ -277,45 +293,68 @@ class PressGatewayPostgresTest extends PostgresIntegrationTest {
         for (int i = 0; i < others; i++) {
             assertThat(sent.get(i).reply().get().status()).as("another customer").isEqualTo(unlocked > TIME_LIMIT ? 503 : 201);
         }
-        // Each payment names the tap that made it. With one key the first tap to settle pays, and
-        // taps that settle together may go in either order.
+        // Each payment names the call that made it.
         Map<String, Map<String, Object>> receipts = new HashMap<>();
         for (var row : db.queryForList("SELECT description, id::text AS id, extract(epoch FROM created_at)::float8 AS at FROM transactions WHERE account_id = ?", checking)) {
-            assertThat(receipts.put((String) row.get("description"), row)).as("one payment a tap").isNull();
+            assertThat(receipts.put((String) row.get("description"), row)).as("one payment a call").isNull();
         }
         assertThat(receipts).hasSize(payments);
-        double first = Arrays.stream(taps).mapToDouble(Tap::settled).min().orElseThrow();
         for (int i = 0; i < taps.length; i++) {
             Tap tap = taps[i];
-            String name = run + " tap " + (i + 1);
+            String name = run + " call " + (i + 1);
             Reply reply = sent.get(others + i).reply().get();
             assertThat(reply.status()).as(name).isEqualTo(tap.status());
             assertThat(reply.at()).as(name + " heard back").isBetween(tap.replied() - 0.25, tap.replied() + SLACK);
             assertThat(ARRIVED.contains(name)).as(name + " reached transaction-service").isEqualTo(tap.arrives());
             if (tap.status() == 201) {
-                var receipt = key == null ? receipts.get(name) : receipts.values().iterator().next();
-                assertThat(reply.body().get("id").asString()).as(name + "'s receipt").isEqualTo(receipt.get("id"));
+                // The app takes a receipt only if all of this matches its payment.
+                assertThat(List.of("status", "transactionType", "accountId", "recipientAccountId").stream().map(field -> reply.body().get(field).asString()).toList())
+                        .as(name + "'s receipt").containsExactly("COMPLETED", "TRANSFER_OUT", checking.toString(), cafe.toString());
+                assertThat(reply.body().get("amount").isNumber()).isTrue();
+                assertThat(reply.body().get("amount").decimalValue()).isEqualByComparingTo(PRICE);
+                assertThat(reply.body().get("id").asString()).as(name + "'s receipt").isEqualTo(receipts.get(run + " call " + tap.receipt()).get("id"));
+            } else if (tap.status() == 400) {
+                cancelled(reply);
             } else {
                 assertThat(reply.body().get("message").asString()).isEqualTo(UNAVAILABLE);
-                // An error, and at that moment nothing of this tap in the ledger either way.
+                assertThat(reply.body().has("outcome")).as("the gateway never decides").isFalse();
+                // An error, and at that moment nothing of this call in the ledger either way.
                 assertThat(reply.paidByThen()).doesNotContain(name);
             }
-            // Without a key, every payment that arrives is a new one.
-            if (key == null) assertThat(receipts.containsKey(name)).as(name + " paid").isEqualTo(tap.arrives());
+            assertThat(receipts.containsKey(name)).as(name + " paid").isEqualTo(tap.receipt() == i + 1);
             if (receipts.containsKey(name)) {
-                assertThat(key == null || tap.settled() == first).as(name + " is the one that pays").isTrue();
                 assertThat((double) receipts.get(name).get("at") - wallClock).as(name + " paid at").isBetween(tap.settled() - 0.25, tap.settled() + SLACK);
             }
         }
+        // A cancelled payment can still turn up late, whatever the gateway is doing by then. The bank refuses it with the same answer.
+        String bank = "http://localhost:" + environment.getProperty("local.server.port");
+        for (int i = 0; i < taps.length; i++) {
+            if (taps[i].status() == 400) {
+                cancelled(call(bank, "pay", jo, checking, cafe, taps[i].key(), run + " too late", start).get(15, TimeUnit.SECONDS));
+            }
+        }
+        assertThat(db.queryForObject("SELECT count(*) FROM money_refusals WHERE account_id = ?", Long.class, checking))
+                .as("cancellations").isEqualTo(Arrays.stream(taps).filter(tap -> tap.status() == 400).count());
+        assertThat(paidBy(checking, "TRANSFER_OUT")).hasSize(payments);
         assertThat(balance(checking)).isEqualByComparingTo(new BigDecimal("500.00").subtract(PRICE.multiply(BigDecimal.valueOf(payments))));
         assertThat(balance(cafe)).isEqualByComparingTo(PRICE.multiply(BigDecimal.valueOf(others + payments)));
     }
 
-    private CompletableFuture<Reply> pay(Gateway gateway, UUID user, UUID from, UUID to, String key, String name, long start) {
-        var request = HttpRequest.newBuilder(URI.create(gateway.url + "/api/transactions/transfer")).timeout(Duration.ofSeconds(35))
+    private static void cancelled(Reply reply) {
+        assertThat(reply.status()).isEqualTo(400);
+        assertThat(reply.body().get("outcome").asString()).isEqualTo("REFUSED");
+        assertThat(reply.body().get("message").asString()).isEqualTo("Cancelled before it was made");
+    }
+
+    private CompletableFuture<Reply> call(String server, String kind, UUID user, UUID from, UUID to, String key, String name, long start) {
+        boolean pays = kind.equals("pay");
+        String body = pays ? """
+                {"fromAccountId":"%s","toAccountId":"%s","amount":%s,"description":"%s"}""".formatted(from, to, PRICE, name)
+                : """
+                {"action":"transfer","accountId":"%s","toAccountId":"%s","amount":%s}""".formatted(from, to, PRICE);
+        var request = HttpRequest.newBuilder(URI.create(server + "/api/transactions/" + (pays ? "transfer" : "settle"))).timeout(Duration.ofSeconds(35))
                 .header("Authorization", token(user)).header("Content-Type", "application/json").header("X-Press-Tap", name)
-                .POST(HttpRequest.BodyPublishers.ofString("""
-                        {"fromAccountId":"%s","toAccountId":"%s","amount":%s,"description":"%s"}""".formatted(from, to, PRICE, name)));
+                .POST(HttpRequest.BodyPublishers.ofString(body));
         if (key != null) request.header("Idempotency-Key", key);
         return http.sendAsync(request.build(), HttpResponse.BodyHandlers.ofString()).thenApplyAsync(response -> new Reply(response.statusCode(),
                 JSON.readTree(response.body()), (System.nanoTime() - start) / 1e9, paidBy(from, "TRANSFER_OUT")), workers);
@@ -353,20 +392,21 @@ ${runs.map(testCase).join('\n\n')}
 }
 
 function testCase(run, i) {
-  const { settings, free, taps, payments, path } = run
+  const { settings, free, calls, payments, path } = run
   // The last thing that happens: a reply, or the lock ending.
-  const over = Math.max(free, ...taps.map(tap => tap.replied), settings.others ? Math.min(TIMEOUT, free) : 0)
-  const lines = taps.map((tap, n) => {
-    const state = '"'+STATES[tap.breaker]+'"'
-    const call = tap.status === 'late' ? `late(${tap.at}, ${state}, ${tap.settled})` : tap.status === 'refused' ? `refused(${tap.at}, ${state})`
-      : `answered(${tap.at}, ${state}, ${tap.replied})`
-    const result = !tap.sent ? 'never sent' : paid(tap) ? 'paid at '+clock(tap.settled) : 'copy of receipt #'+tap.receipt.ref
-    return `                ${call}${tap.tied ? '.early()' : ''}${n === taps.length - 1 ? ');' : ','} // ${result}`
+  const over = Math.max(free, ...calls.map(call => call.replied), settings.others ? Math.min(TIMEOUT, free) : 0)
+  const lines = calls.map((call, n) => {
+    const made = call.receipt?.ref ? calls.findIndex(other => paid(other) && other.receipt.ref === call.receipt.ref) + 1 : 0
+    const cancelled = call.receipt?.status === 'cancelled'
+    const args = [call.key === '_' ? 'null' : '"'+call.key+'"', call.at, '"'+STATES[call.breaker]+'"', call.status !== 'ok' ? 503 : cancelled ? 400 : 201,
+      call.replied, call.sent ? call.settled : -1, made]
+    const result = !call.sent ? 'never sent' : paid(call) ? 'paid at '+clock(call.settled) : cancelled ? 'cancelled' : 'copy of receipt #'+call.receipt.ref
+    return `                ${call.auto ? 'asks' : call.asks ? 'check' : 'pay'}(${args.join(', ')})${call.tied ? '.early()' : ''}${n === calls.length - 1 ? ');' : ','} // ${result}`
   })
   return `    @Test
     void gateway${i + 1}() throws Exception {
         // ${path}
-        replay(${settings.key === '_' ? 'null' : '"'+settings.key+'"'}, ${free}, ${settings.others}, ${payments}, "${STATES[frameAt(run, over).breaker]}",
+        replay(${free}, ${settings.others}, ${payments}, "${STATES[frameAt(run, over).breaker]}",
 ${lines.join('\n')}
     }`
 }

@@ -16,7 +16,7 @@ test('answer the assistant’s offers, lose the bank’s reply and replay a shar
   await expect(title).toHaveText('Jo said no. Paid anyway.')
   await expect(results).toHaveText(['Offer #1','No answer','Too late'])
   await expect(offer(1)).toContainText('Sent')
-  await expect(app).toContainText('FinanceFlow on offer #1 · 409The transfer was sent, but transaction-service did not give a clear answer')
+  await expect(app).toContainText('FinanceFlow on offer #1 · 409It is not known yet whether the money moved. Confirm again to finish this transfer.')
   await expect(bank).toContainText('$440')
 
   // The same offer returns a copy. A new one pays again.
@@ -53,17 +53,22 @@ test('answer the assistant’s offers, lose the bank’s reply and replay a shar
   await button('No to offer #1').click()
   await expect(title).toHaveText('Jo said no. Didn’t count.')
 
-  // A refused yes outlives its five minutes.
+  // A refusal is final. Money that comes later needs a new offer.
   await button('Money later').click()
-  await expect(results).toHaveText(['Offer #1','Low funds','Too late','–','+$100','Paid $60'])
-  await expect(reason).toContainText('The 5 minutes were up at 12:05')
+  await expect(results).toHaveText(['Offer #1','Low funds','+$100','Already refused','Offer #2','Paid $60'])
+  await expect(offer(1)).toContainText('Refused')
+  await page.locator('.offer-steps button').nth(3).click()
+  await expect(title).toHaveText('Another yes. Not sent.')
+  await expect(reason).toContainText('The bank already refused offer #1')
+  await expect(app).toContainText('FinanceFlow on offer #1 · 409No money moved. The bank refused the transfer. Insufficient funds in account JO-0001.')
+  await page.locator('.offer-steps button').last().click()
   await button('$500').click()
   await expect(results.nth(1)).toHaveText('Paid $60')
   await button('$40').click()
 
   await page.getByRole('button', { name:'Share this run' }).click()
   const url = await page.locator('#url').inputValue()
-  expect(url).toMatch(/#confirm\/40,y1,n1,w,m,y1$/)
+  expect(url).toMatch(/#confirm\/40,y1,m,y1,a,y2$/)
   await expect(page.locator('#embed')).toHaveValue(new RegExp(url.replace(/[?]/g, '\\?')))
   await page.keyboard.press('Escape')
   const shared = await context.newPage()
@@ -75,7 +80,7 @@ test('answer the assistant’s offers, lose the bank’s reply and replay a shar
   await button('Save JUnit test ↓').click()
   const file = await saved
   expect(file.suggestedFilename()).toBe('PressConfirmPostgresTest.java')
-  expect(await readFile(await file.path(), 'utf8')).toContain('// confirm/40,y1,n1,w,m,y1')
+  expect(await readFile(await file.path(), 'utf8')).toContain('// confirm/40,y1,m,y1,a,y2')
 
   // Eight steps is the most.
   await button('Wait 5 min').click()

@@ -17,8 +17,9 @@ const picture = device => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="
 const results = {
   in:step => 'Token #'+step.kept, ok:step => step.paid ? 'Paid '+dollars(PRICE) : 'Loaded',
   swapped:step => step.paid ? 'Paid '+dollars(PRICE) : 'Token #'+step.calls[0].token,
-  lost:step => step.act === 'p' ? 'No answer' : step.act === 'r' ? 'Sign-in page' : 'Signed out', overlap:() => 'Signed out', refused:() => 'Signed out',
-  out:() => 'Signed out', idle:step => step.act === 'p' ? 'Not sent' : 'Sign-in page'
+  lost:step => step.act === 'p' ? step.today ? 'Not paid' : 'No answer' : step.act !== 'r' ? 'Signed out' : step.today ? 'Can’t verify' : 'Sign-in page',
+  overlap:() => 'Signed out', refused:step => step.act === 'p' && step.today ? 'Not paid' : 'Signed out',
+  out:() => 'Signed out', idle:step => step.act === 'p' ? 'Not sent' : step.held?.shut === 'unsure' ? 'Can’t verify' : 'Sign-in page'
 }
 
 // Both devices and the one token auth-service still honors, right after a step.
@@ -29,7 +30,7 @@ function holders(step) {
     return `<section class="holder${dead ? ' dead' : ''}${held ? '' : ' empty'}${step.device === device ? ' acting' : ''}" aria-label="${names[device]} at ${clock(step.at)}">
         <h3>${picture(device)}${names[device]}</h3>
         <p class="token">${held ? '#'+held.token : '–'}</p>
-        <p>${!held || held.shut ? 'Sign-in page' : (live ? 'Works until ' : 'Ran out ')+clock(held.until)}</p>
+        <p>${held?.shut === 'unsure' ? 'Can’t verify Jo' : !held || held.shut ? 'Sign-in page' : (live ? 'Works until ' : 'Ran out ')+clock(held.until)}</p>
         ${dead ? '<strong>Dead token</strong>' : ''}
       </section>`
   }
@@ -89,9 +90,9 @@ export function renderSession(code, { share, java }) {
         <div class="examples" role="group" aria-label="Examples">${Object.keys(EXAMPLES).map(name => `<button>${name}</button>`).join('')}</div>
         <ol class="session-steps"></ol>
         <div class="buttons"><button id="session-remove">− Last</button><button id="session-add">+ Step</button></div>
-        <div class="field"><p id="overlap-label">When several requests need a refresh…</p>
+        <div class="field"><p id="overlap-label">FinanceFlow’s app</p>
           <div role="group" aria-labelledby="overlap-label" class="keys choice" id="session-share">
-            <button value="0">Each sends one</button><button value="1">Share one</button></div>
+            <button value="1">Today</button><button value="0">Before</button></div>
           <p class="overlap-note"></p></div>
         <button id="share-session" class="primary">Share this run <span>↗</span></button>
         <div class="buttons"><a href="${refreshSource}" target="_blank" rel="noopener">Java refresh ↗</a>
@@ -116,7 +117,8 @@ export function renderSession(code, { share, java }) {
     $('#session-remove').disabled = settings.steps.length === 1
     $('#session-add').disabled = settings.steps.length === MAX_STEPS || settings.steps.at(-1).at === LAST
     for (const b of $('#session-share').children) b.ariaPressed = String((b.value === '1') === settings.share)
-    $('.overlap-note').textContent = settings.share ? 'A fix the app doesn’t have yet.' : 'What FinanceFlow’s app does today.'
+    $('.overlap-note').textContent = settings.share ? 'Requests share one refresh, and sending a payment never signs Jo out.'
+      : 'Each request sent its own refresh, and any refused one signed Jo out.'
     for (const b of $('#session-stage .examples').children) b.ariaPressed = String('session/'+EXAMPLES[b.textContent] === run.path)
     settings.steps.forEach((step, i) => {
       const row = list.children[i], next = settings.steps[i + 1]?.at ?? LAST + 1, result = run.steps[i + 1]

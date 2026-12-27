@@ -1,6 +1,8 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { createContext, useContext, useCallback } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import transactionService from '../services/transactionService';
-import type { TransactionFilters, DepositRequest, WithdrawRequest, TransferRequest } from '../types';
+import type { Payment } from '../services/unansweredTransactions';
+import type { MoneyRequest, Transaction, TransactionFilters } from '../types';
 
 export function useTransactions(filters?: TransactionFilters) {
   return useQuery({
@@ -17,42 +19,30 @@ export function useTransaction(id: string) {
   });
 }
 
-export function useDeposit() {
+/** Marks everything a transaction changes as out of date, and refetches what is on screen. */
+export function useRefreshBalances() {
   const queryClient = useQueryClient();
 
-  return useMutation({
-    mutationFn: (data: DepositRequest) => transactionService.deposit(data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['transactions'] });
-      queryClient.invalidateQueries({ queryKey: ['accounts'] });
-      queryClient.invalidateQueries({ queryKey: ['analytics'] });
-    },
-  });
+  return useCallback(() => {
+    queryClient.invalidateQueries({ queryKey: ['transactions'] });
+    queryClient.invalidateQueries({ queryKey: ['accounts'] });
+    queryClient.invalidateQueries({ queryKey: ['analytics'] });
+  }, [queryClient]);
 }
 
-export function useWithdraw() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: (data: WithdrawRequest) => transactionService.withdraw(data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['transactions'] });
-      queryClient.invalidateQueries({ queryKey: ['accounts'] });
-      queryClient.invalidateQueries({ queryKey: ['analytics'] });
-    },
-  });
+interface Payments {
+  pending?: Payment;
+  draft?: MoneyRequest;
+  notice: string;
+  revision: string;
+  send: (request: MoneyRequest) => void;
+  receipt?: Transaction;
+  dismiss: () => void;
 }
 
-export function useTransfer() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: ({ data, idempotencyKey }: { data: TransferRequest; idempotencyKey: string }) =>
-      transactionService.transfer(data, idempotencyKey),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['transactions'] });
-      queryClient.invalidateQueries({ queryKey: ['accounts'] });
-      queryClient.invalidateQueries({ queryKey: ['analytics'] });
-    },
-  });
+export const PaymentContext = createContext<Payments | null>(null);
+export function usePayments() {
+  const payments = useContext(PaymentContext);
+  if (!payments) throw new Error('Missing payment provider');
+  return payments;
 }

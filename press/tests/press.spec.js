@@ -111,6 +111,11 @@ test('compose, solve and share a custom puzzle in an embedded copy', async ({pag
   await frame.getByRole('button',{name:'Attempt 5, key C'}).click()
   await expect(frame.locator('#headline')).toHaveText('Ledger balanced!')
   await host.close()
+  // Low funds used to leave a key free, so a few old puzzles have no answer now.
+  await page.goto('/#machine')
+  await page.goto('/#puzzle/60000,10000,10000,10000-30000-0')
+  await expect(page.locator('#hint')).toContainText('can’t be solved under the bank’s rules today')
+  await expect(page.locator('#ledger')).toBeVisible()
 })
 
 test('daily puzzle, hint, archive and solution deep link', async ({page}) => {

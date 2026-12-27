@@ -5,22 +5,22 @@ import { OPENING } from '../src/tape.js'
 
 const rows = run => run.events.map(e => [e.actor, e.status, e.ref, e.wallet, e.till, e.savings, e.rows])
 
-test('a retry after the recipient closes fails although the first payment went through', () => {
+test('a retry after the recipient closes still gets the first receipt', () => {
   const settings = readClosed()
   const run = closeAccount(settings)
   assert.deepEqual(rows(run), [
     ['Jo','paid',1,44000,6000,0,2],
     ['Sam','paid',2,44000,0,6000,4],
     ['Sam','closed',0,44000,0,6000,4],
-    ['Jo','missing',0,44000,0,6000,4]
+    ['Jo','repeat',1,44000,0,6000,4]
   ])
   assert.equal(run.total, 6000)
   assert.equal(run.path, 'closed/A6000,6000,2')
-  assert.match(explain(run, settings), /before it checks key A.*Jo paid \$60\./)
+  assert.match(explain(run, settings), /checks key A before it looks up either account/)
 })
 
-test('the same key returns the receipt until the account closes', () => {
-  for (const after of [0,1]) {
+test('the same key returns the receipt wherever the retry lands', () => {
+  for (const after of [0,1,2]) {
     const run = closeAccount(readClosed('A6000,6000,'+after))
     assert.equal(run.retry.status, 'repeat')
     assert.equal(run.retry.ref, 1)

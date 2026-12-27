@@ -25,17 +25,32 @@ const squeeze = text => text.replace(/\s+/g, '')
 const uncomment = text => text.replace(/\/\*[\s\S]*?\*\/|(^|\s)(\/\/|#|--).*$/gm, '$1')
 
 export function checkPower({ service, compose, code, settings, schema }) {
-  const start = service.indexOf('\n    @Transactional\n    public TransactionDto transfer(')
-  const bodies = service.slice(start, service.indexOf('    private TransactionDto replayTransfer('))
-  if (start < 0) stop('The transaction around a transfer')
+  const start = service.indexOf('\n    public TransactionDto transfer('), end = service.indexOf('    /**\n     * Stores keys as sha256(')
+  const bodies = uncomment(service.slice(start, end)), text = squeeze(bodies)
+  // The class puts each transfer in one transaction. Only a recorded refusal commits as well, and it comes before any write.
+  // The two other annotations belong to the statement pages.
+  if (start < 0 || end < start || !service.includes('\n@Service\n@Transactional(noRollbackFor = MoneyRefusedException.class)\n')
+      || uncomment(service).match(/@Transactional.*(?:\n.*)?/g)?.join() !== ['@Transactional(noRollbackFor = MoneyRefusedException.class)\n@RequiredArgsConstructor',
+        '@Transactional(readOnly = true)\n    public PagedResponse<TransactionDto> listTransactions(', '@Transactional(readOnly = true)\n    public TransactionDto getTransaction(UUID transactionId, UUID userId) {'].join()) stop('The transaction around a transfer')
   // Hibernate updates the balances in the order they were locked. The page shows Jo with the lower id.
-  if (!squeeze(uncomment(bodies)).includes(squeeze(`if (fromId.compareTo(toId) < 0) {
-      source = accountRepository.findByIdWithLock(fromId); dest = accountRepository.findByIdWithLock(toId);
-    } else { dest = accountRepository.findByIdWithLock(toId); source = accountRepository.findByIdWithLock(fromId); }`))
-      || uncomment(bodies).match(/accountRepository\s*\.\s*find/g).length !== 4) stop('The order a transfer locks the accounts')
-  // One flush after the first row, then the second row at the commit.
-  const saves = [...uncomment(bodies).matchAll(/(\w+)Repository\s*\.\s*(save\w*|flush|delete\w*)\(\s*(\w+)/g)].map(m => m[1]+'.'+m[2]+' '+m[3])
-  if (saves.join() !== 'account.save sourceAccount,account.save destAccount,transaction.saveAndFlush outTransaction,transaction.save inTransaction') stop('What a transfer writes')
+  if (!text.includes(squeeze(`if (fromId.compareTo(toId) < 0) {
+      from = accountRepository.findByIdWithLock(fromId); to = accountRepository.findByIdWithLock(toId);
+    } else { to = accountRepository.findByIdWithLock(toId); from = accountRepository.findByIdWithLock(fromId); }`))
+      || bodies.match(/accountRepository\s*\.\s*find\w+/g)?.map(squeeze).join() !== ['AndUserId', '', '', '', ''].map(by => 'accountRepository.findById'+by+'WithLock').join()) stop('The order a transfer locks the accounts')
+  // With a key, three reads come before the accounts: its lock, a receipt, then a refusal.
+  if (text.match(/(?:transactionRepository|entityManager)\.(?!save\(|persist\(|flush\(|refresh\()\w+/g)?.join() !== 'transactionRepository.lockRequest,transactionRepository.findByIdempotencyKey,entityManager.find'
+      || !text.includes('privateTransactionDtomove(MoneyMoverequest,UUIDuserId,Stringkey){StringscopedKey=scopeIdempotencyKey(userId,key);if(scopedKey!=null){varresult=lockAndFindDecision(request,scopedKey);'
+        +'if(result.isPresent()){returnresult.get();}}LockedAccountsaccounts;try{accounts=lockAndCheck(request,userId);}')) stop('What a transfer looks up for its key')
+  // Each of those reads keeps its account locked until the commit.
+  const accounts = squeeze(uncomment(code.find(file => file.path.endsWith('/repository/AccountRepository.java'))?.text ?? ''))
+  for (const [name, owner] of [['findByIdWithLock', ''], ['findByIdAndUserIdWithLock', 'ANDa.userId=:userId']]) {
+    if (!accounts.includes('@Lock(LockModeType.PESSIMISTIC_WRITE)@Query("SELECTaFROMAccountaWHEREa.id=:id'+owner+'ANDa.isActive=true")Optional<Account>'+name+'(')) stop('How a transfer locks an account')
+  }
+  // Both rows wait for one flush. With a key it comes before the reply, without one at the commit.
+  const saves = [...bodies.matchAll(/(\w+?)(?:Repository|Manager)\s*\.\s*(save\w*|flush|delete\w*|persist|merge|remove|refresh|create\w*)\(\s*((?:entry\(\s*)?\w*)/g)].map(m => m[1]+'.'+m[2]+' '+squeeze(m[3]))
+  if (saves.join() !== ['entity.persist refusal', 'account.save source', 'account.save destination', 'transaction.save entry(source',
+    'transaction.save entry(destination', 'entity.flush ', 'entity.refresh receipt'].join()
+      || !text.includes('if(scopedKey!=null){entityManager.flush();entityManager.refresh(receipt);}returnTransactionDto.fromEntity(receipt);}')) stop('What a transfer writes')
   // An id the database makes would send each row at once instead of at the flush.
   for (const name of ['Account', 'Transaction']) {
     const entity = code.find(file => file.path.endsWith('/model/'+name+'.java'))?.text ?? ''
@@ -53,7 +68,8 @@ export function checkPower({ service, compose, code, settings, schema }) {
   const postgres = /\n  postgres:\n([\s\S]*?)(?=\n  \S|\n\S)/.exec(uncomment(compose))?.[1] ?? ''
   if (!/image: postgres:/.test(postgres) || /command:|entrypoint:|INITDB_ARGS|tmpfs|fsync|synchronous_commit/.test(postgres)
       || !/- postgres_data:\/var\/lib\/postgresql/.test(postgres)) stop('PostgreSQL in docker-compose.yml')
-  if (/UNLOGGED|TRIGGER|synchronous_commit|fsync/i.test(uncomment(schema))) stop('The database schema')
+  const scripts = [schema, ...settings.filter(file => file.path.endsWith('.sql')).map(file => file.text)]
+  if (scripts.some(text => /UNLOGGED|TRIGGER|synchronous_commit|fsync/i.test(uncomment(text)))) stop('The database schema')
 }
 
 export function preparePower(output) {

@@ -9,6 +9,9 @@ metadata:
     app.kubernetes.io/part-of: financeflow
 spec:
   replicas: 2
+  # Older replicas ignore deposit and withdrawal keys and must stop before settlement is available.
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: transaction-service

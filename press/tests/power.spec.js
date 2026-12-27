@@ -47,7 +47,7 @@ test('cut the power on any line, try again and replay a shared run', async ({ pa
 
   // Cut the second try too, then put its power back.
   await line(/^Cut the power after: Jo’s balance/).press('Enter')
-  await expect(page).toHaveURL(/#power\/t_6000,63$/)
+  await expect(page).toHaveURL(/#power\/t_6000,64$/)
   await expect(tries).toHaveCount(3)
   await line(/^Keep the power on\./).click()
   await expect(page).toHaveURL(/#power\/t_6000,6$/)
@@ -64,6 +64,7 @@ test('cut the power on any line, try again and replay a shared run', async ({ pa
   await expect(title).toHaveText('Jo paid once.')
   await tries.first().click()
   await expect(totals).toHaveText(['$500','$0','$500'])
+  await line(/^Cut the power after: Cafe’s statement/).click()
 
   const amount = page.getByLabel('Jo pays the Cafe')
   await amount.fill('500.01')
@@ -83,7 +84,7 @@ test('cut the power on any line, try again and replay a shared run', async ({ pa
   expect(file.suggestedFilename()).toBe('PressPowerPostgresTest.java')
   const java = await readFile(await file.path(), 'utf8')
   expect(java).toContain('// power/tA1234,3')
-  expect(java).toContain('cut(3, 2, false, has(48766, 0, 1, 0), has(50000, 0, 0, 0));')
+  expect(java).toContain('cut("paid", 3, 2, false, has(50000, 0, 1, 1), has(50000, 0, 0, 0));')
   await page.getByRole('button', { name:'Share this run' }).click()
   const url = await page.locator('#url').inputValue()
   expect(url).toMatch(/#power\/tA1234,3$/)
@@ -118,7 +119,7 @@ test('pull the plug while the bank writes', async ({ page }) => {
   await expect(lines.nth(4)).toHaveAttribute('data-state', 'pencil')
   await expect(lines.nth(4)).toContainText('Not saved yet')
   await expect(lines.nth(5)).toHaveAttribute('data-state', 'waiting')
-  await expect(said).toHaveText('Cafe’s balance, $0 → $60. Not saved yet')
+  await expect(said).toHaveText('Jo’s balance, $500 → $440. Not saved yet')
   await expect(totals).toHaveText(['$500','$0','$500'])
   await button('Pull the plug!').click()
   await expect(page).toHaveURL(/#power\/tA6000,4$/)
@@ -144,7 +145,7 @@ test('pull the plug while the bank writes', async ({ page }) => {
   await expect(title).toHaveText('$60 is missing.')
 
   // A long headline gives way to a short one, and the button stays under the thumb.
-  for (const hash of ['t_6000,66', 'eA6000,4', 'tA6000,6']) {
+  for (const hash of ['t_6000,66', 'eA6000,3', 'tA6000,6']) {
     await page.goto('/#power/'+hash)
     await expect(page).toHaveURL(new RegExp(hash+'$'))
     await button('Run it live').scrollIntoViewIfNeeded()
@@ -187,7 +188,7 @@ test('a slow double click starts a live run without cutting it', async ({ page }
 
 test('drag the plug to another line', async ({ page }) => {
   await page.emulateMedia({ reducedMotion:'reduce' })
-  await page.goto('/#power/eA6000,3')
+  await page.goto('/#power/eA6000,4')
   const { title, lines } = parts(page)
   await page.locator('.plug').scrollIntoViewIfNeeded()
   const from = await page.locator('.plug').boundingBox(), to = await lines.nth(5).boundingBox()
@@ -211,7 +212,7 @@ test('nudging a connected plug changes nothing', async ({ page }) => {
   await expect(page).toHaveURL(/#power\/tA6000$/)
 })
 
-for (const [name, code] of [['four tries fit', 't_6000,666'], ['cents fit', 'e_10002,3']]) test(name+' at every width', async ({ page }) => {
+for (const [name, code] of [['four tries fit', 't_6000,666'], ['cents fit', 'e_10002,4']]) test(name+' at every width', async ({ page }) => {
   await page.goto('/#power/'+code)
   for (const width of [320, 360, 390, 768, 781, 850, 900, 1001, 1181, 1440]) {
     await page.setViewportSize({ width, height:844 })
@@ -231,7 +232,7 @@ for (const [name, code] of [['four tries fit', 't_6000,666'], ['cents fit', 'e_1
 test('nothing below the headline moves between tries', async ({ page }) => {
   await page.emulateMedia({ reducedMotion:'reduce' })
   await page.goto('/#power')
-  for (const code of ['tA6000,5', 'tA6000,6', 't_20000,66', 't_6000,666', 'eA6000,2', 'eA6000,3', 'e_6000,3', 'e_6000,24', 'e_20000,55']) {
+  for (const code of ['tA6000,5', 'tA6000,6', 't_20000,66', 't_6000,666', 'eA6000,2', 'eA6000,3', 'eA6000,4', 'e_6000,4', 'e_6000,24', 'e_20000,55']) {
     await page.evaluate(hash => { location.hash = hash }, 'power/'+code)
     await expect(page).toHaveURL(new RegExp(code+'$'))
     const tries = page.locator('.power-tries button'), places = new Set()
@@ -247,7 +248,7 @@ test('nothing below the headline moves between tries', async ({ page }) => {
 test('examples work after visiting every other experiment', async ({ page }) => {
   await page.emulateMedia({ reducedMotion:'reduce' })
   await page.goto('/#receipts')
-  const examples = { session:'Lost phone', gateway:'Before Dec 25', confirm:'Money later', month:'Empty month', power:'After the save' }
+  const examples = { session:'Lost phone', gateway:'Paid twice', confirm:'Money later', month:'Empty month', power:'After the save' }
   for (const round of [1, 2]) for (const [view, name] of Object.entries(examples)) {
     await page.evaluate(hash => { location.hash = hash }, view)
     const example = page.locator('#'+view+'-stage .examples').getByRole('button', { name, exact:true })

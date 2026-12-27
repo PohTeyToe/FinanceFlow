@@ -8,7 +8,7 @@ import com.financeflow.transaction.model.Transaction;
 
 /**
  * Power cut: what the bank still has after each try. The Java transfer runs to its end on a copy,
- * and this notes its writes in the order Hibernate sends them: a flush inserts the new row, then
+ * and this notes its writes in the order Hibernate sends them: a flush inserts both new rows, then
  * updates the accounts in the order they were locked. The disk then keeps only the writes that
  * were saved before the power went.
  */

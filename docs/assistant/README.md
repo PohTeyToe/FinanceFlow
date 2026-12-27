@@ -63,7 +63,7 @@ checks this.
 transaction-service makes at most one transfer per idempotency key (scoped to the
 user), so the only dangerous state is "a transfer call may have been made". That
 state is `SENT`, and the store writes it before the call. From `SENT` a proposal
-can only become `CONFIRMED`: reject, expiry and the policy no longer apply, and
+can become `CONFIRMED` or `REFUSED`. Reject, expiry and the policy no longer apply, and
 confirm re-sends the same transfer with the same key at any age. Every
 status change is a conditional UPDATE on the status it expects, and while a
 confirm holds a claim, on that confirm's claim id too, so a request that lost its
@@ -74,7 +74,8 @@ claim cannot release, block or send.
 | `AWAITING_CONFIRMATION` | Stored, nothing sent | Confirm or reject before it expires (5 minutes) |
 | `CHECKING` | A confirm has claimed it and is re-running the policy; nothing sent | Wait (409). A claim older than the HTTP connect and read timeouts plus 30 seconds belongs to a confirm that died, and counts as `AWAITING_CONFIRMATION` again, expiry included |
 | `SENT` | The policy passed and the transfer call may have been made | Confirm again (no expiry, no policy re-check): it re-sends under the same key. Reject gets 409 |
-| `CONFIRMED` | transaction-service returned the transfer | Nothing; it is final |
+| `CONFIRMED` | The bank returned the matching receipt | Nothing more to do |
+| `REFUSED` | The bank recorded a refusal for this key. No money moved. | Ask for a new proposal after resolving the reason |
 | `REJECTED` / `EXPIRED` | No transfer was ever sent | Nothing |
 | `BLOCKED` | The policy blocked it at confirm time; nothing was sent | Nothing |
 
@@ -84,15 +85,15 @@ and gets 409. If the confirm-time policy check fails (account-service or the
 database is down), nothing was sent, so the claim goes back to
 `AWAITING_CONFIRMATION` and the caller gets 503.
 
-A timeout, connection reset or 5xx leaves the proposal `SENT` (502): the call may
-have committed. A refusal (any 4xx, such as 400 for insufficient funds, 403 or
-404) also leaves it `SENT` (422). The reply gives transaction-service's reason and
-says this attempt moved no money, that an earlier confirm may still complete, and
-that confirming again retries with the same key. A refusal cannot settle the
-proposal because transaction-service does not store it under the key: a first
-call can sit queued at transaction-service past our timeout, a second confirm can
-be refused for funds, a deposit can land, and then the first call commits. Only a
-2xx settles a `SENT` proposal, as `CONFIRMED`.
+Only a matching completed receipt or the bank’s recorded refusal settles a sent
+proposal. A 400 or 404 marked `"outcome":"REFUSED"` ends it as `REFUSED` (422).
+A later confirm or reject reports the same reason (409), even if funds arrived
+in the meantime. A new proposal has its own key.
+
+A timeout, connection reset, missing or unreadable receipt or 5xx leaves the
+proposal `SENT` (502). An unmarked 4xx also leaves it `SENT` (422). Neither
+rules out a payment. Confirm again with the same proposal to get the bank’s
+decision under the original key.
 
 **Citations are checked in code.** The model cites a transaction as
 `[tx:<id>]`. `CitationChecker` keeps a citation only if a tool call in the same

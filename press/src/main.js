@@ -87,8 +87,8 @@ function recompute(focus) {
   $('#subtotals').innerHTML = goal ? `<span>${count(copies,'copy','copies')} of ${goal.copies} needed</span><strong class="match">${won ? 'Solved' : dollars(goal.total)+' target'}</strong>` :
     `<span>Wallet · ${dollars(OPENING)} start</span><span>${dollars(result.balance)} left</span>`
   $('#hint').textContent = goal ? (won ? 'Solved. Share your solution or edit the requests.' :
-      'Get ' + count(goal.copies,'copy','copies') + ' too. Match the key and amount for a copy. Change only the amount for a conflict.')
-    : mode === 'compose' ? 'Same key and amount? Get a copy. Change the amount and the key blocks it.'
+      'Get ' + count(goal.copies,'copy','copies') + ' too. Match a payment’s key and amount for a copy. Change only the amount for a conflict.')
+    : mode === 'compose' ? 'Same key and amount? Get the first answer again. Change the amount and the key blocks it.'
     : short && !paid ? 'That costs more than the wallet holds. Try '+dollars(OPENING)+' or less.'
     : tape.length === 1 ? 'Slide to add a retry. Does it charge you twice?'
     : copies ? 'The reply got lost. Try switching off the retry key.'
@@ -268,6 +268,7 @@ function route() {
   $('#ticket').textContent = goal ? 'Set the keys' : mode === 'compose' ? 'Your requests' : 'Transfer slip'
   if (mode === 'machine') renderMachine()
   else renderEditor()
+  if (view === 'puzzle' && !goal) $('#hint').textContent = 'That puzzle can’t be solved under the bank’s rules today. Here’s the machine instead.'
 }
 
 function highlightMode() {
@@ -289,8 +290,9 @@ function showLedger() {
   const details = {
     paid: 'A new debit and credit.',
     repeat: 'Same key and amount. The first receipt comes back.',
-    conflict: 'That key already paid a different amount.',
-    short: 'Too little money left. The key stays free.'
+    conflict: 'That key already belongs to a different payment.',
+    short: 'Too little money left. With a key, that no is final.',
+    refused: 'The bank already said no to this key. It says the same thing again.'
   }
   show('Transfer ledger', `<p class="description">Wallet starts at ${dollars(OPENING)}. Till starts at $0. Tap a row to stop the press there.</p>
     <div class="ledger grid micro"><span>Key</span><span>Ask</span><span>Result</span><span>Wallet</span><span>Till</span></div>
@@ -332,14 +334,14 @@ function showShare(solution = false, custom = '') {
     <details><summary>Embed this on a site</summary><p>Copy the interactive version for a lesson or post.</p>
       <textarea id="embed" aria-label="Embed code" rows="4" readonly></textarea></details>`)
   $('#url').value = url
-  if (mode === 'compare') $('#detail-body .description').textContent = 'Replay the same amount, attempt count and transfer key setting on three separate wallets.'
+  if (mode === 'compare') $('#detail-body .description').textContent = 'Replay the same amount, attempt count and retry key setting on three separate wallets.'
   if (mode === 'receipts') $('#detail-body .description').textContent = 'Replay the payments, the chosen retry and the new purchase with the same fictional wallet.'
   if (mode === 'wallets') $('#detail-body .description').textContent = 'Replay both amounts, the order of payments and Jo’s retry key setting.'
   if (mode === 'closed') $('#detail-body .description').textContent = 'Replay both amounts, when Jo retries and which key the retry uses.'
   if (mode === 'pages') $('#detail-body .description').textContent = 'Replay the Cafe amount, the retry key, the page size and when Jo retries.'
   if (mode === 'cache') $('#detail-body .description').textContent = 'Replay the Cafe amount, the retry key and rule, and the time of every step.'
-  if (mode === 'session') $('#detail-body .description').textContent = 'Replay every step on both devices, the lost replies and the refresh setting.'
-  if (mode === 'gateway') $('#detail-body .description').textContent = 'Replay the delay, the other customers, every tap and the retry key setting.'
+  if (mode === 'session') $('#detail-body .description').textContent = 'Replay every step on both devices, the lost replies and which version of the app Jo uses.'
+  if (mode === 'gateway') $('#detail-body .description').textContent = 'Replay the delay, the other customers, every tap and what the app does when no answer comes.'
   if (mode === 'confirm') $('#detail-body .description').textContent = 'Replay every yes and no, what happened to the bank’s answers and the starting balance.'
   if (mode === 'month') $('#detail-body .description').textContent = 'Replay the city, the server’s clock, the retry and the time of every step.'
   if (mode === 'power') $('#detail-body .description').textContent = 'Replay the amount, the key, how the bank saves and every power cut.'

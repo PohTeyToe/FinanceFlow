@@ -1,0 +1,174 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Alert, Button } from '@mui/material';
+import { useLocation } from 'react-router-dom';
+import type { MoneyRequest } from '../../types';
+import { useAccounts } from '../../hooks/useAccounts';
+import { useAuth } from '../../hooks/useAuth';
+import { PaymentContext, useRefreshBalances } from '../../hooks/useTransactions';
+import {
+  details, paymentLabel, readJournal, storageKey, transact, type Decision, type Payment,
+} from '../../services/unansweredTransactions';
+
+export default function PaymentsProvider({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
+  const userId = user!.id;
+  const { pathname } = useLocation();
+  const [journal, setJournal] = useState(() => readJournal());
+  const latest = useRef(journal);
+  const [damaged, setDamaged] = useState(journal.damaged !== undefined);
+  const [answer, setAnswer] = useState<Decision>();
+  const [queued, setQueued] = useState<Payment>();
+  const [waitingForTab, setWaitingForTab] = useState(false);
+  const [problem, setProblem] = useState<Payment>();
+  const [online, setOnline] = useState(navigator.onLine);
+  const [checking, setChecking] = useState(false);
+  const checkInProgress = useRef(false);
+  const signedOut = useRef(false);
+  const refresh = useRefreshBalances();
+  const refreshOnReturn = useRef(false);
+  const sent = journal.open.find((entry) => entry.userId === userId);
+  // Read the cache on other screens. A reload can lose the account name while a payment is open.
+  const { data: accounts } = useAccounts(sent && online && !document.hidden ? 'missing' : false);
+  const dismiss = () => setAnswer(undefined);
+
+  // Keep the new notice below the fixed header, including when a dialog returns focus
+  // or a transfer form unmounts on a small screen.
+  useLayoutEffect(() => {
+    if (sent || queued || answer || problem || damaged) window.scrollTo(0, 0);
+  }, [sent, queued, answer, problem, damaged, pathname]);
+
+  const publish = useCallback((next: ReturnType<typeof readJournal>, decision?: Decision) => {
+    if (userId !== localStorage.getItem('sessionUser')) return;
+    const previous = latest.current;
+    latest.current = next;
+    setJournal(next);
+    if (next.damaged !== undefined) setDamaged(true);
+    // The original provider may have unmounted while its request was in flight.
+    // Match only a key we saw for this person, never another person's result.
+    const retired = previous.open.find((entry) => entry.userId === userId && entry.key === next.result?.key);
+    if (retired && next.result && previous.revision !== next.revision) {
+      decision ??= { ...retired, ...next.result };
+    }
+    if (decision || next.open.some((entry) => entry.userId === userId) || previous.revision !== next.revision) {
+      setAnswer(decision);
+      setProblem(undefined);
+    }
+    if (decision && !decision.draft) {
+      if (document.hidden) refreshOnReturn.current = true;
+      else refresh();
+    }
+  }, [userId, refresh]);
+
+  const check = useCallback(() => {
+    const current = readJournal();
+    publish(current);
+    setOnline(navigator.onLine);
+    if (document.hidden) return;
+    if (refreshOnReturn.current) {
+      refreshOnReturn.current = false;
+      refresh();
+    }
+    const pending = current.open.find((entry) => entry.userId === userId);
+    if (checkInProgress.current || (!pending && current.damaged === undefined)) return;
+    checkInProgress.current = true;
+    setChecking(true);
+    transact(userId, publish).catch(() => setProblem(pending)).finally(() => {
+      checkInProgress.current = false;
+      setChecking(false);
+    });
+  }, [userId, publish, refresh]);
+
+  useEffect(() => {
+    const sync = (event: StorageEvent) => {
+      if (event.key === storageKey || event.key === null) publish(readJournal());
+    };
+    const offline = () => setOnline(false);
+    window.addEventListener('storage', sync);
+    window.addEventListener('offline', offline);
+    window.addEventListener('online', check);
+    window.addEventListener('focus', check);
+    window.addEventListener('pageshow', check);
+    document.addEventListener('visibilitychange', check);
+    check();
+    return () => {
+      window.removeEventListener('storage', sync);
+      window.removeEventListener('offline', offline);
+      window.removeEventListener('online', check);
+      window.removeEventListener('focus', check);
+      window.removeEventListener('pageshow', check);
+      document.removeEventListener('visibilitychange', check);
+    };
+  }, [check, publish]);
+
+  useEffect(() => {
+    signedOut.current = false;
+    return () => { signedOut.current = true; };
+  }, []);
+
+  const send = (request: MoneyRequest) => {
+    if (sent || queued) return;
+    setOnline(navigator.onLine);
+    setProblem(undefined);
+    setAnswer(undefined);
+    setQueued(details(request));
+    // Avoid announcing another tab for the ordinary asynchronous lock acquisition.
+    const wait = window.setTimeout(() => setWaitingForTab(true), 200);
+    transact(userId, publish, { request, revision: journal.revision, withdrawn: () => signedOut.current })
+      .catch(() => setProblem(details(request)))
+      .finally(() => {
+        window.clearTimeout(wait);
+        setWaitingForTab(false);
+        setQueued(undefined);
+      });
+  };
+  const receipt = answer?.receipt;
+  const successScreen = receipt?.transactionType === 'TRANSFER_OUT' && pathname === '/transfer';
+  const restoredDialog = pathname === '/transactions' && answer?.draft && answer.draft.action !== 'transfer';
+  const made = receipt || answer?.made;
+  const pending = sent ?? queued;
+  const payment = pending ?? problem ?? answer;
+  const label = payment ? paymentLabel(payment) : '';
+  const account = accounts?.find((a) => a.id === payment?.accountId);
+  const accountName = account ? ` (${account.accountName})` : '';
+  const notice = made ? `Your ${label} went through${accountName}.`
+    : `Your ${label}${accountName} wasn’t made. No money moved.${answer?.reason ? ' ' + answer.reason : ''}`;
+
+  function progress() {
+    const name = label + accountName;
+    if (!sent) return waitingForTab ? `Waiting for the other tab before sending your ${name}.` : `Preparing your ${name}…`;
+    if (!online) return `You’re offline. We’ll check your ${name} when you reconnect.`;
+    if (problem) return `Your browser couldn’t save the answer for your ${name}. Check again.`;
+    if (!sent.unreachable) return `Waiting for the bank to confirm your ${name}.`;
+    if (checking) return `Checking with the bank about your ${name}…`;
+    return `We can’t reach the bank to check your ${name}.`;
+  }
+
+  return (
+    <PaymentContext.Provider value={{
+      pending, revision: journal.revision, send, receipt, dismiss, draft: answer?.draft, notice,
+    }}>
+      {damaged && (
+        <Alert severity="warning" sx={{ mb: 2 }} onClose={() => setDamaged(false)}>
+          We couldn’t read some saved payments. Check recent transactions before paying again.
+        </Alert>
+      )}
+      {pending && (
+        <Alert severity="warning" sx={{ mb: 2 }} action={
+          sent && (sent.unreachable || problem) && online && !checking &&
+          <Button color="inherit" size="small" sx={{ whiteSpace: 'nowrap' }} onClick={check}>Check now</Button>
+        }>
+          {progress()}
+        </Alert>
+      )}
+      {problem && !pending && (
+        <Alert sx={{ mb: 2 }} severity="error">
+          Your browser couldn’t save the request for your {label}{accountName}. Nothing was sent.
+        </Alert>
+      )}
+      {!pending && answer && !successScreen && !restoredDialog && (
+        <Alert sx={{ mb: 2 }} severity={made ? 'success' : 'info'} onClose={dismiss}>{notice}</Alert>
+      )}
+      {children}
+    </PaymentContext.Provider>
+  );
+}

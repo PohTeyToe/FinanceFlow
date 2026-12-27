@@ -15,11 +15,13 @@ export const ACTIONS = { p:'Pays the Cafe '+dollars(PRICE), c:'Opens Dashboard',
 // A reload asks who's signed in first, alone.
 export const requests = act => act === 'c' ? 3 : 1
 export const EXAMPLES = {
-  'Lost reply':'L5px,L6p,L7i,L8p,0',
-  'All at once':'L5c,L6p,0',
-  'Two devices':'P2i,L5p,L6i,P7r,P8i,0',
-  'Lost phone':'P1i,L3o,P4p,P5p,0'
+  'Lost reply':'L5px,L6c,L7i,L8p,1',
+  'Two devices':'P2i,L5c,L6i,P7r,P8i,1',
+  'Lost phone':'P1i,L3o,P4p,P5p,1',
+  'Old app':'L5c,L6p,0'
 }
+// The app's own words when a payment or a reload can't renew the sign-in.
+export const SAYS = { payment:'We couldn’t renew your sign-in. Try again or sign in again.', reload:'We can’t verify your sign-in right now.' }
 const DEFAULT = EXAMPLES['Lost reply']
 
 export const clock = slot => (9 + Math.floor(slot * SLOT / 60))+':'+String(slot * SLOT % 60).padStart(2, '0')
@@ -40,7 +42,8 @@ function valid({ steps, share }) {
 
 const encode = ({ steps, share }) => steps.map(s => s.device+s.at+s.act+(s.lost ? 'x' : '')).join(',')+','+(share ? 1 : 0)
 
-// Each step replays every call to auth-service so far on the Java methods.
+// Each step replays every call to auth-service so far on the Java methods. "share" is today's app:
+// one refresh at a time, and sending a payment never signs Jo out.
 export function trackSession(settings) {
   if (!valid(settings)) throw RangeError('Invalid session steps')
   const tape = [], devices = { L:null, P:null }
@@ -59,6 +62,7 @@ export function trackSession(settings) {
       const reply = send('I')
       devices[device] = { token:reply.token, until:reply.until }
       status = 'in'
+    // Without tokens Jo is on the sign-in page. After a lost reload the page only offers to try again.
     } else if (!held || held.shut && act !== 'r') status = 'idle'
     else {
       status = 'ok'
@@ -67,11 +71,14 @@ export function trackSession(settings) {
         const replies = Array.from({ length:settings.share ? 1 : requests(act) }, () => send('R'+held.token))
         const [first] = replies
         status = !first.ok ? 'refused' : replies.some(r => !r.ok) ? 'overlap' : lost ? 'lost' : 'swapped'
-        // Only a refused refresh signs the app out. After a lost reply it keeps the token it had, and
-        // a reload that can't tell who Jo is shows the sign-in page. The Dashboard asks again by
-        // itself (React Query's one retry), which offers the used token and is refused.
+        // The Dashboard asks again by itself (React Query's one retry), which offers the used token.
+        if (status === 'lost' && act === 'c' && send('R'+held.token).ok) throw Error('A used refresh token worked')
+        // After a lost reply the app keeps the token it had. A reload can't tell who Jo is then: today
+        // it says so, and before it showed the sign-in page. A refused refresh drops the tokens, except
+        // that a payment today keeps them along with the form.
+        const stays = act === 'p' && (status === 'lost' || status === 'refused' && settings.share)
         devices[device] = status === 'swapped' ? { token:first.token, until:first.until }
-          : status === 'lost' && act === 'p' ? held : status === 'lost' && act === 'r' ? { ...held, shut:true } : null
+          : stays ? held : status === 'lost' && act === 'r' ? { ...held, shut:settings.share ? 'unsure' : 'login' } : null
       }
       if (devices[device] && act === 'o') {
         send('O')
@@ -80,7 +87,10 @@ export function trackSession(settings) {
       }
     }
     const paid = act === 'p' && ['ok','swapped'].includes(status) ? ++payments : 0
-    return { device, at, act, lost, status, calls, held, paid, kept, checking:OPENING - payments * PRICE,
+    // Jo didn't ask for the sign-in page and wasn't on it yet.
+    const away = tokens => !tokens || tokens.shut === 'login'
+    const kicked = !'io'.includes(act) && !away(held) && away(devices[device])
+    return { device, at, act, lost, status, calls, held, paid, kicked, today:settings.share, kept, checking:OPENING - payments * PRICE,
       refreshed:calls.some(c => c.op[0] === 'R'), devices:structuredClone(devices) }
   })
   // The payments that got past sign-in. Each one was answered, so the Transfer page gives the next a
@@ -90,13 +100,12 @@ export function trackSession(settings) {
   return { settings, steps, payments, kicked:steps.filter(kicked), path:'session/'+encode(settings) }
 }
 
-// Jo didn't ask for the sign-in page and wasn't on it yet. A payment that loses its refresh reply stays put.
-export const kicked = ({ status, act, held }) => act !== 'o' && !held?.shut
-  && (['refused','overlap'].includes(status) || status === 'lost' && act !== 'p')
+export const kicked = step => step.kicked
 
-// The step worth reading first: a surprise sign-out, or a device left with a dead refresh token.
+// The step worth reading first: a surprise sign-out, a payment that couldn't renew the sign-in, or a
+// device left with a dead refresh token.
 export function notable({ steps }) {
-  const index = steps.findIndex(s => kicked(s) || s.status === 'lost' && s.act === 'p' || s.status === 'ok' && s.kept !== s.held.token)
+  const index = steps.findIndex(s => kicked(s) || ['lost','refused'].includes(s.status) && s.act === 'p' || s.status === 'lost' && s.act === 'r' || s.status === 'ok' && s.kept !== s.held.token)
   return index < 0 ? steps.length - 1 : index
 }
 
@@ -114,7 +123,7 @@ export function explain({ steps, settings }, index) {
   const expired = held && 'The '+name+'’s access token ran out at '+clock(held.until)+'. '
   const unpaid = act === 'p' ? ' The payment never reached the transfer code, so nothing was paid.'
     : act === 'o' ? ' The sign-out itself never reached auth-service.' : ''
-  if (status === 'idle') return 'The '+name+' is on the sign-in page, so '+(act === 'p' ? 'no payment is sent.' : 'nothing is sent.')
+  if (status === 'idle') return held?.shut === 'unsure' ? 'The '+name+' only shows “'+SAYS.reload+'” and a Try again button, so nothing is sent.' : 'The '+name+' is on the sign-in page, so '+(act === 'p' ? 'no payment is sent.' : 'nothing is sent.')
   if (status === 'in') return 'Jo signs in on the '+name+' and gets refresh token #'+kept+'. auth-service keeps one per person'
     +(before ? ', so #'+before+' is gone.' : '.')+works
   if (status === 'out') return (swap ? expired+'The app gets a new one just to sign out. ' : '')
@@ -126,12 +135,14 @@ export function explain({ steps, settings }, index) {
     +(act === 'p' ? ', then sends the payment again. The first try was turned away at the door, so Jo pays once.'
       : act === 'c' && settings.share ? '. All three requests wait for that one refresh.' : ' and carries on.')
   if (status === 'lost') return expired+'auth-service swaps refresh token #'+held.token+' for #'+swap.token
-    +', but the reply is lost. '+(act === 'p' ? 'The app keeps #'+held.token+' and says the bank didn’t answer.'+unpaid+' '+used+', so the next try signs Jo out.'
+    +', but the reply is lost. '+(act === 'p' && step.today ? 'The app keeps Jo’s form and says “'+SAYS.payment+'”'+unpaid+' '+used+', so only signing in again helps.'
+      : act === 'p' ? 'The app keeps #'+held.token+' and says the bank didn’t answer.'+unpaid+' '+used+', so the next try signs Jo out.'
+      : act === 'r' && step.today ? 'The app can’t tell who Jo is. It says “'+SAYS.reload+'” '+used+', so trying again leads to the sign-in page.'
       : act === 'r' ? 'The app can’t tell who Jo is, so it shows the sign-in page. '+used+', so another reload won’t help.'
       : act === 'c' ? 'The Dashboard asks again by itself. '+used+', so the app shows the sign-in page.'
       : 'The app signs Jo out here anyway.'+unpaid)
   if (status === 'overlap') return expired+'The Dashboard sends three requests at once, so the app offers refresh token #'+held.token
     +' three times. The first gets #'+swap.token+(step.lost ? ', but that reply is lost' : '')+'. The others are refused, so the app drops its tokens and shows the sign-in page.'
   return expired+'The app offers refresh token #'+held.token+', but auth-service '
-    +(before ? 'only keeps #'+before : 'has no valid one for Jo')+'. The app shows the sign-in page.'+unpaid
+    +(before ? 'only keeps #'+before : 'has no valid one for Jo')+'. '+(act === 'p' && step.today ? 'The app keeps Jo’s form and says “'+SAYS.payment+'”' : 'The app shows the sign-in page.')+unpaid
 }

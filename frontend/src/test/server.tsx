@@ -4,6 +4,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import api from '../services/api';
 
+// jsdom has no layout, so it can't scroll
+Element.prototype.scrollIntoView = () => {};
+
 export const CHECKING = '11111111-1111-1111-1111-111111111111';
 export const SAVINGS = '22222222-2222-2222-2222-222222222222';
 
@@ -31,7 +34,8 @@ export function serve(answer: (method: string, path: string) => Answer) {
 }
 
 export function Providers({ children }: { children: ReactNode }) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  // Answers stay fresh for 5 minutes, as in App.tsx, so a test sees a changed balance only if the app refetches
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 1000 * 60 * 5 } } });
   return (
     <QueryClientProvider client={client}>
       <MemoryRouter>{children}</MemoryRouter>

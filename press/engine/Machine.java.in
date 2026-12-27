@@ -6,7 +6,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.teavm.jso.JSExport;
 import com.financeflow.transaction.dto.*;
 import com.financeflow.transaction.exception.*;
@@ -23,8 +22,10 @@ public class Machine {
     final List<Transaction> rows = new ArrayList<>();
     private int references;
     private final Map<String, Transaction> keys = new HashMap<>();
+    private final Map<String, MoneyRefusal> refusals = new HashMap<>();
     private final Machine accountRepository = this;
     private final Machine transactionRepository = this;
+    private final Machine entityManager = this;
     private final Machine log = this;
     private Power power; // Power cut only: notes each write
 
@@ -70,27 +71,48 @@ public class Machine {
         return findByIdWithLock(id).filter(a -> a.getUserId().equals(userId));
     }
 
-    // Local IDs differ only in the low word. PostgreSQL tests exercise the service's SHA-256 keys.
+    // Sixteen hex digits first, like the service's SHA-256 keys. Local IDs differ only in the low word.
+    // PostgreSQL tests exercise the real hash.
     private String scopeIdempotencyKey(UUID userId, String key) {
-        return key == null ? null : userId.low() + ":" + key;
+        return key == null || key.isBlank() ? null : "000000000000000" + userId.low() + ":" + key;
     }
+
+    // TeaVM lacks this method. It reads the hex digits a request's lock is named after.
+    private static class Long {
+        static long parseUnsignedLong(CharSequence text, int from, int to, int radix) {
+            long value = 0;
+            for (int i = from; i < to; i++) {
+                int digit = Character.digit(text.charAt(i), radix);
+                if (digit < 0) throw new NumberFormatException(text.toString());
+                value = value * radix + digit;
+            }
+            return value;
+        }
+    }
+
+    // Requests run one at a time here, so there is never anyone to wait for.
+    private void lockRequest(long key) {}
     private String generateReferenceNumber() { return Integer.toString(++references); }
     private void info(String message, Object... args) {}
     private void warn(String message, Object... args) {}
     private void save(Account account) {} // Accounts are held by reference.
 
-    private Transaction saveAndFlush(Transaction tx) {
-        if (tx.getIdempotencyKey() != null) keys.put(tx.getIdempotencyKey(), tx);
-        save(tx);
-        if (power != null) power.flush(wallet, till);
-        return tx;
-    }
-
     private Transaction save(Transaction tx) {
         tx.setId(new UUID(0, rows.size() + 1L));
         rows.add(tx);
+        if (tx.getIdempotencyKey() != null) keys.put(tx.getIdempotencyKey(), tx);
         if (power != null) power.insert(tx, tx.getAccountId().equals(wallet.getId()));
         return tx;
+    }
+
+    private MoneyRefusal find(Class<MoneyRefusal> type, String key) { return refusals.get(key); }
+    private void persist(MoneyRefusal refusal) { refusals.put(refusal.getIdempotencyKey(), refusal); }
+    private void refresh(Transaction receipt) {} // The row in memory is the row.
+
+    // The new rows are noted as they are saved. The changed balances follow here, or when an unkeyed
+    // transfer commits.
+    private void flush() {
+        if (power != null) power.flush(wallet, till);
     }
 
 // SERVICE_METHODS
@@ -103,7 +125,7 @@ public class Machine {
     }
 
     @JSExport
-    public static String cash(int openingCents, int amount, int attempts, boolean isDeposit) {
+    public static String cash(int openingCents, int amount, int attempts, boolean isDeposit, String key) {
         Machine m = new Machine(openingCents, Layout.PAIR);
         BigDecimal value = BigDecimal.valueOf(amount, 2);
         StringBuilder output = new StringBuilder();
@@ -111,35 +133,57 @@ public class Machine {
             if (i > 0) output.append(";");
             String outcome;
             String balance = "";
+            int before = m.rows.size();
+            int refused = m.refusals.size();
             try {
                 TransactionDto receipt = isDeposit
-                        ? m.deposit(DepositRequest.builder().accountId(m.wallet.getId()).amount(value).build(), OWNER)
-                        : m.withdraw(WithdrawRequest.builder().accountId(m.wallet.getId()).amount(value).build(), OWNER);
-                outcome = "paid," + receipt.getReferenceNumber();
+                        ? m.deposit(DepositRequest.builder().accountId(m.wallet.getId()).amount(value).build(), OWNER, key)
+                        : m.withdraw(WithdrawRequest.builder().accountId(m.wallet.getId()).amount(value).build(), OWNER, key);
+                outcome = (before == m.rows.size() ? "repeat," : "paid,") + receipt.getReferenceNumber();
                 balance = Integer.toString(cents(receipt.getBalanceAfter()));
             } catch (InsufficientFundsException e) {
                 outcome = "short,0";
+            } catch (MoneyRefusedException e) {
+                outcome = m.refused(e, refused);
             }
             output.append(outcome + "," + cents(m.wallet.getBalance()) + ",0," + m.rows.size() + "," + balance);
         }
         return output.toString();
     }
 
+    // A refusal under a key is recorded, so the first one says why and every later one is a repeat of it.
+    private String refused(MoneyRefusedException e, int before) {
+        if (refusals.size() == before) return "refused,0";
+        if (e.getRefusal().getStatus() == 404) return "missing,0";
+        return e.getMessage().startsWith("Insufficient funds") ? "short,0" : "cancelled,0";
+    }
+
     private String attempt(Account from, Account to, int amount, String key, String note) {
+        return attempt(from, to, amount, key, note, false);
+    }
+
+    // Send a transfer, or only ask the bank what became of it.
+    private String attempt(Account from, Account to, int amount, String key, String note, boolean ask) {
         TransferRequest request = TransferRequest.builder().fromAccountId(from.getId())
                 .toAccountId(to.getId()).amount(BigDecimal.valueOf(amount, 2)).description(note).build();
         int before = rows.size();
+        int refused = refusals.size();
         String outcome;
         String receiptBalance = "";
         String returnedNote = "";
         try {
-            TransactionDto receipt = transfer(request, from.getUserId(), key);
+            TransactionDto receipt = ask
+                    ? settle(new MoneyMove(TransactionType.TRANSFER_OUT, from.getId(), to.getId(), request.getAmount(), null, null), from.getUserId(), key)
+                    : transfer(request, from.getUserId(), key);
+            flush();
             receiptBalance = Integer.toString(cents(receipt.getBalanceAfter()));
             returnedNote = receipt.getDescription();
             outcome = (before == rows.size() ? "repeat" : "paid") + ","
                     + receipt.getReferenceNumber().split("-")[0];
         } catch (IdempotencyKeyConflictException e) {
             outcome = "conflict,0";
+        } catch (MoneyRefusedException e) {
+            outcome = refused(e, refused);
         } catch (InsufficientFundsException e) {
             outcome = "short,0";
         } catch (AccountNotFoundException e) {
@@ -270,15 +314,18 @@ public class Machine {
     private String run(String tape, String recipients, int fundingIndex) {
         StringBuilder output = new StringBuilder();
         int index = 0;
-        for (String entry : tape.split(",")) {
+        for (String request : tape.split(",")) {
             if (output.length() > 0) output.append(";");
+            // ?A6000 asks what became of A6000 and can't move money.
+            boolean ask = request.startsWith("?");
+            String entry = ask ? request.substring(1) : request;
             int amount = Integer.parseInt(entry.substring(1));
             String key = entry.startsWith("_") ? null : entry.substring(0, 1);
             Account to = recipients != null && recipients.charAt(index) == 'S' ? savings : till;
             // Sam starts with the money. Jo sends in the opposite direction on every attempt.
             output.append(fundingIndex >= 0 && index != fundingIndex
-                    ? attempt(till, wallet, amount, key, null)
-                    : attempt(wallet, to, amount, key, null));
+                    ? attempt(till, wallet, amount, key, null, ask)
+                    : attempt(wallet, to, amount, key, null, ask));
             index++;
         }
         return output.toString();

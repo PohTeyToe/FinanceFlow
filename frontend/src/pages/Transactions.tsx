@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
+  Alert,
   Box,
   Typography,
   Card,
@@ -16,15 +17,13 @@ import {
   DialogTitle,
   DialogContent,
   DialogActions,
-  Alert,
-  Snackbar,
 } from '@mui/material';
 import {
   FilterList as FilterIcon,
   Clear as ClearIcon,
   Add as AddIcon,
 } from '@mui/icons-material';
-import { useTransactions, useDeposit, useWithdraw } from '../hooks/useTransactions';
+import { useTransactions, usePayments } from '../hooks/useTransactions';
 import { useAccounts } from '../hooks/useAccounts';
 import TransactionList from '../components/TransactionList';
 import { ErrorAlert } from '../components/common';
@@ -58,20 +57,15 @@ export default function Transactions() {
     size: 10,
   });
   const [showFilters, setShowFilters] = useState(false);
-  const [depositDialogOpen, setDepositDialogOpen] = useState(false);
-  const [withdrawDialogOpen, setWithdrawDialogOpen] = useState(false);
-  const [transactionForm, setTransactionForm] = useState({
-    accountId: '',
-    amount: 0,
-    description: '',
-    category: '',
-  });
-  const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' as 'success' | 'error' });
+  const [action, setAction] = useState<'deposit' | 'withdraw' | null>(null);
+  const { pending, revision, dismiss, draft } = usePayments();
+  // Invalidate a dialog prepared before a send or a decision in another tab.
+  useEffect(() => {
+    setAction(draft && draft.action !== 'transfer' ? draft.action : null);
+  }, [pending, revision, draft]);
 
   const { data: accounts } = useAccounts();
   const { data: transactionsData, isLoading, error, refetch } = useTransactions(filters);
-  const deposit = useDeposit();
-  const withdraw = useWithdraw();
 
   const handleFilterChange = (key: keyof TransactionFilters, value: string | number) => {
     setFilters((prev) => ({
@@ -87,46 +81,9 @@ export default function Transactions() {
 
   const hasActiveFilters = filters.accountId || filters.type || filters.category || filters.startDate || filters.endDate;
 
-  const handleDepositSubmit = async () => {
-    try {
-      await deposit.mutateAsync({
-        accountId: transactionForm.accountId,
-        amount: transactionForm.amount,
-        description: transactionForm.description,
-        category: transactionForm.category,
-      });
-      setDepositDialogOpen(false);
-      setTransactionForm({ accountId: '', amount: 0, description: '', category: '' });
-      setSnackbar({ open: true, message: 'Deposit successful', severity: 'success' });
-    } catch {
-      setSnackbar({ open: true, message: 'Deposit failed', severity: 'error' });
-    }
-  };
-
-  const handleWithdrawSubmit = async () => {
-    try {
-      await withdraw.mutateAsync({
-        accountId: transactionForm.accountId,
-        amount: transactionForm.amount,
-        description: transactionForm.description,
-        category: transactionForm.category,
-      });
-      setWithdrawDialogOpen(false);
-      setTransactionForm({ accountId: '', amount: 0, description: '', category: '' });
-      setSnackbar({ open: true, message: 'Withdrawal successful', severity: 'success' });
-    } catch {
-      setSnackbar({ open: true, message: 'Withdrawal failed. Check your balance.', severity: 'error' });
-    }
-  };
-
-  const openDepositDialog = () => {
-    setTransactionForm({ accountId: accounts?.[0]?.id || '', amount: 0, description: '', category: '' });
-    setDepositDialogOpen(true);
-  };
-
-  const openWithdrawDialog = () => {
-    setTransactionForm({ accountId: accounts?.[0]?.id || '', amount: 0, description: '', category: '' });
-    setWithdrawDialogOpen(true);
+  const openDialog = (kind: 'deposit' | 'withdraw') => {
+    dismiss();
+    setAction(kind);
   };
 
   return (
@@ -151,10 +108,10 @@ export default function Transactions() {
           </Typography>
         </Box>
         <Box sx={{ display: 'flex', gap: 1 }}>
-          <Button variant="outlined" startIcon={<AddIcon />} onClick={openDepositDialog}>
+          <Button variant="outlined" disabled={!!pending} startIcon={<AddIcon />} onClick={() => openDialog('deposit')}>
             Deposit
           </Button>
-          <Button variant="outlined" color="error" startIcon={<AddIcon />} onClick={openWithdrawDialog}>
+          <Button variant="outlined" color="error" disabled={!!pending} startIcon={<AddIcon />} onClick={() => openDialog('withdraw')}>
             Withdraw
           </Button>
         </Box>
@@ -311,148 +268,103 @@ export default function Transactions() {
         </Box>
       )}
 
-      {/* Deposit Dialog */}
-      <Dialog open={depositDialogOpen} onClose={() => setDepositDialogOpen(false)} maxWidth="sm" fullWidth>
-        <DialogTitle>Make a Deposit</DialogTitle>
-        <DialogContent>
-          <TextField
-            fullWidth
-            select
-            label="Account"
-            value={transactionForm.accountId}
-            onChange={(e) => setTransactionForm({ ...transactionForm, accountId: e.target.value })}
-            sx={{ mt: 2 }}
-          >
-            {accounts?.map((account) => (
-              <MenuItem key={account.id} value={account.id}>
-                {account.accountName} ({account.accountNumber})
-              </MenuItem>
-            ))}
-          </TextField>
-          <TextField
-            fullWidth
-            label="Amount"
-            type="number"
-            value={transactionForm.amount || ''}
-            onChange={(e) => setTransactionForm({ ...transactionForm, amount: parseFloat(e.target.value) || 0 })}
-            sx={{ mt: 2 }}
-            InputProps={{
-              startAdornment: <InputAdornment position="start">$</InputAdornment>,
-            }}
-          />
-          <TextField
-            fullWidth
-            label="Description (optional)"
-            value={transactionForm.description}
-            onChange={(e) => setTransactionForm({ ...transactionForm, description: e.target.value })}
-            sx={{ mt: 2 }}
-          />
-          <TextField
-            fullWidth
-            select
-            label="Category"
-            value={transactionForm.category}
-            onChange={(e) => setTransactionForm({ ...transactionForm, category: e.target.value })}
-            sx={{ mt: 2 }}
-          >
-            {categories.map((cat) => (
-              <MenuItem key={cat} value={cat}>
-                {cat}
-              </MenuItem>
-            ))}
-          </TextField>
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button onClick={() => setDepositDialogOpen(false)}>Cancel</Button>
-          <Button
-            variant="contained"
-            onClick={handleDepositSubmit}
-            disabled={!transactionForm.accountId || !transactionForm.amount || deposit.isPending}
-          >
-            {deposit.isPending ? 'Processing...' : 'Deposit'}
-          </Button>
-        </DialogActions>
-      </Dialog>
-
-      {/* Withdraw Dialog */}
-      <Dialog open={withdrawDialogOpen} onClose={() => setWithdrawDialogOpen(false)} maxWidth="sm" fullWidth>
-        <DialogTitle>Make a Withdrawal</DialogTitle>
-        <DialogContent>
-          <TextField
-            fullWidth
-            select
-            label="Account"
-            value={transactionForm.accountId}
-            onChange={(e) => setTransactionForm({ ...transactionForm, accountId: e.target.value })}
-            sx={{ mt: 2 }}
-          >
-            {accounts?.map((account) => (
-              <MenuItem key={account.id} value={account.id}>
-                {account.accountName} (Balance: ${account.balance.toFixed(2)})
-              </MenuItem>
-            ))}
-          </TextField>
-          <TextField
-            fullWidth
-            label="Amount"
-            type="number"
-            value={transactionForm.amount || ''}
-            onChange={(e) => setTransactionForm({ ...transactionForm, amount: parseFloat(e.target.value) || 0 })}
-            sx={{ mt: 2 }}
-            InputProps={{
-              startAdornment: <InputAdornment position="start">$</InputAdornment>,
-            }}
-          />
-          <TextField
-            fullWidth
-            label="Description (optional)"
-            value={transactionForm.description}
-            onChange={(e) => setTransactionForm({ ...transactionForm, description: e.target.value })}
-            sx={{ mt: 2 }}
-          />
-          <TextField
-            fullWidth
-            select
-            label="Category"
-            value={transactionForm.category}
-            onChange={(e) => setTransactionForm({ ...transactionForm, category: e.target.value })}
-            sx={{ mt: 2 }}
-          >
-            {categories.map((cat) => (
-              <MenuItem key={cat} value={cat}>
-                {cat}
-              </MenuItem>
-            ))}
-          </TextField>
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button onClick={() => setWithdrawDialogOpen(false)}>Cancel</Button>
-          <Button
-            variant="contained"
-            color="error"
-            onClick={handleWithdrawSubmit}
-            disabled={!transactionForm.accountId || !transactionForm.amount || withdraw.isPending}
-          >
-            {withdraw.isPending ? 'Processing...' : 'Withdraw'}
-          </Button>
-        </DialogActions>
-      </Dialog>
-
-      {/* Snackbar */}
-      <Snackbar
-        open={snackbar.open}
-        autoHideDuration={4000}
-        onClose={() => setSnackbar({ ...snackbar, open: false })}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-      >
-        <Alert
-          onClose={() => setSnackbar({ ...snackbar, open: false })}
-          severity={snackbar.severity}
-          sx={{ width: '100%' }}
-        >
-          {snackbar.message}
-        </Alert>
-      </Snackbar>
+      {action && !pending && (
+        <CashDialog key={revision} action={action} onClose={() => {
+          setAction(null);
+          if (draft?.action === action) dismiss();
+        }} />
+      )}
     </Box>
+  );
+}
+
+interface CashDialogProps {
+  action: 'deposit' | 'withdraw';
+  onClose: () => void;
+}
+
+function CashDialog({ action, onClose }: CashDialogProps) {
+  const { send, draft, notice } = usePayments();
+  const restored = draft?.action === action ? draft.data : undefined;
+  const { data: accounts } = useAccounts(restored ? 'missing' : true);
+  const [accountId, setAccountId] = useState(restored?.accountId ?? accounts?.[0]?.id ?? '');
+  const [amount, setAmount] = useState(restored?.amount.toString() ?? '');
+  const [description, setDescription] = useState(restored?.description ?? '');
+  const [category, setCategory] = useState(restored?.category ?? '');
+  const deposit = action === 'deposit';
+  const value = Number(amount);
+  const balance = accounts?.find((account) => account.id === accountId)?.balance ?? 0;
+  const overdrawn = !deposit && value > balance;
+  const valid = value > 0 && value <= 1_000_000 && Number(value.toFixed(2)) === value && !overdrawn;
+
+  const submit = () => {
+    send({ action, data: { accountId, amount: value, description, category: category || undefined } });
+    onClose();
+  };
+
+  return (
+    <Dialog open onClose={onClose} maxWidth="sm" fullWidth>
+      <DialogTitle>{deposit ? 'Make a Deposit' : 'Make a Withdrawal'}</DialogTitle>
+      <DialogContent>
+        {restored && <Alert severity="info">{notice}</Alert>}
+        <TextField
+          fullWidth
+          select
+          label="Account"
+          value={accountId}
+          onChange={(event) => setAccountId(event.target.value)}
+          sx={{ mt: 2 }}
+        >
+          {accounts?.map((account) => (
+            <MenuItem key={account.id} value={account.id}>
+              {account.accountName} ({deposit ? account.accountNumber : `$${account.balance.toFixed(2)}`})
+            </MenuItem>
+          ))}
+        </TextField>
+        <TextField
+          fullWidth
+          label="Amount"
+          type="number"
+          value={amount}
+          onChange={(event) => setAmount(event.target.value)}
+          error={!!amount && !valid}
+          helperText={overdrawn ? 'Amount exceeds available balance' : amount && !valid ? 'Enter $0.01 to $1,000,000 with at most two decimal places.' : ''}
+          inputProps={{ min: 0.01, max: 1000000, step: 0.01 }}
+          InputProps={{ startAdornment: <InputAdornment position="start">$</InputAdornment> }}
+          sx={{ mt: 2 }}
+        />
+        <TextField
+          fullWidth
+          label="Description (optional)"
+          value={description}
+          onChange={(event) => setDescription(event.target.value)}
+          inputProps={{ maxLength: 500 }}
+          sx={{ mt: 2 }}
+        />
+        <TextField
+          fullWidth
+          select
+          label="Category"
+          value={category}
+          onChange={(event) => setCategory(event.target.value)}
+          sx={{ mt: 2 }}
+        >
+          {categories.map((cat) => (
+            <MenuItem key={cat} value={cat}>{cat}</MenuItem>
+          ))}
+        </TextField>
+      </DialogContent>
+      <DialogActions sx={{ px: 3, pb: 2 }}>
+        <Button onClick={onClose}>Cancel</Button>
+        <Button
+          variant="contained"
+          color={deposit ? 'primary' : 'error'}
+          onClick={submit}
+          disabled={!accountId || !valid}
+        >
+          {deposit ? 'Deposit' : 'Withdraw'}
+        </Button>
+      </DialogActions>
+    </Dialog>
   );
 }

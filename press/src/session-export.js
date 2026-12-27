@@ -257,7 +257,7 @@ function lines(step) {
   const { device, at, act, status, calls, held, kept } = step
   const code = [], add = text => code.push('        '+text)
   const does = act === 'p' ? 'pays the Cafe' : act === 'c' ? 'opens the Dashboard' : act === 'r' ? 'reloads the page' : ACTIONS[act].toLowerCase()
-  add('// '+clock(at)+' '+DEVICES[device]+' '+does+(status === 'idle' ? ': on the sign-in page, nothing sent' : ''))
+  add('// '+clock(at)+' '+DEVICES[device]+' '+does+(status === 'idle' ? held?.shut === 'unsure' ? ': can’t verify the sign-in, nothing sent' : ': on the sign-in page, nothing sent' : ''))
   if (status === 'idle') return code.join('\n')
   if (act === 'i') add('signIn('+calls[0].token+');')
   else {
@@ -266,7 +266,7 @@ function lines(step) {
     if (!swaps.length && act !== 'o') add('request('+left+', true);'+(step.paid ? ' // receipt #'+step.paid : ''))
     if (swaps.length) {
       add('request('+left+', false);')
-      if (swaps.length > 1 && swaps[0].ok) add('refreshTogether('+number+', '+swaps[0].token+');')
+      if (status === 'overlap') add('refreshTogether('+number+', '+swaps[0].token+');')
       else for (const swap of swaps) add('refresh('+number+', '+swap.token+');')
       // The reply is lost, so the app still has the old token. It no longer works.
       if (status === 'lost' && swaps.length === 1) add('refresh('+number+', 0); // the reply was lost, and trying again is refused')
