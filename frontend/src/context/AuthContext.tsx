@@ -1,3 +1,4 @@
+import { storage } from '../services/storageKeys';
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { AuthResponse, User, LoginRequest, RegisterRequest } from '../types';
@@ -25,6 +26,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [attempt, setAttempt] = useState(0);
   const retrySession = useCallback(() => setAttempt((value) => value + 1), []);
   const queryClient = useQueryClient();
+  const localStorage = storage();
 
   const isAuthenticated = !!user;
 
@@ -57,7 +59,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     checkAuth();
     return () => { active = false; };
-  }, [attempt]);
+  }, [attempt, localStorage]);
 
   useEffect(() => {
     const checkOwner = () => {
@@ -74,7 +76,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       window.removeEventListener('pageshow', checkOwner);
       document.removeEventListener('visibilitychange', checkOwner);
     };
-  }, [user, queryClient]);
+  }, [user, queryClient, localStorage]);
 
   const startSession = useCallback((response: AuthResponse) => {
     // Someone else may have used this tab, so forget their balances
@@ -86,7 +88,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     bindSession(response.user.id);
     setSessionUnavailable(false);
     setUser(response.user);
-  }, [queryClient]);
+  }, [queryClient, localStorage]);
 
   const login = useCallback(async (credentials: LoginRequest) => {
     startSession(await authService.login(credentials));
@@ -114,7 +116,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setUser(null);
       queryClient.clear();
     }
-  }, [user, queryClient]);
+  }, [user, queryClient, localStorage]);
 
   return (
     <AuthContext.Provider

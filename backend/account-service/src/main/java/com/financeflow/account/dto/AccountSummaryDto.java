@@ -1,6 +1,7 @@
 package com.financeflow.account.dto;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.UUID;
 
 import com.financeflow.account.model.Account;
@@ -22,6 +23,7 @@ public class AccountSummaryDto {
     private AccountType accountType;
     private String accountName;
     private BigDecimal balance;
+    private Instant createdAt;
 
     public static AccountSummaryDto fromEntity(Account account) {
         return AccountSummaryDto.builder()
@@ -30,6 +32,7 @@ public class AccountSummaryDto {
                 .accountType(account.getAccountType())
                 .accountName(account.getAccountName())
                 .balance(account.getBalance())
+                .createdAt(account.getCreatedAt())
                 .build();
     }
 }

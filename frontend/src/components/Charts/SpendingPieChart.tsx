@@ -1,67 +1,24 @@
-import { PieChart, Pie, Cell, ResponsiveContainer, Legend, Tooltip } from 'recharts';
-import { Box, Typography, useTheme } from '@mui/material';
 import type { SpendingByCategory } from '../../types';
+import { money } from '../../bank/format';
 
-interface SpendingPieChartProps {
-  data: SpendingByCategory[];
-}
-
-const COLORS = ['#2563eb', '#7c3aed', '#10b981', '#f59e0b', '#ef4444', '#06b6d4', '#ec4899', '#8b5cf6'];
-
-export default function SpendingPieChart({ data }: SpendingPieChartProps) {
-  const theme = useTheme();
-
-  const formatCurrency = (value: number) => {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: 'USD',
-      maximumFractionDigits: 0,
-    }).format(value);
-  };
-
-  if (data.length === 0) {
-    return (
-      <Box sx={{ py: 8, textAlign: 'center' }}>
-        <Typography color="text.secondary">No spending data available</Typography>
-      </Box>
-    );
-  }
-
-  return (
-    <ResponsiveContainer width="100%" height={350}>
-      <PieChart>
-        <Pie
-          data={data}
-          cx="50%"
-          cy="50%"
-          innerRadius="45%"
-          outerRadius="90%"
-          paddingAngle={2}
-          dataKey="amount"
-          nameKey="category"
-        >
-          {data.map((_, index) => (
-            <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-          ))}
-        </Pie>
-        <Tooltip
-          formatter={(value: number) => formatCurrency(value)}
-          contentStyle={{
-            backgroundColor: theme.palette.background.paper,
-            border: `1px solid ${theme.palette.divider}`,
-            borderRadius: 8,
-          }}
-        />
-        <Legend
-          verticalAlign="bottom"
-          wrapperStyle={{ paddingTop: 16 }}
-          formatter={(category, _entry, index) => (
-            <span style={{ color: theme.palette.text.primary }}>
-              {category} {data[index].percentage.toFixed(1)}%
-            </span>
-          )}
-        />
-      </PieChart>
-    </ResponsiveContainer>
-  );
+const colors = ['#137c70', '#de603a', '#efb857', '#348899', '#7d5e79', '#83bdb1', '#cd8b65', '#406077'];
+export default function SpendingPieChart({ data }: { data: SpendingByCategory[] }) {
+  const total = data.reduce((sum, row) => sum + row.amount, 0);
+  if (!total) return <p className="quiet">No spending data available</p>;
+  let angle = 0;
+  const stops = data.map((row, i) => {
+    const start = angle;
+    angle += 360 * row.amount / total;
+    return colors[i % colors.length] + ' ' + start + 'deg ' + angle + 'deg';
+  });
+  return <div className="spending">
+    <div className="ring" style={{ background: 'conic-gradient(' + stops.join(',') + ')' }}>
+      <span>{money(total)}</span>
+    </div>
+    <ul>{data.map((row, i) => <li key={row.category}>
+      <i aria-hidden="true" style={{ backgroundColor: colors[i % colors.length] }} />
+      <span>{row.category} <small>{row.percentage.toFixed(1)}%</small></span>
+      <b>{money(row.amount)}</b>
+    </li>)}</ul>
+  </div>;
 }

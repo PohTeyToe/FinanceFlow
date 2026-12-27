@@ -1,3 +1,4 @@
+import { storage, ownerKey, storageEventKey } from '../../services/storageKeys';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Alert, Button } from '@mui/material';
 import { useLocation } from 'react-router-dom';
@@ -37,7 +38,7 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
   }, [sent, queued, answer, problem, damaged, pathname]);
 
   const publish = useCallback((next: ReturnType<typeof readJournal>, decision?: Decision) => {
-    if (userId !== localStorage.getItem('sessionUser')) return;
+    if (userId !== storage().getItem(ownerKey)) return;
     const previous = latest.current;
     latest.current = next;
     setJournal(next);
@@ -79,7 +80,7 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
 
   useEffect(() => {
     const sync = (event: StorageEvent) => {
-      if (event.key === storageKey || event.key === null) publish(readJournal());
+      if (event.key === storageEventKey(storageKey) || event.key === null) publish(readJournal());
     };
     const offline = () => setOnline(false);
     window.addEventListener('storage', sync);
@@ -107,7 +108,7 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
     setOnline(navigator.onLine);
     setProblem(undefined);
     setAnswer(undefined);
-    setQueued(details(request));
+    setQueued({ ...details(request), toAccountId: request.action === 'transfer' ? request.data.toAccountId : undefined });
     // Avoid announcing another tab for the ordinary asynchronous lock acquisition.
     const wait = window.setTimeout(() => setWaitingForTab(true), 200);
     transact(userId, publish, { request, revision: journal.revision })
@@ -140,23 +141,26 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
     return `We can’t reach the bank to check your ${name}.`;
   }
 
+  const pendingNotice = pending && (
+    <Alert severity="warning" sx={{ mb: 2 }} action={
+      sent && (sent.unreachable || problem) && online && !checking &&
+      <Button color="inherit" size="small" sx={{ whiteSpace: 'nowrap' }} onClick={check}>Check now</Button>
+    }>
+      {progress()}
+    </Alert>
+  );
+
   return (
     <PaymentContext.Provider value={{
-      pending, revision: journal.revision, send, receipt, dismiss, draft: answer?.draft, notice,
+      pending, pendingNotice, waitingToSend: !!queued && !sent,
+      revision: journal.revision, send, receipt, dismiss, draft: answer?.draft, notice,
     }}>
       {damaged && (
         <Alert severity="warning" sx={{ mb: 2 }} onClose={() => setDamaged(false)}>
           We couldn’t read some saved payments. Check recent transactions before paying again.
         </Alert>
       )}
-      {pending && (
-        <Alert severity="warning" sx={{ mb: 2 }} action={
-          sent && (sent.unreachable || problem) && online && !checking &&
-          <Button color="inherit" size="small" sx={{ whiteSpace: 'nowrap' }} onClick={check}>Check now</Button>
-        }>
-          {progress()}
-        </Alert>
-      )}
+      {pathname !== '/transfer' && pendingNotice}
       {problem && !pending && (
         <Alert sx={{ mb: 2 }} severity="error">
           Your browser couldn’t save the request for your {label}{accountName}. Nothing was sent.

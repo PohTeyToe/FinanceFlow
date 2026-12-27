@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 468 352">
+  <defs>
+    <path id="panes" d="M5 9h6v12H5zm12 0h6v12h-6zm16 0h6v12h-6zm18 0h6v12h-6zM42 27h7v19h-7zm0-29h7v6h-7z" fill="#ffd36b"/>
+  </defs>
+  <use href="#panes" x="91" y="183"/>
+  <use href="#panes" transform="translate(145 210) scale(.88)"/>
+  <use href="#panes" transform="translate(206 236) scale(.72)"/>
+  <use href="#panes" transform="translate(81 225) scale(1.17)"/>
+  <use href="#panes" transform="translate(147 246) scale(.76)"/>
+</svg>

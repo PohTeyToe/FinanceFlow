@@ -123,16 +123,16 @@ ON CONFLICT (email) DO NOTHING;
 -- =====================
 -- SEED DATA: Demo Accounts
 -- =====================
-INSERT INTO accounts (id, user_id, account_number, account_type, account_name, balance, currency) VALUES
+INSERT INTO accounts (id, user_id, account_number, account_type, account_name, balance, currency, created_at) VALUES
     -- John Doe's accounts
-    ('11111111-1111-1111-1111-111111111111', 'a1b2c3d4-e5f6-7890-abcd-ef1234567890', 'CHK-001-0001', 'CHECKING', 'Primary Checking', 5420.50, 'USD'),
-    ('22222222-2222-2222-2222-222222222222', 'a1b2c3d4-e5f6-7890-abcd-ef1234567890', 'SAV-001-0001', 'SAVINGS', 'Emergency Fund', 15000.00, 'USD'),
-    ('33333333-3333-3333-3333-333333333333', 'a1b2c3d4-e5f6-7890-abcd-ef1234567890', 'CRD-001-0001', 'CREDIT', 'Rewards Credit', -1250.75, 'USD'),
+    ('11111111-1111-1111-1111-111111111111', 'a1b2c3d4-e5f6-7890-abcd-ef1234567890', 'CHK-001-0001', 'CHECKING', 'Primary Checking', 5420.50, 'USD', NOW() - INTERVAL '1 year'),
+    ('22222222-2222-2222-2222-222222222222', 'a1b2c3d4-e5f6-7890-abcd-ef1234567890', 'SAV-001-0001', 'SAVINGS', 'Emergency Fund', 15000.00, 'USD', NOW() - INTERVAL '1 year'),
+    ('33333333-3333-3333-3333-333333333333', 'a1b2c3d4-e5f6-7890-abcd-ef1234567890', 'CRD-001-0001', 'CREDIT', 'Rewards Credit', -1250.75, 'USD', NOW() - INTERVAL '1 year'),
     -- Jane Smith's accounts
-    ('44444444-4444-4444-4444-444444444444', 'b2c3d4e5-f6a7-8901-bcde-f12345678901', 'CHK-002-0001', 'CHECKING', 'Main Checking', 8750.25, 'USD'),
-    ('55555555-5555-5555-5555-555555555555', 'b2c3d4e5-f6a7-8901-bcde-f12345678901', 'SAV-002-0001', 'SAVINGS', 'Vacation Fund', 3500.00, 'USD'),
+    ('44444444-4444-4444-4444-444444444444', 'b2c3d4e5-f6a7-8901-bcde-f12345678901', 'CHK-002-0001', 'CHECKING', 'Main Checking', 8750.25, 'USD', NOW() - INTERVAL '1 year'),
+    ('55555555-5555-5555-5555-555555555555', 'b2c3d4e5-f6a7-8901-bcde-f12345678901', 'SAV-002-0001', 'SAVINGS', 'Vacation Fund', 3500.00, 'USD', NOW() - INTERVAL '1 year'),
     -- Demo User's accounts
-    ('66666666-6666-6666-6666-666666666666', 'c3d4e5f6-a7b8-9012-cdef-123456789012', 'CHK-003-0001', 'CHECKING', 'Checking', 2500.00, 'USD')
+    ('66666666-6666-6666-6666-666666666666', 'c3d4e5f6-a7b8-9012-cdef-123456789012', 'CHK-003-0001', 'CHECKING', 'Checking', 2500.00, 'USD', NOW() - INTERVAL '1 year')
 ON CONFLICT (account_number) DO NOTHING;
 
 -- =====================

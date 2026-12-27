@@ -36,6 +36,7 @@ export enum AccountType {
 
 // What GET /accounts lists. It leaves closed accounts out, so every one here is open.
 export interface Account {
+  createdAt?: string;
   id: string;
   accountNumber: string;
   accountName: string;
@@ -80,6 +81,7 @@ export interface Transaction {
   category?: string;
   status: TransactionStatus;
   referenceNumber: string;
+  balanceAfter?: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -175,14 +177,6 @@ export interface AccountSummaryResponse {
   comparedToLastMonth: number;
 }
 
-// Time series data for charts (derived from MonthlyTrend)
-export interface IncomeVsExpensesData {
-  period: string;
-  income: number;
-  expenses: number;
-  savings: number;
-}
-
 // Backend response for income-vs-expenses endpoint (single aggregate)
 export interface IncomeVsExpensesResponse {
   startDate: string;
@@ -190,15 +184,6 @@ export interface IncomeVsExpensesResponse {
   totalIncome: number;
   totalExpenses: number;
   netSavings: number;
-  savingsRate: number;
-}
-
-// Legacy type for backward compatibility
-export interface IncomeVsExpenses {
-  period: string;
-  income: number;
-  expenses: number;
-  savings: number;
   savingsRate: number;
 }
 

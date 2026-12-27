@@ -1,3 +1,4 @@
+import { storage, accessKey, ownerKey, journalKey } from './storageKeys';
 import { isAxiosError } from 'axios';
 import api, { PaymentSignInError } from './api';
 import type { MoneyRequest, Transaction } from '../types';
@@ -14,7 +15,7 @@ export interface Pending {
   unreachable?: boolean;
 }
 
-export type Payment = Pick<Pending, 'action' | 'accountId' | 'amount'>;
+export type Payment = Pick<Pending, 'action' | 'accountId' | 'amount' | 'toAccountId' | 'unreachable'>;
 
 export function details({ action, data }: MoneyRequest): Payment {
   return { action, amount: data.amount, accountId: action === 'transfer' ? data.fromAccountId : data.accountId };
@@ -43,7 +44,7 @@ interface Journal {
 }
 
 // Keep the original storage key so upgrading doesn't forget earlier unanswered transfers.
-export const storageKey = 'unansweredTransfers';
+export const storageKey = journalKey;
 const newKey = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');
 
@@ -65,7 +66,7 @@ function validEntry(entry: Pending) {
     && (entry.unreachable === undefined || typeof entry.unreachable === 'boolean');
 }
 
-export function readJournal(value = localStorage.getItem(storageKey)): Journal {
+export function readJournal(value = storage().getItem(storageKey)): Journal {
   const journal: Journal = { revision: '', open: [] };
   if (value === null) return journal;
   try {
@@ -102,7 +103,7 @@ export function readJournal(value = localStorage.getItem(storageKey)): Journal {
 type Publish = (journal: Journal, answer?: Decision) => void;
 
 function save(journal: Journal, publish: Publish, answer?: Decision) {
-  localStorage.setItem(storageKey, JSON.stringify(journal));
+  storage().setItem(storageKey, JSON.stringify(journal));
   publish(journal, answer);
 }
 
@@ -128,12 +129,11 @@ function acquire(name: string): Promise<IDBDatabase> {
   });
 }
 
-async function exclusive(work: () => Promise<void>): Promise<void> {
-  const name = 'financeflow-money';
+export async function exclusive<T>(work: () => Promise<T>, name = 'financeflow-money'): Promise<T> {
   if (navigator.locks) return navigator.locks.request(name, work);
   const lock = await acquire(name);
   try {
-    await work();
+    return await work();
   } finally {
     lock.close();
   }
@@ -185,12 +185,12 @@ export function transact(
 ): Promise<void> {
   const clicked = withdrawals;
   return exclusive(async () => {
-    const stillSignedIn = () => localStorage.getItem('sessionUser') === userId && !!localStorage.getItem('accessToken');
+    const stillSignedIn = () => storage().getItem(ownerKey) === userId && !!storage().getItem(accessKey);
     if (!stillSignedIn()) return;
     let journal = readJournal();
     if (journal.damaged !== undefined) {
       // Preserve the entire original before replacing anything. A full store stops the send.
-      localStorage.setItem(storageKey + '.unreadable.' + newKey(), journal.damaged);
+      storage().setItem(storageKey + '.unreadable.' + newKey(), journal.damaged);
       delete journal.damaged;
       save(journal, publish);
     } else {

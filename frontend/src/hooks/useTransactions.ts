@@ -1,13 +1,24 @@
-import { createContext, useContext, useCallback } from 'react';
+import { createContext, useContext, useCallback, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import transactionService from '../services/transactionService';
+import { localLedger } from '../bank/snapshot';
 import type { Payment } from '../services/unansweredTransactions';
 import type { MoneyRequest, Transaction, TransactionFilters } from '../types';
 
 export function useTransactions(filters?: TransactionFilters) {
+  const dated = !!(filters?.startDate || filters?.endDate);
+  const { page = 0, size = 10, ...range } = filters ?? {};
   return useQuery({
-    queryKey: ['transactions', filters],
-    queryFn: () => transactionService.getTransactions(filters),
+    queryKey: ['transactions', dated ? range : filters],
+    queryFn: () => dated ? localLedger(range) : transactionService.getTransactions(filters),
+    // Calendar filtering can discard rows at either edge of a page. Count and
+    // paginate the trimmed set, and reuse the same result across page changes.
+    select: result => {
+      if (!dated) return result;
+      const totalPages = Math.ceil(result.totalElements / size);
+      return { ...result, content: result.content.slice(page * size, (page + 1) * size),
+        page, size, totalPages, first: page === 0, last: page + 1 >= totalPages };
+    },
   });
 }
 
@@ -32,6 +43,8 @@ export function useRefreshBalances() {
 
 interface Payments {
   pending?: Payment;
+  pendingNotice?: ReactNode;
+  waitingToSend?: boolean;
   draft?: MoneyRequest;
   notice: string;
   revision: string;

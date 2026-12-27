@@ -1,0 +1,359 @@
+@font-face {
+  font-family: 'DM Sans'; font-weight: 100 1000; font-display: swap;
+  src: url('@fontsource-variable/dm-sans/files/dm-sans-latin-wght-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: Fraunces; font-weight: 100 900; font-display: swap;
+  src: url('@fontsource-variable/fraunces/files/fraunces-latin-standard-normal.woff2') format('woff2');
+}
+
+.bank {
+  --ink: #102f43;
+  --teal: #006458;
+  --paper: #fffdf5;
+  --muted: #4c666f;
+  --line: #cedad5;
+  --hover: #e4f3e9;
+  --panel: #fffef9;
+  --sky: #d4f2f7;
+  --horizon: #fff6d9;
+  --sky-mid: #c3eafa;
+  color: var(--ink);
+  background: var(--paper);
+  min-height: 100vh;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 16px;
+}
+.bank.dark {
+  color-scheme: dark;
+  --ink: #fff8e2;
+  --teal: #90ecd1;
+  --paper: #102c3e;
+  --panel: #14354a;
+  --muted: #b3ced5;
+  --line: #3f697b;
+  --hover: #1b4e5c;
+  --sky: #102c3e;
+  --sky-mid: #19475e;
+  --horizon: #6b8f95;
+}
+.bank :where(h1,h2,h3,p,dl,dd) { margin: 0; }
+.bank :where(h1,h2,h3) {
+  font-family: Fraunces, Georgia, serif;
+  font-weight: 600;
+  letter-spacing: -.043em;
+  line-height: 1.08;
+  overflow-wrap: anywhere;
+}
+.bank h2 { font-size: clamp(27px,2.45vw,36px); }
+:where(.bank) button:where(:not(.MuiButtonBase-root)) {
+  background: transparent;
+  color: inherit;
+  border: none;
+  padding: 0;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.bank button, .bank a { touch-action: manipulation; }
+.bank button svg { flex-shrink: 0; }
+.bank button:disabled { cursor: default; }
+.bank :focus-visible { outline: 3px solid #125dd7; outline-offset: 3px; }
+.dark :focus-visible { outline-color: #ffd465; }
+.bank .sr-only {
+  position: absolute;
+  width: 1px; height: 1px;
+  padding: 0; margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.bank .wrap { width: min(87%, 1240px); margin-inline: auto; }
+.bank .ordinary { padding-block: 36px; overflow-wrap: anywhere; }
+.mast { background: var(--paper); border-bottom: 1px solid var(--line); }
+.scenic .mast { background: var(--sky); border: none; position: relative; isolation: isolate; }
+.scenic .mast::before {
+  content: ''; background: url(./art/texture.svg); opacity: .27; mix-blend-mode: multiply;
+  inset: 0; position: absolute; z-index: -1; pointer-events: none;
+}
+.mast .wrap, .mast nav, .tools { display: flex; align-items: center; }
+.mast .wrap { height: 86px; justify-content: space-between; gap: 16px; }
+.mast button.brand:not(.MuiButtonBase-root) { font-size: 26px; font-weight: 850; letter-spacing: -.06em; }
+.mast nav { gap: clamp(18px, 2.45vw, 40px); }
+.mast nav button:not(.MuiButtonBase-root) {
+  min-height: 44px;
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -.015em;
+  position: relative;
+}
+.mast nav button:hover, .mast nav button[aria-current] { color: var(--teal); }
+.mast nav button[aria-current]::after {
+  content: '';
+  position: absolute;
+  bottom: 1px;
+  height: 5px;
+  inset-inline: 0;
+  background: currentColor;
+  clip-path: polygon(0 35%,25% 5%,70% 10%,100% 44%,96% 80%,52% 69%,4% 90%);
+}
+.tools { gap: 20px; }
+.tools button.avatar:not(.MuiButtonBase-root) {
+  background: #102f43; color: #fffdf5; border-radius: 50%; height: 40px; width: 40px;
+}
+.tools button.avatar:hover { box-shadow: 0 0 0 3px #00645844; }
+.dark .tools button.avatar { background: var(--teal); color: var(--paper); }
+.tools button.mobile-menu:not(.MuiButtonBase-root) { display: none; }
+.profile { padding: 10px 16px 16px; font-weight: 750; overflow-wrap: anywhere; }
+.profile small { display: block; font-weight: 450; }
+:where(.bank) button:is(.solid, .glass):not(.MuiButtonBase-root) {
+  min-height: 48px;
+  padding: 0 22px;
+  border: 1px solid #10364433;
+  border-radius: 99px;
+  box-shadow: 0 3px 0 #102f431a;
+  background: #fffef6;
+  color: #102f43;
+  letter-spacing: -.015em;
+}
+.bank button.solid:not(.MuiButtonBase-root) {
+  color: white; background: #006458; border-color: transparent;
+}
+.bank button.solid:hover:not(:disabled) { background: #004f47; }
+.bank button.glass:hover:not(:disabled) { background: #102f43; color: white; }
+.bank button.solid:disabled:not(.MuiButtonBase-root) { background: #d5e2dd; color: #496569; cursor: default; }
+.bank button:is(.solid,.glass):active:not(:disabled) { transform: translateY(2px); box-shadow: none; }
+.bank .stamp { display: block; border-radius: 50%; width: 60px; aspect-ratio: 1; flex-shrink: 0; }
+.overview, .crossing {
+  background: linear-gradient(var(--sky), var(--sky-mid) 35%, var(--horizon) 72%);
+  position: relative;
+  isolation: isolate;
+}
+.overview::before, .crossing::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 14px;
+  background: url(./art/texture.svg);
+  opacity: .27;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+.harbor {
+  position: absolute;
+  inset: auto 0 0;
+  height: clamp(340px,31vw,520px);
+  background: url(./art/bay.svg) 50% 100% / 100% 100% no-repeat;
+  z-index: -2;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+.harbor > div { position: absolute; top: 0; height: 100%; width: 50%; background-repeat: no-repeat; }
+.west { left: 0; background: url(./art/west.svg) left top / auto 76.52%; }
+.east { right: 0; background: url(./art/east.svg) right top / auto 79.78%; }
+.shoreline { position: absolute; width: 100%; height: 30px; bottom: -1px; left: 0; pointer-events: none; }
+@media(max-width:1150px) {
+  .bank .wrap { width: 92%; }
+  .tools { gap: 10px; }
+}
+@media(max-width:960px) {
+  .mast nav { display: none; }
+  .tools button.mobile-menu:not(.MuiButtonBase-root) { display: inline-flex; width: 42px; min-height: 44px; }
+  .mast .wrap { height: 70px; }
+}
+@media(max-width:700px) {
+  .bank .wrap { width: 90%; }
+  .bank h2 { font-size: 27px; }
+  .mast .wrap { height: 64px; gap: 4px; padding-top: 6px; }
+  .mast button.brand:not(.MuiButtonBase-root) { font-size: 21px; gap: 6px; }
+  .mast .brand img { width: 32px; }
+  .tools button.avatar:not(.MuiButtonBase-root) { display: none; }
+  .tools { margin-right: -8px; gap: 3px; }
+  .harbor { height: 258px; background-size: 177% 100%; }
+  .west { background-position: -73px 0; }
+  .east { background-position: right -61px top 0; }
+  .shoreline { height: 18px; }
+  .bank .stamp { width: 44px; }
+}
+@media(max-width:359px) {
+  .mast button.brand:not(.MuiButtonBase-root) { font-size: 18px; }
+  .mast .brand img { width: 27px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .bank *, .bank *::before, .bank *::after { transition: none !important; animation: none !important; }
+}
+.scenic main { background: var(--sky); }
+.scenic .dashboard { background: var(--paper); }
+.bank main > .MuiAlert-root {
+  width: min(91%, 818px); margin: 0 auto; position: relative; z-index: 1;
+  border: 1px solid currentColor; font-size: 16px; font-weight: 650; align-items: center;
+  overflow-wrap: anywhere; padding: 12px 18px; gap: 2px;
+}
+.bank main > .MuiAlert-root .MuiAlert-action { padding: 0 4px 0 12px; }
+.bank main > .MuiAlert-root .MuiButton-root { background: #12384b; color: white; border-radius: 32px; min-height: 44px; }
+.bank main > .MuiAlert-standardWarning { background: #fff2c9; color: #5f3505; }
+.dark .harbor > div { filter: brightness(.64) saturate(.82); }
+.dark .harbor::before, .dark .harbor::after {
+  content: ''; position: absolute; inset: 0; background-repeat: no-repeat; pointer-events: none; z-index: 1;
+}
+.dark .harbor::before { background-image: url(./art/town-lights.svg); background-size: auto 76.52%; background-position: var(--left-shore, left top); }
+.dark .harbor::after { background-image: url(./art/cape-lights.svg); background-size: auto 79.78%; background-position: var(--right-shore, right top); }
+.dark .harbor .west { background-image: url(./art/night.svg); filter: none; }
+.dark .harbor { background-image: url(./art/bay-night.svg); }
+.dark .passage { --left-shore: -42px top; --right-shore: right -30px top; }
+@media(max-width:760px) {
+  .bank main > .MuiAlert-root { padding: 9px 13px; font-size: 14px; align-items: center; }
+  .bank main > .MuiAlert-root .MuiAlert-icon { display: none; }
+  .bank main > .MuiAlert-root .MuiButton-root { padding-inline: 15px; }
+  .dark .overview { --left-shore: -73px top; --right-shore: right -60px top; }
+}
+.ordinary { max-width: 1150px; }
+.page-heading, .cash, .report-filters, .filter-line, .manage, .manage a, .entrance .brand {
+  display: flex; align-items: center; gap: 12px;
+}
+.page-heading { flex-wrap: wrap; justify-content: space-between; margin-bottom: 32px; gap: 20px; }
+.page-heading h1 { font-size: clamp(40px, 4.7vw, 68px); }
+.page-heading .MuiButton-root, .filter-line .MuiButton-root { font-size: 16px; padding-inline: 24px; }
+.quiet { color: var(--muted); padding-block: 56px; text-align: center; }
+.quiet p { margin-block: 12px 18px; }
+.filter-line { margin: 24px auto 12px; flex-wrap: wrap; }
+.filter-line .MuiButton-root { padding: 7px 18px; }
+.filter-line .MuiTypography-root { margin-left: auto; }
+.ordinary .MuiPagination-ul { justify-content: center; }
+.entries, .spending ul { padding: 0; margin: 0; list-style: none; }
+.entries li {
+  display: grid; align-items: center; grid-template-columns: auto 1.4fr 1fr minmax(115px,auto); gap: 15px;
+  padding: 15px 0; border-bottom: 1px solid var(--line);
+}
+.entry-icon { background: #dff1ea; color: #135957; width: 46px; height: 46px; display: grid; place-items: center; border-radius: 50%; }
+.WITHDRAWAL { background: #ffe4cf; color: #993c1b; }
+.DEPOSIT { background: #d1eee3; color: #005245; }
+.entries strong { font-size: 18px; letter-spacing: -.02em; }
+.entries small, .account-entry p, .report-totals small, .spending small { display: block; color: var(--muted); font-size: 14px; }
+.entries small::first-letter, .account-entry p::first-letter, .reports td::first-letter { text-transform: uppercase; }
+.entry-value { text-align: right; font-variant-numeric: tabular-nums; }
+.positive, .manage a, .manage button { color: var(--teal); }
+.account-total {
+  position: relative; overflow: hidden; isolation: isolate; text-align: center; border-radius: 22px;
+  padding: 32px 6px 78px; font-size: 17px; font-weight: 650; background: linear-gradient(var(--sky), var(--horizon));
+}
+.account-total .harbor { height: 77%; }
+.account-total b { display: block; font: 570 clamp(39px, 5vw, 72px)/1.12 Fraunces, Georgia, serif; letter-spacing: -.05em; }
+.account-total p { font-size: 14px; margin-top: 7px; }
+.account-entry { display: grid; grid-template-columns: auto minmax(0,1fr) auto auto; gap: 24px; align-items: center; border-bottom: 1px solid var(--line); padding: 28px 0; }
+.bank .account-entry .stamp { width: clamp(66px, 7vw, 106px); }
+.account-entry h2 { font-size: clamp(24px, 2.2vw, 35px); margin-bottom: 8px; }
+.account-entry strong { font-size: 27px; letter-spacing: -.04em; }
+.manage { margin-left: 14px; gap: 20px; font-size: 15px; }
+.manage :is(a,button) { text-decoration: none; min-height: 44px; font-weight: 650; gap: 5px; }
+.manage :is(a,button):hover { text-decoration: underline; text-underline-offset: 4px; }
+.manage button:last-child { color: var(--muted); }
+.report-filters { width: min(100%, 448px); gap: 16px; }
+.report-filters .MuiTextField-root { min-width: 0; }
+.report-totals { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); border-bottom: 1px solid var(--line); padding-block: 26px; gap: 20px; }
+.report-totals small, .monthly small { font-weight: 500; letter-spacing: normal; }
+.report-totals dt { font-weight: 650; }
+.report-totals dd { font-size: clamp(24px,2.6vw,37px); font-weight: 750; letter-spacing: -.05em; }
+.report-totals > div:nth-child(even) dd { color: var(--teal); }
+.charts { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 5%; }
+.reports section { border-bottom: 1px solid var(--line); padding-block: 32px; min-width: 0; }
+.reports h2 { margin-bottom: 26px; font-size: clamp(28px,2.15vw,34px); }
+.spending { display: flex; align-items: center; gap: 24px; }
+.ring { width: 37%; aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; }
+.ring span { background: var(--paper); width: 71%; height: 71%; padding: 3px; border-radius: 50%; display: grid; place-items: center; font-size: clamp(14px,1.3vw,19px); font-weight: 700; letter-spacing: -.03em; }
+.spending ul { flex: 1; }
+.spending li { display: flex; gap: 9px; align-items: baseline; font-size: 14px; margin-block: 9px; }
+.spending b { margin-left: auto; white-space: nowrap; }
+.spending i { width: 11px; height: 11px; flex-shrink: 0; border-radius: 50%; }
+.spending small { display: inline; font-size: 13px; }
+.reports table { width: 100%; border-collapse: collapse; text-align: right; }
+.reports th,.reports td { padding: 13px 2px; border-bottom: 1px solid var(--line); }
+.reports th:first-child { text-align: left; }
+.reports thead th { color: var(--muted); font-size: 14px; }
+.reports summary { cursor: pointer; padding-block: 12px; color: var(--teal); font-weight: 650; }
+.entrance .brand { font-size: 26px; letter-spacing: -.06em; font-weight: 850; gap: 8px; }
+.entrance main {
+  background: linear-gradient(var(--sky),var(--sky-mid) 45%,var(--horizon) 70%);
+  min-height: calc(100svh - 86px); display: grid; align-content: center; justify-items: center;
+  isolation: isolate; position: relative; padding: 26px 0 clamp(96px,19vh,180px);
+}
+.entry-form {
+  width: min(92%, 490px); border-radius: 24px; background: var(--panel); padding: clamp(22px,3.3vw,45px);
+  border: 1px solid var(--line); box-shadow: 0 5px 0 #0d30451a, 0 14px 40px #0d304513;
+}
+.entry-form h1 { font-size: clamp(36px, 3.5vw, 48px); margin-bottom: 24px; }
+.entry-form .entry-note { margin-bottom: 23px; color: var(--muted); font-size: 15px; }
+.entry-form .MuiButton-root { font-size: 17px; }
+@media(max-width:1024px) {
+  .account-entry { grid-template-columns: auto 1fr auto; gap: 4px 15px; }
+  .account-entry .manage { grid-column: 2 / 4; margin-left: 0; }
+  .charts { display: block; }
+  .spending { justify-content: space-evenly; }
+  .ring { width: min(38%, 220px); }
+  .spending ul { max-width: 373px; }
+}
+@media(max-width:760px) {
+  .bank .ordinary { padding-block: 24px; }
+  .page-heading { gap: 16px; margin-bottom: 22px; }
+  .page-heading h1 { font-size: clamp(35px,9.5vw,45px); }
+  .page-heading .MuiButton-root { font-size: 14px; padding-inline: 17px; }
+  .page-heading .cash { width: 100%; }
+  .cash .MuiButton-root { flex: 1; }
+  .filter-line { margin-top: 20px; gap: 8px; }
+  .filter-line .MuiTypography-root { font-size: 13px; }
+  .account-total { padding-block: 20px 94px; font-size: 15px; }
+  .account-total .harbor { height: 127px; }
+  .account-total .west { background-position: left -16px top; }
+  .account-total .east { background-position: right -20px top; }
+  .account-total { --left-shore: left -16px top; --right-shore: right -20px top; }
+  .account-entry { grid-template-columns: auto 1fr; gap: 3px 14px; padding-block: 18px 10px; }
+  .account-entry h2 { font-size: 23px; margin-bottom: 4px; }
+  .account-entry strong { grid-column: 2; font-size: 22px; }
+  .bank .account-entry .stamp { grid-row: span 2; width: 60px; }
+  .account-entry .manage { grid-column: 2; gap: 17px; font-size: 14px; flex-wrap: wrap; }
+  .entries li { grid-template-columns: auto minmax(0,1fr) auto; gap: 4px 10px; font-size: 13px; }
+  .entry-icon { width: 36px; height: 36px; grid-row: 1 / 3; }
+  .entry-value { grid-row: 1 / 3; grid-column: 3; max-width: 31vw; }
+  .entry-account { color: var(--muted); font-size: 12px; grid-column: 2; }
+  .entry-account small { display: inline; }
+  .entry-account small::before { content: ' · '; }
+  .entries strong { font-size: 16px; }
+  .entries small { font-size: 12px; }
+  .report-filters { gap: 10px; margin-top: 6px; }
+  .report-totals { gap: 16px 7px; padding-block: 18px; }
+  .report-totals dt { font-size: 14px; }
+  .report-totals dd { font-size: clamp(16px,4.65vw,27px); }
+  .report-totals small { font-size: 12px; }
+  .reports section { padding-block: 24px; }
+  .reports h2 { margin-bottom: 20px; }
+  .reports table { font-size: 14px; }
+  .reports details table { font-size: 12px; }
+  .spending { flex-direction: column; gap: 10px; }
+  .ring { width: 173px; }
+  .spending ul { width: 100%; }
+  .entrance main { min-height: calc(100svh - 64px); padding-block: 20px 158px; }
+  .entrance .brand { font-size: 22px; }
+  .entrance .brand img { width: 34px; }
+  .entrance .harbor { height: 202px; }
+  .entrance .west { background-position: left -30px top; }
+  .entrance .east { background-position: right -38px top; }
+  .entrance { --left-shore: left -30px top; --right-shore: right -38px top; }
+}
+@media(prefers-reduced-motion:reduce) {
+  *, *::before, *::after { transition-duration: 0s !important; animation: none !important; }
+}
+.MuiDialog-paper .MuiSelect-select.MuiSelect-select { white-space: normal; overflow-wrap: anywhere; }
+.bank .account-total p { display: inline-block; color: var(--ink); background: var(--paper); border-radius: 25px; padding: 4px 12px; }
+@media(max-width:760px) {
+  .bank .account-total p { font-size: 13px; }
+}
+.bank.dark button.solid:not(.MuiButtonBase-root) { background: #83e0ca; color: #102c3e; }
+.bank.dark button.solid:hover:not(:disabled) { background: #abeeda; }
+.bank.dark button.solid:disabled:not(.MuiButtonBase-root) { background: #345468; color: #cadde2; }
+.bank.dark .swap:disabled { opacity: 1; color: var(--muted); }
+.bank.dark button.glass:disabled { background: #345468; color: #cadde2; }

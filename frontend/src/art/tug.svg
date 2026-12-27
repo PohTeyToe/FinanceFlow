@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="299 86 552 347" stroke-linejoin="round" stroke-linecap="round">
+  <!-- Adapted from FinanceFlow guard-demo/src/harbor.svg -->
+<defs>    <g id="fender" stroke="#0c263c">
+      <path d="M-12-21L0-10l12-11" stroke-width="4" fill="none"/>
+      <circle r="19" stroke-width="3.5" fill="#25394b"/>
+      <path d="M-14-4Q-9-20 6-13" stroke="#59717c" fill="none" stroke-width="3"/>
+      <circle r="8" stroke-width="4" fill="#b83d24"/>
+    </g>
+</defs>      <path d="M362 380l106-11h299l79 11-72 7 16 7-132 6-18 12-94-3 30-8-129-5 46-9z" fill="#064760" opacity=".83"/>
+      <path d="M461 386h285l-69 5 21 4-132-2 44-4z" fill="#e76441"/>
+      <g id="float" stroke="#102f44" stroke-width="4.5">
+        <!-- Mast, rigging and stack -->
+        <g class="steam" stroke="none" fill="#fffef2">
+          <circle cx="468" cy="186" r="16"/><circle cx="468" cy="186" r="16"/><circle cx="468" cy="186" r="16"/>
+        </g>
+        <path d="M454 284l-10-92h47l11 92z" fill="#f04c27"/>
+        <path d="M449 233l47 1 3 25h-48z" fill="#fff3d3" stroke="none"/>
+        <path d="M479 201l11 77h13l-11-77" fill="#863434" opacity=".45" stroke="none"/>
+        <rect x="438" y="184" width="57" height="20" rx="5" fill="#123449"/>
+        <path d="M444 190h41" stroke="#4f6970"/>
+        <path d="M546 205V102m-26 56h57m-30 2l-45 48m76-50v26" fill="none" stroke-width="4"/>
+        <circle cx="546" cy="101" r="6" fill="#ffb335" stroke-width="3"/>
+        <path class="flag" d="M545 110c-30 10-40-14-73-1l14 11-14 14c30-13 43 11 73 0z" fill="#ff5634" stroke-width="3"/>
+        <path d="M578 152v-10h15v10z" fill="#ff9e28" stroke-width="3"/>
+        <path d="M542 196v-31h9v31zm-41 3v-16h104v15" fill="#ffc446"/>
+        <!-- Wheelhouse -->
+        <path d="M505 251l-9-50h130l-9 57" fill="#fff6dc"/>
+        <path d="M588 202h40l-8 53h-34z" fill="#ffcb66" stroke="none"/>
+        <path d="M502 210h120" stroke="#d47133" stroke-width="7"/>
+        <path d="M488 195h146v12H488z" fill="#f9512e"/>
+        <path fill="#225470" stroke-width="3" d="M508 215h30v24h-26zm39 0h32v24h-32zm43 0h24l-4 24h-20z"/>
+        <path d="M511 218h16l-13 15zm39 0h17l-17 18zm43 0h14l-14 15z" fill="#7fd4df" stroke="none"/>
+        <path d="M475 303l8-52h150l8 52z" fill="#fff3d3"/>
+        <path d="M578 254h54l6 46h-60z" fill="#f7bb57" stroke="none"/>
+        <path d="M476 248h159" stroke-width="9"/>
+        <path d="M571 261h28v43h-28z" fill="#21617a" stroke-width="3"/>
+        <circle cx="500" cy="272" r="8" fill="#245870" stroke-width="3"/>
+        <g transform="translate(542 278)">
+          <circle r="22" fill="none" stroke-width="16"/>
+          <circle r="22" fill="none" stroke="#ff5a2e" stroke-width="10"/>
+          <circle r="22" fill="none" stroke="#fff7db" stroke-width="10" stroke-dasharray="9 25.56" stroke-dashoffset="4.5" stroke-linecap="butt"/>
+        </g>
+        <!-- Cargo -->
+        <g transform="rotate(-7 703 246)" stroke="#103b3a">
+          <g class="notes">
+            <rect x="623" y="211" width="164" height="92" rx="7" fill="#5ead73"/>
+            <path d="M630 276h150m-150 7h150m-150 7h150" stroke="#d2f9b4" stroke-width="3"/>
+            <path d="M677 260h51v42h-51z" fill="#ffb62d" stroke-width="3"/>
+            <rect x="623" y="187" width="164" height="86" rx="6" fill="#96e79d"/>
+            <path d="M637 207q7 0 7-9h122q0 9 8 9v45q-8 0-8 9H644q0-9-7-9z" fill="#cbf7b5" stroke="#47a270" stroke-width="3"/>
+            <circle cx="705" cy="230" r="32" stroke="none" fill="#93e3a0"/>
+          </g>
+          <text x="705" y="253" font-family="sans-serif" font-weight="bold" font-size="67" fill="#0f5546" text-anchor="middle" stroke="none">$</text>
+        </g>
+        <!-- Painted steel hull -->
+        <path d="M412 303l1-39h70m-37 2v41m-31-24h63m279 6v-26l34-5v21" stroke-width="4" fill="none"/>
+        <path d="M392 293q246 17 422-24-12 67-69 108H458q-48-18-66-84z" fill="#fb5030"/>
+        <path d="M738 286l67-11q-8 54-66 100h-49z" fill="#c82c21" stroke="none"/>
+        <path d="M410 327q229 21 388-10l-3 10q-116 28-375 12z" fill="#ffe9bb" stroke="none"/>
+        <path d="M425 351q193 20 352-6l-29 33H451z" fill="#0e3249"/>
+        <path d="M391 294q241 18 425-25" stroke-width="15"/>
+        <path d="M393 291q238 19 423-25" stroke="#3b5b67" stroke-width="3"/>
+        <path d="M473 298l6-11h20l5 11m201-10l5-12h20l5 8" fill="#162d42"/>
+        <use href="#fender" x="465" y="326"/>
+        <use href="#fender" x="564" y="330"/>
+        <use href="#fender" x="666" y="324"/>
+        <path d="M753 316q-8 14-24 14t-23-10m23 9v-18m-6 5h12m-27 8l-4-7 8 1m39 3l4-9-9 4" stroke="#ffebc4" stroke-width="3" fill="none"/>
+        <circle cx="729" cy="307" r="4" fill="none" stroke="#ffebc4" stroke-width="3"/>
+        <ellipse cx="783" cy="299" rx="11" ry="7" fill="#142e45" transform="rotate(-17 783 299)"/>
+      </g>
+      <path class="wake" fill="#fffbe1" d="M305 371l73 1-20-12q32 1 45 11-12-13-5-16 21-2 37 16l109 9-142 1zm298 5l98-5c22-14 39-11 45-3q22-23 43-14l-18 12 43-3-25 9 29 4z"/>
+      <path d="M364 377h116l-41 6h-66zm328-1l122-4-55 9h-72zm-190 25l50 4-136 2zm74 15l117-3-52 8z" fill="#81e0cc"/>
+
+</svg>

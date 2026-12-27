@@ -9,6 +9,7 @@ import {
   ResponsiveContainer,
 } from 'recharts';
 import { Box, Typography, useTheme } from '@mui/material';
+import { money, monthLabel } from '../../bank/format';
 import { formatTick } from './formatTick';
 import type { MonthlyTrend } from '../../types';
 
@@ -19,18 +20,9 @@ interface MonthlyTrendChartProps {
 export default function MonthlyTrendChart({ data }: MonthlyTrendChartProps) {
   const theme = useTheme();
 
-  const formatCurrency = (value: number) => {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: 'USD',
-      maximumFractionDigits: 0,
-    }).format(value);
-  };
-
-  // Month is in "YYYY-MM" format from backend
   const chartData = data.map((item) => ({
     ...item,
-    name: item.month,
+    name: monthLabel(item.month),
   }));
 
   if (data.length === 0) {
@@ -42,21 +34,21 @@ export default function MonthlyTrendChart({ data }: MonthlyTrendChartProps) {
   }
 
   return (
-    <ResponsiveContainer width="100%" height={350}>
-      <BarChart data={chartData} margin={{ top: 20, right: 10, left: 0, bottom: 5 }}>
+    <ResponsiveContainer width="100%" height={290}>
+      <BarChart data={chartData} margin={{ top: 12, right: 15, left: -6, bottom: 5 }}>
         <CartesianGrid strokeDasharray="3 3" stroke={theme.palette.divider} />
         <XAxis
           dataKey="name"
           stroke={theme.palette.text.secondary}
-          fontSize={12}
+          fontSize={13}
         />
         <YAxis
           stroke={theme.palette.text.secondary}
-          fontSize={12}
+          fontSize={13}
           tickFormatter={formatTick}
         />
         <Tooltip
-          formatter={(value: number) => formatCurrency(value)}
+          formatter={(value: number) => money(value)}
           contentStyle={{
             backgroundColor: theme.palette.background.paper,
             border: `1px solid ${theme.palette.divider}`,
@@ -64,8 +56,8 @@ export default function MonthlyTrendChart({ data }: MonthlyTrendChartProps) {
           }}
         />
         <Legend />
-        <Bar dataKey="income" name="Income" fill="#10b981" radius={[4, 4, 0, 0]} />
-        <Bar dataKey="expenses" name="Expenses" fill="#ef4444" radius={[4, 4, 0, 0]} />
+        <Bar isAnimationActive={false} maxBarSize={43} dataKey="income" name="Income" fill={theme.palette.primary.main} radius={[4, 4, 0, 0]} />
+        <Bar isAnimationActive={false} maxBarSize={43} dataKey="expenses" name="Expenses" fill={theme.palette.error.main} radius={[4, 4, 0, 0]} />
       </BarChart>
     </ResponsiveContainer>
   );
