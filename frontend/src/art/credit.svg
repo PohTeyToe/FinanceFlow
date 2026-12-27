@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="36 44 268 268" stroke-linejoin="round" stroke-linecap="round">
+  <!-- Adapted from FinanceFlow guard-demo/src/harbor.svg -->
+<defs>    <linearGradient id="sun" x2="0" y2="1">
+      <stop stop-color="#ffd26c"/><stop offset="1" stop-color="#ff9564"/>
+    </linearGradient>
+    <path id="cloud" d="M0 46l52-4a27 27 0 0 1 29-18A44 44 0 0 1 160 30a24 24 0 0 1 33 11l74 5z" fill="#fffef1"/>
+    <path id="gull" d="M-14 0q9-2 14 7q4-10 15-10" stroke="#18405a" fill="none" stroke-width="3.2"/>
+    <g id="pine">
+      <path d="M0 0l-10 27 5-2-10 22 7-3-13 22h42L8 44l7 3L5 25l5 2z" fill="currentColor"/>
+      <path d="M0 4v61h18L7 45l6 1-9-23 4 3z" fill="#003748" opacity=".28"/>
+    </g>
+    <g id="cottage">
+      <path d="M0 0h61v46H0z" fill="currentColor"/>
+      <path d="M0 0h29v46H0z" fill="#163c50" opacity=".24"/>
+      <path d="M-4 1l18-23h32L64 1z" fill="#a93e29"/>
+      <path d="M9 0l21-26h16L26 0z" fill="#d55633"/>
+      <path d="M30 1l16-21L62 1v4H30z" fill="currentColor"/>
+      <path d="M27 1l19-23L64 1M0 1h27" fill="none" stroke="#143e4e" stroke-width="3"/>
+      <path d="M5 9h6v12H5zm12 0h6v12h-6zm16 0h6v12h-6zm18 0h6v12h-6zM42 27h7v19h-7zm0-29h7v6h-7z" fill="#1c4857"/>
+      <path d="M25-17v-12h6v6" fill="#173f51"/>
+    </g>
+    <g id="sail">
+      <path d="M0 0L32-63V0zm37-49L57 0H37" fill="#fff9db"/>
+      <path d="M0 0h32v-63z" fill="#ffffff" opacity=".6"/>
+      <path d="M-4 4h67l-10 8H7" fill="#155570"/>
+      <path d="M32-61l-12 4 12 3" fill="#dc4f33"/>
+      <path d="M2 16h61l-31 4 12 3H12l18-4z" fill="#e6f8cf"/>
+    </g>
+</defs><rect x="-30" y="-50" width="1500" height="500" fill="#f8d0a9"/><path fill="#60b6b3" d="M0 186l120 43 163-61 92 38h1065v181H0Z"/><path fill="#188190" d="M0 269H1440V342H0Z"/><circle r="80" cx="197" cy="174" fill="#fff2bd"/><use href="#sail" transform="translate(79 246) scale(2.9)"/><use href="#gull" transform="translate(112 110) scale(1.6)"/>
+</svg>

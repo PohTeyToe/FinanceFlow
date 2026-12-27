@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="34 70 268 268" stroke-linejoin="round" stroke-linecap="round">
+  <!-- Adapted from FinanceFlow guard-demo/src/harbor.svg -->
+<defs>    <linearGradient id="sun" x2="0" y2="1">
+      <stop stop-color="#ffd26c"/><stop offset="1" stop-color="#ff9564"/>
+    </linearGradient>
+    <path id="cloud" d="M0 46l52-4a27 27 0 0 1 29-18A44 44 0 0 1 160 30a24 24 0 0 1 33 11l74 5z" fill="#fffef1"/>
+    <path id="gull" d="M-14 0q9-2 14 7q4-10 15-10" stroke="#18405a" fill="none" stroke-width="3.2"/>
+    <g id="pine">
+      <path d="M0 0l-10 27 5-2-10 22 7-3-13 22h42L8 44l7 3L5 25l5 2z" fill="currentColor"/>
+      <path d="M0 4v61h18L7 45l6 1-9-23 4 3z" fill="#003748" opacity=".28"/>
+    </g>
+    <g id="cottage">
+      <path d="M0 0h61v46H0z" fill="currentColor"/>
+      <path d="M0 0h29v46H0z" fill="#163c50" opacity=".24"/>
+      <path d="M-4 1l18-23h32L64 1z" fill="#a93e29"/>
+      <path d="M9 0l21-26h16L26 0z" fill="#d55633"/>
+      <path d="M30 1l16-21L62 1v4H30z" fill="currentColor"/>
+      <path d="M27 1l19-23L64 1M0 1h27" fill="none" stroke="#143e4e" stroke-width="3"/>
+      <path d="M5 9h6v12H5zm12 0h6v12h-6zm16 0h6v12h-6zm18 0h6v12h-6zM42 27h7v19h-7zm0-29h7v6h-7z" fill="#1c4857"/>
+      <path d="M25-17v-12h6v6" fill="#173f51"/>
+    </g>
+    <g id="sail">
+      <path d="M0 0L32-63V0zm37-49L57 0H37" fill="#fff9db"/>
+      <path d="M0 0h32v-63z" fill="#ffffff" opacity=".6"/>
+      <path d="M-4 4h67l-10 8H7" fill="#155570"/>
+      <path d="M32-61l-12 4 12 3" fill="#dc4f33"/>
+      <path d="M2 16h61l-31 4 12 3H12l18-4z" fill="#e6f8cf"/>
+    </g>
+</defs><rect x="-30" y="-50" width="1500" height="500" fill="#ffe4ad"/><path fill="#60b6b3" d="M0 186l120 43 163-61 92 38h1065v181H0Z"/><path fill="#188190" d="M0 269H1440V342H0Z"/><circle r="70" cx="247" cy="157" fill="url(#sun)"/>  <!-- The old port -->
+  <g class="town">
+    <g color="#195665">
+      <use href="#pine" transform="translate(22 85) scale(1.6)"/>
+      <use href="#pine" transform="translate(56 126)"/>
+      <use href="#pine" transform="translate(89 155)"/>
+      <use href="#pine" transform="translate(199 177) scale(.76)"/>
+      <use href="#pine" transform="translate(217 157) scale(.94)"/>
+      <use href="#pine" transform="translate(266 212) scale(.82)"/>
+    </g>
+    <path d="M0 189l116 4 103 24 24 28 67 9 27 36H0z" fill="#185060"/>
+    <use href="#cottage" x="91" y="183" color="#ffe7b2"/>
+    <use href="#cottage" transform="translate(4 171) scale(1.5)" color="#ffad5f"/>
+    <use href="#cottage" transform="translate(145 210) scale(.88)" color="#ffa451"/>
+    <use href="#cottage" transform="translate(206 236) scale(.72)" color="#ffdf9e"/>
+    <path fill="#227565" d="M0 201l27-5 58 14 29-8 60 27 17-1 48 31 46 1 18 20 64 13H0z"/>
+    <path fill="#123952" d="M0 225l55 38 69-9-4 18 157 5 22 24 29 4H0z"/>
+    <path d="M0 282h292v7H0z" fill="#a9603d"/>
+    <path d="M0 282h292m-16 7v15m-30-15v15m-31-15v15m-31-15v15m-31-15v15" stroke="#173c50" stroke-width="6"/>
+    <use href="#cottage" transform="translate(81 225) scale(1.17)" color="#ffd99a"/>
+    <use href="#cottage" transform="translate(147 246) scale(.76)" color="#ee6039"/>
+    <g color="#0b424e">
+      <use href="#pine" transform="translate(55 158) scale(1.8)"/>
+      <use href="#pine" transform="translate(8 106) scale(2.65)"/>
+      <use href="#pine" transform="translate(94 209) scale(1.31)"/>
+    </g>
+    <path fill="#0c364c" d="M0 242l82 19 57 30 14 21H0z"/>
+    <path fill="#155a6d" d="M0 310l328-7-63 9-101 2 68 5-159 2 62 9-135 5z"/>
+    <path fill="#eaa560" d="M116 308h71l-58 4 27 5h-49zm101 1h26l-18 4h-26z"/>
+  </g>
+
+
+</svg>

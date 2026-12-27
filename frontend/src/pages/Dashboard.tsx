@@ -1,290 +1,138 @@
-import { Grid, Card, CardContent, Typography, Box, Button, Skeleton } from '@mui/material';
-import {
-  TrendingUp as TrendingUpIcon,
-  TrendingDown as TrendingDownIcon,
-  AccountBalance as BalanceIcon,
-  Receipt as TransactionIcon,
-  ArrowForward as ArrowIcon,
-} from '@mui/icons-material';
+import { useContext, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Skeleton } from '@mui/material';
 import { useAccounts } from '../hooks/useAccounts';
-import { useTransactions } from '../hooks/useTransactions';
+import { useQuery } from '@tanstack/react-query';
+import { PaymentContext, useTransactions } from '../hooks/useTransactions';
+import transactionService from '../services/transactionService';
+import { days, history, isoDay } from '../bank/tides';
 import { useAccountSummary } from '../hooks/useAnalytics';
 import { useAuth } from '../hooks/useAuth';
-import AccountCard from '../components/AccountCard';
-import TransactionList from '../components/TransactionList';
 import { ErrorAlert } from '../components/common';
+import { Icon, Harbor, Stamp } from '../components/BankArt';
+import BalanceTide from '../components/BalanceTide';
+import { description, isIncoming, money, signedAmount } from '../bank/format';
+import type { Transaction } from '../types';
+import './dashboard.css';
 
-interface StatCardProps {
-  title: string;
-  value: string;
-  icon: React.ReactNode;
-  color: string;
-  /** Percent change against last month. Red when it went the wrong way. */
-  trend?: {
-    percent: number;
-    isGood: boolean;
-  };
-}
+const symbols: Record<string, 'food' | 'shopping' | 'power' | 'film' | 'transfer' | 'deposit'> = {
+  'Food & Dining': 'food', Shopping: 'shopping', 'Bills & Utilities': 'power',
+  Entertainment: 'film', Transfer: 'transfer', Income: 'deposit',
+};
 
-function StatCard({ title, value, icon, color, trend }: StatCardProps) {
-  return (
-    <Card>
-      <CardContent>
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-          <Box>
-            <Typography variant="body2" color="text.secondary" gutterBottom>
-              {title}
-            </Typography>
-            <Typography variant="h4" fontWeight={700}>
-              {value}
-            </Typography>
-            {trend && (
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 1 }}>
-                {trend.percent > 0 ? (
-                  <TrendingUpIcon sx={{ fontSize: 18, color: trend.isGood ? 'success.main' : 'error.main' }} />
-                ) : (
-                  <TrendingDownIcon sx={{ fontSize: 18, color: trend.isGood ? 'success.main' : 'error.main' }} />
-                )}
-                <Typography
-                  variant="body2"
-                  sx={{ color: trend.isGood ? 'success.main' : 'error.main' }}
-                >
-                  {Math.abs(trend.percent)}% vs last month
-                </Typography>
-              </Box>
-            )}
-          </Box>
-          <Box
-            sx={{
-              width: 48,
-              height: 48,
-              borderRadius: 2,
-              bgcolor: `${color}15`,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: color,
-            }}
-          >
-            {icon}
-          </Box>
-        </Box>
-      </CardContent>
-    </Card>
-  );
-}
-
-function StatCardSkeleton() {
-  return (
-    <Card>
-      <CardContent>
-        <Skeleton variant="text" width={100} />
-        <Skeleton variant="text" width={150} height={48} />
-        <Skeleton variant="text" width={80} />
-      </CardContent>
-    </Card>
-  );
+async function ledger(startDate: string) {
+  const rows: Transaction[] = [];
+  for (let page = 0; ; page++) {
+    const result = await transactionService.getTransactions({ startDate, page, size: 200 });
+    rows.push(...result.content);
+    if (result.last || !result.totalPages || page + 1 >= result.totalPages) return rows;
+  }
 }
 
 export default function Dashboard() {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const { data: accounts, isLoading: accountsLoading, error: accountsError } = useAccounts();
-  const { data: summary, isLoading: summaryLoading } = useAccountSummary();
-  const { data: transactionsData, isLoading: transactionsLoading } = useTransactions({ size: 5 });
+  const payments = useContext(PaymentContext);
+  const { data: accounts, error: accountsError, refetch } = useAccounts();
+  const { data: summary, error: summaryError, refetch: refreshSummary } = useAccountSummary();
+  const { data, error: historyError, refetch: refreshHistory } = useTransactions({ size: 5 });
+  const [selected, setSelected] = useState('');
+  const [index, setIndex] = useState(days - 1);
+  const now = new Date();
+  const start = isoDay(now, 1 - days);
+  const feed = useQuery({ queryKey: ['transactions', 'tide', start], queryFn: () => ledger(start) });
+  const transactions = data?.content ?? [];
+  const account = accounts?.find(a => a.id === selected);
+  const tide = history(account ? [account] : accounts ?? [], feed.data ?? [], now);
+  const live = index === days - 1 || !feed.data;
+  const { date, balance } = tide[live ? days - 1 : index];
+  const dateLabel = new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  const canTry = (accounts?.length ?? 0) >= 2 && accounts?.some(a => a.balance >= 40);
+  const trend = summary?.comparedToLastMonth || 0;
 
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: 'USD',
-    }).format(amount);
-  };
+  return <>
+    <section className="overview">
+      <div className="dawn" aria-hidden="true" style={{ opacity: live ? 0 : (days - 1 - index) / days }} />
+      <Harbor />
+      <div className="headline">
+        <h1 className="sr-only">Welcome back, {user?.firstName}</h1>
+        <div className="balance-label">
+          <label><b>{account?.accountName || 'Total balance'}</b> <Icon name="down" size={17} />
+            <select aria-label="Balance for" value={account?.id ?? ''} onChange={e => setSelected(e.target.value)}>
+              <option value="">Total balance</option>
+              {accounts?.map(a => <option key={a.id} value={a.id}>{a.accountName} · {a.accountNumber}</option>)}
+            </select>
+          </label>
+          {!live && <span> · {dateLabel} UTC</span>}{balance < 0 && <span> · Debt</span>}
+        </div>
+        <div className={'balance' + (money(balance).length > 12 ? ' compact' : '')}>
+          {accounts ? money(balance) : '—'}
+        </div>
+        {live ? <div className="actions">
+          <button className="solid" aria-label="Transfer money" onClick={() => navigate('/transfer')}>
+            <Icon name="transfer" />Transfer
+          </button>
+          <button className="glass" onClick={() => navigate('/transactions?action=deposit')}>
+            <Icon name="deposit" />Deposit
+          </button>
+          <button className="glass" onClick={() => navigate('/transactions?action=withdraw')}>
+            <Icon name="withdraw" />Withdraw
+          </button>
+        </div> : <button className="glass" onClick={() => setIndex(days - 1)}><Icon name="reset"/>Back to today</button>}
+        {live && import.meta.env.MODE === 'demo' && canTry && <button className="try-lost"
+          disabled={!!payments?.pending} onClick={() => { payments?.dismiss(); navigate('/transfer', { state: { lose: true } }); }}>
+          Try a lost reply · See money move once <Icon name="next" size={17} />
+        </button>}
+      </div>
+      {accounts?.length && feed.data ? <BalanceTide tide={tide} index={index} onChange={setIndex} /> :
+        <div className="tide-fallback">{feed.error && <ErrorAlert message="Failed to load balance history" onRetry={() => feed.refetch()} />}</div>}
+    </section>
 
-  // From the accounts, not the summary: the API caches the summary, so it lags behind a transfer
-  const totalBalance = accounts?.reduce((sum, account) => sum + account.balance, 0) || 0;
-  const totalIncome = summary?.thisMonthIncome || 0;
-  const totalExpenses = summary?.thisMonthSpending || 0;
-  const spendingChangePercent = summary?.comparedToLastMonth || 0;
-
-  return (
-    <Box>
-      {/* Header */}
-      <Box sx={{ mb: 4 }}>
-        <Typography variant="h4" fontWeight={700} gutterBottom>
-          Welcome back, {user?.firstName}
-        </Typography>
-        <Typography variant="body1" color="text.secondary">
-          Here's an overview of your financial status
-        </Typography>
-      </Box>
-
-      {/* Stats Grid */}
-      <Grid container spacing={3} sx={{ mb: 4 }}>
-        <Grid item xs={12} sm={6} lg={3}>
-          {accountsLoading ? (
-            <StatCardSkeleton />
-          ) : (
-            <StatCard
-              title="Total Balance"
-              value={formatCurrency(totalBalance)}
-              icon={<BalanceIcon />}
-              color="#2563eb"
-            />
-          )}
-        </Grid>
-        <Grid item xs={12} sm={6} lg={3}>
-          {summaryLoading ? (
-            <StatCardSkeleton />
-          ) : (
-            <StatCard
-              title="Income This Month"
-              value={formatCurrency(totalIncome)}
-              icon={<TrendingUpIcon />}
-              color="#10b981"
-            />
-          )}
-        </Grid>
-        <Grid item xs={12} sm={6} lg={3}>
-          {summaryLoading ? (
-            <StatCardSkeleton />
-          ) : (
-            <StatCard
-              title="Expenses This Month"
-              value={formatCurrency(totalExpenses)}
-              icon={<TrendingDownIcon />}
-              color="#ef4444"
-              trend={spendingChangePercent !== 0 ? {
-                percent: spendingChangePercent,
-                isGood: spendingChangePercent < 0,
-              } : undefined}
-            />
-          )}
-        </Grid>
-        <Grid item xs={12} sm={6} lg={3}>
-          {summaryLoading ? (
-            <StatCardSkeleton />
-          ) : (
-            <StatCard
-              title="Top Category This Month"
-              value={summary?.topSpendingCategory || 'N/A'}
-              icon={<TransactionIcon />}
-              color="#7c3aed"
-            />
-          )}
-        </Grid>
-      </Grid>
-
-      {accountsError && (
-        <ErrorAlert
-          message="Failed to load accounts"
-          onRetry={() => window.location.reload()}
-        />
-      )}
-
-      <Grid container spacing={3}>
-        {/* Accounts */}
-        <Grid item xs={12} lg={8}>
-          <Card>
-            <CardContent>
-              <Box
-                sx={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  mb: 3,
-                }}
-              >
-                <Typography variant="h6" fontWeight={600}>
-                  Your Accounts
-                </Typography>
-                <Button
-                  endIcon={<ArrowIcon />}
-                  onClick={() => navigate('/accounts')}
-                >
-                  View All
-                </Button>
-              </Box>
-              {accountsLoading ? (
-                <Grid container spacing={2}>
-                  {[1, 2, 3].map((i) => (
-                    <Grid item xs={12} sm={6} key={i}>
-                      <Skeleton variant="rounded" height={160} />
-                    </Grid>
-                  ))}
-                </Grid>
-              ) : accounts && accounts.length > 0 ? (
-                <Grid container spacing={2}>
-                  {accounts.slice(0, 4).map((account) => (
-                    <Grid item xs={12} sm={6} key={account.id}>
-                      <AccountCard
-                        account={account}
-                        onClick={() => navigate(`/accounts`)}
-                      />
-                    </Grid>
-                  ))}
-                </Grid>
-              ) : (
-                <Box sx={{ py: 4, textAlign: 'center' }}>
-                  <Typography color="text.secondary" gutterBottom>
-                    No accounts yet
-                  </Typography>
-                  <Button
-                    variant="contained"
-                    onClick={() => navigate('/accounts')}
-                  >
-                    Create Your First Account
-                  </Button>
-                </Box>
-              )}
-            </CardContent>
-          </Card>
-        </Grid>
-
-        {/* Recent Transactions */}
-        <Grid item xs={12} lg={4}>
-          <Card sx={{ height: '100%' }}>
-            <CardContent>
-              <Box
-                sx={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  mb: 2,
-                }}
-              >
-                <Typography variant="h6" fontWeight={600}>
-                  Recent Transactions
-                </Typography>
-                <Button
-                  endIcon={<ArrowIcon />}
-                  onClick={() => navigate('/transactions')}
-                >
-                  View All
-                </Button>
-              </Box>
-              {transactionsLoading ? (
-                <Box>
-                  {[1, 2, 3, 4, 5].map((i) => (
-                    <Box key={i} sx={{ display: 'flex', gap: 2, py: 1.5 }}>
-                      <Skeleton variant="circular" width={40} height={40} />
-                      <Box sx={{ flex: 1 }}>
-                        <Skeleton variant="text" width="60%" />
-                        <Skeleton variant="text" width="40%" />
-                      </Box>
-                      <Skeleton variant="text" width={60} />
-                    </Box>
-                  ))}
-                </Box>
-              ) : (
-                <TransactionList
-                  transactions={transactionsData?.content || []}
-                />
-              )}
-            </CardContent>
-          </Card>
-        </Grid>
-      </Grid>
-    </Box>
-  );
+    <div className="wrap ledgers">
+      <section>
+        <div className="ledger-title"><h2>Your accounts</h2>
+          <button onClick={() => navigate('/accounts')}>View all <Icon name="next" size={17} /></button></div>
+        {accountsError ? <ErrorAlert message="Failed to load accounts" onRetry={() => refetch()} /> :
+          !accounts ? <Skeleton height={200} /> :
+          !accounts.length ? <div className="empty"><p>No accounts yet</p>
+            <button className="solid" onClick={() => navigate('/accounts')}>Create your first account</button></div> :
+          accounts.slice(0,4).map(account =>
+            <button className="ledger-row account" key={account.id}
+              onClick={() => navigate('/transactions?account=' + encodeURIComponent(account.id))}>
+              <Stamp account={account} />
+              <span className="row-label"><strong>{account.accountName}</strong>
+                <small>{account.accountType.toLowerCase()} · {account.accountNumber}</small></span>
+              <b className="value">{money(account.balance)}</b><Icon name="right" size={16} />
+            </button>)}
+        <div className="monthly">
+          <div className="ledger-title"><h2>This month</h2>
+            <button aria-label="View analytics" onClick={() => navigate('/analytics')}>Analytics <Icon name="next" size={17} /></button></div>
+          {summaryError ? <ErrorAlert message="Failed to load analytics" onRetry={() => refreshSummary()} /> :
+            !summary ? <Skeleton height={64} /> : <dl>
+              <div><dt>Income</dt><dd>{money(summary.thisMonthIncome || 0)}</dd></div>
+              <div><dt>Expenses</dt><dd>{money(summary.thisMonthSpending || 0)}</dd>
+                {trend !== 0 && <small>{trend > 0 ? '↑' : '↓'} {Math.abs(trend)}% vs last month</small>}</div>
+              <div><dt>Top category</dt><dd>{summary.topSpendingCategory || 'N/A'}</dd></div>
+            </dl>}
+        </div>
+      </section>
+      <section>
+        <div className="ledger-title"><h2>Recent transactions</h2>
+          <button onClick={() => navigate('/transactions')}>View all <Icon name="next" size={17} /></button></div>
+        {historyError ? <ErrorAlert message="Failed to load transactions" onRetry={() => refreshHistory()} /> :
+          !data ? <Skeleton height={200} /> :
+          !transactions.length ? <p className="empty">No transactions found</p> :
+          transactions.map(row => <button className="ledger-row activity" key={row.id}
+            onClick={() => navigate('/transactions?account=' + encodeURIComponent(row.accountId))}>
+            <span className="symbol"><Icon name={symbols[row.category || ''] ?? 'receipt'} size={22} /></span>
+            <span className="row-label"><strong>{description(row)}</strong>
+              <small>{row.category || row.transactionType.toLowerCase()} · <time dateTime={row.createdAt}>
+                {new Date(row.createdAt).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}
+              </time></small></span>
+            <span className={'value' + (isIncoming(row) ? ' positive' : '')}>{signedAmount(row)}
+              <small>{row.status.toLowerCase()}</small></span>
+          </button>)}
+      </section>
+    </div>
+  </>;
 }

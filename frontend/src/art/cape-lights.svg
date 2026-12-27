@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="968 0 472 367">
+  <defs>
+    <linearGradient id="beam"><stop stop-color="#ffe9a3" stop-opacity="0"/><stop offset="1" stop-color="#ffe9a3" stop-opacity=".62"/></linearGradient>
+  </defs>
+  <path d="M1222 50L636 6v116l586-62z" fill="url(#beam)"/>
+  <path d="M1222 43h52v19h-52z" fill="#fff0b8"/>
+  <path d="M1240 90h9v16h-9zm-6 43h10v16h-10zm-5 47h10v16h-10z" fill="#ffd36b"/>
+  <path transform="translate(1261 184) scale(1.03)" d="M5 9h6v12H5zm12 0h6v12h-6zm16 0h6v12h-6zm18 0h6v12h-6z" fill="#ffd36b"/>
+</svg>

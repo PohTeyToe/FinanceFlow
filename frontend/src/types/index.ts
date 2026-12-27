@@ -36,6 +36,7 @@ export enum AccountType {
 
 // What GET /accounts lists. It leaves closed accounts out, so every one here is open.
 export interface Account {
+  createdAt?: string;
   id: string;
   accountNumber: string;
   accountName: string;

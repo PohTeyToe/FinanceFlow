@@ -1,338 +1,204 @@
-import { useState } from 'react';
-import {
-  Box,
-  Typography,
-  Card,
-  CardContent,
-  TextField,
-  MenuItem,
-  Button,
-  Grid,
-  Alert,
-  Divider,
-  Stepper,
-  Step,
-  StepLabel,
-  Paper,
-  useMediaQuery,
-  useTheme,
-} from '@mui/material';
-import {
-  SwapHoriz as TransferIcon,
-  CheckCircle as SuccessIcon,
-} from '@mui/icons-material';
+import { useEffect, useRef, useState } from 'react';
+import { MenuItem, Select, TextField } from '@mui/material';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAccounts } from '../hooks/useAccounts';
 import { usePayments } from '../hooks/useTransactions';
+import { armLoss } from '../demo/loss';
+import tug from '../art/tug.svg';
 import { ErrorAlert } from '../components/common';
-import type { TransferRequest } from '../types';
+import { Harbor, Icon, Shoreline, Stamp } from '../components/BankArt';
+const demo = import.meta.env.MODE === 'demo';
+import { money } from '../bank/format';
+import type { Account, TransferRequest } from '../types';
+import './transfer.css';
 
-const formatCurrency = (amount: number) =>
-  new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount);
-
-const steps = ['Select Accounts', 'Enter Amount', 'Confirm'];
-
+const steps = ['Accounts', 'Amount', 'Confirm'];
 const emptyForm: TransferRequest = { fromAccountId: '', toAccountId: '', amount: 0, description: '' };
 
-export default function Transfer() {
-  const { revision, pending } = usePayments();
-  if (!pending) return <TransferForm key={revision} />;
-
-  const action = { transfer: 'Transfer', deposit: 'Deposit', withdraw: 'Withdrawal' }[pending.action];
-  return (
-    <Box>
-      <Typography variant="h4" fontWeight={700} gutterBottom>Transfer Money</Typography>
-      <Card sx={{ mt: 3 }}>
-        <CardContent>
-          <Typography variant="h6">{action} of {formatCurrency(pending.amount)}</Typography>
-          <Typography color="text.secondary">
-            You can start a new transfer once the bank confirms what happened.
-          </Typography>
-        </CardContent>
-      </Card>
-    </Box>
-  );
+function AccountPicker({ label, account, accounts, exclude, pick }: {
+  label: 'From' | 'To';
+  account?: Account;
+  accounts: Account[];
+  exclude: string;
+  pick: (id: string) => void;
+}) {
+  return <div className="picker">
+    <span className="field-label">{label} account</span>
+    <Select fullWidth displayEmpty value={account?.id || ''} onChange={e => pick(e.target.value)}
+      inputProps={{ 'aria-label': label + ' Account' }}
+      renderValue={() => account ? <span className="account-name">
+        <Stamp account={account} />
+        <span>{account.accountName}<small>{account.accountNumber}</small></span>
+      </span> : <span className="account-name">Select account</span>}
+      MenuProps={{ PaperProps: { sx: { maxWidth: 'min(440px, 92vw)' } } }}>
+      {accounts.map(item => <MenuItem key={item.id} value={item.id} disabled={item.id === exclude}
+        sx={{ gap: 1.5, whiteSpace: 'normal', overflowWrap: 'anywhere', py: 1.5 }}>
+        <Stamp account={item} />
+        <div>{item.accountName}<small style={{ display: 'block' }}>{item.accountNumber} · {money(item.balance)}</small></div>
+      </MenuItem>)}
+    </Select>
+    <div className="available">{label === 'From' ? 'Available balance' : 'Current balance'}
+      <strong>{account ? money(account.balance) : '—'}</strong>
+    </div>
+  </div>;
 }
 
-function TransferForm() {
+function Passage({ from, to, phase }: {
+  from?: Account; to?: Account; phase: 'ready' | 'sailing' | 'fog' | 'arrived';
+}) {
+  return <div className={'passage ' + phase}>
+    <Harbor />
+    <div className="docks">
+      <div className="pier" /><div className="pier" />
+      <img className="carrier" alt="" src={tug} />
+      {phase === 'fog' && <div className="mist" />}
+    </div>
+    <div className="ports">
+      {[from, to].map((account, i) => <div className="port" key={i}>
+        <small>{i ? 'To' : 'From'}</small>
+        <strong>{account?.accountName || '—'}</strong>
+        <small>{account?.accountNumber}</small>
+      </div>)}
+    </div>
+    <Shoreline />
+  </div>;
+}
+
+export default function Transfer() {
+  const { revision, pending, draft } = usePayments();
+  const { data: accounts, error, refetch } = useAccounts(pending ? false : draft?.action === 'transfer' ? 'missing' : true);
+  if (!pending) return <TransferForm key={revision} accounts={accounts}
+    error={!!error} retry={() => refetch()} />;
+
+  const action = { transfer: 'Transfer', deposit: 'Deposit', withdraw: 'Withdrawal' }[pending.action];
+  return <section className="crossing outcome">
+    <div className="ticket">
+      <div className="ticket-body complete">
+        <h1>{action} of {money(pending.amount)}</h1>
+        <p>You can start a new transfer once the bank confirms what happened.</p>
+      </div>
+      {pending.action === 'transfer' && <Passage phase={pending.unreachable ? 'fog' : 'sailing'}
+        from={accounts?.find(a => a.id === pending.accountId)} to={accounts?.find(a => a.id === pending.toAccountId)} />}
+    </div>
+  </section>;
+}
+
+function TransferForm({ accounts, error, retry }: { accounts?: Account[]; error: boolean; retry: () => void }) {
   const { receipt, send, dismiss, draft } = usePayments();
   const restored = draft?.action === 'transfer' ? draft.data : undefined;
   const transfer = receipt?.transactionType === 'TRANSFER_OUT' ? receipt : undefined;
+  const location = useLocation();
+  const navigate = useNavigate();
   const [activeStep, setActiveStep] = useState(restored ? 2 : 0);
   const [formData, setFormData] = useState<TransferRequest>(restored ?? emptyForm);
-  const { data: accounts, error: accountsError, refetch } = useAccounts(restored ? 'missing' : true);
-  const isPhone = useMediaQuery(useTheme().breakpoints.down('sm'));
+  const [loseReply, setLoseReply] = useState(false);
+  const stepHeading = useRef<HTMLHeadingElement>(null);
 
-  const fromAccount = accounts?.find((a) => a.id === formData.fromAccountId);
-  const toAccount = accounts?.find((a) => a.id === formData.toAccountId);
-
-  const isStep1Valid = formData.fromAccountId && formData.toAccountId && formData.fromAccountId !== formData.toAccountId;
-  const available = fromAccount?.balance || 0;
-  const hasExtraDecimals = Number(formData.amount.toFixed(2)) !== formData.amount;
-  const isTooMuch = formData.amount > available;
-  const exceedsLimit = formData.amount > 1_000_000;
-  const isStep2Valid = formData.amount > 0 && !isTooMuch && !exceedsLimit && !hasExtraDecimals;
-
-  const renderStepContent = () => {
-    if (transfer) {
-      const source = accounts?.find((account) => account.id === transfer.accountId);
-      const destination = accounts?.find((account) => account.id === transfer.recipientAccountId);
-      return (
-        <Box sx={{ textAlign: 'center', py: 4 }}>
-          <SuccessIcon sx={{ fontSize: 80, color: 'success.main', mb: 2 }} />
-          <Typography variant="h5" fontWeight={600} gutterBottom>
-            Transfer Successful!
-          </Typography>
-          <Typography color="text.secondary" sx={{ mb: 3 }}>
-            {formatCurrency(transfer.amount)} has been transferred
-            {source && destination ? ` from ${source.accountName} to ${destination.accountName}` : ''}.
-          </Typography>
-          <Button variant="contained" onClick={dismiss}>
-            Make Another Transfer
-          </Button>
-        </Box>
-      );
+  useEffect(() => {
+    if (!demo || !accounts || !location.state?.lose) return;
+    const from = accounts.find(account => account.balance >= 40);
+    const to = accounts.find(account => account.id !== from?.id);
+    if (from && to) {
+      setFormData({ fromAccountId: from.id, toAccountId: to.id, amount: 40, description: '' });
+      setLoseReply(true);
     }
+    navigate('/transfer', { replace: true, state: null });
+  }, [accounts, location, navigate]);
 
-    switch (activeStep) {
-      case 0:
-        return (
-          <Box>
-            <Typography variant="h6" fontWeight={600} gutterBottom>
-              Select Accounts
-            </Typography>
-            <Typography color="text.secondary" sx={{ mb: 3 }}>
-              Choose the source and destination accounts for your transfer
-            </Typography>
-            <Grid container spacing={3}>
-              <Grid item xs={12} md={5}>
-                <TextField
-                  fullWidth
-                  select
-                  label="From Account"
-                  value={formData.fromAccountId}
-                  onChange={(e) => setFormData({ ...formData, fromAccountId: e.target.value })}
-                >
-                  <MenuItem value="" disabled>
-                    Select source account
-                  </MenuItem>
-                  {accounts?.map((account) => (
-                    <MenuItem key={account.id} value={account.id} disabled={account.id === formData.toAccountId}>
-                      <Box>
-                        <Typography>{account.accountName}</Typography>
-                        <Typography variant="caption" color="text.secondary">
-                          Balance: {formatCurrency(account.balance)}
-                        </Typography>
-                      </Box>
-                    </MenuItem>
-                  ))}
-                </TextField>
-                {fromAccount && (
-                  <Paper variant="outlined" sx={{ p: 2, mt: 2 }}>
-                    <Typography variant="body2" color="text.secondary">
-                      Available Balance
-                    </Typography>
-                    <Typography variant="h5" fontWeight={700}>
-                      {formatCurrency(fromAccount.balance)}
-                    </Typography>
-                  </Paper>
-                )}
-              </Grid>
-              <Grid item xs={12} md={2} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <TransferIcon sx={{ fontSize: 40, color: 'primary.main' }} />
-              </Grid>
-              <Grid item xs={12} md={5}>
-                <TextField
-                  fullWidth
-                  select
-                  label="To Account"
-                  value={formData.toAccountId}
-                  onChange={(e) => setFormData({ ...formData, toAccountId: e.target.value })}
-                >
-                  <MenuItem value="" disabled>
-                    Select destination account
-                  </MenuItem>
-                  {accounts?.map((account) => (
-                    <MenuItem key={account.id} value={account.id} disabled={account.id === formData.fromAccountId}>
-                      <Box>
-                        <Typography>{account.accountName}</Typography>
-                        <Typography variant="caption" color="text.secondary">
-                          Balance: {formatCurrency(account.balance)}
-                        </Typography>
-                      </Box>
-                    </MenuItem>
-                  ))}
-                </TextField>
-                {toAccount && (
-                  <Paper variant="outlined" sx={{ p: 2, mt: 2 }}>
-                    <Typography variant="body2" color="text.secondary">
-                      Current Balance
-                    </Typography>
-                    <Typography variant="h5" fontWeight={700}>
-                      {formatCurrency(toAccount.balance)}
-                    </Typography>
-                  </Paper>
-                )}
-              </Grid>
-            </Grid>
-          </Box>
-        );
-
-      case 1:
-        return (
-          <Box>
-            <Typography variant="h6" fontWeight={600} gutterBottom>
-              Enter Amount
-            </Typography>
-            <Typography color="text.secondary" sx={{ mb: 3 }}>
-              Specify the amount to transfer and an optional description
-            </Typography>
-            <Grid container spacing={3}>
-              <Grid item xs={12} md={6}>
-                <TextField
-                  fullWidth
-                  label="Amount"
-                  type="number"
-                  value={formData.amount || ''}
-                  onChange={(e) => setFormData({ ...formData, amount: parseFloat(e.target.value) || 0 })}
-                  InputProps={{
-                    startAdornment: <Typography sx={{ mr: 1 }}>$</Typography>,
-                  }}
-                  error={isTooMuch || exceedsLimit || hasExtraDecimals}
-                  helperText={
-                    isTooMuch
-                      ? 'Amount exceeds available balance'
-                      : exceedsLimit
-                      ? 'Enter at most $1,000,000'
-                      : hasExtraDecimals
-                      ? 'Use at most two decimals'
-                      : `Available: ${formatCurrency(available)}`
-                  }
-                />
-              </Grid>
-              <Grid item xs={12} md={6}>
-                <TextField
-                  fullWidth
-                  label="Description (optional)"
-                  value={formData.description}
-                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                  inputProps={{ maxLength: 500 }}
-                  placeholder="e.g., Monthly savings transfer"
-                />
-              </Grid>
-            </Grid>
-          </Box>
-        );
-
-      case 2:
-        return (
-          <Box>
-            <Typography variant="h6" fontWeight={600} gutterBottom>
-              Confirm Transfer
-            </Typography>
-            <Typography color="text.secondary" sx={{ mb: 3 }}>
-              Review the details below before confirming your transfer
-            </Typography>
-            <Paper variant="outlined" sx={{ p: 3 }}>
-              <Grid container spacing={2}>
-                <Grid item xs={12}>
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 2 }}>
-                    <Typography color="text.secondary">From</Typography>
-                    <Typography fontWeight={600}>{fromAccount?.accountName}</Typography>
-                  </Box>
-                  <Divider />
-                </Grid>
-                <Grid item xs={12}>
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 2 }}>
-                    <Typography color="text.secondary">To</Typography>
-                    <Typography fontWeight={600}>{toAccount?.accountName}</Typography>
-                  </Box>
-                  <Divider />
-                </Grid>
-                <Grid item xs={12}>
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 2 }}>
-                    <Typography color="text.secondary">Amount</Typography>
-                    <Typography variant="h5" fontWeight={700} color="primary">
-                      {formatCurrency(formData.amount)}
-                    </Typography>
-                  </Box>
-                  <Divider />
-                </Grid>
-                {formData.description && (
-                  <Grid item xs={12}>
-                    <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
-                      <Typography color="text.secondary">Description</Typography>
-                      <Typography>{formData.description}</Typography>
-                    </Box>
-                  </Grid>
-                )}
-              </Grid>
-            </Paper>
-            {isTooMuch && <Alert severity="warning" sx={{ mt: 3 }}>Amount exceeds available balance</Alert>}
-          </Box>
-        );
-
-      default:
-        return null;
+  useEffect(() => {
+    if (activeStep || transfer) {
+      stepHeading.current?.focus({ preventScroll: true });
+      window.scrollTo(0, 0);
     }
+  }, [activeStep, transfer]);
+
+  const from = accounts?.find(a => a.id === (transfer?.accountId ?? formData.fromAccountId));
+  const to = accounts?.find(a => a.id === (transfer?.recipientAccountId ?? formData.toAccountId));
+  const amount = formData.amount;
+  const available = from?.balance || 0;
+  const hasExtraDecimals = Number(amount.toFixed(2)) !== amount;
+  const isTooMuch = amount > available;
+  const exceedsLimit = amount > 1_000_000;
+  const validPair = from && to && from !== to;
+  const isStep2Valid = amount > 0 && !isTooMuch && !exceedsLimit && !hasExtraDecimals;
+  const confirm = () => {
+    if (demo && loseReply) armLoss();
+    send({ action: 'transfer', data: formData });
   };
 
-  return (
-    <Box>
-      {/* Header */}
-      <Box sx={{ mb: 4 }}>
-        <Typography variant="h4" fontWeight={700} gutterBottom>
-          Transfer Money
-        </Typography>
-        <Typography variant="body1" color="text.secondary">
-          Move money between your accounts instantly
-        </Typography>
-      </Box>
-
-      <Card>
-        <CardContent sx={{ p: { xs: 2, sm: 4 } }}>
-          {!transfer && (
-            <Stepper activeStep={activeStep} alternativeLabel={isPhone} sx={{ mb: 4 }}>
-              {steps.map((label) => (
-                <Step key={label}>
-                  <StepLabel>{label}</StepLabel>
-                </Step>
-              ))}
-            </Stepper>
-          )}
-
-          {accountsError && <ErrorAlert message="Failed to load accounts" onRetry={() => refetch()} />}
-
-          {renderStepContent()}
-
-          {!transfer && (
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', mt: 4 }}>
-              <Button
-                disabled={activeStep === 0}
-                onClick={() => setActiveStep(activeStep - 1)}
-              >
-                Back
-              </Button>
-              {activeStep === steps.length - 1 ? (
-                <Button
-                  variant="contained"
-                  onClick={() => send({ action: 'transfer', data: formData })}
-                  disabled={!isStep2Valid}
-                >
-                  Confirm Transfer
-                </Button>
-              ) : (
-                <Button
-                  variant="contained"
-                  onClick={() => setActiveStep(activeStep + 1)}
-                  disabled={activeStep === 0 ? !isStep1Valid : !isStep2Valid}
-                >
-                  Continue
-                </Button>
-              )}
-            </Box>
-          )}
-        </CardContent>
-      </Card>
-    </Box>
-  );
+  return <section className={'crossing' + (transfer ? ' outcome' : '')}>
+    {!transfer && <h1>Transfer money</h1>}
+    <div className="ticket">
+      {!transfer && <ol className="steps" aria-label="Transfer steps">
+        {steps.map((label, i) => <li key={label} aria-current={activeStep === i ? 'step' : undefined}
+          className={activeStep >= i ? 'reached' : ''}>
+          <span>{activeStep > i ? <Icon name="check" size={18} /> : i + 1}</span>{label}
+        </li>)}
+      </ol>}
+      <div className="ticket-body">
+        {error && <ErrorAlert message="Failed to load accounts" onRetry={retry} />}
+        {transfer ? <div className="complete" role="status">
+          <span className="seal"><Icon name="check" size={32} /></span>
+          <h1 ref={stepHeading} tabIndex={-1}>Transfer Successful!</h1>
+          <p>{money(transfer.amount)} has been transferred{from && to ? ` from ${from.accountName} to ${to.accountName}` : ''}.</p>
+        </div> : <>
+          <h2 ref={stepHeading} tabIndex={-1}>
+            {['Choose your accounts', 'How much?', 'Review your transfer'][activeStep]}
+          </h2>
+          {activeStep === 0 && <>
+            {accounts && accounts.length < 2 && <p>You need two accounts to make a transfer. <Link to="/accounts">Open an account</Link></p>}
+            <div className="picks">
+              <AccountPicker label="From" account={from} accounts={accounts || []} exclude={formData.toAccountId}
+                pick={fromAccountId => setFormData({ ...formData, fromAccountId })} />
+              <button className="swap" disabled={!validPair} aria-label="Swap accounts" title="Swap accounts"
+                onClick={() => setFormData({ ...formData, fromAccountId: to!.id, toAccountId: from!.id })}>
+                <Icon name="transfer" size={24} />
+              </button>
+              <AccountPicker label="To" account={to} accounts={accounts || []} exclude={formData.fromAccountId}
+                pick={toAccountId => setFormData({ ...formData, toAccountId })} />
+            </div>
+          </>}
+          {activeStep === 1 && <>
+            <div className="details">
+              <TextField fullWidth label="Amount" type="number" value={amount || ''}
+                onChange={e => setFormData({ ...formData, amount: parseFloat(e.target.value) || 0 })}
+                inputProps={{ inputMode: 'decimal', step: '0.01', min: '0.01' }}
+                InputProps={{ startAdornment: <span className="currency">$</span> }}
+                error={isTooMuch || exceedsLimit || hasExtraDecimals || amount < 0}
+                helperText={isTooMuch ? 'Amount exceeds available balance' : exceedsLimit ? 'Enter at most $1,000,000' : hasExtraDecimals
+                  ? 'Use at most two decimals' : amount < 0 ? 'Enter a positive amount' : 'Available: ' + money(available)} />
+              <TextField fullWidth label="Description (optional)" value={formData.description}
+                onChange={e => setFormData({ ...formData, description: e.target.value })}
+                inputProps={{ maxLength: 500 }} placeholder="Monthly savings transfer" />
+            </div>
+          </>}
+          {activeStep === 2 && <>
+            <div className="transfer-amount">{money(amount)}</div>
+            {formData.description && <p className="note">{formData.description}</p>}
+            {isTooMuch && <p role="alert">Amount exceeds available balance</p>}
+          </>}
+          {demo && <label className="simulate">
+            <input type="checkbox" checked={loseReply} onChange={e => setLoseReply(e.target.checked)} />
+            Lose the bank’s reply to this transfer
+          </label>}
+        </>}
+      </div>
+      <Passage from={from} to={to} phase={transfer ? 'arrived' : 'ready'} />
+      <div className="ticket-foot">
+        {transfer ? <>
+          <Link to="/transactions">View transactions</Link>
+          <button className="solid" onClick={dismiss}>Make Another Transfer</button>
+        </> : <>
+          {activeStep === 0 ? <Link to="/dashboard"><Icon name="previous" size={17} /> Dashboard</Link> :
+            <button onClick={() => setActiveStep(activeStep - 1)}><Icon name="previous" size={17} /> Back</button>}
+          {activeStep === 2 ?
+            <button className="solid" disabled={!validPair || !isStep2Valid} onClick={confirm}>
+              Confirm Transfer<Icon name="check" size={18} />
+            </button> :
+            <button className="solid" disabled={!validPair || (activeStep === 1 && !isStep2Valid)}
+              onClick={() => setActiveStep(activeStep + 1)}>Continue <Icon name="next" size={18} /></button>}
+        </>}
+      </div>
+    </div>
+  </section>;
 }

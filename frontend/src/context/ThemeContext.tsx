@@ -32,9 +32,9 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         palette: {
           mode,
           primary: {
-            main: '#2563eb',
-            light: '#3b82f6',
-            dark: '#1d4ed8',
+            main: mode === 'light' ? '#006458' : '#83e0ca',
+            light: '#1d8576',
+            dark: mode === 'light' ? '#014b44' : '#abeeda',
           },
           secondary: {
             main: '#7c3aed',
@@ -42,12 +42,12 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
             dark: '#6d28d9',
           },
           success: {
-            main: '#10b981',
+            main: mode === 'light' ? '#006458' : '#83e0ca',
             light: '#34d399',
             dark: '#059669',
           },
           error: {
-            main: '#ef4444',
+            main: mode === 'light' ? '#b43b20' : '#ffae91',
             light: '#f87171',
             dark: '#dc2626',
           },
@@ -57,16 +57,16 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
             dark: '#d97706',
           },
           background: {
-            default: mode === 'light' ? '#f8fafc' : '#0f172a',
-            paper: mode === 'light' ? '#ffffff' : '#1e293b',
+            default: mode === 'light' ? '#fffdf5' : '#102f43',
+            paper: mode === 'light' ? '#ffffff' : '#102f43',
           },
           text: {
-            primary: mode === 'light' ? '#1e293b' : '#f1f5f9',
-            secondary: mode === 'light' ? '#64748b' : '#94a3b8',
+            primary: mode === 'light' ? '#102f43' : '#f1f5f9',
+            secondary: mode === 'light' ? '#47626b' : '#b5cdd6',
           },
         },
         typography: {
-          fontFamily: '"Inter", "Roboto", "Helvetica", "Arial", sans-serif',
+          fontFamily: '"DM Sans", "Helvetica", "Arial", sans-serif',
           h1: {
             fontWeight: 700,
           },
@@ -77,6 +77,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
             fontWeight: 600,
           },
           h4: {
+            fontFamily: '"Fraunces", Georgia, serif',
             fontWeight: 600,
           },
           h5: {
