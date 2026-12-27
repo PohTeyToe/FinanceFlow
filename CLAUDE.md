@@ -21,5 +21,5 @@ Spring Boot banking backend (five services behind a gateway, PostgreSQL, Redis) 
 - Date ranges use an inclusive start and an exclusive end.
 - If you edit `TransferPolicy.java` or the records it takes, rebuild `backend/assistant-guard-web/dist` (`mvn package` in that module) and commit it; CI fails on drift.
 - One issue per piece of work, small PRs that close it, a CHANGELOG line per PR, real commit dates only. Commit as `159722339+PohTeyToe@users.noreply.github.com`.
-- All data in tests, seeds and recorded runs is made up. Keep personal details, career notes and anything about employers or recruiters out of this repo.
+- All data in tests, seeds and recorded runs is made up. Keep personal details out of this repo.
 - Numbers in the README come from a command or file named next to them.

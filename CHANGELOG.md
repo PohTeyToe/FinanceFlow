@@ -3,6 +3,7 @@
 ## [2.0.0] - 2026-12-14
 
 ### Added
+- A Claude Code hook that says when an edit leaves the committed browser build of the transfer rules out of date, and deny rules for `.env` files (#93)
 - [FinanceFlow transfer demo](guard-demo/README.md) with seven recorded assistant conversations and an interactive check that runs the bank's Java transfer policy in the browser (#16)
 - The Transfer Trials checker now runs as a reusable GitHub Action on saved replies. The workflow tests both a matching submission and a changed amount (#43).
 - Transfer Trials compares another agent's decisions with the independent transfer answer key and the Java policy in a browser or offline with Node (#40).
@@ -19,6 +20,7 @@
 - Transfer load harness (`TransferLoadHarness`, run on demand) and measured before/after results in `docs/perf/transfer-load.md` (#15)
 
 ### Changed
+- README says who found the bugs in the money code: AI agents, during the work and in review (#93)
 - financeflow-landing.vercel.app now sends every visitor to the guard demo, because the React app's hosted services no longer start and nobody could sign in. How to undo it: `docs/landing-redirect.md` (#80)
 - README reports the assistant eval scores, the tuning rounds and the scorer changes
 - README covers the merged assistant service and TeaVM guard, counts 248 test methods, and links the Retry Machine's GitHub Pages build
