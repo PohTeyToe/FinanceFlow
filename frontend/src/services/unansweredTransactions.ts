@@ -178,7 +178,7 @@ async function ask(sent: Pending, original?: MoneyRequest): Promise<Decision | u
 export function transact(
   userId: string,
   publish: Publish,
-  submission?: { request: MoneyRequest; revision: string; withdrawn: () => boolean },
+  submission?: { request: MoneyRequest; revision: string; withdrawn?: () => boolean },
 ): Promise<void> {
   return exclusive(async () => {
     const stillSignedIn = () => localStorage.getItem('sessionUser') === userId && !!localStorage.getItem('accessToken');
@@ -195,7 +195,7 @@ export function transact(
     }
     const pending = journal.open.filter((sent) => sent.userId === userId);
     let original: MoneyRequest | undefined;
-    if (!pending.length && submission && !submission.withdrawn() && submission.revision === journal.revision) {
+    if (!pending.length && submission && !submission.withdrawn?.() && submission.revision === journal.revision) {
       original = submission.request;
       const { action, data } = original;
       const sent: Pending = {

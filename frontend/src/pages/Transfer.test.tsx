@@ -110,6 +110,15 @@ test('a new action can only check an unresolved one, even if the action is diffe
   expect(readJournal().open).toEqual([]);
 });
 
+test('a payment withdrawn while it waits is never saved or sent', async () => {
+  const bank = openBank();
+  await openApp(bank, '/transfer');
+  const { transact, readJournal } = await import('../services/unansweredTransactions');
+  await transact('id-Robin', vi.fn(), { ...form, withdrawn: () => true });
+  expect(bank.keys).toHaveLength(0);
+  expect(readJournal().open).toEqual([]);
+});
+
 test('storage failure prevents any payment from leaving the browser', async () => {
   const bank = openBank();
   await openApp(bank, '/transfer');
