@@ -24,13 +24,13 @@ vi.stubGlobal('ResizeObserver', class {
 type Answer = 'answer' | 'timeout' | 'down' | { status: number };
 
 // Simulate the single origin-wide lock shared by tabs even across module reloads.
-let last = Promise.resolve();
+const locks = new Map<string, Promise<void>>();
 Object.defineProperty(navigator, 'locks', {
   configurable: true,
   value: {
-    request(_name: string, callback: () => Promise<void>) {
-      const current = last.then(callback);
-      last = current.catch(() => {});
+    request(name: string, callback: () => Promise<void>) {
+      const current = (locks.get(name) ?? Promise.resolve()).then(callback);
+      locks.set(name, current.catch(() => {}));
       return current;
     },
   },

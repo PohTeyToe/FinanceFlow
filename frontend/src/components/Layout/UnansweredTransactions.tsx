@@ -27,7 +27,7 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
   const refreshOnReturn = useRef(false);
   const sent = journal.open.find((entry) => entry.userId === userId);
   // Read the cache on other screens. A reload can lose the account name while a payment is open.
-  const { data: accounts } = useAccounts(!!sent && !document.hidden && online);
+  const { data: accounts } = useAccounts(sent && online && !document.hidden ? 'missing' : false);
   const dismiss = () => setAnswer(undefined);
 
   // Keep the new notice below the fixed header, including when a dialog returns focus

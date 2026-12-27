@@ -2,11 +2,11 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import accountService from '../services/accountService';
 import type { CreateAccountRequest, UpdateAccountRequest } from '../types';
 
-export function useAccounts(enabled = true) {
+export function useAccounts(enabled: boolean | 'missing' = true) {
   return useQuery({
     queryKey: ['accounts'],
     queryFn: accountService.getAccounts,
-    enabled,
+    enabled: enabled === 'missing' ? (query) => query.state.data === undefined : enabled,
   });
 }
 

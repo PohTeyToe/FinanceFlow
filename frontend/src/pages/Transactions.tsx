@@ -284,9 +284,9 @@ interface CashDialogProps {
 }
 
 function CashDialog({ action, onClose }: CashDialogProps) {
-  const { data: accounts } = useAccounts();
   const { send, draft, notice } = usePayments();
   const restored = draft?.action === action ? draft.data : undefined;
+  const { data: accounts } = useAccounts(restored ? 'missing' : true);
   const [accountId, setAccountId] = useState(restored?.accountId ?? accounts?.[0]?.id ?? '');
   const [amount, setAmount] = useState(restored?.amount.toString() ?? '');
   const [description, setDescription] = useState(restored?.description ?? '');

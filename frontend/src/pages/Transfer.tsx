@@ -59,7 +59,7 @@ function TransferForm() {
   const transfer = receipt?.transactionType === 'TRANSFER_OUT' ? receipt : undefined;
   const [activeStep, setActiveStep] = useState(restored ? 2 : 0);
   const [formData, setFormData] = useState<TransferRequest>(restored ?? emptyForm);
-  const { data: accounts, error: accountsError, refetch } = useAccounts();
+  const { data: accounts, error: accountsError, refetch } = useAccounts(restored ? 'missing' : true);
   const isPhone = useMediaQuery(useTheme().breakpoints.down('sm'));
 
   const fromAccount = accounts?.find((a) => a.id === formData.fromAccountId);

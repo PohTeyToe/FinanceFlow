@@ -52,6 +52,26 @@ function signOut() {
 // a later status check says nothing about the original, so keep that key open.
 export class PaymentSignInError extends Error {}
 
+// A stale account read and a payment can both meet a 401. The server consumes
+// a refresh token once. Share its result here and recheck storage across tabs.
+const renewals = new Map<string, Promise<void>>();
+function renewSession(refreshToken: string) {
+  const existing = renewals.get(refreshToken);
+  if (existing) return existing;
+
+  const renew = async () => {
+    if (refreshToken !== localStorage.getItem('refreshToken')) return;
+    const { data } = await axios.post(`${API_BASE_URL}/auth/refresh`, { refreshToken }, { timeout: TIMEOUT_MS });
+    if (refreshToken !== localStorage.getItem('refreshToken')) return;
+    localStorage.setItem('accessToken', data.accessToken);
+    localStorage.setItem('refreshToken', data.refreshToken);
+  };
+  const rotation = navigator.locks ? navigator.locks.request('financeflow-renew', renew) : renew();
+  const pending = Promise.resolve(rotation).finally(() => renewals.delete(refreshToken));
+  renewals.set(refreshToken, pending);
+  return pending;
+}
+
 // Response interceptor to handle token refresh
 api.interceptors.response.use(
   (response) => response,
@@ -76,11 +96,7 @@ api.interceptors.response.use(
     // checks the owner again before using the new token.
     if (current()) {
       try {
-        const { data } = await axios.post(`${API_BASE_URL}/auth/refresh`, { refreshToken }, { timeout: TIMEOUT_MS });
-        if (refreshToken === localStorage.getItem('refreshToken')) {
-          localStorage.setItem('accessToken', data.accessToken);
-          localStorage.setItem('refreshToken', data.refreshToken);
-        }
+        await renewSession(refreshToken);
       } catch (refreshError) {
         if (payment) throw new PaymentSignInError();
         if (refreshToken === localStorage.getItem('refreshToken') && axios.isAxiosError(refreshError)

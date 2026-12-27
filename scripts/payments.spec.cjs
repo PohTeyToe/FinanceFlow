@@ -576,17 +576,34 @@ test('a slow receipt reaches a new sign-in in the same tab', async ({ page, requ
   await picture(page, 'returned-slow-receipt')
 })
 
-test('a 401 on the original refreshes and sends the same transfer once', async ({ page, request }) => {
+test('a 401 on the original refreshes and sends the same transfer once', async ({ page, request, context }) => {
   const owner = await start(page, request, 1280)
   const send = await prepare(page)
   const attempts = []
+  const renewals = []
+  context.on('request', r => { if (r.url() === api + '/auth/refresh') renewals.push(r.url()) })
   page.on('response', r => {
     if ([transfer, settle].includes(r.url())) attempts.push([r.status(), r.request().headers()['idempotency-key'], r.request().postData()])
   })
   await expire(page, owner)
+  // Production access tokens last an hour. The cached balance will be stale too.
+  await page.evaluate(() => {
+    const now = Date.now()
+    Date.now = () => now + 3600000
+  })
+  // A second tab checks the same expired sign-in while the rotation is underway.
+  const renewal = await hold(page, api + '/auth/refresh')
   await send.click()
+  expect((await renewal.arrived).status()).toBe(200)
+  const other = await context.newPage()
+  const check = other.waitForResponse(r => r.url() === api + '/auth/me')
+  await other.goto(site + '/dashboard')
+  expect((await check).status()).toBe(401)
+  renewal.release()
+  await expect(other.getByText('Welcome back, Robin')).toBeVisible()
   await expect(page.getByText(/\$40.00 has been transferred/)).toBeVisible()
   expect(attempts.map(a => a[0])).toEqual([401, 201])
+  expect(renewals).toHaveLength(1)
   expect(attempts[0][1]).toBeTruthy()
   expect(attempts[1].slice(1)).toEqual(attempts[0].slice(1))
   await owner.renew()
@@ -599,7 +616,11 @@ for (const action of ['transfer', 'deposit', 'withdraw']) {
     const submit = await prepare(page, action)
     const checks = []
     page.on('request', r => { if (r.url() === settle) checks.push(r.url()) })
-    await page.evaluate(() => localStorage.setItem('accessToken', 'expired'))
+    await page.evaluate(() => {
+      const now = Date.now()
+      Date.now = () => now + 3600000
+      localStorage.setItem('accessToken', 'expired')
+    })
     await page.route(api + '/auth/refresh', route => route.fulfill({ status: 503 }), { times: 1 })
     const rejected = page.waitForResponse(r => r.url() === api + '/transactions/' + action)
     await submit.click()
