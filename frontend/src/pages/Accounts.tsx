@@ -17,6 +17,7 @@ import AddIcon from '@mui/icons-material/Add';
 import { Harbor, Shoreline } from '../components/BankArt';
 import { useAccounts, useCreateAccount, useUpdateAccount, useDeleteAccount } from '../hooks/useAccounts';
 import AccountCard from '../components/AccountCard';
+import { money } from '../bank/format';
 import { ErrorAlert } from '../components/common';
 import { AccountType, type CreateAccountRequest, type Account } from '../types';
 
@@ -100,13 +101,6 @@ export default function Accounts() {
     }
   };
 
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: 'USD',
-    }).format(amount);
-  };
-
   const totalBalance = accounts?.reduce((sum, acc) => sum + acc.balance, 0) || 0;
   const deposit = formData.initialDeposit ?? 0;
   const invalidDeposit = deposit < 0 || deposit > 1_000_000 || Number(deposit.toFixed(2)) !== deposit;
@@ -121,7 +115,7 @@ export default function Accounts() {
       <section className="account-total">
         <Harbor /><Shoreline />
         <div>Total balance</div>
-        <b>{accounts ? formatCurrency(totalBalance) : '—'}</b>
+        <b>{accounts ? money(totalBalance) : '—'}</b>
         {accounts && <p>Across {accountCount} active account{accountCount !== 1 ? 's' : ''}</p>}
       </section>
       {error ? <ErrorAlert message="Failed to load accounts" onRetry={() => refetch()} /> :
