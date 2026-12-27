@@ -772,7 +772,7 @@ test('a payment freed while sign-out waits for the server is not sent', async ({
   let deposits = 0
   other.on('request', sent => { if (sent.url() === api + '/transactions/deposit') deposits++ })
   const leaving = await hold(other, api + '/auth/logout')
-  await other.locator('header button').last().click()
+  await button(other, 'Profile and settings').click()
   await other.getByRole('menuitem', { name: 'Logout' }).click()
   await leaving.arrived
   held.release()
