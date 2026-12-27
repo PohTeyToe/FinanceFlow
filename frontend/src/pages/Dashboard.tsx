@@ -124,12 +124,14 @@ export default function Dashboard() {
           {summaryError ? <ErrorAlert message="Failed to load analytics" onRetry={() => refreshSummary()} /> :
             !summary ? <Skeleton height={64} /> : <dl>
               <MonthlyFigure title="Income This Month" value={formatCurrency(summary.thisMonthIncome || 0)} />
-              <MonthlyFigure title="Expenses This Month" value={formatCurrency(totalExpenses)}
-                trend={spendingChangePercent !== 0 ? {
-                  percent: spendingChangePercent,
-                  isGood: spendingChangePercent < 0,
-                } : undefined} />
-              <MonthlyFigure title="Top category" value={summary.topSpendingCategory || 'N/A'} />
+              {totalExpenses ? <>
+                <MonthlyFigure title="Expenses This Month" value={formatCurrency(totalExpenses)}
+                  trend={spendingChangePercent !== 0 ? {
+                    percent: spendingChangePercent,
+                    isGood: spendingChangePercent < 0,
+                  } : undefined} />
+                <MonthlyFigure title="Top category" value={summary.topSpendingCategory || 'Uncategorized'} />
+              </> : <MonthlyFigure title="Expenses This Month" value="No spending yet" />}
             </dl>}
         </div>
       </section>
