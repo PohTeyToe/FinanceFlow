@@ -19,7 +19,7 @@ test('cut the power on any line, try again and replay a shared run', async ({ pa
   const states = () => lines.evaluateAll(all => all.map(li => li.dataset.state).join(' '))
   await expect(title).toHaveText('Jo paid once.')
   expect(await states()).toBe('done done lost lost lost lost never never')
-  await expect(after).toHaveText('All 4 lines are gone. They were never saved. Jo gets no answer.')
+  await expect(after).toHaveText('All four lines are gone. They were never saved. Jo gets no answer.')
   await expect(totals).toHaveText(['$500','$0','$500'])
   await button('Jo tries again →').click()
   await expect(tries.nth(1)).toBeFocused()
@@ -27,14 +27,14 @@ test('cut the power on any line, try again and replay a shared run', async ({ pa
 
   // One line later the payment is saved. The key keeps the next try from paying again.
   await tries.first().click()
-  await line(/^Cut the power after: Save all 4 lines/).click()
+  await line(/^Cut the power after: Save all four lines/).click()
   await expect(page).toHaveURL(/#power\/tA6000,6$/)
-  await expect(line(/Save all 4 lines/)).toBeFocused()
+  await expect(line(/Save all four lines/)).toBeFocused()
   await expect(after).toContainText('The whole payment is saved.')
   await expect(totals).toHaveText(['$440','$60','$500'])
   await tries.nth(1).click()
   await expect(lines).toHaveCount(3)
-  await expect(after).toContainText('receipt #1 again')
+  await expect(after).toContainText('sent receipt #1. It wrote nothing new.')
   await button('No key').press('Enter')
   await expect(title).toHaveText('Jo paid twice.')
   await expect(totals).toHaveText(['$380','$120','$500'])
@@ -61,6 +61,11 @@ test('cut the power on any line, try again and replay a shared run', async ({ pa
   await amount.fill('500.01')
   await expect(amount).toHaveAttribute('aria-invalid', 'true')
   for (const id of ['share','share-power','power-test']) await expect(page.locator('#'+id)).toBeDisabled()
+  await expect(title).toHaveText('Check the amount.')
+  await expect(page.locator('.power-board')).toHaveJSProperty('inert', true)
+  await page.locator('#power-key').getByRole('button', { name:'No key' }).click()
+  await page.locator('#power-key').getByRole('button', { name:'Same key' }).click()
+  await expect(lines.first()).toContainText('$60')
   await amount.fill('12.34')
   await expect(page).toHaveURL(/#power\/tA1234,3$/)
 
@@ -89,16 +94,22 @@ test('pull the plug while the bank writes', async ({ page }) => {
   await page.goto('/#power/tA6000')
   const { title, after, totals, tries, lines, line, button } = parts(page)
   await expect(tries).toHaveText([/Try 1\s+Answered/])
+  const before = await button('Run it live').boundingBox()
   await button('Run it live').click()
+  // The button stays under the thumb.
+  const pull = await button('Pull the plug!').boundingBox()
+  expect(Math.abs(pull.height - before.height)).toBeLessThan(1)
   await expect(lines.nth(1)).toHaveAttribute('data-state', 'waiting')
   await expect(line(/Jo pays/)).toBeDisabled()
+  await expect(title).toHaveText('Power’s on.')
   for (let i = 0; i < 4; i++) await page.clock.runFor(850)
   await expect(lines.nth(4)).toHaveAttribute('data-state', 'pencil')
   await expect(lines.nth(4)).toContainText('Not saved yet')
   await expect(lines.nth(5)).toHaveAttribute('data-state', 'waiting')
+  await expect(totals).toHaveText(['$500','$0','$500'])
   await button('Pull the plug!').click()
   await expect(page).toHaveURL(/#power\/tA6000,4$/)
-  await expect(after).toContainText('All 3 lines are gone.')
+  await expect(after).toContainText('All three lines are gone.')
   await expect(totals).toHaveText(['$500','$0','$500'])
 
   // Left alone, the bank answers.
@@ -106,6 +117,17 @@ test('pull the plug while the bank writes', async ({ page }) => {
   for (let i = 0; i < 9; i++) await page.clock.runFor(850)
   await expect(page).toHaveURL(/#power\/tA6000$/)
   await expect(after).toHaveText('The bank answered. Jo has receipt #1.')
+
+  // Money lost line by line is news only once the run is over, and a bad amount ends a live run.
+  await button('Line by line').first().click()
+  await button('Run it live').click()
+  await expect(title).toHaveText('Power’s on.')
+  await expect(lines.nth(2).getByRole('button')).toHaveAccessibleName('Line 3, not written yet')
+  await page.getByLabel('Jo pays the Cafe').fill('501')
+  await expect(title).toHaveText('Check the amount.')
+  await page.getByLabel('Jo pays the Cafe').fill('60')
+  await expect(button('Run it live')).toBeEnabled()
+  await expect(title).toHaveText('$60 is missing.')
 
   // Three cuts is the most, and leaving stops a live run.
   await page.goto('/#power/t_6000,666')
@@ -134,4 +156,28 @@ test('drag the plug to another line', async ({ page }) => {
   await page.mouse.up()
   await expect(page).toHaveURL(/#power\/eA6000,5$/)
   await expect(title).toHaveText('Jo paid once.')
+})
+
+test('nudging a connected plug changes nothing', async ({ page }) => {
+  await page.goto('/#power/tA6000')
+  await page.locator('.plug').scrollIntoViewIfNeeded()
+  const box = await page.locator('.plug').boundingBox()
+  await page.mouse.move(box.x + 20, box.y + 20)
+  await page.mouse.down()
+  await page.mouse.move(box.x + 21, box.y + 20)
+  await page.mouse.up()
+  await expect(page).toHaveURL(/#power\/tA6000$/)
+})
+
+// Every screen stays in the page after you leave it, so its buttons mustn't find another screen's.
+test('examples work after visiting every other experiment', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion:'reduce' })
+  await page.goto('/#receipts')
+  const examples = { session:'Lost phone', gateway:'Before Dec 25', confirm:'Money later', month:'Empty month', power:'After the save' }
+  for (const round of [1, 2]) for (const [view, name] of Object.entries(examples)) {
+    await page.evaluate(hash => { location.hash = hash }, view)
+    const example = page.locator('#'+view+'-stage .examples').getByRole('button', { name, exact:true })
+    await example.click()
+    await expect(example, view+' round '+round).toHaveAttribute('aria-pressed', 'true')
+  }
 })

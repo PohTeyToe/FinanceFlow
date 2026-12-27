@@ -65,13 +65,15 @@ export function renderPower(code, { share, java }) {
     const invalid = settings.amount === null
     amount.setAttribute('aria-invalid', String(invalid))
     $('#power-error').hidden = !invalid
-    $('#share').disabled = $('#share-power').disabled = $('#power-test').disabled = invalid
-    if (invalid) return
-    run = powerCuts(settings)
-    settings.cuts = run.settings.cuts
-    history.replaceState(null, '', '#'+run.path)
-    chosen = Math.max(0, Math.min(index, run.tries.length - 1))
-    for (const b of $('.examples').children) b.ariaPressed = String('power/'+EXAMPLES[b.textContent] === run.path)
+    // With a bad amount the board shows the last valid run and takes no taps.
+    $('#share').disabled = $('#share-power').disabled = $('#power-test').disabled = $('.power-board').inert = invalid
+    if (!invalid) {
+      run = powerCuts(settings)
+      settings.cuts = run.settings.cuts
+      history.replaceState(null, '', '#'+run.path)
+      chosen = Math.max(0, Math.min(index, run.tries.length - 1))
+    }
+    for (const b of $('#power-stage .examples').children) b.ariaPressed = String(!invalid && 'power/'+EXAMPLES[b.textContent] === run.path)
     for (const b of $('#power-save').children) b.ariaPressed = String((b.value === 't') === settings.together)
     for (const b of $('#power-key').children) b.ariaPressed = String(b.value === settings.key)
     $('.power-rule').textContent = settings.together ? 'FinanceFlow works this way. Nothing counts until the save.'
@@ -81,10 +83,12 @@ export function renderPower(code, { share, java }) {
 
   function paint() {
     const t = run.tries[chosen], held = list.contains(document.activeElement) ? document.activeElement.dataset.line : null
-    const title = headline(run), reason = explain(run)
+    const invalid = settings.amount === null, shownAs = run.settings
+    const title = invalid ? 'Check the amount.' : live ? 'Power’s on.' : headline(run)
+    const reason = invalid ? 'Showing the last valid run.' : live ? 'The bank is writing down Jo’s payment.' : explain(run)
     if (!live) $('#power-count').textContent = 'Power cut · After '+(run.tries.length === 1 ? 'one try' : run.tries.length+' tries')
-    if (!live && $('#power-title').textContent !== title) $('#power-title').textContent = title
-    if (!live) $('#power-reason').textContent = reason
+    if ($('#power-title').textContent !== title) $('#power-title').textContent = title
+    if ($('#power-reason').textContent !== reason) $('#power-reason').textContent = reason
     $('.power-board').classList.toggle('is-live', !!live)
     $('.power-tries').innerHTML = run.tries.map((other, i) => `<button data-try="${i}" aria-pressed="${i === chosen}" ${live ? 'disabled' : ''}>
       <b>Try ${other.number}</b> <span>${other.cut === null ? 'Answered' : bolt+'Power cut'}</span></button>`).join('')
@@ -96,12 +100,12 @@ export function renderPower(code, { share, java }) {
     // While it runs live, show the try as if nothing will go wrong.
     const shown = live ?? t, last = live ? live.at : t.cut ?? t.lines.length - 1
     list.innerHTML = shown.lines.map((line, i) => {
-      const [text, value] = label(line, shown, settings)
-      const state = live ? (i > live.at ? 'waiting' : line.write && settings.together && !shown.lines.some((l, n) => l.id === 'save' && n <= live.at) ? 'pencil' : 'done') : line.state
+      const [text, value] = label(line, shown, shownAs)
+      const state = live ? (i > live.at ? 'waiting' : line.write && shownAs.together && !shown.lines.some((l, n) => l.id === 'save' && n <= live.at) ? 'pencil' : 'done') : line.state
       const word = { lost:'Lost', never:'Never happened', pencil:'Not saved yet' }[state] ?? (line.write ? 'Saved' : '')
       const end = line.id === 'reply'
       return `<li class="${line.id}" data-state="${state}"><button data-line="${i}" ${live || !end && t.cut === null && run.settings.cuts.length === MAX_CUTS ? 'disabled' : ''}
-        aria-label="${end ? 'Keep the power on. ' : 'Cut the power after: '}${text}${value ? ', '+value : ''}${word ? '. '+word : ''}" ${!live && i === last ? 'aria-current="step"' : ''}>
+        aria-label="${state === 'waiting' ? 'Line '+(i + 1)+', not written yet' : (live ? '' : end ? 'Keep the power on. ' : 'Cut the power after: ')+text+(value ? ', '+value : '')+(word ? '. '+word : '')}" ${!live && i === last ? 'aria-current="step"' : ''}>
         <span class="what">${text}</span><span class="value">${value}</span><span class="fate">${word}</span></button></li>`
     }).join('')
     page.style.setProperty('--at', last)
@@ -113,14 +117,16 @@ export function renderPower(code, { share, java }) {
     pull.textContent = live ? 'Pull the plug!' : full ? 'That’s '+MAX_CUTS+' power cuts, the most' : 'Run it live'
     pull.disabled = full && !live
     $('#power-next').hidden = !!live || t.cut === null
-    $('#power-after').textContent = live ? 'The bank is writing. Pull the plug whenever you like.' : aftermath(t, settings)
+    $('#power-after').textContent = live ? 'Pull the plug whenever you like.' : aftermath(t, shownAs)
     $('#power-after').dataset.cut = String(!live && t.cut !== null)
-    const money = live ? shown.before : t.after, tiles = $('.power-totals').querySelectorAll('b')
-    tiles[0].textContent = live ? '…' : dollars(money.jo)
-    tiles[1].textContent = live ? '…' : dollars(money.cafe)
-    tiles[2].textContent = live ? '…' : dollars(money.jo + money.cafe)
+    const money = live ? { ...shown.before } : t.after, saving = shown.lines.findIndex(line => line.id === 'save')
+    if (live && (saving < 0 || live.at >= saving)) for (const line of shown.lines.slice(0, live.at + 1)) if (line.id in money) money[line.id] = line.cents
+    const tiles = $('.power-totals').querySelectorAll('b')
+    tiles[0].textContent = dollars(money.jo)
+    tiles[1].textContent = dollars(money.cafe)
+    tiles[2].textContent = dollars(money.jo + money.cafe)
     $('.power-totals .when').textContent = live ? 'Saved so far' : t.cut === null ? 'After try '+t.number : 'Power back on after try '+t.number
-    $('.power-totals').classList.toggle('is-short', !live && money.jo + money.cafe !== OPENING)
+    $('.power-totals').classList.toggle('is-short', money.jo + money.cafe !== OPENING)
   }
 
   // Cut the power after a line of this try, or keep it on by choosing the last line.
@@ -139,25 +145,23 @@ export function renderPower(code, { share, java }) {
     live = { ...clean, at:0 }
     const step = () => {
       if (!$('#power-stage') || $('#power-stage').hidden) return stop()
-      if (live.at === live.lines.length - 1) {
-        const last = live.at
-        stop()
-        settings.cuts = settings.cuts.slice(0, chosen)
-        return cut(last)
-      }
-      live.at++
+      if (++live.at === live.lines.length - 1) return finish()
       paint()
       timer = setTimeout(step, PACE)
     }
     paint()
     timer = setTimeout(step, PACE)
   }
-  $('#power-live').onclick = () => {
-    if (!live) return start()
+  // Later tries belonged to the old run, so they go.
+  function finish() {
     const line = live.at
     stop()
     settings.cuts = settings.cuts.slice(0, chosen)
     cut(line)
+  }
+  $('#power-live').onclick = () => {
+    if (!live) return start()
+    finish()
     if (still.matches) return
     $('.power-board').classList.remove('blackout')
     void $('.power-board').offsetWidth
@@ -170,18 +174,21 @@ export function renderPower(code, { share, java }) {
     $('.power-tries').children[chosen].focus({ preventScroll:true })
   }
 
-  // Drag the plug to a line.
-  const handle = $('.plug')
+  // Drag the plug to a line. It keeps its distance from the finger.
+  const handle = $('.plug'), foot = row => row.getBoundingClientRect().bottom
+  const current = () => run.tries[chosen].cut ?? run.tries[chosen].lines.length - 1
+  let grip = 0
   handle.onpointerdown = event => {
     if (live) return
     event.preventDefault()
+    grip = event.clientY - foot(list.children[current()])
     handle.setPointerCapture(event.pointerId)
   }
   handle.onpointermove = event => {
     if (live || !handle.hasPointerCapture(event.pointerId)) return
-    const rows = [...list.children], under = rows.filter(row => row.getBoundingClientRect().bottom - 8 <= event.clientY).length - 1
-    const line = Math.max(0, Math.min(under, rows.length - 1)), t = run.tries[chosen]
-    if (line === (t.cut ?? t.lines.length - 1) || list.querySelector(`[data-line="${line}"]`).disabled) return
+    const away = [...list.children].map(row => Math.abs(foot(row) - (event.clientY - grip)))
+    const line = away.indexOf(Math.min(...away))
+    if (line === current() || list.querySelector(`[data-line="${line}"]`).disabled) return
     cut(line)
   }
 
@@ -190,7 +197,7 @@ export function renderPower(code, { share, java }) {
     settings = { ...settings, ...next }
     update(index)
   }
-  for (const b of $('.examples').children) b.onclick = () => {
+  for (const b of $('#power-stage .examples').children) b.onclick = () => {
     change(readPower(EXAMPLES[b.textContent]), 0)
     amount.value = dollars(settings.amount).slice(1)
     update()

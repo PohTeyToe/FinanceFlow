@@ -38,6 +38,7 @@ export function powerCuts({ together, key, amount, cuts }) {
   }
 }
 
+const numbers = ['no', 'one', 'two', 'three', 'four']
 const words = ['', 'once', 'twice', 'three times', 'four times']
 export function headline({ missing, times }) {
   if (missing) return dollars(missing)+' is missing.'
@@ -47,7 +48,7 @@ export function headline({ missing, times }) {
 export function explain({ settings, tries, end, missing, times }) {
   const { together, key, cuts } = settings, last = tries.at(-1)
   if (!cuts.length) return 'The power stayed on. Tap any line to cut the power right after it.'
-  const copied = last.status === 'repeat', short = last.status === 'short' ? ' The last try stopped because the money ran out.' : ''
+  const copied = last.status === 'repeat', short = last.status === 'short' ? ' Jo didn’t have enough left for the last try.' : ''
   if (together) {
     const paid = tries.filter(t => t.cut !== null && t.status === 'paid' && t.after.cafe > t.before.cafe).length
     if (!paid) return 'The power went before the save, so the bank came back as if Jo had never tapped. Trying again pays once.'
@@ -55,31 +56,31 @@ export function explain({ settings, tries, end, missing, times }) {
     return 'The payment was saved, but Jo never heard. Without a key, trying again is a new payment.'+short
   }
   if (missing) return 'The power went after Jo’s balance dropped and before the Cafe’s rose. '
-    +(copied ? 'Key A finds Jo’s payment line and returns a receipt, so trying again never fixes it.'
-      : last.status === 'short' ? 'Jo can’t afford to try again.' : 'Without a key, trying again is a new payment. It doesn’t bring the lost money back.')
-  if (!times) return 'Jo’s payment line was saved, and no balance changed. Key A finds that line, so Jo gets a receipt for money that never moved.'
+    +(copied ? 'Key A finds the line on Jo’s statement and returns a receipt, so trying again never fixes it.'
+      : last.status === 'short' ? 'Jo can’t afford another payment.' : 'Without a key, trying again is a new payment. It doesn’t bring the lost money back.')
+  if (!times) return 'The line on Jo’s statement was saved, and no balance changed. Key A finds that line, so Jo gets a receipt for money that never moved.'
   if (end.out !== times || end.in !== times) return 'The balances add up to '+dollars(OPENING)+', but the statements don’t match them. Jo’s shows '
     +count(end.out)+' and the Cafe’s shows '+count(end.in)+'.'
   if (times > 1 || short) return 'Every line got saved before the power went, but Jo never heard. Without a key, trying again is a new payment.'+short
   return copied ? 'Every line got saved before the power went. Key A finds receipt #1, so Jo doesn’t pay again.'
     : 'The power went before the bank wrote anything. Trying again pays once.'
 }
-const count = n => n === 1 ? 'one payment' : n ? n+' payments' : 'no payment'
+const count = n => n === 1 ? 'one payment' : n ? numbers[n]+' payments' : 'no payment'
 
 // What one try left behind.
 export function aftermath(t, { together, key }) {
   if (t.cut === null) {
     return t.status === 'paid' ? 'The bank answered. Jo has receipt #'+t.ref+'.'
-      : t.status === 'repeat' ? 'The bank found key A and sent receipt #'+t.ref+' again. It wrote nothing new.'
+      : t.status === 'repeat' ? 'The bank found key A and sent receipt #'+t.ref+'. It wrote nothing new.'
       : 'The bank answered: low funds. It wrote nothing.'
   }
   const n = t.lines.filter(l => l.state === 'lost').length, kept = t.lines.filter(l => l.write && l.state === 'done').length
   if (!t.written) return t.cut && t.status === 'repeat' ? 'The bank had found key A, so there was nothing to lose. Jo gets no answer.'
     : 'Nothing was being written, so nothing is lost. Jo gets no answer.'
-  if (n) return (n === 1 ? 'That line is' : 'All '+n+' lines are')+' gone. '+(n === 1 ? 'It was' : 'They were')+' never saved. Jo gets no answer.'
+  if (n) return (n === 1 ? 'That line is' : n === 2 ? 'Both lines are' : 'All '+numbers[n]+' lines are')+' gone. '+(n === 1 ? 'It was' : 'They were')+' never saved. Jo gets no answer.'
   if (!kept) return 'The bank hadn’t written anything yet. Jo gets no answer.'
   if (kept === t.written) return 'The whole payment is saved. Jo gets no answer.'
-  return (kept === 1 ? 'One line is' : kept+' lines are')+' saved and the rest never happened. Jo gets no answer.'
+  return (kept === 1 ? 'One line is' : (kept === 2 ? 'Two' : 'Three')+' lines are')+' saved and the rest never happened. Jo gets no answer.'
 }
 
 export function label(line, t, { key, amount }) {
@@ -89,11 +90,11 @@ export function label(line, t, { key, amount }) {
     case 'look': return t.status === 'repeat' ? ['The bank finds key A', 'receipt #'+t.ref]
       : t.status === 'short' ? ['The bank checks Jo’s balance', 'too low']
       : ['The bank looks up both accounts', key === 'A' ? 'and key A' : '']
-    case 'out': return ['Jo’s statement'+(key === 'A' ? ', with key A' : ''), '−'+total]
+    case 'out': return ['Jo’s statement'+(key === 'A' ? ', with key\u00a0A' : ''), '−'+total]
     case 'jo': return ['Jo’s balance', dollars(t.before.jo)+' → '+dollars(line.cents)]
     case 'cafe': return ['Cafe’s balance', dollars(t.before.cafe)+' → '+dollars(line.cents)]
     case 'in': return ['Cafe’s statement', '+'+total]
-    case 'save': return ['Save all '+t.written+' lines', 'commit']
+    case 'save': return ['Save all '+numbers[t.written]+' lines', 'commit']
     default: return ['Jo hears back', t.status === 'paid' ? 'receipt #'+t.ref : t.status === 'repeat' ? 'copy of #'+t.ref : 'low funds']
   }
 }

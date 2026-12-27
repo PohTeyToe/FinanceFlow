@@ -15,7 +15,7 @@ test('a cut before the save leaves nothing and a retry pays once', () => {
   assert.equal(second.status, 'paid')
   assert.deepEqual(end(run), [44000, 6000, 1, 1])
   assert.equal(headline(run), 'Jo paid once.')
-  assert.match(aftermath(first, run.settings), /^All 4 lines are gone\./)
+  assert.match(aftermath(first, run.settings), /^All four lines are gone\./)
 })
 
 test('a cut after the save keeps the payment, and only the key stops a second one', () => {
@@ -39,7 +39,7 @@ test('saving line by line can lose money, and the key then hides it', () => {
   assert.equal(play('eA6000,2').tries[1].receiptBalance, 44000)
   assert.deepEqual(end(play('e_6000,3')), [38000, 6000, 2, 1])
   assert.match(explain(play('eA6000,4')), /Jo’s shows one payment and the Cafe’s shows no payment/)
-  assert.match(explain(play('e_6000,2')), /Jo’s shows 2 payments and the Cafe’s shows one payment/)
+  assert.match(explain(play('e_6000,2')), /Jo’s shows two payments and the Cafe’s shows one payment/)
 })
 
 test('one transaction never loses money, whatever gets cut', () => {
@@ -97,11 +97,15 @@ test('the build stops when a transfer stops being one saved transaction', () => 
     swap('service', '        transactionRepository.save(inTransaction);', '        transactionRepository.saveAndFlush(inTransaction);'),
     inCode('/model/Transaction.java', 'GenerationType.UUID', 'GenerationType.IDENTITY'),
     inCode('/model/Account.java', '    private String accountNumber;', '    @Version private long version;'),
+    swap('service', 'if (fromId.compareTo(toId) < 0)', 'if (fromId.compareTo(toId) > 0)'),
+    swap('compose', 'SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/financeflow', 'SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/financeflow?options=-c%20synchronous_commit%3Doff'),
     { ...files, settings:[...files.settings, { path:'application-x.yml', text:'hibernate.order_updates: true' }] },
     swap('compose', '    image: postgres:19-alpine\n    container_name: financeflow-postgres\n', '    image: postgres:19-alpine\n    container_name: financeflow-postgres\n    command: postgres -c fsync=off\n'),
     swap('schema', 'CREATE TABLE IF NOT EXISTS transactions', 'CREATE UNLOGGED TABLE IF NOT EXISTS transactions')
   ]
   for (const [i, changed] of broken.entries()) assert.throws(() => checkPower(changed), /Review the Power cut model/, 'change '+i)
-  // Comments don't count.
+  // Comments and line breaks don't count.
+  checkPower(swap('service', '        transactionRepository.save(inTransaction);', '        transactionRepository\n            .save(\n                inTransaction);'))
+  checkPower(inCode('/model/Account.java', '    private String accountNumber;', '    // no @Version here\n    private String accountNumber;'))
   checkPower({ ...files, schema:files.schema+'\n-- no TRIGGER here' })
 })

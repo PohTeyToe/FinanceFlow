@@ -86,6 +86,8 @@ class PressPowerPostgresTest extends PostgresIntegrationTest {
         int reads;
         Bank seen;
         Bank outside;
+        boolean crashed;
+        Throwable problem;
 
         Wire(int stop) {
             this.stop = stop;
@@ -106,7 +108,18 @@ class PressPowerPostgresTest extends PostgresIntegrationTest {
             if (stop > 0 && line() == stop) pull(connection);
         }
 
-        private void pull(Connection connection) throws Exception {
+        // The transfer's caller expects a failure, so a problem in here is kept for the test to report.
+        private void pull(Connection connection) {
+            try {
+                crash(connection);
+                crashed = true;
+            } catch (Throwable e) {
+                problem = e;
+            }
+            throw new PowerCut();
+        }
+
+        private void crash(Connection connection) throws Exception {
             seen = bank(connection);
             try (var other = connect()) {
                 outside = bank(other);
@@ -122,7 +135,6 @@ class PressPowerPostgresTest extends PostgresIntegrationTest {
                 assertThat(i).as("PostgreSQL noticed the crash").isLessThan(300);
                 Thread.sleep(100);
             }
-            throw new PowerCut();
         }
     }
 
@@ -243,12 +255,16 @@ class PressPowerPostgresTest extends PostgresIntegrationTest {
 
     private void cut(int line, int writes, boolean committed, Bank seen, Bank left) throws Exception {
         var before = saved();
+        int crashes = crashes();
         var power = wire = new Wire(line);
         try {
             assertThatThrownBy(() -> service.transfer(request, jo, key)).as("Jo gets no answer").isNotNull();
         } finally {
             wire = null;
         }
+        assertThat(power.problem).as("a problem while cutting the power").isNull();
+        assertThat(power.crashed).as("the transfer reached line " + line).isTrue();
+        assertThat(crashes()).as("PostgreSQL recovered from one crash").isEqualTo(crashes + 1);
         assertThat(power.seen).as("the bank's own view on line " + line).isEqualTo(seen);
         assertThat(power.outside).as("everyone else's view").isEqualTo(!together || committed ? seen : before);
         var sent = new ArrayList<>(List.of("insert", "update", "update", "insert").subList(0, writes));

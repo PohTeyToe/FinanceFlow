@@ -11,6 +11,7 @@
   padding:clamp(16px,2vw,28px); border-radius:22px; box-shadow:0 6px #a35b1b
 }
 .power-board :focus-visible { outline-color:var(--sun) }
+.power-board[inert] > * { opacity:.55 }
 .power-tries { display:flex; gap:6px; margin-bottom:14px }
 .power-tries button { flex:0 1 190px; min-width:0; min-height:48px; padding:0 14px; border-radius:8px; text-align:left; background:#fffdf31c; letter-spacing:-.03em; line-height:1.2 }
 .power-tries button:hover:not(:disabled) { background:#fffdf333 }
@@ -59,7 +60,7 @@
 .power-actions button { flex:1; min-height:54px; border-radius:9px; font-size:18px; font-weight:800; letter-spacing:-.04em; padding:0 14px }
 #power-live { background:var(--orange); color:var(--ink) }
 #power-live:hover:not(:disabled) { background:#ffa07d }
-.is-live #power-live { min-height:72px; font-size:26px; background:#ff6235 }
+.is-live #power-live { font-size:24px; background:#ff6235 }
 #power-next { background:var(--sheet); color:var(--ink) }
 #power-next:hover { background:#ffe695 }
 .power-totals { display:grid; grid-template-columns:repeat(3,1fr); gap:6px 10px; margin-top:12px }
