@@ -47,7 +47,7 @@ export default function Dashboard() {
   const live = index === days - 1 || !feed.data;
   const { date, balance } = tide[live ? days - 1 : index];
   const dateLabel = new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
-  const canTry = (accounts?.length ?? 0) >= 2 && accounts?.some(a => a.balance >= 40);
+  const canTry = import.meta.env.MODE === 'demo' && (accounts?.length ?? 0) >= 2 && accounts?.some(a => a.balance >= 40);
   const trend = summary?.comparedToLastMonth || 0;
 
   return <>
@@ -72,10 +72,10 @@ export default function Dashboard() {
           <button className="solid" aria-label="Transfer money" onClick={() => navigate('/transfer')}>
             <Icon name="transfer" />Transfer
           </button>
-          <button className="glass" onClick={() => navigate('/transactions?action=deposit')}>
+          <button disabled={!!payments?.pending} className="glass" onClick={() => navigate('/transactions?action=deposit')}>
             <Icon name="deposit" />Deposit
           </button>
-          <button className="glass" onClick={() => navigate('/transactions?action=withdraw')}>
+          <button disabled={!!payments?.pending} className="glass" onClick={() => navigate('/transactions?action=withdraw')}>
             <Icon name="withdraw" />Withdraw
           </button>
         </div> : <button className="glass" onClick={() => setIndex(days - 1)}><Icon name="reset"/>Back to today</button>}

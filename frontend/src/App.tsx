@@ -11,9 +11,10 @@ import Register from './pages/Register';
 import Dashboard from './pages/Dashboard';
 import Accounts from './pages/Accounts';
 import Transactions from './pages/Transactions';
-import { lazy, Suspense } from 'react';
-const Analytics = lazy(() => import('./pages/Analytics'));
 import Transfer from './pages/Transfer';
+import { lazy, Suspense } from 'react';
+
+const Analytics = lazy(() => import('./pages/Analytics'));
 
 const queryClient = new QueryClient({
   defaultOptions: {

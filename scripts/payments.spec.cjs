@@ -297,7 +297,7 @@ test('a confirmation prepared in another tab is retired when the first tab settl
   await button(page, 'Check now').click()
   await expect(other.getByText(/went through/)).toBeVisible()
   await expect(stale).toHaveCount(0)
-  await expect(other.getByRole('combobox', { name: 'From Account' })).toHaveText('Select account')
+  await expect(other.getByRole('combobox', { name: 'From Account' })).toHaveText('')
   await picture(other, 'tabs-resolved-elsewhere')
   await owner.verify(owner.checking, 4960, 1)
 })

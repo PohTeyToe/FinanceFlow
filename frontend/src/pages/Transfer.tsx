@@ -7,11 +7,11 @@ import { armLoss } from '../demo/loss';
 import tug from '../art/tug.svg';
 import { ErrorAlert } from '../components/common';
 import { Harbor, Icon, Shoreline, Stamp } from '../components/BankArt';
-const demo = import.meta.env.MODE === 'demo';
 import { money } from '../bank/format';
 import type { Account, TransferRequest } from '../types';
 import './transfer.css';
 
+const demo = import.meta.env.MODE === 'demo';
 const steps = ['Accounts', 'Amount', 'Confirm'];
 const emptyForm: TransferRequest = { fromAccountId: '', toAccountId: '', amount: 0, description: '' };
 
@@ -29,7 +29,7 @@ function AccountPicker({ label, account, accounts, exclude, pick }: {
       renderValue={() => account ? <span className="account-name">
         <Stamp account={account} />
         <span>{account.accountName}<small>{account.accountNumber}</small></span>
-      </span> : <span className="account-name">Select account</span>}
+      </span> : <span className="account-name placeholder" />}
       MenuProps={{ PaperProps: { sx: { maxWidth: 'min(440px, 92vw)' } } }}>
       {accounts.map(item => <MenuItem key={item.id} value={item.id} disabled={item.id === exclude}
         sx={{ gap: 1.5, whiteSpace: 'normal', overflowWrap: 'anywhere', py: 1.5 }}>

@@ -2,7 +2,7 @@ name: Bank frontend
 on:
   pull_request:
     branches: [main, develop, fix/retry-money-moves]
-    paths: ['frontend/**', '.github/workflows/harbour.yml']
+    paths: ['frontend/**', 'scripts/harbour.spec.cjs', '.github/workflows/harbour.yml']
 permissions:
   contents: read
 jobs:
@@ -37,3 +37,26 @@ jobs:
           retention-days: 7
       - run: npm test
         if: always()
+  packaged:
+    name: Demo in Chromium
+    needs: frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v7
+        with:
+          name: bank-demo
+          path: frontend/dist-demo
+      - name: Check geometry, keyboard access, contrast, payment outcome and download size
+        working-directory: scripts
+        run: |
+          npm install --no-save --no-audit --no-fund @playwright/test@1.65.1 axe-core@4.11.4
+          npx playwright install --only-shell chromium
+          python3 -m http.server 5307 --bind 127.0.0.1 --directory ../frontend/dist-demo > "$RUNNER_TEMP/site.log" 2>&1 &
+          npx playwright test harbour.spec.cjs --workers=1 --timeout=45000 --reporter=line

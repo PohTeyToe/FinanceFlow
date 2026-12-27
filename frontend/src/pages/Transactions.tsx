@@ -101,8 +101,8 @@ export default function Transactions() {
       <div className="page-heading">
         <h1>Transactions</h1>
         <div className="cash">
-          <Button variant="contained" disabled={!!pending || !accounts?.length} startIcon={<Icon name="deposit" />} onClick={() => openDialog('deposit')}>Deposit</Button>
-          <Button variant="outlined" disabled={!!pending || !accounts?.length} startIcon={<Icon name="withdraw" />} onClick={() => openDialog('withdraw')}>Withdraw</Button>
+          <Button variant="contained" disabled={!!pending || accounts?.length === 0 || !!accountsError} startIcon={<Icon name="deposit" />} onClick={() => openDialog('deposit')}>Deposit</Button>
+          <Button variant="outlined" disabled={!!pending || accounts?.length === 0 || !!accountsError} startIcon={<Icon name="withdraw" />} onClick={() => openDialog('withdraw')}>Withdraw</Button>
         </div>
       </div>
       {accountsError && <ErrorAlert message="Failed to load accounts" onRetry={() => reloadAccounts()} />}
@@ -226,8 +226,7 @@ export default function Transactions() {
         />
       )}
 
-      {!error && <>
-          {isLoading ? (
+      {!error && (isLoading ? (
             <Box>
               {[1, 2, 3, 4, 5].map((i) => (
                 <Box key={i} sx={{ display: 'flex', gap: 2, py: 2, borderBottom: 1, borderColor: 'divider' }}>
@@ -242,8 +241,7 @@ export default function Transactions() {
             </Box>
           ) : (
             <TransactionList accounts={accounts} transactions={transactionsData?.content || []} />
-          )}
-      </>}
+      ))}
 
       {/* Pagination */}
       {transactionsData && transactionsData.totalPages > 1 && (
@@ -278,13 +276,15 @@ function CashDialog({ action, onClose }: CashDialogProps) {
   const { send, draft, notice } = usePayments();
   const restored = draft?.action === action ? draft.data : undefined;
   const { data: accounts } = useAccounts(restored ? 'missing' : true);
-  const [accountId, setAccountId] = useState(restored?.accountId ?? accounts?.[0]?.id ?? '');
+  const [choice, setAccountId] = useState(restored?.accountId);
+  const accountId = choice ?? accounts?.[0]?.id ?? '';
   const [amount, setAmount] = useState(restored?.amount.toString() ?? '');
   const [description, setDescription] = useState(restored?.description ?? '');
   const [category, setCategory] = useState(restored?.category ?? '');
   const deposit = action === 'deposit';
   const value = Number(amount);
-  const balance = accounts?.find((account) => account.id === accountId)?.balance ?? 0;
+  const account = accounts?.find(item => item.id === accountId);
+  const balance = account?.balance ?? 0;
   const overdrawn = !deposit && value > balance;
   const valid = value > 0 && value <= 1_000_000 && Number(value.toFixed(2)) === value && !overdrawn;
 
@@ -303,6 +303,7 @@ function CashDialog({ action, onClose }: CashDialogProps) {
           select
           label="Account"
           value={accountId}
+          helperText={!accounts ? 'Loading accounts…' : !account ? 'Select an open account' : undefined}
           onChange={(event) => setAccountId(event.target.value)}
           sx={{ mt: 2 }}
         >
@@ -352,7 +353,7 @@ function CashDialog({ action, onClose }: CashDialogProps) {
           variant="contained"
           color={deposit ? 'primary' : 'error'}
           onClick={submit}
-          disabled={!accountId || !valid}
+          disabled={!account || !valid}
         >
           {deposit ? 'Deposit' : 'Withdraw'}
         </Button>

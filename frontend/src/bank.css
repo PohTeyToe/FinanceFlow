@@ -7,7 +7,7 @@
   src: url('@fontsource-variable/fraunces/files/fraunces-latin-standard-normal.woff2') format('woff2');
 }
 
-.bank, .demo-login {
+.bank {
   --ink: #102f43;
   --teal: #006458;
   --paper: #fffdf5;
@@ -36,9 +36,8 @@
   --sky-mid: #19475e;
   --horizon: #6b8f95;
 }
-.bank.dark .harbor { filter: none; }
 .bank :where(h1,h2,h3,p,dl,dd) { margin: 0; }
-.bank :where(h1,h2,h3), .demo-login h1 {
+.bank :where(h1,h2,h3) {
   font-family: Fraunces, Georgia, serif;
   font-weight: 600;
   letter-spacing: -.043em;
@@ -46,7 +45,7 @@
   overflow-wrap: anywhere;
 }
 .bank h2 { font-size: clamp(27px,2.45vw,36px); }
-:where(.bank) button:where(:not(.MuiButtonBase-root)), .demo-login button {
+:where(.bank) button:where(:not(.MuiButtonBase-root)) {
   background: transparent;
   color: inherit;
   border: none;
@@ -62,7 +61,7 @@
 .bank button, .bank a { touch-action: manipulation; }
 .bank button svg { flex-shrink: 0; }
 .bank button:disabled { cursor: default; }
-.bank :focus-visible, .demo-login :focus-visible { outline: 3px solid #125dd7; outline-offset: 3px; }
+.bank :focus-visible { outline: 3px solid #125dd7; outline-offset: 3px; }
 .dark :focus-visible { outline-color: #ffd465; }
 .bank .sr-only {
   position: absolute;
@@ -102,8 +101,6 @@
   clip-path: polygon(0 35%,25% 5%,70% 10%,100% 44%,96% 80%,52% 69%,4% 90%);
 }
 .tools { gap: 20px; }
-.tools button.demo-tag:not(.MuiButtonBase-root) { gap: 3px; min-height: 44px; font-size: 13px; font-weight: 650; }
-.tools button.demo-tag:hover { text-decoration: underline; }
 .tools button.avatar:not(.MuiButtonBase-root) {
   background: #102f43; color: #fffdf5; border-radius: 50%; height: 40px; width: 40px;
 }
@@ -112,9 +109,7 @@
 .tools button.mobile-menu:not(.MuiButtonBase-root) { display: none; }
 .profile { padding: 10px 16px 16px; font-weight: 750; overflow-wrap: anywhere; }
 .profile small { display: block; font-weight: 450; }
-.demo-login { display: grid; align-content: center; justify-items: center; text-align: center; gap: 16px; padding: 24px; }
-.demo-login h1, .demo-login p { margin: 0; }
-:where(.bank) button:is(.solid, .glass):not(.MuiButtonBase-root), .demo-login button.solid {
+:where(.bank) button:is(.solid, .glass):not(.MuiButtonBase-root) {
   min-height: 48px;
   padding: 0 22px;
   border: 1px solid #10364433;
@@ -124,10 +119,10 @@
   color: #102f43;
   letter-spacing: -.015em;
 }
-.bank button.solid:not(.MuiButtonBase-root), .demo-login button.solid {
+.bank button.solid:not(.MuiButtonBase-root) {
   color: white; background: #006458; border-color: transparent;
 }
-.bank button.solid:hover:not(:disabled), .demo-login button.solid:hover { background: #004f47; }
+.bank button.solid:hover:not(:disabled) { background: #004f47; }
 .bank button.glass:hover:not(:disabled) { background: #102f43; color: white; }
 .bank button.solid:disabled:not(.MuiButtonBase-root) { background: #d5e2dd; color: #496569; cursor: default; }
 .bank button:is(.solid,.glass):active:not(:disabled) { transform: translateY(2px); box-shadow: none; }
@@ -164,7 +159,6 @@
 @media(max-width:1150px) {
   .bank .wrap { width: 92%; }
   .tools { gap: 10px; }
-  .demo-tag span { display: none; }
 }
 @media(max-width:960px) {
   .mast nav { display: none; }
@@ -178,7 +172,6 @@
   .mast button.brand:not(.MuiButtonBase-root) { font-size: 21px; gap: 6px; }
   .mast .brand img { width: 32px; }
   .tools button.avatar:not(.MuiButtonBase-root) { display: none; }
-  .tools button.demo-tag:not(.MuiButtonBase-root) { font-size: 12px; }
   .tools { margin-right: -8px; gap: 3px; }
   .harbor { height: 258px; background-size: 177% 100%; }
   .west { background-position: -73px 0; }
@@ -189,7 +182,6 @@
 @media(max-width:359px) {
   .mast button.brand:not(.MuiButtonBase-root) { font-size: 18px; }
   .mast .brand img { width: 27px; }
-  .tools button.demo-tag:not(.MuiButtonBase-root) { font-size: 11px; }
 }
 @media(prefers-reduced-motion:reduce) {
   .bank *, .bank *::before, .bank *::after { transition: none !important; animation: none !important; }
@@ -199,14 +191,13 @@
 .scenic main { background: var(--sky); }
 .scenic .dashboard { background: var(--paper); }
 .bank main > .MuiAlert-root {
-  width: min(91%, 818px); margin: 0 auto; position: relative; top: 8px;
+  width: min(91%, 818px); margin: 0 auto; position: relative; z-index: 1;
   border: 1px solid currentColor; font-size: 16px; font-weight: 650; align-items: center;
   overflow-wrap: anywhere; padding: 12px 18px; gap: 2px;
 }
 .bank main > .MuiAlert-root .MuiAlert-action { padding: 0 4px 0 12px; }
 .bank main > .MuiAlert-root .MuiButton-root { background: #12384b; color: white; border-radius: 32px; min-height: 44px; }
 .bank main > .MuiAlert-standardWarning { background: #fff2c9; color: #5f3505; }
-.dark .harbor { filter: none; }
 .dark .harbor > div { filter: brightness(.64) saturate(.82); }
 .dark .harbor::before, .dark .harbor::after {
   content: ''; position: absolute; inset: 0; background-repeat: no-repeat; pointer-events: none; z-index: 1;
@@ -214,7 +205,7 @@
 .dark .harbor::before { background-image: url(./art/town-lights.svg); background-size: auto 76.52%; background-position: var(--left-shore, left top); }
 .dark .harbor::after { background-image: url(./art/cape-lights.svg); background-size: auto 79.78%; background-position: var(--right-shore, right top); }
 .dark .harbor .west { background-image: url(./art/night.svg); filter: none; }
-.dark .harbor { background-blend-mode: multiply; }
+.dark .harbor { background-image: url(./art/bay-night.svg); }
 .dark .passage { --left-shore: -42px top; --right-shore: right -30px top; }
 @media(max-width:1150px) {
   .demo-label { flex-direction: column; gap: 0; position: relative; min-width: 100px; }

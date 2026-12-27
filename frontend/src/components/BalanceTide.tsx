@@ -14,6 +14,7 @@ export default function BalanceTide({ tide, index, onChange }: {
   tide: Tide; index: number; onChange: (day: number) => void;
 }) {
   const ruler = useRef<HTMLDivElement>(null);
+  const offset = useRef(0);
   const slider = useRef<HTMLDivElement>(null);
   const { ticks, height, high, low } = scale(tide);
   const { date, balance } = tide[index];
@@ -25,7 +26,7 @@ export default function BalanceTide({ tide, index, onChange }: {
   const move = (i: number) => onChange(Math.max(0, Math.min(last, i)));
   function point(e: PointerEvent<HTMLDivElement>) {
     const { left, width } = ruler.current!.getBoundingClientRect();
-    move(Math.round((e.clientX - left) / width * last));
+    move(Math.round((e.clientX - left - offset.current) / width * last));
   }
   const stops = [['Low tide', low], ['High tide', high], ['Today', last]] as const;
   const keys: Record<string, number> = {
@@ -44,16 +45,19 @@ export default function BalanceTide({ tide, index, onChange }: {
       aria-label="Daily balance · 90 days" aria-valuemin={0} aria-valuemax={last} aria-valuenow={index}
       aria-valuetext={label(date) + ' UTC, ' + money(balance)}
       onKeyDown={event => {
-        if (Object.hasOwnProperty.call(keys, event.key)) { event.preventDefault(); move(keys[event.key]); }
+        if (Object.prototype.hasOwnProperty.call(keys, event.key)) { event.preventDefault(); move(keys[event.key]); }
       }}
       onPointerDown={e => {
         if (!e.isPrimary || e.button !== 0) return;
         e.currentTarget.setPointerCapture(e.pointerId);
         e.currentTarget.focus({ preventScroll: true });
-        if (!(e.target instanceof HTMLImageElement)) point(e);
+        const { left, width } = ruler.current!.getBoundingClientRect();
+        offset.current = e.target instanceof HTMLImageElement ? e.clientX - left - width * index / last : 0;
+        point(e);
       }}
       onPointerMove={e => { if (e.currentTarget.hasPointerCapture(e.pointerId)) point(e); }}>
       <div className="rail" ref={ruler}>
+        <div className="guide" aria-hidden="true" />
         <div className="float"><img alt="" draggable="false" src={tug} /></div>
         <div className="trace" aria-hidden="true">
           <svg viewBox="0 0 100 100" preserveAspectRatio="none">
