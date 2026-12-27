@@ -1,7 +1,7 @@
 name: Payment browser tests
 on:
   pull_request:
-    branches: [main, develop, fix/retry-money-moves]
+    branches: [main, develop]
   push:
     branches: [main, develop]
 permissions:
@@ -35,9 +35,6 @@ jobs:
         run: |
           unset SPRING_PROFILES_ACTIVE SPRING_DATASOURCE_URL
           mvn -B -ntp -f backend/pom.xml -pl auth-service,account-service,transaction-service,analytics-service,api-gateway -DskipTests package
-          if [ "$GITHUB_BASE_REF" = fix/retry-money-moves ]; then
-            mvn -B -ntp -f backend/pom.xml -pl account-service -Dtest=AccountServiceTest test
-          fi
       - name: Build app and prepare Chromium
         run: |
           npm ci --prefix frontend --no-audit --no-fund
