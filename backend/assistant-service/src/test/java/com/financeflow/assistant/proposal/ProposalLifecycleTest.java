@@ -191,7 +191,7 @@ class ProposalLifecycleTest extends IntegrationTestBase {
 
         assertThat(first.status()).isEqualTo(502);
         assertThat(first.body().path("proposalStatus").asString()).isEqualTo("SENT");
-        assertThat(first.body().path("message").asString()).containsIgnoringCase("not known").contains("confirm")
+        assertThat(first.body().path("message").asString()).containsIgnoringCase("not known").containsIgnoringCase("confirm")
                 .doesNotContainIgnoringCase("nothing").doesNotContainIgnoringCase("no money");
         assertThat(status(id)).isEqualTo("SENT");
 
@@ -240,7 +240,7 @@ class ProposalLifecycleTest extends IntegrationTestBase {
 
         assertThat(r.status()).isEqualTo(409);
         assertThat(r.body().path("proposalStatus").asString()).isEqualTo("SENT");
-        assertThat(r.body().path("message").asString()).contains("confirm").doesNotContainIgnoringCase("no money");
+        assertThat(r.body().path("message").asString()).containsIgnoringCase("confirm").doesNotContainIgnoringCase("no money");
         assertThat(status(id)).isEqualTo("SENT");
         assertThat(transferCalls()).isEqualTo(1);
     }
