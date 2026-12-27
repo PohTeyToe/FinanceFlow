@@ -26,7 +26,8 @@ page address and shows any open amount for this session while hiding balances.
 **Check now** asks for the decision. It never sends money. New payments wait for
 the open one to be settled. Tabs share a lock for sending and checking. A decision
 invalidates forms prepared before it, including a click queued in another tab.
-Signing out while a click waits for another tab withdraws that payment.
+Signing out withdraws a payment that still waits for another tab, as long as
+it was confirmed in the same tab.
 
 The saved request stays in this browser until the bank answers. Other devices
 and browsers, or a browser whose data was cleared, do not have that key. Check

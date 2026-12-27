@@ -765,12 +765,16 @@ test('a payment freed while sign-out waits for the server is not sent', async ({
   await navigate(other, 'Transactions')
   await (await prepare(other, 'deposit', 70)).click()
   await expect(other.getByText(/Waiting for the other tab/)).toContainText('$70.00')
+  let deposits = 0
+  other.on('request', sent => { if (sent.url() === api + '/transactions/deposit') deposits++ })
   const leaving = await hold(other, api + '/auth/logout')
   await other.locator('header button').last().click()
   await other.getByRole('menuitem', { name: 'Logout' }).click()
   await leaving.arrived
   held.release()
-  await expect(other.getByText(/Waiting for the other tab/)).toHaveCount(0)
+  // The deposit queued for this lock first, so its turn is over once we get it.
+  await other.evaluate(() => navigator.locks.request('financeflow-money', () => {}))
+  expect(deposits).toBe(0)
   leaving.release()
   await expect(button(other, 'Sign In')).toBeVisible()
   await sam.verify(sam.checking, 5000, 0)
