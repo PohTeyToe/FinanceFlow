@@ -37,7 +37,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
             light: '#1d8576',
             dark: mode === 'light' ? '#014b44' : '#abeeda',
           },
-          action: mode === 'dark' ? { disabled: '#cadde2', disabledBackground: '#345468' } : {},
+          action: mode === 'dark' ? { disabled: '#cadde2', disabledBackground: '#345468' }
+            : { disabled: '#496569', disabledBackground: '#d5e2dd' },
           secondary: {
             main: '#7c3aed',
             light: '#8b5cf6',
