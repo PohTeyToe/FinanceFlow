@@ -129,6 +129,20 @@ test('pull the plug while the bank writes', async ({ page }) => {
   await expect(button('Run it live')).toBeEnabled()
   await expect(title).toHaveText('$60 is missing.')
 
+  // A long headline gives way to a short one, and the button stays under the thumb.
+  for (const hash of ['t_6000,66', 'eA6000,4', 'tA6000,6']) {
+    await page.goto('/#power/'+hash)
+    await expect(page).toHaveURL(new RegExp(hash+'$'))
+    await button('Run it live').scrollIntoViewIfNeeded()
+    const { y } = await button('Run it live').boundingBox()
+    await button('Run it live').click()
+    for (let i = 0; i < 3; i++) {
+      expect(Math.abs((await button('Pull the plug!').boundingBox()).y - y), hash).toBeLessThan(1)
+      await page.clock.runFor(850)
+    }
+    await button('Pull the plug!').click()
+  }
+
   // Three cuts is the most, and leaving stops a live run.
   await page.goto('/#power/t_6000,666')
   await expect(title).toHaveText('Jo paid four times.')

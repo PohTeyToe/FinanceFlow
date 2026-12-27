@@ -136,12 +136,16 @@ export function renderPower(code, { share, java }) {
     update()
   }
 
+  // The words above the board get shorter during a live run. Keep their room, so the button stays put.
+  const above = ['#power-title', '#power-reason', '#power-after'].map($)
   function stop() {
     clearTimeout(timer)
     live = null
+    for (const words of above) words.style.minHeight = ''
   }
   function start() {
     const clean = powerCuts({ ...settings, cuts:settings.cuts.slice(0, chosen) }).tries[chosen]
+    for (const words of above) words.style.minHeight = words.getBoundingClientRect().height+'px'
     live = { ...clean, at:0 }
     const step = () => {
       if (!$('#power-stage') || $('#power-stage').hidden) return stop()

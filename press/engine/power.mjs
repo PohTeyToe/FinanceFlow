@@ -31,7 +31,8 @@ export function checkPower({ service, compose, code, settings, schema }) {
   // Hibernate updates the balances in the order they were locked. The page shows Jo with the lower id.
   if (!squeeze(uncomment(bodies)).includes(squeeze(`if (fromId.compareTo(toId) < 0) {
       source = accountRepository.findByIdWithLock(fromId); dest = accountRepository.findByIdWithLock(toId);
-    } else { dest = accountRepository.findByIdWithLock(toId); source = accountRepository.findByIdWithLock(fromId); }`))) stop('The order a transfer locks the accounts')
+    } else { dest = accountRepository.findByIdWithLock(toId); source = accountRepository.findByIdWithLock(fromId); }`))
+      || uncomment(bodies).match(/accountRepository\s*\.\s*find/g).length !== 4) stop('The order a transfer locks the accounts')
   // One flush after the first row, then the second row at the commit.
   const saves = [...uncomment(bodies).matchAll(/(\w+)Repository\s*\.\s*(save\w*|flush|delete\w*)\(\s*(\w+)/g)].map(m => m[1]+'.'+m[2]+' '+m[3])
   if (saves.join() !== 'account.save sourceAccount,account.save destAccount,transaction.saveAndFlush outTransaction,transaction.save inTransaction') stop('What a transfer writes')
@@ -45,7 +46,7 @@ export function checkPower({ service, compose, code, settings, schema }) {
   if (odd.length) stop('How transfers reach the database in '+odd.map(file => file.path).join(', '))
   // Options in the address reach PostgreSQL too.
   for (const { path, text } of [...settings, { path:'docker-compose.yml', text:compose }]) {
-    for (const [url] of uncomment(text).matchAll(/jdbc:postgresql:\S+/g)) if (!/^jdbc:postgresql:\/\/[\w.-]+:\d+\/\w+$/.test(url)) stop('The database address in '+path)
+    for (const [url] of uncomment(text).matchAll(/jdbc:postgresql:[^\s"']+/g)) if (!/^jdbc:postgresql:\/\/[\w.-]+:\d+\/\w+$/.test(url)) stop('The database address in '+path)
   }
   if (/PGOPTIONS|HIKARI|JAVA_(TOOL_)?OPT/i.test(uncomment(compose))) stop('The database settings in docker-compose.yml')
   // A save has to survive the power going out. PostgreSQL's defaults see to that.

@@ -98,6 +98,7 @@ test('the build stops when a transfer stops being one saved transaction', () => 
     inCode('/model/Transaction.java', 'GenerationType.UUID', 'GenerationType.IDENTITY'),
     inCode('/model/Account.java', '    private String accountNumber;', '    @Version private long version;'),
     swap('service', 'if (fromId.compareTo(toId) < 0)', 'if (fromId.compareTo(toId) > 0)'),
+    swap('service', '        Optional<Account> source;', '        accountRepository.findByIdWithLock(toId);\n        Optional<Account> source;'),
     swap('compose', 'SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/financeflow', 'SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/financeflow?options=-c%20synchronous_commit%3Doff'),
     { ...files, settings:[...files.settings, { path:'application-x.yml', text:'hibernate.order_updates: true' }] },
     swap('compose', '    image: postgres:19-alpine\n    container_name: financeflow-postgres\n', '    image: postgres:19-alpine\n    container_name: financeflow-postgres\n    command: postgres -c fsync=off\n'),
@@ -106,6 +107,7 @@ test('the build stops when a transfer stops being one saved transaction', () => 
   for (const [i, changed] of broken.entries()) assert.throws(() => checkPower(changed), /Review the Power cut model/, 'change '+i)
   // Comments and line breaks don't count.
   checkPower(swap('service', '        transactionRepository.save(inTransaction);', '        transactionRepository\n            .save(\n                inTransaction);'))
+  checkPower(swap('compose', 'jdbc:postgresql://postgres:5432/financeflow', '"jdbc:postgresql://postgres:5432/financeflow"'))
   checkPower(inCode('/model/Account.java', '    private String accountNumber;', '    // no @Version here\n    private String accountNumber;'))
   checkPower({ ...files, schema:files.schema+'\n-- no TRIGGER here' })
 })
