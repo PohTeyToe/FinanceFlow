@@ -56,7 +56,7 @@ test('cut the power on any line, try again and replay a shared run', async ({ pa
   await button('Line by line').first().click()
   await expect(title).toHaveText('$60 is missing.')
   await tries.nth(1).click()
-  await expect(reason).toContainText('every retry just returns a receipt')
+  await expect(reason).toContainText('the bank never finishes the payment')
   await expect(page.locator('.power-rule').first()).toContainText('FinanceFlow never does this')
   await expect(totals).toHaveText(['$440','$0','$440'])
   await expect(page.locator('.power-totals')).toHaveClass(/is-short/)
@@ -173,6 +173,18 @@ test('pull the plug while the bank writes', async ({ page }) => {
   expect(page.url()).toBe(url)
 })
 
+test('a slow double click starts a live run without cutting it', async ({ page }) => {
+  await page.clock.install()
+  await page.goto('/#power/tA6000')
+  await page.getByRole('button', { name:'Run it live' }).click()
+  await page.clock.runFor(450)
+  const pull = page.getByRole('button', { name:'Pull the plug!' })
+  await pull.dispatchEvent('click', { detail:2 })
+  await expect(pull).toBeVisible()
+  await pull.click()
+  await expect(page).toHaveURL(/#power\/tA6000,\d$/)
+})
+
 test('drag the plug to another line', async ({ page }) => {
   await page.emulateMedia({ reducedMotion:'reduce' })
   await page.goto('/#power/eA6000,3')
@@ -199,9 +211,9 @@ test('nudging a connected plug changes nothing', async ({ page }) => {
   await expect(page).toHaveURL(/#power\/tA6000$/)
 })
 
-test('four tries fit at every width', async ({ page }) => {
-  await page.goto('/#power/t_6000,666')
-  for (const width of [320, 360, 390, 768, 781, 850, 1001, 1181, 1440]) {
+for (const [name, code] of [['four tries fit', 't_6000,666'], ['cents fit', 'e_10002,3']]) test(name+' at every width', async ({ page }) => {
+  await page.goto('/#power/'+code)
+  for (const width of [320, 360, 390, 768, 781, 850, 900, 1001, 1181, 1440]) {
     await page.setViewportSize({ width, height:844 })
     const clipped = await page.locator('.power-tries button, .power-page .what, .power-page .value, .power-actions button, .power-totals p').evaluateAll(all =>
       all.filter(e => {
@@ -209,6 +221,8 @@ test('four tries fit at every width', async ({ page }) => {
         return box.width && [...e.children].concat(e).some(part => part.getBoundingClientRect().right > box.right + 1 || part.scrollWidth > part.clientWidth + 1 && part.clientWidth)
       }).map(e => e.textContent.trim()))
     expect(clipped, 'at '+width).toEqual([])
+    const board = await page.locator('.power-board').boundingBox(), sum = await page.locator('.power-totals .sum').boundingBox()
+    expect(sum.x + sum.width, 'at '+width).toBeLessThan(board.x + board.width)
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 'at '+width).toBeLessThanOrEqual(0)
   }
 })

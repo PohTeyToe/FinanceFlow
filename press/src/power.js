@@ -48,19 +48,19 @@ export function headline({ missing, times }) {
 export function explain({ settings, tries, end, missing, times }) {
   const { together, key, cuts } = settings, last = tries.at(-1)
   if (!cuts.length) return 'The power stayed on, so the bank saved the payment and answered.'
-  const copied = last.status === 'repeat', short = last.status === 'short' ? ' Jo didn’t have enough left for the last try.' : ''
+  const copied = last.status === 'repeat', short = last.status === 'short' ? ' Jo couldn’t afford the last try.' : ''
   if (together) {
     const paid = tries.filter(t => t.cut !== null && t.status === 'paid' && t.after.cafe > t.before.cafe).length
     if (!paid) return 'The power went before the save, so the bank came back as if Jo had never tapped. Trying again pays once.'
     if (key === 'A') return 'The payment was saved, but Jo never heard. Trying again with key A finds receipt #1, so Jo doesn’t pay again.'
     return 'The payment was saved, but Jo never heard. Without a key, trying again is a new payment.'+short
   }
-  if (missing) return 'Jo’s balance dropped and the Cafe’s never rose. '
-    +(copied ? 'Key A finds the line on Jo’s statement, so every retry just returns a receipt.'
+  if (missing) return 'It left Jo’s balance and never reached the Cafe’s. '
+    +(copied ? 'Key A finds the line on Jo’s statement, so the bank never finishes the payment.'
       : last.status === 'short' ? 'Jo can’t afford another payment.' : 'Without a key, trying again is a new payment, and the lost money stays lost.')
   if (!times) return 'The line on Jo’s statement was saved, but no balance changed. Key A finds that line and returns a receipt for money that never moved.'
   if (end.out !== times || end.in !== times) return 'The balances add up to '+dollars(OPENING)+', but Jo’s statement shows '
-    +count(end.out)+' and the Cafe’s shows '+count(end.in)+'.'
+    +count(end.out)+' and the Cafe’s shows '+count(end.in)+'.'+short
   if (times > 1 || short) return 'Every line was saved, but Jo never heard. Without a key, trying again is a new payment.'+short
   return copied ? 'Every line got saved before the power went. Key A finds receipt #1, so Jo doesn’t pay again.'
     : 'The power went before the bank wrote anything. Trying again pays once.'

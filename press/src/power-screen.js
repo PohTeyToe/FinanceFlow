@@ -170,9 +170,9 @@ export function renderPower(code, { share, java }) {
     settings.cuts = settings.cuts.slice(0, chosen)
     cut(line)
   }
-  $('#power-live').onclick = () => {
+  $('#power-live').onclick = event => {
     if (!live) return start()
-    if (performance.now() - live.began < 400) return // the second half of a double click
+    if (event.detail > 1 || performance.now() - live.began < 400) return // the second half of a double click
     finish()
     if (still.matches) return
     $('.power-board').classList.remove('blackout')

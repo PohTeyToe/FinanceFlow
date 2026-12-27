@@ -54,7 +54,7 @@ The browser runs the Java transfers and models the cache with the lifetime [the 
 
 ### What if the power goes out halfway?
 
-Open [Power cut](https://pohteytoe.github.io/FinanceFlow/#power). The bank is writing down Jo's $60 payment when the power goes. Tap any line to cut the power right after it, drag the plug, or choose **Run it live** and pull it yourself. Jo gets no answer, so Jo tries again. You can cut the power three times.
+Open [Power cut](https://pohteytoe.github.io/FinanceFlow/#power). The bank is writing down Jo's $60 payment when the power goes. Tap a line to cut the power right after it, or the last line to keep it on. You can also drag the plug, or choose **Run it live** and pull it yourself. Jo gets no answer, so Jo tries again. You can cut the power three times.
 
 A transfer writes four lines: Jo's payment, both balances and the Cafe's payment. [`transfer`](../backend/transaction-service/src/main/java/com/financeflow/transaction/service/TransactionService.java) runs as one database transaction, so none of them count until the commit saves them together. Four examples start you off:
 

@@ -35,7 +35,11 @@ test('saving line by line can lose money, and the key then hides it', () => {
   assert.deepEqual(run.tries.map(t => t.status), ['paid','repeat'])
   assert.deepEqual(end(run), [44000, 0, 1, 0])
   assert.equal(headline(run), '$60 is missing.')
-  assert.match(explain(run), /every retry just returns a receipt/)
+  assert.match(explain(run), /never reached the Cafe’s\. Key A finds the line on Jo’s statement, so the bank never finishes the payment/)
+  // The retry without a key does reach the Cafe, and an unanswered retry gets no receipt.
+  assert.equal(play('e_6000,3').end.cafe, 6000)
+  for (const code of ['e_6000,3', 'eA6000,30']) assert.doesNotMatch(explain(play(code)), /never rose|every retry/, code)
+  assert.match(explain(play('e_30000,4')), /the Cafe’s shows no payment\. Jo couldn’t afford the last try\./)
   assert.equal(headline(play('eA6000,2')), 'Nobody got paid.')
   assert.equal(play('eA6000,2').tries[1].receiptBalance, 44000)
   assert.deepEqual(end(play('e_6000,3')), [38000, 6000, 2, 1])
@@ -65,6 +69,15 @@ test('one transaction never loses money, whatever gets cut', () => {
       assert.doesNotMatch(title+reason, /undefined|NaN/, code)
       // The headline agrees with the balances under it.
       if (t.cut !== null) assert.equal(/^Not paid/.test(title), t.after.cafe === 0 && t.after.jo === OPENING, code)
+      // And no sentence claims something this try didn't do.
+      const answered = t.cut === null, kept = t.lines.filter(l => l.write && l.state === 'done').length, lost = t.lines.filter(l => l.state === 'lost').length
+      for (const [claim, holds] of [
+        [/never reached the Cafe’s/, run.missing > 0], [/returns a receipt|finds receipt #1/, answered && t.status === 'repeat'],
+        [/never saved/, lost > 0], [/whole payment is saved/, kept === 4], [/rest never happened/, kept > 0 && kept < 4],
+        [/hadn’t written anything|nothing new to write/, kept + lost === 0], [/trying again is a new payment/, answered && key === '_'],
+        [/Trying again pays once/, answered && run.times === 1 && run.tries.slice(0, -1).every(other => other.after.jo === OPENING)],
+      ]) if (claim.test(reason)) assert.ok(holds, code+': '+reason)
+      assert.equal(/can’t afford|couldn’t afford/.test(reason), answered && t.status === 'short', code)
       for (const line of t.lines) assert.equal(label(line, t, run.settings).length, 2)
     }
     assert.ok(explain(run) && headline(run) && !/undefined|NaN/.test(explain(run)+headline(run)), code)

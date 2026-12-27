@@ -64,7 +64,7 @@
 .is-live #power-live { font-size:24px; background:#ff6235 }
 #power-next { background:var(--sheet); color:var(--ink) }
 #power-next:hover { background:#ffe695 }
-.power-totals { display:grid; grid-template-columns:repeat(3,1fr); gap:6px 10px; margin-top:12px }
+.power-totals { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px 10px; margin-top:12px }
 .power-totals p { display:flex; align-items:baseline; justify-content:space-between; padding:6px 14px; border-radius:8px; background:var(--mint); color:var(--ink); font-weight:700; letter-spacing:-.03em }
 .power-totals b { font-size:clamp(26px,2.4vw,38px); line-height:1.1; font-weight:850; letter-spacing:-.065em }
 .power-totals p.sum { background:none; color:var(--sheet); border:2px solid #fffdf359 }
@@ -85,6 +85,10 @@
 #power-stage .buttons button { min-height:44px }
 #power-stage .paper-note { margin:0 }
 @media (max-width:1180px) {
+  #power-reason { min-height:4.02em }
+  .power-totals { gap:6px }
+  .power-totals p { display:block; padding:5px 9px; font-size:13px }
+  .power-totals b { display:block; font-size:24px }
   .power-page li button { grid-template-columns:minmax(0,1fr) auto; grid-template-rows:auto auto; align-content:center; gap:0 10px }
   .power-page .what { grid-row:1 / span 2 }
   .power-page .fate { grid-column:2; font-size:12px }
@@ -93,7 +97,6 @@
 }
 @media (max-width:1000px) {
   #power-title { font-size:4.6vw }
-  #power-reason { min-height:4.02em }
   .power-how { min-height:2lh }
   #power-stage { grid-template-columns:minmax(0,1fr) 320px; gap:2.4vw }
   .power-tries button { flex:1 1 0; padding:0 8px; font-size:14px }
@@ -115,9 +118,12 @@
   .plug { left:1px }
   .power-actions { gap:8px; margin-top:10px }
   .power-actions button { font-size:16px; padding:0 8px }
-  .power-totals { gap:6px; margin-top:10px }
-  .power-totals p { display:block; padding:5px 9px; font-size:13px }
-  .power-totals b { display:block; font-size:min(6.2vw,26px) }
+  .power-totals { margin-top:10px }
+  .power-totals b { font-size:min(6.2vw,26px) }
   .power-start { font-size:14px; margin-top:14px }
 }
-@media (max-width:350px) { #power-reason { min-height:5.36em } }
+@media (max-width:370px) {
+  #power-reason { min-height:5.36em }
+  .power-totals p { padding:5px 7px }
+  .power-totals b { font-size:5.2vw }
+}
