@@ -62,3 +62,9 @@ jobs:
           npx playwright install --with-deps --only-shell chromium firefox webkit
           python3 -m http.server 5307 --bind 127.0.0.1 --directory ../frontend/dist-demo > "$RUNNER_TEMP/site.log" 2>&1 &
           npx playwright test harbour.spec.cjs --browser=all --workers=2 --timeout=45000 --reporter=line
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: bank-pictures
+          path: scripts/harbour/
+          retention-days: 7

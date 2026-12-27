@@ -49,7 +49,7 @@ export default function BalanceTide({ tide, index, onChange }: {
         if (!e.isPrimary || e.button !== 0) return;
         e.currentTarget.setPointerCapture(e.pointerId);
         // A vertical gesture belongs to the browser, even if it starts on the boat.
-        e.preventDefault();
+        if (e.pointerType !== 'touch') e.preventDefault();
         const { left, width } = ruler.current!.getBoundingClientRect();
         offset.current = e.target instanceof HTMLImageElement ? e.clientX - left - width * index / last : 0;
         if (e.pointerType === 'touch') touch.current = { x: e.clientX, y: e.clientY, day: index };
@@ -67,7 +67,8 @@ export default function BalanceTide({ tide, index, onChange }: {
       }}
       onPointerUp={e => {
         if (!e.isPrimary || !touch.current) return;
-        if (touch.current.swipe !== 'scroll') point(e);
+        const { x, y, swipe } = touch.current;
+        if (swipe === 'across' || (!swipe && Math.abs(e.clientY - y) <= Math.max(7, Math.abs(e.clientX - x)))) point(e);
         touch.current = undefined;
       }}
       onPointerCancel={e => {

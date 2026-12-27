@@ -68,11 +68,11 @@ for (const width of [1440, 390]) {
     await page.getByRole('slider').press('ArrowLeft')
     await expect(page.getByRole('slider')).toHaveAttribute('aria-valuenow', '88')
     await page.getByRole('slider').press('End')
-    for (const name of ['Low tide', 'High tide', 'Today']) {
-      await button(page, name).click()
+    const measure = async () => {
       const { balance, water, ticks, boat, offset } = await page.evaluate(() => {
         const box = selector => document.querySelector(selector).getBoundingClientRect()
-        const amount = text => Number(text.replace(/[^\d.]/g, '')) * (text.includes('k') ? 1000 : 1)
+        const amount = text => Number(text.replace('−', '-').replace(/[^\d.-]/g, '')) *
+          (text.includes('k') ? 1000 : text.includes('m') ? 1_000_000 : 1)
         const basin = box('.basin'), boat = box('.float'), water = box('.water'), rail = box('.rail')
         const selected = Number(document.querySelector('.tide-track').getAttribute('aria-valuenow'))
         return {
@@ -87,13 +87,28 @@ for (const width of [1440, 390]) {
       })
       expect(Math.abs(boat)).toBeLessThan(1)
       expect(Math.abs(offset)).toBeLessThan(1)
-      for (const [value, height] of ticks) expect(Math.abs(height - value * water / balance)).toBeLessThan(1)
+      const [[v1, h1], [v2, h2]] = ticks
+      const level = value => h1 + (value - v1) * (h2 - h1) / (v2 - v1)
+      for (const [value, height] of ticks) expect(Math.abs(height - level(value))).toBeLessThan(1)
+      expect(Math.abs(water - level(balance))).toBeLessThan(1)
+      await expect(page.locator('.tide-controls [aria-pressed=true]')).toHaveCount(1)
+      return water
+    }
+    for (const name of ['Low tide', 'High tide', 'Today']) {
+      await button(page, name).click()
+      await measure()
     }
     const accounts = page.getByRole('combobox', { name: 'Balance for' })
     await accounts.selectOption({ index: 1 })
     await expect(page.locator('.balance')).toHaveText('$9,977.83')
     await accounts.selectOption({ index: 3 })
     await expect(page.locator('.balance')).toHaveText('-$1,267.28')
+    await measure()
+    await button(page, 'High tide').click()
+    const high = await measure()
+    await button(page, 'Low tide').click()
+    expect(await measure()).toBeLessThan(high)
+    await button(page, 'Today').click()
     await accounts.selectOption({ index: 0 })
     await page.getByRole('button', { name: /Try a lost reply/ }).click()
     await expect(page.getByRole('checkbox')).toBeChecked()
@@ -123,6 +138,7 @@ for (const width of [1440, 390]) {
     await expect(proof).toHaveCount(2)
     for (const value of ['$9,977.83', '-$40.00', '$9,937.83']) await expect(proof.first()).toContainText(value)
     for (const value of ['$7,415.96', '+$40.00', '$7,455.96']) await expect(proof.last()).toContainText(value)
+    await accessible(page)
     await page.getByText('View transactions').click()
     await expect(page.locator('.entries li').first()).toContainText('-$40.00')
     await expect(page.locator('.entries li').nth(1)).toContainText('+$40.00')
@@ -182,9 +198,39 @@ test('a vertical swipe from the water scrolls without moving the boat', async ({
     type, touchPoints: x === undefined ? [] : [{ id: 1, x: Math.round(x), y: Math.round(y) }],
   })
   const y = rect.y + 65
-  await touch('touchStart', 180, y)
-  for (let i = 1; i <= 10; i++) await touch('touchMove', 180 + i, y - i * 15)
-  await touch('touchEnd')
+  const frame = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)))
+  await page.evaluate(() => {
+    window.touchLog = []
+    for (const name of ['touchstart', 'touchmove', 'touchend', 'pointerdown', 'pointercancel', 'pointerup']) {
+      addEventListener(name, e => { if (e.isTrusted) window.touchLog.push(name) }, { passive: true })
+    }
+  })
+  const swipe = async top => {
+    await touch('touchStart', 180, top)
+    for (let i = 1; i <= 10; i++) {
+      await frame()
+      await touch('touchMove', 180 + i, top - i * 15)
+    }
+    await touch('touchEnd')
+    await frame()
+  }
+  await swipe(y)
+  const result = await page.evaluate(() => ({ events: window.touchLog, scroll: scrollY }))
+  console.log('Touch input over the water', browserName, result)
+  expect(result.events).toContain('pointerdown')
+  expect(result.events).toContain('touchmove')
+  await expect(track).toHaveAttribute('aria-valuenow', '89')
+  if (browserName === 'webkit' && !result.scroll) {
+    // WPE can send trusted touch events without emulating the native scroll
+    // recognizer. Verify that limitation on the plain header before sending
+    // a separate scroll through WebKit's input driver over the same water.
+    await swipe(200)
+    await frame()
+    expect(await page.evaluate(() => scrollY)).toBe(0)
+    await page.mouse.move(180, y)
+    await page.mouse.wheel(0, 150)
+    console.log('Headless WebKit delivered touch and scrolling separately')
+  }
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(40)
   await expect(track).toHaveAttribute('aria-valuenow', '89')
   await expect(page.locator('.balance')).toHaveText('$16,126.51')
@@ -272,3 +318,101 @@ test('the sample explains a broken bank and copes with unavailable storage', asy
   await expect(page.getByText(/Storage is unavailable/)).toBeVisible()
   await expect(page.locator('.trace')).toBeVisible()
 })
+
+// Keep the same review evidence as the live payment suite, including both
+// palettes at each width. Check overflow and control visibility along the way.
+for (const width of [1440, 390]) {
+  for (const colorScheme of ['light', 'dark']) {
+    test('bank screens at ' + width + ' in ' + colorScheme, async ({ browser, browserName }) => {
+      test.skip(browserName !== 'chromium', 'The other engines run the functional journeys')
+      const mobile = width === 390
+      const page = await browser.newPage({ colorScheme, hasTouch: mobile, isMobile: mobile, deviceScaleFactor: mobile ? 2 : 1,
+        viewport: { width, height: mobile ? 844 : 900 }, reducedMotion: 'reduce' })
+      const picture = async (name, fullPage = true) => {
+        await page.evaluate(() => document.fonts.ready)
+        await expect(page.getByText('Demo · made-up money')).toBeVisible()
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+        await page.screenshot({ path: 'harbour/' + name + '-' + width + '-' + colorScheme + '.png', fullPage, animations: 'disabled' })
+      }
+      const menu = () => button(page, mobile ? 'Menu' : 'Profile and settings').click()
+      const visit = async name => {
+        if (mobile) {
+          await menu()
+          await page.getByRole('menuitem', { name, exact: true }).click()
+        } else await button(page, name).click()
+      }
+      await page.goto(url)
+      await expect(page.locator('.trace')).toBeVisible()
+      await picture('first', false)
+      await picture('dashboard')
+      const select = page.getByRole('combobox', { name: 'Balance for' })
+      for (const [index, name] of ['checking', 'savings', 'credit'].entries()) {
+        await select.selectOption({ index: index + 1 })
+        await picture(name, false)
+      }
+      await select.selectOption({ index: 0 })
+      await button(page, 'High tide').click()
+      await picture('high', false)
+      await button(page, 'Low tide').click()
+      await picture('low')
+      await button(page, 'Today').click()
+      await menu()
+      await expect(page.getByText('maya.okafor@example.com')).toBeVisible()
+      await picture('profile', false)
+      await page.keyboard.press('Escape')
+      await visit('Accounts')
+      await expect(page.locator('.account-entry')).toHaveCount(3)
+      await picture('accounts')
+      for (const [label, name] of [['Add Account', 'create'], ['Edit', 'edit'], ['Deactivate', 'deactivate']]) {
+        await button(page, label).first().click()
+        await expect(page.getByRole('dialog')).toBeVisible()
+        await picture(name, false)
+        await button(page, 'Cancel').click()
+      }
+      await visit('Transactions')
+      await expect(page.locator('.entries li')).toHaveCount(10)
+      await picture('transactions')
+      await button(page, 'Filters').click()
+      await picture('filters', false)
+      await button(page, 'Filters').click()
+      for (const name of ['Deposit', 'Withdraw']) {
+        await button(page, name).click()
+        await expect(page.getByRole('spinbutton')).toBeVisible()
+        await picture(name.toLowerCase(), false)
+        await button(page, 'Cancel').click()
+      }
+      await visit('Analytics')
+      await expect(page.locator('.ring')).toBeVisible()
+      await expect(page.locator('.periods')).toBeVisible()
+      await picture('analytics')
+      await page.locator('.periods button').nth(1).click()
+      await picture('savings-month', false)
+      await button(page, 'FinanceFlow').click()
+      await page.locator('.try-lost').click()
+      await expect(page.getByRole('checkbox')).toBeChecked()
+      await picture('transfer')
+      await button(page, 'Continue').click()
+      await picture('amount')
+      await button(page, 'Continue').click()
+      await picture('confirm')
+      await button(page, 'Confirm Transfer').click()
+      await expect(page.locator('.sailing')).toBeVisible()
+      await picture('sailing')
+      await expect(button(page, 'Check now')).toBeInViewport({ ratio: 1 })
+      await picture('fog')
+      await button(page, 'Check now').click()
+      await expect(page.locator('.proof-row')).toHaveCount(2)
+      await picture('receipt')
+      await page.getByText('View transactions').click()
+      await expect(page.locator('.entries li').nth(1)).toContainText('+$40.00')
+      await picture('both-entries', false)
+      await menu()
+      await page.getByRole('menuitem', { name: 'Logout' }).click()
+      await expect(button(page, 'Sign In')).toBeVisible()
+      await picture('signin')
+      await page.getByText('Sign Up', { exact: true }).click()
+      await picture('signup')
+      await page.close()
+    })
+  }
+}
