@@ -268,7 +268,12 @@ export default function Transactions() {
         </Box>
       )}
 
-      {action && !pending && <CashDialog key={revision} action={action} onClose={() => setAction(null)} />}
+      {action && !pending && (
+        <CashDialog key={revision} action={action} onClose={() => {
+          setAction(null);
+          if (draft?.action === action) dismiss();
+        }} />
+      )}
     </Box>
   );
 }

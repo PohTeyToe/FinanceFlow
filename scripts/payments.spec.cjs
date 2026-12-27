@@ -606,6 +606,7 @@ for (const action of ['transfer', 'deposit', 'withdraw']) {
     expect((await rejected).status()).toBe(401)
     const form = action === 'transfer' ? page : page.getByRole('dialog')
     await expect(form.getByText(/couldn’t renew your sign-in/)).toContainText('$40.00')
+    await expect(page.getByText(/couldn’t renew your sign-in/)).toHaveCount(1)
     await expect(submit).toBeEnabled()
     expect(checks).toEqual([])
     expect(await open(page)).toEqual([])

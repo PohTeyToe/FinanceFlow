@@ -117,6 +117,7 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
   };
   const receipt = answer?.receipt;
   const successScreen = receipt?.transactionType === 'TRANSFER_OUT' && pathname === '/transfer';
+  const restoredDialog = pathname === '/transactions' && answer?.draft && answer.draft.action !== 'transfer';
   const made = receipt || answer?.made;
   const pending = sent ?? queued;
   const payment = pending ?? problem ?? answer;
@@ -158,7 +159,7 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
           Your browser couldn’t save the request for your {label}{accountName}. Nothing was sent.
         </Alert>
       )}
-      {!pending && answer && !successScreen && (
+      {!pending && answer && !successScreen && !restoredDialog && (
         <Alert sx={{ mb: 2 }} severity={made ? 'success' : 'info'} onClose={dismiss}>{notice}</Alert>
       )}
       {children}
