@@ -117,7 +117,7 @@ export function renderSession(code, { share, java }) {
     $('#session-add').disabled = settings.steps.length === MAX_STEPS || settings.steps.at(-1).at === LAST
     for (const b of $('#session-share').children) b.ariaPressed = String((b.value === '1') === settings.share)
     $('.overlap-note').textContent = settings.share ? 'A fix the app doesn’t have yet.' : 'What FinanceFlow’s app does today.'
-    for (const b of $('.examples').children) b.ariaPressed = String('session/'+EXAMPLES[b.textContent] === run.path)
+    for (const b of $('#session-stage .examples').children) b.ariaPressed = String('session/'+EXAMPLES[b.textContent] === run.path)
     settings.steps.forEach((step, i) => {
       const row = list.children[i], next = settings.steps[i + 1]?.at ?? LAST + 1, result = run.steps[i + 1]
       row.querySelector('output').textContent = clock(step.at)
@@ -166,7 +166,7 @@ export function renderSession(code, { share, java }) {
     })
   }
   function load(next) { settings = readSession(next); rows(); update() }
-  for (const b of $('.examples').children) b.onclick = () => load(EXAMPLES[b.textContent])
+  for (const b of $('#session-stage .examples').children) b.onclick = () => load(EXAMPLES[b.textContent])
   for (const b of $('#session-share').children) b.onclick = () => { settings.share = b.value === '1'; update() }
   $('#session-reset').onclick = () => load()
   $('#session-add').onclick = () => {

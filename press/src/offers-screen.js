@@ -92,7 +92,7 @@ export function renderOffers(code, { share, java }) {
   function update(index) {
     run = trackOffers(settings)
     history.replaceState(null, '', '#'+run.path)
-    for (const b of $('.examples').children) b.ariaPressed = String('confirm/'+EXAMPLES[b.textContent] === run.path)
+    for (const b of $('#confirm-stage .examples').children) b.ariaPressed = String('confirm/'+EXAMPLES[b.textContent] === run.path)
     for (const b of $('#offers-opening').children) b.ariaPressed = String(+b.value === settings.opening)
     $('#offers-undo').disabled = !past.length
     $('#offers-clear').disabled = !settings.steps.length
@@ -135,7 +135,7 @@ export function renderOffers(code, { share, java }) {
     change({ ...settings, steps:[...settings.steps.slice(0, chosen), step] })
   }
   for (const b of $('.next-answer .choice').children) b.onclick = () => choose(b.value)
-  for (const b of $('.examples').children) b.onclick = () => { choose('r'); change(readOffers(EXAMPLES[b.textContent])) }
+  for (const b of $('#confirm-stage .examples').children) b.onclick = () => { choose('r'); change(readOffers(EXAMPLES[b.textContent])) }
   for (const b of $('#offers-opening').children) b.onclick = () => { if (+b.value !== settings.opening) change({ ...settings, opening:+b.value }, chosen) }
   $('#offers-clear').onclick = () => {
     change({ ...settings, steps:[] })

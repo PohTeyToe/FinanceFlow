@@ -1,0 +1,129 @@
+#power-stage {
+  display:grid; grid-template-columns:minmax(0,1fr) clamp(345px,29vw,440px);
+  gap:4vw; align-items:start; min-height:88svh; padding:32px 0
+}
+#power-title { font-size:clamp(44px,4.9vw,84px); margin-top:8px }
+.power-say { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
+.power-how { margin-top:8px; font-weight:750; letter-spacing:-.03em; font-size:clamp(15px,1.2vw,18px) }
+#power-reason { min-height:2.68em; max-width:36em; font-size:clamp(17px,1.45vw,22px); line-height:1.34; letter-spacing:-.03em; font-weight:550 }
+.power-board {
+  --mint:#96edb5; --orange:#ff8759; --row:2.4em;
+  position:relative; overflow:hidden; margin-top:14px; background:var(--ink); color:var(--sheet);
+  padding:clamp(16px,1.6vw,26px); border-radius:22px; box-shadow:0 6px #a35b1b
+}
+.power-board :focus-visible { outline-color:var(--sun) }
+.power-board[inert] > * { opacity:.55 }
+.power-tries { display:flex; gap:6px; margin-bottom:12px }
+.power-tries button { flex:0 1 190px; min-width:0; min-height:48px; padding:0 14px; border-radius:8px; text-align:left; background:#fffdf31c; letter-spacing:-.03em; line-height:1.2 }
+.power-tries button:hover:not(:disabled) { background:#fffdf333 }
+.power-tries b { font-weight:800; margin-right:4px }
+.power-tries span { font-weight:500; white-space:nowrap }
+.power-tries svg { width:9px; margin-right:4px; vertical-align:-2px; fill:var(--orange) }
+.power-tries [aria-pressed=true] { background:var(--sheet); color:var(--ink) }
+.power-tries [aria-pressed=true]:hover { background:var(--sheet) }
+.power-tries [aria-pressed=true] svg { fill:#d9481a }
+.power-tries button:disabled { opacity:.7 }
+
+/* One ruled page. The cord feeds every line, and lines past the plug never get written. */
+.power-page { position:relative; display:grid; grid-template-columns:62px minmax(0,1fr); background:var(--sheet); color:var(--ink); border-radius:10px; padding:6px 16px 14px 0 }
+.power-page :focus-visible { outline-color:#2056b6; outline-offset:-3px }
+.power-page ol { list-style:none; margin:0; padding:0; position:relative; min-height:calc(var(--room) * var(--row));
+  background:repeating-linear-gradient(transparent 0 calc(var(--row) - 1px),#c9dcec calc(var(--row) - 1px) var(--row)) }
+.power-page li { height:var(--row); padding-bottom:1px }
+.power-page li button { display:grid; grid-template-columns:minmax(0,1fr) auto 7.6em; align-items:center; gap:12px; width:100%; height:100%; padding:0 6px; text-align:left; font-size:17px; font-weight:650; letter-spacing:-.035em; border-radius:4px }
+.power-page li button:disabled { opacity:1 }
+.power-page li button:hover:not(:disabled) { background:#ffe695 }
+.power-page .value { font:500 16px var(--mono); letter-spacing:-.05em; text-align:right; white-space:nowrap }
+.power-page .fate { font:500 13px var(--mono); letter-spacing:-.05em; text-align:right; color:#156445 }
+.power-page li.save button { font-weight:850 }
+.power-page li.save[data-state=done] button { background:#90e6a9 }
+.power-page [data-state=lost] :is(.what,.value) { color:#6d695c; text-decoration:line-through; text-decoration-color:#d9481a; text-decoration-thickness:2px }
+.power-page [data-state=lost] .fate { color:#ad3617 }
+.power-page [data-state=pencil] :is(.what,.value) { color:#6d695c; font-style:italic }
+.power-page [data-state=pencil] .fate { color:#605d55 }
+.power-page [data-state=never] :is(.what,.value,.fate) { color:#6d695c }
+.power-page [data-state=waiting] button > * { visibility:hidden }
+.cord { position:relative }
+.cord i { position:absolute; left:28px; width:6px; border-radius:3px }
+.cord .hot { top:-6px; height:calc((var(--at) + 1) * var(--row) - 4px); background:#ff6235 }
+.cord .dead { top:calc((var(--at) + 1) * var(--row) + 42px); bottom:-14px; background:repeating-linear-gradient(#cfcaba 0 6px,transparent 6px 12px) }
+.plug { position:absolute; left:9px; top:calc((var(--at) + 1) * var(--row) - 14px); width:44px; height:56px; z-index:1; cursor:grab; touch-action:none }
+.plug:active { cursor:grabbing }
+.plug svg { display:block; width:44px }
+.plug .wire { stroke:#ff6235; stroke-width:6 }
+.plug .body { fill:#ff6235; stroke:var(--ink); stroke-width:2.5 }
+.plug .pins { stroke:var(--ink); stroke-width:4.5; stroke-linecap:round }
+.power-page:not(.is-cut) .pins, .power-page:not(.is-cut) .dead { display:none }
+.power-page:not(.is-cut) .plug { transform:translateY(-34px) }
+.is-cut li:has([aria-current]) { border-bottom:3px dashed #d9481a }
+
+.power-actions { display:flex; gap:10px; margin-top:12px }
+.power-actions button { flex:1; min-height:54px; border-radius:9px; font-size:18px; font-weight:800; letter-spacing:-.04em; padding:0 14px }
+#power-live { background:var(--orange); color:var(--ink) }
+#power-live:hover:not(:disabled) { background:#ffa07d }
+.is-live #power-live { font-size:24px; background:#ff6235 }
+#power-next { background:var(--sheet); color:var(--ink) }
+#power-next:hover { background:#ffe695 }
+.power-totals { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px 10px; margin-top:12px }
+.power-totals p { display:flex; align-items:baseline; justify-content:space-between; padding:6px 14px; border-radius:8px; background:var(--mint); color:var(--ink); font-weight:700; letter-spacing:-.03em }
+.power-totals b { font-size:clamp(26px,2.4vw,38px); line-height:1.1; font-weight:850; letter-spacing:-.065em }
+.power-totals p.sum { background:none; color:var(--sheet); border:2px solid #fffdf359 }
+.power-totals.is-short p.sum { background:var(--orange); border-color:var(--orange); color:var(--ink) }
+.power-start { margin-top:22px; max-width:52em; font-weight:600; letter-spacing:-.02em }
+.blackout::after { content:''; position:absolute; inset:0; z-index:2; background:#0b0a08; pointer-events:none; animation:blackout .9s ease-in forwards }
+@keyframes blackout { 0%,45% { opacity:1 } 52% { opacity:.35 } 58% { opacity:.95 } 100% { opacity:0 } }
+
+#power-stage .field { padding:14px 0 }
+#power-stage .field > p { font-weight:650; font-size:16px; letter-spacing:-.03em }
+#power-stage .choice { padding:3px; gap:3px; margin-top:8px }
+#power-stage .choice button { flex:1; min-height:44px; border-radius:5px; font-size:16px; letter-spacing:-.02em }
+#power-stage .choice [aria-pressed=true] { background:var(--ink); color:var(--sheet) }
+#power-stage .field:has(#power-save, #power-key) { border:0; padding-bottom:8px }
+.power-rule { min-height:2.7em; padding-bottom:12px; font-size:14px; line-height:1.35; font-weight:500; color:#565348; border-bottom:1px solid var(--faint) }
+#power-stage .primary { margin-top:16px }
+#power-stage .buttons a { font-size:14px; font-weight:700; padding:8px 0 }
+#power-stage .buttons button { min-height:44px }
+#power-stage .paper-note { margin:0 }
+@media (max-width:1180px) {
+  #power-reason { min-height:4.02em }
+  .power-totals { gap:6px }
+  .power-totals p { display:block; padding:5px 9px; font-size:13px }
+  .power-totals b { display:block; font-size:24px }
+  .power-page li button { grid-template-columns:minmax(0,1fr) auto; grid-template-rows:auto auto; align-content:center; gap:0 10px }
+  .power-page .what { grid-row:1 / span 2 }
+  .power-page .fate { grid-column:2; font-size:12px }
+  .power-page .value:empty, .power-page .fate:empty { display:none }
+  .power-page .value:not(:has(+ .fate:not(:empty))) { grid-row:1 / span 2 }
+}
+@media (max-width:1000px) {
+  #power-title { font-size:4.6vw }
+  .power-how { min-height:2lh }
+  #power-stage { grid-template-columns:minmax(0,1fr) 320px; gap:2.4vw }
+  .power-tries button { flex:1 1 0; padding:0 8px; font-size:14px }
+  .power-tries b { display:block; margin:0 }
+  .power-tries span { font-size:12.5px }
+}
+@media (max-width:780px) {
+  #power-stage { display:block; padding:14px 0 }
+  #power-title { font-size:min(8.5vw,50px) }
+  #power-reason { min-height:4.02em; font-size:15px }
+  .power-how { font-size:14px; margin-top:6px }
+  .power-board { --row:2.75em; margin-top:10px; padding:12px; border-radius:14px; box-shadow:0 4px #a35b1b }
+  .power-tries { gap:5px; margin-bottom:10px }
+  .power-tries button { min-height:46px }
+  .power-page { grid-template-columns:46px minmax(0,1fr); padding-right:8px }
+  .power-page li button { font-size:15px; padding:0 4px }
+  .power-page .value { font-size:14px }
+  .cord i { left:20px }
+  .plug { left:1px }
+  .power-actions { gap:8px; margin-top:10px }
+  .power-actions button { font-size:16px; padding:0 8px }
+  .power-totals { margin-top:10px }
+  .power-totals b { font-size:min(6.2vw,26px) }
+  .power-start { font-size:14px; margin-top:14px }
+}
+@media (max-width:370px) {
+  #power-reason { min-height:5.36em }
+  .power-totals p { padding:5px 7px }
+  .power-totals b { font-size:5.2vw }
+}
