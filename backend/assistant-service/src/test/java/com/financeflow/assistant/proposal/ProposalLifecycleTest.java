@@ -468,6 +468,49 @@ class ProposalLifecycleTest extends IntegrationTestBase {
         verifyEveryTransferCallWasTheSameTransfer(id, 2);
     }
 
+    @ParameterizedTest
+    @ValueSource(ints = {400, 404})
+    void aRecordedBankRefusalEndsTheProposalEvenIfFundsArriveLater(int code) throws Exception {
+        UUID id = propose("250.00");
+        String reason = code == 400 ? "Insufficient funds" : "Account not found";
+        transferFailsOnceWith(aResponse().withStatus(code).withHeader("Content-Type", "application/json")
+                .withBody("{\"outcome\":\"REFUSED\",\"message\":\"" + reason + "\"}"));
+        Reply first = decide(mayaToken, id, "confirm");
+        assertThat(first.status()).isEqualTo(422);
+        assertThat(first.body().path("proposalStatus").asString()).isEqualTo("REFUSED");
+        assertThat(first.body().path("message").asString()).contains("No money moved", reason, "new proposal");
+        assertThat(status(id)).isEqualTo("REFUSED");
+        for (String action : List.of("confirm", "reject")) {
+            Reply later = decide(mayaToken, id, action);
+            assertThat(later.status()).isEqualTo(409);
+            assertThat(later.body().path("message").asString()).contains(reason, "new proposal");
+        }
+        verifyEveryTransferCallWasTheSameTransfer(id, 1);
+        assertThat(decide(mayaToken, propose("250.00"), "confirm").status()).isEqualTo(200);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "{}", "not JSON"})
+    void aMissingOrUnreadableReceiptIsNotAConfirmation(String response) throws Exception {
+        UUID id = propose("250.00");
+        transferFailsOnceWith(aResponse().withStatus(201).withHeader("Content-Type", "application/json")
+                .withBody(response));
+        Reply reply = decide(mayaToken, id, "confirm");
+        assertThat(reply.status()).isEqualTo(502);
+        assertThat(status(id)).isEqualTo("SENT");
+        assertThat(decide(mayaToken, id, "confirm").status()).isEqualTo(200);
+        verifyEveryTransferCallWasTheSameTransfer(id, 2);
+    }
+
+    @Test
+    void anUnreadableBadRequestIsNotAStoredRefusal() throws Exception {
+        UUID id = propose("250.00");
+        transferFailsOnceWith(aResponse().withStatus(400).withBody("unreadable"));
+        assertThat(decide(mayaToken, id, "confirm").body().path("proposalStatus").asString()).isEqualTo("SENT");
+        assertThat(decide(mayaToken, id, "confirm").status()).isEqualTo(200);
+        verifyEveryTransferCallWasTheSameTransfer(id, 2);
+    }
+
     private String status(UUID id) {
         return jdbc.sql("SELECT status FROM transfer_proposals WHERE id = ?").param(id).query(String.class).single();
     }

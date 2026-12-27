@@ -90,6 +90,18 @@ class RegisterRacePostgresTest {
     }
 
     @Test
+    void aNullCharacterInThePhoneNumberIsAValidationError() throws Exception {
+        long before = userRepository.count();
+        var request = Map.of("email", "phone@example.com", "password", "securePassword123",
+                "firstName", "Test", "lastName", "User", "phone", "555\u00000123");
+        var answer = mockMvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(request))).andReturn().getResponse();
+        assertThat(answer.getStatus()).isEqualTo(400);
+        assertThat(answer.getContentAsString()).contains("null character");
+        assertThat(userRepository.count()).isEqualTo(before);
+    }
+
+    @Test
     @DisplayName("A null character in a name is refused before it reaches PostgreSQL")
     void nullCharactersAreNotATakenEmail() throws Exception {
         long before = userRepository.count();
