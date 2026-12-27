@@ -3,7 +3,13 @@ import react from '@vitejs/plugin-react';
 import path from 'path';
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), {
+    name: 'share-image',
+    transformIndexHtml(html) {
+      const base = process.env.VITE_PUBLIC_URL;
+      return base ? html.replace('content="/harbour.png"', 'content="' + new URL('harbour.png', base).href + '"') : html;
+    },
+  }],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),

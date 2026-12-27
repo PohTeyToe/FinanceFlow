@@ -78,6 +78,14 @@ for (const width of [1440, 390]) {
     await expect(page.locator('.entries li').nth(1)).toContainText('+$40.00')
     await expect(page.locator('.entries li').nth(2)).not.toContainText('$40.00')
     await accessible(page)
+    for (const name of ['Accounts', 'Analytics']) {
+      if (mobile) {
+        await button(page, 'Menu').click()
+        await page.getByRole('menuitem', { name, exact: true }).click()
+      } else await button(page, name).click()
+      await expect(page.locator(name === 'Analytics' ? '.ring' : '.account-entry').first()).toBeVisible()
+      await accessible(page)
+    }
     expect(requests.filter(r => !r.startsWith(url) || r.includes('/api/'))).toEqual([])
     await page.close()
   })

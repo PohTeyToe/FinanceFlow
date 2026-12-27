@@ -92,8 +92,6 @@
 .complete { text-align: center; }
 .complete p { max-width: 40ch; margin-bottom: 32px; }
 .seal { margin: 0 auto 20px; width: 68px; height: 68px; background: #006458; color: #fffdf5; }
-.simulate { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--muted); cursor: pointer; font-weight: 550; margin: 26px 0 -12px; min-height: 42px; }
-.simulate input { accent-color: #006458; margin: 0; width: 19px; height: 19px; }
 @media(max-width:960px) {
   .crossing { min-height: calc(100svh - 70px); padding-top: 24px; }
   .ticket { --pad: 26px; }
@@ -122,7 +120,6 @@
   .details { margin-top: 26px; gap: 20px; }
   .ticket-foot { padding: 18px var(--pad); font-size: 14px; gap: 9px; border-radius: 0 0 18px 18px; }
   .ticket-foot button.solid:not(.MuiButtonBase-root) { padding-inline: 15px; min-height: 46px; gap: 6px; }
-  .simulate { margin: 16px 0 -9px; font-size: 13px; }
 }
 @media(max-width:390px) {
   .ticket { --pad: 15px; }
@@ -137,8 +134,6 @@
   .ticket-foot:has(a + button:only-of-type) { flex-wrap: wrap-reverse; }
   .ticket-foot button.solid:not(.MuiButtonBase-root) { padding-inline: 11px; font-size: 13px; }
 }
-.simulate { margin: 10px 0 -7px; color: var(--ink); }
-.simulate input { flex-shrink: 0; }
 .transfer-amount { margin: 0; }
 .complete { padding-top: 6px; }
 .complete h1 { font-size: clamp(32px, 3.2vw, 46px); margin: 0 auto 15px; }
@@ -190,7 +185,6 @@
   .details { margin-top: 22px; }
   .ticket-foot { padding-block: 14px; }
   .ticket-foot:has(a + button:only-of-type) { flex-wrap: wrap-reverse; }
-  .simulate { margin-top: 8px; }
   .complete p { font-size: 16px; }
   .passage { padding-bottom: 86px; min-height: 156px; }
   .passage .harbor { height: 100%; }

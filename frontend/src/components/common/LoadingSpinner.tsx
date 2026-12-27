@@ -1,4 +1,5 @@
-import { Box, CircularProgress, Typography } from '@mui/material';
+import DemoLabel from '../DemoLabel';
+import { Box, CircularProgress, Typography, useTheme } from '@mui/material';
 
 interface LoadingSpinnerProps {
   message?: string;
@@ -6,8 +7,9 @@ interface LoadingSpinnerProps {
 }
 
 export default function LoadingSpinner({ message, fullScreen = false }: LoadingSpinnerProps) {
+  const mode = useTheme().palette.mode;
   return (
-    <Box
+    <Box role="status" className={fullScreen ? 'bank ' + mode : undefined}
       sx={{
         display: 'flex',
         flexDirection: 'column',
@@ -28,12 +30,14 @@ export default function LoadingSpinner({ message, fullScreen = false }: LoadingS
         }),
       }}
     >
-      <CircularProgress size={40} />
+      {fullScreen && <img width="56" src={import.meta.env.BASE_URL + 'mark.svg'} alt="" />}
+      <CircularProgress size={30} />
       {message && (
         <Typography variant="body2" color="text.secondary">
           {message}
         </Typography>
       )}
+      {fullScreen && <DemoLabel />}
     </Box>
   );
 }

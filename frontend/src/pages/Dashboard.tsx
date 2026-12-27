@@ -110,8 +110,8 @@ export default function Dashboard() {
           {summaryError ? <ErrorAlert message="Failed to load analytics" onRetry={() => refreshSummary()} /> :
             !summary ? <Skeleton height={64} /> : <dl>
               <div><dt>Income</dt><dd>{money(summary.thisMonthIncome || 0)}</dd></div>
-              <div><dt>Expenses</dt><dd>{money(summary.thisMonthSpending || 0)}</dd>
-                {trend !== 0 && <small>{trend > 0 ? '↑' : '↓'} {Math.abs(trend)}% vs last month</small>}</div>
+              <div><dt>Expenses</dt><dd>{money(summary.thisMonthSpending || 0)}
+                {trend !== 0 && <small>{trend > 0 ? '↑' : '↓'} {Math.abs(trend)}% vs last month</small>}</dd></div>
               <div><dt>Top category</dt><dd>{summary.topSpendingCategory || 'N/A'}</dd></div>
             </dl>}
         </div>

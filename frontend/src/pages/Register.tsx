@@ -125,7 +125,7 @@ export default function Register() {
               required
               error={!!formErrors.firstName}
               helperText={formErrors.firstName}
-              autoComplete="given-name"
+              autoComplete={demo ? 'off' : 'given-name'}
             />
           </Grid>
           <Grid item xs={12} sm={6}>
@@ -138,7 +138,7 @@ export default function Register() {
               required
               error={!!formErrors.lastName}
               helperText={formErrors.lastName}
-              autoComplete="family-name"
+              autoComplete={demo ? 'off' : 'family-name'}
             />
           </Grid>
         </Grid>

@@ -98,8 +98,8 @@ export default function Analytics() {
       <dl className="report-totals">
         {stats.map((stat, i) => <div key={stat.title}>
           <dt>{stat.title}</dt>
-          <dd>{stat.loading ? <Skeleton /> : (i ? trendError : accountsError) ? '—' : money(stat.value)}</dd>
-          <small>{stat.when}</small>
+          <dd>{stat.loading ? <Skeleton /> : (i ? trendError : accountsError) ? '—' : money(stat.value)}
+            <small>{stat.when}</small></dd>
         </div>)}
       </dl>
       <div className="charts">

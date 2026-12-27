@@ -1,3 +1,4 @@
+import './demo.css';
 import { takeLoss } from './loss';
 import axios, { AxiosError, type AxiosAdapter } from 'axios';
 import api from '../services/api';
