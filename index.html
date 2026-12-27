@@ -7,8 +7,8 @@
   <title>The Retry Machine · FinanceFlow</title>
   <meta name="description" content="Send one payment six times. Follow the money through FinanceFlow's Java transfer code, then try today's puzzle.">
   <link rel="icon" href="./mark.svg">
-  <script type="module" crossorigin src="./assets/index-B2PgqPkM.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-CsXlSYwI.css">
+  <script type="module" crossorigin src="./assets/index-CBfNXU1L.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-dIuwfGGU.css">
 </head>
 <body>
   <header>
@@ -54,6 +54,7 @@
           <div class="line" id="subtotals"></div>
         </div>
         <button class="primary" id="ledger">Open ledger <span>↗</span></button>
+        <a id="power-cut" href="#power" hidden>What if the power goes out halfway? →</a>
         <a id="compare-cash" href="#compare" hidden>Retry deposits and withdrawals →</a>
         <a id="check-receipt" href="#receipts" hidden>Can I spend the receipt balance? →</a>
         <a id="two-wallets" href="#wallets" hidden>Retry with two wallets →</a>
@@ -81,6 +82,7 @@
   <section id="gateway-stage" aria-label="Timed out" hidden></section>
   <section id="confirm-stage" aria-label="Second thoughts" hidden></section>
   <section id="month-stage" aria-label="Month end" hidden></section>
+  <section id="power-stage" aria-label="Power cut" hidden></section>
   <dialog id="details" aria-labelledby="dialog-title">
     <div class="dialog-header">
       <h2 id="dialog-title"></h2>
