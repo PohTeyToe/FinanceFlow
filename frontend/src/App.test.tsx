@@ -55,7 +55,7 @@ async function fillIn(amount: string) {
 }
 
 async function signOut() {
-  await user.click(button(screen.getAllByRole('button').map((b) => b.textContent!).find((t) => /^[A-Z]$/.test(t))!));
+  await user.click(button('Profile and settings'));
   await user.click(await screen.findByRole('menuitem', { name: 'Logout' }));
   await screen.findByRole('button', { name: 'Sign In' });
 }

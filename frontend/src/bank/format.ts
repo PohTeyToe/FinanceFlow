@@ -23,7 +23,7 @@ export const isIncoming = (entry: Transaction) => ['TRANSFER_IN', 'DEPOSIT'].inc
 export function signedAmount(entry: Transaction) {
   const currency = entry.currency && entry.currency !== 'USD'
     ? new Intl.NumberFormat('en-US', { style: 'currency', currency: entry.currency }) : dollars;
-  return (isIncoming(entry) ? '+' : '−') + currency.format(Math.abs(entry.amount));
+  return (isIncoming(entry) ? '+' : '-') + currency.format(Math.abs(entry.amount));
 }
 export const description = (entry: Transaction) => entry.description || ({
   DEPOSIT: 'Deposit', WITHDRAWAL: 'Withdrawal', TRANSFER_IN: 'Transfer in', TRANSFER_OUT: 'Transfer out',

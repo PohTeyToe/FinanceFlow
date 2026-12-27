@@ -91,10 +91,15 @@ function LedgerProof({ receipt, accounts }: { receipt: Transaction; accounts?: A
 }
 
 export default function Transfer() {
-  const { revision, pending, pendingNotice, draft } = usePayments();
-  const { data: accounts, error, refetch } = useAccounts(pending ? false : draft?.action === 'transfer' ? 'missing' : true);
-  if (!pending) return <TransferForm key={revision} accounts={accounts}
-    error={!!error} retry={() => refetch()} />;
+  const { revision, pending } = usePayments();
+  if (!pending) return <TransferForm key={revision} />;
+  return <PendingTransfer />;
+}
+
+function PendingTransfer() {
+  const { pending, pendingNotice } = usePayments();
+  const { data: accounts } = useAccounts(false);
+  if (!pending) return null;
 
   const action = { transfer: 'Transfer', deposit: 'Deposit', withdraw: 'Withdrawal' }[pending.action];
   return <section className="crossing outcome">
@@ -111,8 +116,9 @@ export default function Transfer() {
   </section>;
 }
 
-function TransferForm({ accounts, error, retry }: { accounts?: Account[]; error: boolean; retry: () => void }) {
+function TransferForm() {
   const { receipt, send, dismiss, draft } = usePayments();
+  const { data: accounts, error, refetch } = useAccounts(draft?.action === 'transfer' ? 'missing' : true);
   const restored = draft?.action === 'transfer' ? draft.data : undefined;
   const transfer = receipt?.transactionType === 'TRANSFER_OUT' ? receipt : undefined;
   const location = useLocation();
@@ -168,7 +174,7 @@ function TransferForm({ accounts, error, retry }: { accounts?: Account[]; error:
         </li>)}
       </ol>}
       <div className="ticket-body">
-        {error && <ErrorAlert message="Failed to load accounts" onRetry={retry} />}
+        {error && <ErrorAlert message="Failed to load accounts" onRetry={() => refetch()} />}
         {transfer ? <div className="complete" role="status">
           <span className="seal"><Icon name="check" size={32} /></span>
           <h1 ref={stepHeading} tabIndex={-1}>Transfer Successful!</h1>
