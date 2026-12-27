@@ -44,7 +44,7 @@ AI agents found these faults while building on the code or reviewing it, not me.
 ## How Claude Code is directed here
 
 - [CLAUDE.md](CLAUDE.md) sets the rules. One is that a change to locking, idempotency or balances needs a test on real Postgres that fails on the old code. [#18](https://github.com/PohTeyToe/FinanceFlow/pull/18) shows such tests failing, then passing.
-- A fresh agent reviews a change before it merges. In [#25](https://github.com/PohTeyToe/FinanceFlow/pull/25) that review found the rename bug described above.
+- In [#25](https://github.com/PohTeyToe/FinanceFlow/pull/25) a fresh agent reviewed the change before it merged and found the rename bug described above.
 - [A hook](.claude/hooks/guard-build-reminder.sh), added on December 27, 2026, after those fixes, tells Claude when an edit makes the committed browser build of the transfer rules out of date.
 
 ## The assistant
