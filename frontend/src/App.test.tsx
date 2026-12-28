@@ -439,4 +439,17 @@ describe('one payment on the first page', () => {
     expect(document.querySelector('.count')).toBeNull();
     expect(bank.keys).toHaveLength(1);
   });
+
+  test('a payment found after signing in again keeps the app’s own notice', async () => {
+    await openApp(bank, '/transfer');
+    const release = holdAnswer();
+    await submit('Confirm Transfer');
+    await screen.findByText(WAITING);
+    await openApp(bank, '/dashboard');
+    await screen.findByText(WAITING);
+    await release();
+    await screen.findByText(/Your \$40.00 transfer went through/);
+    expect(document.documentElement.dataset.own).toBe('elsewhere');
+    expect(headline()).toBe('$40 arrived.You paid once.');
+  });
 });

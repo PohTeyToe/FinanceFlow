@@ -135,9 +135,9 @@ export default function Transfer() {
 }
 
 function DemoPending() {
-  const { activeRequestKey, pending } = usePayments();
+  const { activeRequestKey, pending, preparing } = usePayments();
   const example = useExample();
-  if (!example || example.key !== activeRequestKey) return <PendingTransfer />;
+  if (!example || example.key !== (activeRequestKey ?? (preparing ? pending?.key : undefined))) return <PendingTransfer />;
   const fog = example.phase === 'fog';
   return <PendingTransfer example={{ phase: example.phase, title: fog ? 'The bank isn’t answering.' : `Sending ${sum(pending?.amount)}…`,
     message: fog ? `We don’t know yet if your ${sum(pending?.amount)} arrived. We’re checking, and we won’t send it twice.` : undefined }} />;

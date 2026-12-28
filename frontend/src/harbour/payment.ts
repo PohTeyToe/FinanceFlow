@@ -28,6 +28,8 @@ export class Payment {
   receipt?: Transaction;
   proof?: ReturnType<typeof matchTransfer>;
   wire?: Wire;
+  /** Sent from this page, so the harbour itself says how it ends. Any other payment keeps the app's own notice. */
+  here = false;
 
   constructor(readonly kind: 'film' | 'yours' | 'whatif', readonly amount: number, readonly from: Account, readonly to: Account,
     readonly key = newKey()) {}

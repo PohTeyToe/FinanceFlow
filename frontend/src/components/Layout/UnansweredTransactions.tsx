@@ -187,6 +187,7 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
     <PaymentContext.Provider value={{
       activeRequestKey: online && !problem && !sent?.unreachable ? sent?.key : undefined,
       pending, pendingNotice, waitingToSend: !!queued && !sent,
+      preparing: !!queued && !sent && !waitingForTab && online,
       revision: journal.revision, send, receipt, dismiss, draft: answer?.draft, notice, check, fates,
     }}>
       {damaged && (

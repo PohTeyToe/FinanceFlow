@@ -1,5 +1,6 @@
 /* What lies behind a pier. Same night, same inks, and the tide in the middle. */
 .account-view {
+  overflow-x: clip;
   --depth: clamp(110px, 27svh, 300px); --table: 122px; --inset: 13%; --boat: clamp(104px, 21svh, 200px);
   background: #1b4a60; color: #f6efdb; font-family: Archivo, 'DM Sans', sans-serif; padding-top: 86px; min-height: 100svh;
 }

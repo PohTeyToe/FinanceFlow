@@ -110,6 +110,7 @@ function FirstPage({ accounts, total, latest, monthly }: { accounts: Account[]; 
   /** One completed press of Send from somebody who has nothing under way: this is where a payment is made. */
   function pays(value: number, payFrom: Account, payTo: Account) {
     const payment = new Payment('yours', value, payFrom, payTo);
+    payment.here = true;
     if (demo) payment.wire = layWire(payment.key, () => { payment.posted = true; harbour.changed(); });
     armed.current = false;
     harbour.take(payment);
@@ -144,7 +145,6 @@ function FirstPage({ accounts, total, latest, monthly }: { accounts: Account[]; 
   }
   /** Looking into an account asks the bank, so a payment on the water is settled before the page opens. */
   const look = (what: string) => { harbour.finish(); if (harbour.pay === harbour.yours) harbour.settle(() => harbour.phase === 'home' || harbour.phase === 'pier', 6); open(what); };
-  const mine = pay === yours && !!yours && !!yours.wire;
   const pier = (side: 0 | 1): Pier => {
     if (pay.kind === 'film') return { name: side ? 'Sam' : 'You' };
     const account = side ? pay.to : pay.from;
@@ -155,7 +155,7 @@ function FirstPage({ accounts, total, latest, monthly }: { accounts: Account[]; 
   };
   const unfinished = !!yours?.unfinished;
   return <>
-    <HarbourScene harbour={harbour} piers={[pier(0), pier(1)]} mine={mine || !!yours && pay === yours && !pending} total={total} disabled={!demo && !enough}
+    <HarbourScene harbour={harbour} piers={[pier(0), pier(1)]} mine={pay === yours && !!yours?.here} total={total} disabled={!demo && !enough}
       slip={slip || see === 'note' || !demo && !enough} onPress={press} onAccounts={() => look('all')}
       sendLabel={demo && pay.kind === 'film' && yours ? 'Send another $40' : undefined}
       onAsk={demo && see !== 'note' && !slip && !unfinished ? () => open('note') : undefined}
