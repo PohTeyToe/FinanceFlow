@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { showMe } from './open.js'
 import { readFile } from 'node:fs/promises'
 
 test('read two statement pages around a retry and replay a shared run', async ({page, context}) => {
@@ -6,7 +7,9 @@ test('read two statement pages around a retry and replay a shared run', async ({
   page.on('pageerror', error => errors.push(error.message))
   await page.emulateMedia({ reducedMotion:'reduce' })
   await page.goto('/#closed')
+  await showMe(page)
   await page.getByRole('link',{ name:'Can Jo check the statement before retrying?' }).click()
+  await showMe(page)
   const heading = page.locator('#pages-paid')
   const verdict = page.locator('.pages-verdict strong')
   const first = page.getByRole('region',{ name:'Page 1' })

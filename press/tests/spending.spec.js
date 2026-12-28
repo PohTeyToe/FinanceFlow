@@ -5,8 +5,7 @@ test('route the same debit to yourself or the Cafe, then share and export the re
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
   await page.emulateMedia({ reducedMotion:'reduce' })
-  await page.goto('/')
-  await page.locator('#track-spending').click()
+  await page.goto('/#spending/'+Array(6).fill('A6000')+'/CCCCCC')
   const row = n => page.getByRole('group',{name:'Request '+n,exact:true})
   const spent = page.locator('#spent')
   const fits = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)

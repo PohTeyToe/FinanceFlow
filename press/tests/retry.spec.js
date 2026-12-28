@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { showMe } from './open.js'
 import { readFile } from 'node:fs/promises'
 
 test('edit a retry, inspect the debit and take the exact experiment away', async ({page,context}) => {
@@ -8,6 +9,7 @@ test('edit a retry, inspect the debit and take the exact experiment away', async
   await page.goto('/')
   await page.locator('#amount').fill('60')
   await page.getByRole('link',{name:/^Edit/}).click()
+  await showMe(page)
   const title=page.locator('#retry-title')
   const button=name => page.getByRole('button',{name,exact:true})
   await expect(title).toHaveText('Same receipt.')

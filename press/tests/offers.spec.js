@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { showMe, unfold } from './open.js'
 import { readFile } from 'node:fs/promises'
 
 test('answer the assistant’s offers, lose the bank’s reply and replay a shared run', async ({ page, context }) => {
@@ -7,6 +8,7 @@ test('answer the assistant’s offers, lose the bank’s reply and replay a shar
   await page.emulateMedia({ reducedMotion:'reduce' })
   await page.goto('/')
   await page.getByRole('link', { name:/^Offer/ }).click()
+  await showMe(page)
   await expect(page).toHaveURL(/#confirm\/500,y1x,n1$/)
   const title = page.locator('#offers-title'), reason = page.locator('#offers-reason')
   const bank = page.getByRole('region', { name:'The bank' }), app = page.getByRole('region', { name:'Jo’s app' })
@@ -45,6 +47,7 @@ test('answer the assistant’s offers, lose the bank’s reply and replay a shar
   // A request that never arrives gets the same words, and nothing is paid.
   await button('Start over').click()
   await expect(page.locator('.offer-steps button').first()).toBeFocused()
+  await unfold(page)
   await button('Never arrives').click()
   await button('Yes to offer #1').click()
   await expect(title).toHaveText('Jo said yes. No answer.')
@@ -102,5 +105,6 @@ test('answer the assistant’s offers, lose the bank’s reply and replay a shar
 test('Agent desk leads to Second thoughts', async ({ page }) => {
   await page.goto('/#agent/savings')
   await page.getByRole('link', { name:'Can I take back a yes?' }).click()
+  await showMe(page)
   await expect(page.locator('#offers-title')).toHaveText('Jo said no. Paid anyway.')
 })

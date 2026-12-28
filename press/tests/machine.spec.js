@@ -54,7 +54,11 @@ test('pulling the plug stops the press and opens the power cut for the same paym
   await ready(page)
   await page.locator('#amount').fill('42')
   await drag(page,PLUG,.2,1.6)
+  // The dark press asks first. The payment waits for the answer.
+  await expect(page.getByRole('heading',{ level:1 })).toHaveText('The power goes out. Did Jo pay?')
+  await page.getByRole('button',{ name:'No',exact:true }).click()
   await expect(page).toHaveURL(/#power\/tA4200,5$/)
+  await expect(page.locator('#thing')).toContainText('You called it')
   await expect(page.locator('#power-title')).toHaveText('Not paid. No answer.')
   // The thing from the shelf stands by its experiment and leads back.
   await page.getByRole('link',{ name:'Power. Back to the machine' }).click()
@@ -119,7 +123,7 @@ test('calm motion rests on the finished run, never halfway through a payment', a
   await expect(last).toHaveAttribute('style',/--progress: ?1;/)
   // In an experiment, Machine is the way back, not where you are.
   await page.locator('#power-cut').click()
-  await expect(page.locator('#power-title')).toBeVisible()
+  await expect(page.locator('.question')).toBeVisible()
   await expect(page.locator('header nav [aria-current]')).toHaveCount(0)
   await page.getByRole('link',{ name:'Machine',exact:true }).click()
   await expect(page.locator('header nav [aria-current]')).toHaveText('Machine')
@@ -158,6 +162,7 @@ test('every thing on the shelf opens its experiment, with a keyboard and calm mo
   const links = page.locator('#shelf a')
   await expect(links).toHaveCount(10)
   // Midnight twice: its page loads late, so the second time the old headline is still there.
+  const seen = new Set()
   for (const i of [0,1,2,3,4,5,6,7,8,9,7]) {
     const view = await links.nth(i).getAttribute('data-view')
     await links.nth(i).focus()
@@ -166,6 +171,16 @@ test('every thing on the shelf opens its experiment, with a keyboard and calm mo
     await expect(page.locator('#thing img')).toHaveJSProperty('complete',true)
     expect(await page.locator('#thing img').evaluate(img => img.naturalWidth)).toBe(320)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    const skip = page.getByRole('button',{ name:'Just show me' })
+    // Asked once. The second time, Midnight opens on its run.
+    expect(await skip.count()).toBe(seen.has(view) ? 0 : 1)
+    if (!seen.has(view)) {
+      seen.add(view)
+      await skip.press('Enter')
+      await expect(page).toHaveURL(new RegExp('#'+view+'/'))
+      await expect(page.locator('#'+view+'-stage h1')).toBeFocused()
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    }
     await page.locator('#thing').press('Enter')
     await expect(links.nth(i)).toBeFocused()
   }

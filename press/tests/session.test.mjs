@@ -26,7 +26,7 @@ test('today a payment that can’t renew the sign-in keeps the form, and the nex
   assert.equal(headline(r), '1 surprise sign-out. 1 payment.')
   assert.equal(notable(r), 1)
   assert.deepEqual(r.kicked.map(s => s.act), ['c'])
-  assert.match(explain(r, 1), /swaps refresh token #1 for #2, but the reply is lost\. The app keeps Jo’s form and says “We couldn’t renew your sign-in\. Try again or sign in again\.” .* nothing was paid\. Refresh token #1 is used up, so only signing in again helps\.$/)
+  assert.match(explain(r, 1), /swaps refresh token #1 for #2, but the reply is lost\. Nothing was paid\. Refresh token #1 is used up, so only signing in again helps\.$/)
   assert.equal(r.steps[1].devices.L.token, 1)
   // Paying again gets the same words. Before, it signed Jo out.
   const today = run('L5px,L6p,L7i,L8p,1'), before = run('L5px,L6p,L7i,L8p,0')

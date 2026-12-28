@@ -1,5 +1,5 @@
 import './gateway.css'
-import { how } from './how.js'
+import { how, more } from './how.js'
 import { OPENING, dollars } from './tape.js'
 import { APPS, END, EXAMPLES, LAST, MAX_OTHERS, MAX_TAPS, PRICE, SAYS, TIMEOUT, bands, clock, explain, frameAt, headline, idle, paid, readGateway, summary, timedOut } from './gateway.js'
 import { gatewayJunit } from './gateway-export.js'
@@ -111,9 +111,9 @@ export function renderGateway(code, { share, java }) {
     </section>
     <div class="paper-shadow">
       <section class="paper" aria-label="Gateway settings">
-        <div class="ticket-header"><h2>Set the delay</h2><button id="gateway-reset">Reset</button></div>
-        <p class="gateway-result" aria-hidden="true"></p>
+        <div class="ticket-header"><h2>Try another</h2><button id="gateway-reset">Reset</button></div>
         <div class="examples" role="group" aria-label="Examples">${Object.keys(EXAMPLES).map(name => `<button>${name}</button>`).join('')}</div>
+        ${more(`<p class="gateway-result" aria-hidden="true"></p>
         <div class="field"><div class="line"><label for="gateway-lock">Cafe’s account locked for</label><output for="gateway-lock"></output></div>
           <input class="range" id="gateway-lock" type="range" min="0" max="${LAST - 1}"></div>
         <div class="field"><div class="line"><label for="gateway-others">Others paying at 0:00</label><output for="gateway-others"></output></div>
@@ -122,7 +122,7 @@ export function renderGateway(code, { share, java }) {
         <div class="buttons"><button id="gateway-remove">− Last tap</button><button id="gateway-add">+ Tap again</button></div>
         <div class="gateway-key"><p id="gateway-key-label">When no answer comes, the app…</p>
           <div role="group" aria-labelledby="gateway-key-label" aria-describedby="gateway-key-note" class="keys choice" id="gateway-key">${Object.entries(APPS).map(([value, text]) => `<button value="${value}">${text}</button>`).join('')}</div></div>
-        <p id="gateway-key-note" aria-live="polite"></p>
+        <p id="gateway-key-note" aria-live="polite"></p>`)}
         ${how(`<p>Jo has ${dollars(OPENING)} in Checking and pays the Cafe ${dollars(PRICE)}. Something slow holds the Cafe’s account, so payments wait.
         The gateway gives each one ${TIMEOUT} seconds, then answers with an error. When it has ${limits.minimum} answers and half or more timed out, it shuts for ${limits.wait} seconds. Other customers count too. Then it tests the bank with ${limits.trial} calls, and each timeout makes room for one more.</p>
           <p>FinanceFlow’s app sends a payment once. If no answer comes back, it asks the bank what happened. Asking can’t move money.

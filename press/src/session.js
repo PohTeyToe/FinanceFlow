@@ -135,7 +135,7 @@ export function explain({ steps, settings }, index) {
     +(act === 'p' ? ', then sends the payment again. The first try was turned away at the door, so Jo pays once.'
       : act === 'c' && settings.share ? '. All three requests wait for that one refresh.' : ' and carries on.')
   if (status === 'lost') return expired+'auth-service swaps refresh token #'+held.token+' for #'+swap.token
-    +', but the reply is lost. '+(act === 'p' && step.today ? 'The app keeps Jo’s form and says “'+SAYS.payment+'”'+unpaid+' '+used+', so only signing in again helps.'
+    +', but the reply is lost. '+(act === 'p' && step.today ? 'Nothing was paid. '+used+', so only signing in again helps.'
       : act === 'p' ? 'The app keeps #'+held.token+' and says the bank didn’t answer.'+unpaid+' '+used+', so the next try signs Jo out.'
       : act === 'r' && step.today ? 'The app can’t tell who Jo is. It says “'+SAYS.reload+'” '+used+', so trying again leads to the sign-in page.'
       : act === 'r' ? 'The app can’t tell who Jo is, so it shows the sign-in page. '+used+', so another reload won’t help.'

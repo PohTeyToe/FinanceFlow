@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { showMe, unfold } from './open.js'
 import { readFile } from 'node:fs/promises'
 
 test.use({ timezoneId:'Asia/Kolkata' })
@@ -12,6 +13,8 @@ test('move a payment across New Year in two time zones and replay a shared run',
   await expect(page.locator('#month-end')).toBeVisible()
   expect(loaded.some(url => url.includes('months-screen'))).toBe(false)
   await page.getByRole('link', { name:/^Midnight/ }).click()
+  expect(loaded.some(url => url.includes('months-screen'))).toBe(false)
+  await showMe(page)
   await expect(page).toHaveURL(/#month\/America\.Toronto,u,x,32\.36$/)
   const title = page.locator('#month-title'), reason = page.locator('#month-reason')
   const screen = name => page.getByRole('region', { name, exact:true })
@@ -150,6 +153,7 @@ test('move a payment across New Year in two time zones and replay a shared run',
   await page.getByRole('button', { name:'Close', exact:true }).click()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize().width)
   await page.getByRole('link', { name:'What counts as spending at all?' }).click()
+  await showMe(page)
   await expect(page.locator('#spent')).toBeVisible()
   expect(errors).toEqual([])
 })
@@ -157,6 +161,7 @@ test('move a payment across New Year in two time zones and replay a shared run',
 test('a calendar that can’t load says so and leaves the machine working', async ({ page }) => {
   await page.route('**/months-screen*.js', route => route.abort())
   await page.goto('/#month')
+  await showMe(page)
   await expect(page.locator('#month-stage [role=status]')).toHaveText('The calendar didn’t load. Reload the page to try again.')
   await page.getByRole('link', { name:'Machine', exact:true }).click()
   await expect(page.locator('#ledger')).toBeEnabled()

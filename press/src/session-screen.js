@@ -1,7 +1,7 @@
 import './session.css'
-import { how } from './how.js'
+import { how, more } from './how.js'
 import { dollars } from './tape.js'
-import { ACTIONS, DEVICES, EXAMPLES, LAST, MAX_STEPS, PRICE, clock, explain, headline, kicked, notable, readSession, trackSession } from './session.js'
+import { ACTIONS, DEVICES, EXAMPLES, LAST, MAX_STEPS, PRICE, SAYS, clock, explain, headline, kicked, notable, readSession, trackSession } from './session.js'
 import { sessionJunit } from './session-export.js'
 import source from '../engine/target/source.json' with { type: 'json' }
 import auth from '../engine/target/auth.json' with { type: 'json' }
@@ -84,16 +84,17 @@ export function renderSession(code, { share, java }) {
     </section>
     <div class="paper-shadow">
       <section class="paper" aria-label="Session steps">
-        <div class="ticket-header"><h2>Write the steps</h2><button id="session-reset">Reset</button></div>
+        <div class="ticket-header"><h2>Try another</h2><button id="session-reset">Reset</button></div>
         <div class="examples" role="group" aria-label="Examples">${Object.keys(EXAMPLES).map(name => `<button>${name}</button>`).join('')}</div>
-        <ol class="session-steps"></ol>
+        ${more(`<ol class="session-steps"></ol>
         <div class="buttons"><button id="session-remove">− Last</button><button id="session-add">+ Step</button></div>
         <div class="field"><p id="overlap-label">FinanceFlow’s app</p>
           <div role="group" aria-labelledby="overlap-label" class="keys choice" id="session-share">
             <button value="1">Today</button><button value="0">Before</button></div>
-          <p class="overlap-note"></p></div>
+          <p class="overlap-note"></p></div>`)}
         ${how(`<p>Jo signs in on the laptop at ${clock(0)}. An access token works for ${auth.accessMinutes} minutes.
-        After that the app trades its refresh token for a new pair, and the old one is gone. Tap a step to see who holds what.</p>`, `<a href="${refreshSource}" target="_blank" rel="noopener">Java refresh</a>
+        After that the app trades its refresh token for a new pair, and the old one is gone. Tap a step to see who holds what.</p>
+        <p>If a payment can’t renew the sign-in, the app keeps Jo’s form and says “${SAYS.payment}”</p>`, `<a href="${refreshSource}" target="_blank" rel="noopener">Java refresh</a>
           <a href="${clientSource}" target="_blank" rel="noopener">App code</a>
           <a href="${java}" target="_blank" rel="noopener">Java transfer</a>
           <button id="session-test">Save JUnit test</button>`)}

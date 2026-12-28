@@ -1,5 +1,5 @@
 import './power.css'
-import { how } from './how.js'
+import { how, more } from './how.js'
 import { OPENING, dollars, parseAmount } from './tape.js'
 import { EXAMPLES, MAX_CUTS, label, powerCuts, readPower, story } from './power.js'
 import { powerJunit } from './power-export.js'
@@ -43,15 +43,15 @@ export function renderPower(code, { share, java }) {
     </section>
     <div class="paper-shadow">
       <section class="paper" aria-label="Settings">
-        <div class="ticket-header"><h2>Change the bank</h2></div>
+        <div class="ticket-header"><h2>Try another</h2></div>
         <div class="examples" role="group" aria-label="Examples">${Object.keys(EXAMPLES).map(name => `<button>${name}</button>`).join('')}</div>
-        ${group('power-save', 'The bank saves…', { t:'All together', e:'Line by line' })}
+        ${more(`${group('power-save', 'The bank saves…', { t:'All together', e:'Line by line' })}
         <p class="power-rule"></p>
         ${group('power-key', 'Each try uses…', { A:'Same key', _:'No key' })}
         <p class="power-rule">A retry key tells the bank that it’s the same payment again.</p>
         <div class="line field"><label for="power-amount">Jo pays the Cafe</label>
           <span class="money">$<input id="power-amount" inputmode="decimal" autocomplete="off" aria-describedby="power-error"></span></div>
-        <p id="power-error" class="error" hidden>Enter $0.01 to ${dollars(OPENING)} with up to two decimals.</p>
+        <p id="power-error" class="error" hidden>Enter $0.01 to ${dollars(OPENING)} with up to two decimals.</p>`)}
         ${how(`<p>Jo starts at ${dollars(OPENING)} and the Cafe at $0. When the power comes back, the bank has only what it saved.</p>`, `<a href="${java}" target="_blank" rel="noopener">Java transfer</a>
           <button id="power-test">Save JUnit test</button>`)}
       </section>

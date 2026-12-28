@@ -1,6 +1,7 @@
 import './style.css'
 import './tools.css'
 import './shelf.css'
+import './questions.css'
 import { dollars, parseAmount, burst, run, day, puzzle, challenge, solved, encode, decode, labels, DEFAULT, OPENING, MAX_TRIES } from './tape.js'
 import { transport } from './transport.js'
 import { junit } from './export.js'
@@ -23,6 +24,7 @@ import { renderOffers } from './offers-screen.js'
 import { renderPower } from './power-screen.js'
 import { original, retryPath } from './retry.js'
 import { shelf, nameOf, picture } from './shelf.js'
+import { questions } from './questions.js'
 
 const $ = selector => document.querySelector(selector)
 const dialog = $('#details')
@@ -73,7 +75,8 @@ function recompute(focus, rerun) {
     composed = tape
   }
   result = run(settle,tape)
-  if (!goal) $('#track-spending').href = '#spending/'+encode(tape)+'/'+'C'.repeat(tape.length)
+  // A list written by hand comes along. From the machine, Shopping starts with its own question.
+  if (!goal) $('#track-spending').href = '#spending'+(mode === 'compose' ? '/'+encode(tape)+'/'+'C'.repeat(tape.length) : '')
   // Keep an opened run link reproducible after edits, just like puzzle links.
   if (!goal && location.hash.startsWith('#'+mode+'/')) {
     const hash = '#'+mode+'/'+encode(tape)
@@ -203,15 +206,15 @@ async function openMonths(code, tools) {
   const asked = location.hash
   try {
     const { renderMonths } = await import('./months-screen.js')
-    if (location.hash === asked) { renderMonths(code, tools); dress(); land() }
+    if (location.hash === asked) { renderMonths(code, tools); dress('month'); land() }
   } catch (error) {
     console.error(error)
     if (location.hash === asked) $('#month-stage').innerHTML = '<p role="status">The calendar didn’t load. Reload the page to try again.</p>'
   }
 }
 
-const experiments = { compare:renderComparison, receipts:renderReceipts, wallets:renderWallets, retry:renderRetry, closed:renderClosed, pages:renderPages, cache:renderCache, session:renderSession, gateway:renderGateway, confirm:renderOffers, month:openMonths, power:renderPower }
-const machineViews = [...Object.keys(experiments),'spending']
+const experiments = { spending:(code, tools) => { const [tape, recipients] = code.split('/'); renderSpending(tape,recipients,tools) }, compare:renderComparison, receipts:renderReceipts, wallets:renderWallets, retry:renderRetry, closed:renderClosed, pages:renderPages, cache:renderCache, session:renderSession, gateway:renderGateway, confirm:renderOffers, month:openMonths, power:renderPower }
+const machineViews = Object.keys(experiments)
 let leaveView
 function route() {
   dialog.close()
@@ -221,6 +224,8 @@ function route() {
   leaveView = undefined
   clearTimeout(outage)
   player.settle()
+  document.body.classList.remove('asking')
+  verdict = undefined
   const [view, a, b] = location.hash.slice(1).split('/')
   const stages = ['race','trials',...machineViews]
   $('main').hidden = stages.includes(view)
@@ -231,11 +236,10 @@ function route() {
     player.sync()
     window.scrollTo(0,0)
     present(view)
-    if (view === 'spending') return renderSpending(a,b,{ share:showShare, saveTest, java })
-    const leave = experiments[view](a, { show, share:showShare, saveTest, java })
-    if (view === 'power') leaveView = leave
-    dress()
-    return
+    const code = location.hash.slice(view.length+2)
+    // A link to a run opens that run. The machine's own things ask first, and keep its payment for the answer.
+    if (!answered.has(view) && (!code || carried)) return ask(view, code)
+    return open(view, code || questions[view].run)
   }
   if (view === 'trials') {
     document.body.dataset.mode = mode = 'trials'
@@ -306,8 +310,75 @@ function present(view) {
   thing.hidden = false
   document.title = nameOf(view)+' · The Retry Machine'
 }
-function dress() {
+
+function open(view, code) {
+  const leave = experiments[view](code, { show, share:showShare, saveTest, java })
+  if (view === 'power') leaveView = leave
+  // The calendar isn't there yet. It dresses itself.
+  if (view !== 'month') dress(view)
+}
+
+// Guess first. The answer starts the run that settles it.
+const answered = new Set()
+let verdict, carried = false
+function ask(view, code) {
+  const { ask, set, answers, run } = questions[view], stage = $('#'+view+'-stage')
+  history.replaceState(null, '', '#'+view)
+  document.body.classList.add('asking')
+  stage.innerHTML = `<section class="question"><h1>${ask}</h1><p>${set}</p>
+    <div class="answers" role="group" aria-label="Your guess">${answers.map(text => `<button>${text}</button>`).join('')}</div>
+    <button class="skip">Just show me</button></section>`
+  $('#share').disabled = false
+  $('#share').onclick = () => showShare(false, view)
+  // This click ends here, or the run it opens would take it for the visitor's first change.
+  const guessed = guess => event => { event.stopPropagation(); answer(view, code || run, guess) }
+  for (const b of stage.querySelectorAll('.answers button')) b.onclick = guessed(b.textContent)
+  stage.querySelector('.skip').onclick = guessed()
+}
+
+function answer(view, code, guess) {
+  if (location.hash !== '#'+view) return
+  answered.add(view)
+  const turn = () => {
+    // Back or another link got here first.
+    if (location.hash !== '#'+view) return
+    document.body.classList.remove('asking')
+    $('#'+view+'-stage').replaceChildren()
+    verdict = guess
+    landing = view
+    open(view, code)
+    scrollTo(0,0)
+    if (view !== 'month') land()
+  }
+  if (!document.startViewTransition || still.matches || document.hidden) return turn()
+  const thing = $('#thing img')
+  thing.style.viewTransitionName = 'thing'
+  const change = document.startViewTransition(turn)
+  change.finished.finally(() => { thing.style.viewTransitionName = '' })
+  change.ready.catch(() => {})
+}
+
+function dress(view) {
+  const stage = $('#'+view+'-stage'), more = stage.querySelector('.more')
   for (const link of document.querySelectorAll('.next-experiment:not(:has(img))')) link.insertAdjacentHTML('afterbegin',picture(link.hash.slice(1)))
+  // Someone's own run shows the settings that made it.
+  if (more && !stage.querySelector('.examples [aria-pressed=true]')) more.open = true
+  if (verdict === undefined) return
+  // The thing holds up the verdict until the visitor changes something.
+  const right = verdict === questions[view].right, said = right ? 'You called it' : 'You said '+verdict
+  const label = $('#thing span')
+  label.className = right ? 'right' : 'wrong'
+  label.textContent = (right ? '✓ ' : '✕ ')+said
+  stage.querySelector('h1').ariaDescription = said+'.'
+  verdict = undefined
+  const done = new AbortController()
+  const change = event => {
+    if (!event.target.closest('button, input, select')) return
+    done.abort()
+    if (label.isConnected) { label.className = ''; label.textContent = nameOf(view) }
+    stage.querySelector('h1').ariaDescription = null
+  }
+  for (const kind of ['click','input']) stage.addEventListener(kind, change, { signal:done.signal })
 }
 
 // Opening an experiment carries its thing from the shelf to its new place, and back again.
@@ -327,6 +398,7 @@ function travel() {
   const place = view => $('#shelf [data-view="'+view+'"]')
   const opener = document.activeElement?.closest?.('#shelf a, #thing, .next-experiment')
   shown = to
+  carried = mode === 'machine' && place(to)?.hash === location.hash
   if (!home && !machineViews.includes(from)) left = { top:scrollY }
   function arrive() {
     route()
@@ -335,7 +407,7 @@ function travel() {
       if (opener) place(from)?.focus({ preventScroll:true })
     } else if (opener && !home) {
       landing = to
-      if (to !== 'month') land()
+      if (to !== 'month' || document.body.classList.contains('asking')) land()
     }
   }
   const start = machineViews.includes(from) ? $('#thing') : place(to)
@@ -410,10 +482,12 @@ function showShare(solution = false, custom = '') {
   const url = base + path
   const unsolved = !solution && /^(daily|puzzle)\//.test(path)
   const original = mode === 'agent' || mode === 'race'
-  show(mode === 'trials' ? 'Share Transfer Trials' : original ? 'Share recording' : solution ? 'Share solution' : unsolved ? 'Share puzzle' : 'Share this run', `
+  const asks = custom === mode && mode in questions
+  show(asks ? 'Share this question' : mode === 'trials' ? 'Share Transfer Trials' : original ? 'Share recording' : solution ? 'Share solution' : unsolved ? 'Share puzzle' : 'Share this run', `
     <p class="description">${mode === 'race' ? 'This opens the same scenario. Save the trace for the exact times and receipt IDs from this build.' : original ? 'This opens the original proposal. Your edits and confirmation stay here.' : unsolved ? 'This link contains the puzzle without a solution.' : 'The link includes your amounts and keys. Anyone with it can rerun the transfers.'}</p>
     <input id="url" aria-label="Share link" readonly>
     <button class="primary" id="copy">Copy link</button>
+    ${mode in questions && !asks ? '<button id="challenge">Share the question instead</button>' : ''}
     ${goal && solution ? '<button id="challenge">Share without my solution</button>' : ''}
     ${mode === 'compose' && !custom ? '<button id="challenge">Turn this run into a puzzle</button><p id="reason" aria-live="polite"></p>' : ''}
     <details><summary>Embed this on a site</summary><p>Copy the interactive version for a lesson or post.</p>
@@ -433,6 +507,7 @@ function showShare(solution = false, custom = '') {
   if (mode === 'spending') $('#detail-body .description').textContent = 'The link includes every amount, retry key and recipient. Anyone can replay the statement.'
   if (mode === 'retry') $('#detail-body .description').textContent = 'This link repeats both requests with the same fictional accounts, amounts, keys and notes.'
   if (mode === 'trials') $('#detail-body .description').textContent = 'Send the exercise. Your answers and imported files stay on this device.'
+  if (asks) $('#detail-body .description').textContent = 'They guess first. Then the run shows them.'
   $('#url').onclick = () => $('#url').select()
   $('#embed').value = '<iframe title="FinanceFlow retry machine" width="100%" height="'+(mode === 'month' ? 1400 : 820)+'" loading="lazy" src="'+url+'"></iframe>'
   $('#embed').onclick = () => $('#embed').select()
@@ -446,6 +521,7 @@ function showShare(solution = false, custom = '') {
     }
   }
   if ($('#challenge')) $('#challenge').onclick = () => {
+    if (mode in questions) return showShare(false,mode)
     if (goal) return showShare()
     const code = [tape.map(item=>item.amount).join(','),result.total,result.copies].join('-')
     if (challenge(settle,code)) return showShare(false,'puzzle/'+code)
