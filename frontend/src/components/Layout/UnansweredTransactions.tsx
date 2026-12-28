@@ -120,10 +120,8 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
   useEffect(() => withdrawWaiting, []);
 
   const send = (request: MoneyRequest, key?: string) => {
-    if (sent || queued) {
-      if (key) learn(key, { state: 'unsent' });
-      return;
-    }
+    if (key && (sent || queued)) learn(key, { state: 'unsent' });
+    if (sent || queued) return;
     setOnline(navigator.onLine);
     setProblem(undefined);
     setAnswer(undefined);

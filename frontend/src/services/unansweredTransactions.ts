@@ -204,8 +204,9 @@ export function transact(
       original = submission.request;
       const { action, data } = original;
       const sent: Pending = {
-        userId, ...details(original), key: submission.key ?? newKey(),
+        userId, key: newKey(), ...details(original),
         toAccountId: action === 'transfer' ? data.toAccountId : undefined,
+        ...(submission.key && { key: submission.key }),
       };
       pending.push(sent);
       journal = { revision: journal.revision, open: [...journal.open, sent] };
