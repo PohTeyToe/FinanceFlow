@@ -3,20 +3,20 @@
   src: url(../fonts/archivo-harbour.woff2) format('woff2');
 }
 /* The first page is the harbour itself. It fills the window, and the header lies on its sky. */
-.bank:has(.harbour) { background: #1b4a60; }
-.bank:has(.harbour, .account-view) .mast { position: absolute; z-index: 3; inset: 0 0 auto; background: none; color: #f6efdb; }
-.bank:has(.harbour, .account-view) .mast::before { display: none; }
-.bank:has(.harbour, .account-view) .mast nav button:is(:hover, [aria-current]) { color: #fff; }
-.bank:has(.harbour, .account-view) .mast .brand img { filter: none; }
-.bank:has(.harbour, .account-view) .tools button.avatar:not(.MuiButtonBase-root) { background: #f6efdb; color: #0d2c40; }
-.bank:has(.harbour, .account-view) main { background: none; }
-.bank:has(.harbour) .dashboard { background: none; }
+[data-harbour] .bank { background: #1b4a60; }
+[data-harbour] .bank .mast { position: absolute; z-index: 3; inset: 0 0 auto; background: none; color: #f6efdb; }
+[data-harbour] .bank .mast::before { display: none; }
+[data-harbour] .bank .mast nav button:is(:hover, [aria-current]) { color: #fff; }
+[data-harbour] .bank .mast .brand img { filter: none; }
+[data-harbour] .bank .tools button.avatar:not(.MuiButtonBase-root) { background: #f6efdb; color: #0d2c40; }
+[data-harbour] .bank main { background: none; }
+[data-harbour] .bank .dashboard { background: none; }
 .harbour {
   position: relative; height: 100svh; min-height: 330px; overflow: hidden; background: #1b4a60; color: #f6efdb;
   font-family: Archivo, 'DM Sans', sans-serif; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
 }
 .harbour > canvas { position: absolute; left: 0; top: 0; pointer-events: none; }
-.bank:has(.harbour, .account-view) :focus-visible { outline: 3px solid #ffdc63; outline-offset: 3px; }
+[data-harbour] .bank :focus-visible { outline: 3px solid #ffdc63; outline-offset: 3px; }
 .words { position: absolute; pointer-events: none; }
 .say { font-weight: 780; line-height: 1; letter-spacing: -.018em; }
 .say .row { display: block; position: relative; overflow: hidden; white-space: nowrap; height: 1.1em; }
@@ -146,7 +146,7 @@
 .cash { position: relative; display: block; }
 .cash i { position: absolute; left: 11px; top: 50%; translate: 0 -50%; font-style: normal; font-size: 16px; }
 .slip .cash input { padding-left: 23px; }
-.bank:has(.harbour) .slip :focus-visible { outline: 3px solid #0d2c40; outline-offset: 2px; }
+[data-harbour] .bank .slip :focus-visible { outline: 3px solid #0d2c40; outline-offset: 2px; }
 .slip .chip { justify-self: start; min-height: 42px; padding: 0 14px; border-radius: 8px; background: #0d2c40; color: #f6efdb; font-size: 15px; font-weight: 640; }
 .slip .chip:hover { background: #1d5368; }
 .slip .verdict { line-height: 1.35; min-height: 2.7em; }
@@ -154,7 +154,7 @@
 .slip summary { cursor: pointer; font-weight: 640; min-height: 28px; }
 .slip details ul { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }
 .slip .shut { position: absolute; right: 14px; top: 12px; min-height: 40px; padding: 0 8px; text-decoration: underline; text-underline-offset: 3px; font-size: 15px; font-weight: 600; }
-.wide:has(.slip) .say { font-size: calc(var(--u) * 66); }
+.wide.slipped .say { font-size: calc(var(--u) * 66); }
 .tall .slip { left: 0; right: 0; top: calc(var(--u) * 158); width: auto; padding: 12px calc(var(--u) * 22) 10px; gap: 7px; max-height: calc(var(--floor) - var(--u) * 312); font-size: 15px; }
 .bank .tall .slip h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .tall .slip blockquote { font-size: 13px; line-height: 1.3; padding-right: 54px; }
@@ -163,13 +163,13 @@
 .tall .slip .chip { min-height: 38px; }
 .tall .slip .verdict { min-height: 0; font-size: 14px; }
 .tall .slip .shut { top: 4px; right: calc(var(--u) * 14); }
-.tall:has(.slip) .what { display: none; }
+.tall.slipped .what { display: none; }
 .tall .slip textarea { min-height: 0; }
 .short .slip { right: 8px; top: 48px; width: 372px; max-height: calc(100% - 92px); padding: 12px 16px; gap: 8px; }
 .harbour.empty { display: grid; place-items: center; }
 /* The bank's notices lie in the sky, under the headline. */
-.bank main:has(.harbour, .account-view) { position: relative; }
-.bank main:has(.harbour, .account-view) > .MuiAlert-root { position: absolute; z-index: 2; left: 50%; translate: -50% 0; top: clamp(70px, 33svh, 300px); margin: 0; }
-.bank main:has(.account-view) > .MuiAlert-root { position: fixed; top: auto; bottom: 18px; }
-.bank main:has(.harbour[data-own=mine]) > .MuiAlert-standardSuccess { display: none; }
-.bank main:has(.harbour[data-own=mine]) > .MuiAlert-standardWarning:not(:has(button)) { display: none; }
+[data-harbour] .bank main { position: relative; }
+[data-harbour] .bank main > .MuiAlert-root { position: absolute; z-index: 2; left: 50%; translate: -50% 0; top: clamp(70px, 33svh, 300px); margin: 0; }
+[data-harbour=account] .bank main > .MuiAlert-root { position: fixed; top: auto; bottom: 18px; }
+[data-own=mine] .bank main > .MuiAlert-standardSuccess { display: none; }
+[data-own=mine] .bank main > .MuiAlert-standardWarning:not(.asks) { display: none; }

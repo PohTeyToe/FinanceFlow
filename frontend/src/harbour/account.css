@@ -10,7 +10,7 @@
 .to-harbour:hover { color: #fff; }
 .balance-label { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 40px; font-size: 19px; font-weight: 620; }
 .balance-label label { position: relative; display: flex; gap: 6px; align-items: center; min-height: 40px; }
-.balance-label label:has(select:focus-visible) { outline: 3px solid #ffdc63; outline-offset: 2px; }
+.balance-label label:focus-within { outline: 3px solid #ffdc63; outline-offset: 2px; }
 .balance-label label:hover b { text-decoration: underline; text-underline-offset: 4px; }
 .balance-label select { cursor: pointer; position: absolute; width: 100%; height: 100%; inset: 0; opacity: 0; font: inherit; color: #0d2c40; }
 .account-view .balance { font-weight: 780; font-size: clamp(46px, min(8.4vw, 12svh), 108px); line-height: 1.02; font-variant-numeric: tabular-nums; }
@@ -21,7 +21,7 @@
 .tide-fallback { height: calc(var(--depth) + var(--table)); display: grid; place-items: center; background: #17475d; }
 .behind { width: min(87%, 1240px); margin: 0 auto; padding: 34px 0 60px; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); gap: 0 8%; }
 .account-view .overview { border-bottom: 10px solid #6fa3a3; }
-.bank:has(.account-view) { background: #0f3145; }
+[data-harbour=account] .bank { background: #0f3145; }
 .account-view { background: linear-gradient(#1b4a60 60svh, #0f3145 60svh); }
 .behind .title { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
 .bank .behind h2 { font-size: 27px; font-weight: 720; }

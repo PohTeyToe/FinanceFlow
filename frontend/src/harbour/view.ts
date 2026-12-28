@@ -57,7 +57,7 @@ export function layout(W: number, H: number) {
     berth: W - u * pick(38, 72, 226), shed: u * pick(22, 170, 262),
     fogW: u * pick(178, 190, 390), fogH: u * pick(82, 78, 146),
     card: { w: u * pick(158, 124, 232), h: u * pick(112, 76, 156), gap: u * pick(26, 60, 140) },
-    top: 0,
+    top: 0, middle: 0,
   };
 }
 
@@ -73,17 +73,28 @@ export class View {
   private mist: HTMLCanvasElement[] = [];
   private quays: HTMLCanvasElement[] = [];
   private tug!: [HTMLCanvasElement, HTMLCanvasElement];
+  private ends!: Record<'hull' | 'bow' | 'stern', HTMLCanvasElement>;
 
-  constructor(private still: HTMLCanvasElement, private live: HTMLCanvasElement, private art: Art, public calm = false) {
-    this.g = live.getContext('2d')!;
+  private low: CanvasRenderingContext2D;
+  private high: CanvasRenderingContext2D;
+  private lit = false;
+
+  constructor(private still: HTMLCanvasElement, private live: HTMLCanvasElement, private sky: HTMLCanvasElement, private art: Art, public calm = false) {
+    this.g = this.low = live.getContext('2d')!;
+    this.high = sky.getContext('2d')!;
   }
 
   resize(L: Layout, density: number) {
     this.L = L; this.D = Math.min(2, density || 1);
     L.top = Math.max(0, Math.floor(L.lamp.y - 34 * L.u));
-    const { live, D } = this;
-    live.width = L.W * D; live.height = (L.bottom - L.top) * D;
-    live.style.cssText = `top:${L.top}px;width:${L.W}px;height:${L.bottom - L.top}px`;
+    const { live, sky, D } = this;
+    // Only the light and the open crate reach up into the sky. That strip rests while neither is there.
+    L.middle = Math.max(L.top, Math.floor(Math.min(L.rear - 214 * L.k, L.pierDeck - L.crate * 2.4)));
+    for (const [canvas, from, to] of [[live, L.middle, L.bottom], [sky, L.top, L.middle]] as const) {
+      canvas.width = L.W * D; canvas.height = Math.max(1, (to - from) * D);
+      canvas.style.cssText = `top:${from}px;width:${L.W}px;height:${to - from}px`;
+    }
+    this.lit = false;
     this.boxes.clear();
     this.sprites();
     this.paintStill();
@@ -100,6 +111,9 @@ export class View {
     const { L, art } = this, w = 450 * L.k, h = 300 * L.k, edge = L.u * (L.tall ? 7 : L.short ? 6 : 12);
     this.tug = [this.sprite(w, h, c => c.drawImage(art.tug, 0, 0, w, h)),
       this.sprite(w, h, c => { c.translate(w, 0); c.scale(-1, 1); c.drawImage(art.tug, 0, 0, w, h); })];
+    // Drawn once. A vector picture would be worked out again in every frame of a turn.
+    const end = (image: HTMLImageElement) => this.sprite(180 * L.k, h, c => c.drawImage(image, 0, 0, 180 * L.k, h));
+    this.ends = { hull: end(art.hull), bow: end(art.bow), stern: end(art.stern) };
     this.mist = strips.map(([, sw, , sh, colour]) => this.sprite(L.fogW * sw, L.fogH * sh, c => {
       c.fillStyle = colour; c.beginPath(); c.roundRect(0, 0, L.fogW * sw, L.fogH * sh, L.fogH * sh / 2); c.fill();
     }));
@@ -192,7 +206,7 @@ export class View {
 
   /* ---- drawing ---- */
   private drawTug(h: Harbour) {
-    const { g, L, art } = this, p = this.place(h), k = L.k * p.size, cos = Math.cos(p.turn), sin = Math.sin(p.turn);
+    const { g, L, ends } = this, p = this.place(h), k = L.k * p.size, cos = Math.cos(p.turn), sin = Math.sin(p.turn);
     const w = 450 * k, top = -286 * k;
     if (h.tug.v > .06 && !this.calm) {
       g.fillStyle = ink.foam;
@@ -205,7 +219,7 @@ export class View {
     g.fillStyle = ink.night; g.globalAlpha = .55;
     g.beginPath(); g.ellipse(p.x, p.y + 1, Math.abs(cos) * w * .45 + Math.abs(sin) * 78 * k, 15 * k, 0, 0, 7); g.fill(); g.globalAlpha = 1;
     // A turning tug shows its side and one end at once, like a box: each as wide as you can see of it.
-    const end = Math.abs(sin), side = Math.abs(cos), face = sin > 0 ? art.stern : art.bow;
+    const end = Math.abs(sin), side = Math.abs(cos), face = sin > 0 ? ends.stern : ends.bow;
     const push = h.gateHit > h.t - .5 ? -Math.sin((h.t - h.gateHit) * 6.3) * 9 * L.u : 0;
     g.save(); g.translate(p.x + push, p.y);
     g.rotate((h.tug.tilt * Math.sign(cos || 1) + (this.calm ? 0 : Math.sin(h.t * 1.7) * .007)) * side);
@@ -216,7 +230,7 @@ export class View {
     if (end > .06) {
       const width = 180 * k * end, at = -Math.sign(sin) * cos;
       g.drawImage(face, at * 76 * k - 48 * k * cos - width / 2, top, width, 300 * k);
-      g.drawImage(art.hull, at * 184 * k - width / 2, top, width, 300 * k);
+      g.drawImage(ends.hull, at * 184 * k - width / 2, top, width, 300 * k);
     }
     g.restore();
     const since = h.t - h.toot;
@@ -323,8 +337,8 @@ export class View {
   }
 
   draw(h: Harbour) {
-    const { g, L, D } = this, { u } = L;
-    g.setTransform(D, 0, 0, D, 0, -L.top * D); g.clearRect(0, L.top, L.W, L.bottom - L.top);
+    const { L, D } = this, { u } = L, g = this.g = this.low;
+    g.setTransform(D, 0, 0, D, 0, -L.middle * D); g.clearRect(0, L.middle, L.W, L.bottom - L.middle);
     g.fillStyle = ink.glint;
     for (let i = 0; i < 16; i++) {
       const p = (i * .618) % 1, y = mix(L.horizon + 10 * u, L.bottom - 26 * u, ((i * .37) % 1) ** 1.2), z = (y - L.horizon) / (L.floor - L.horizon);
@@ -350,6 +364,15 @@ export class View {
     if (h.pull.p < .3) this.drawLight(h);
     if (h.landed && h.pull.p > .012) this.drawHalves(h);
     else if (!riding) this.drawCrate(h, at, 1, h.landed ? Math.sin(h.bump * Math.PI) * h.bump : 0);
+
+    const lit = h.light.state !== 'off' || h.pull.p > .012;
+    if (lit || this.lit) {
+      const s = this.g = this.high;
+      s.setTransform(D, 0, 0, D, 0, -L.top * D); s.clearRect(0, L.top, L.W, L.middle - L.top);
+      if (h.pull.p < .3) this.drawLight(h);
+      if (h.landed && h.pull.p > .012) this.drawHalves(h);
+    }
+    this.lit = lit;
   }
   private lastLabel = '$40';
 }

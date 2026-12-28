@@ -23,19 +23,19 @@
   .simulate { margin-top: 8px; font-size: 13px; }
 }
 /* In the harbour the line about the made-up money lies on the quay. */
-.bank:has(.harbour, .account-view) .demo-label {
+[data-harbour] .bank .demo-label {
   position: absolute; z-index: 2; width: auto; min-height: 0; padding: 0; justify-content: flex-start; text-align: left; gap: 0 10px;
   background: none; color: #d3e2dc; font: 500 14px/1.4 Archivo, 'DM Sans', sans-serif;
 }
-.demo-label:has(~ main .harbour) b { font-weight: 600; }
-.bank:has(.harbour, .account-view) .demo-label button { min-height: 32px; font-weight: 500; }
-.bank:has(.harbour, .account-view) .demo-label button:focus-visible { outline-color: #ffdc63; }
-.bank:has(.account-view) .demo-label { right: max(6.5%, calc(50% - 620px)); top: 88px; }
-.bank:has(.harbour.wide) .demo-label { right: 76px; top: calc(100svh - 56px); }
-.bank:has(.harbour.tall) .demo-label { right: 58px; top: calc(100svh - 33px); font-size: 12px; }
-.bank:has(.harbour.short) .demo-label { right: 58px; top: calc(100svh - 38px); font-size: 12px; }
+[data-harbour] .demo-label b { font-weight: 600; }
+[data-harbour] .bank .demo-label button { min-height: 32px; font-weight: 500; }
+[data-harbour] .bank .demo-label button:focus-visible { outline-color: #ffdc63; }
+[data-harbour=account] .bank .demo-label { right: max(6.5%, calc(50% - 620px)); top: 88px; }
+[data-harbour=wide] .bank .demo-label { right: 76px; top: calc(100svh - 56px); }
+[data-harbour=tall] .bank .demo-label { right: 58px; top: calc(100svh - 33px); font-size: 12px; }
+[data-harbour=short] .bank .demo-label { right: 58px; top: calc(100svh - 38px); font-size: 12px; }
 /* With something to say or to do it needs more room, so it comes up under the header. */
-.bank:has(.harbour) .demo-label:has(> [role=status], button + button) {
+[data-harbour] .bank .demo-label.wordy {
   top: 72px; right: auto; left: 50%; translate: -50% 0; width: max-content; max-width: 94%; padding: 5px 14px; background: #0a2333; justify-content: center;
 }
-.bank:has(.harbour, .account-view) .demo-links { color: #d3e2dc; border-color: #35727f; }
+[data-harbour] .bank .demo-links { color: #d3e2dc; border-color: #35727f; }

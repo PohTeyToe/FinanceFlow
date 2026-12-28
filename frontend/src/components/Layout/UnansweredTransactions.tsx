@@ -162,7 +162,7 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
   }
 
   const pendingNotice = pending && (
-    <Alert severity="warning" sx={{ mb: 2 }} action={
+    <Alert severity="warning" sx={{ mb: 2 }} className={sent?.unreachable ? 'asks' : undefined} action={
       sent && (sent.unreachable || problem) && online && !checking &&
       <Button color="inherit" size="small" sx={{ whiteSpace: 'nowrap' }} onClick={check}>Check now</Button>
     }>

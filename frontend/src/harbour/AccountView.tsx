@@ -10,12 +10,14 @@ import { ErrorAlert } from '../components/common';
 import { CategoryIcon, Icon } from '../components/BankArt';
 import BalanceTide from '../components/BalanceTide';
 import type { Account } from '../types';
+import { useHarbourRoot } from './useHarbourRoot';
 import './account.css';
 
 /** Behind a pier: what the account holds, ninety days of its tide, and what came and went. */
 export default function AccountView({ accounts: current, total, latest, selected, monthly, open, close }: {
   accounts: Account[]; total: number; latest: ReturnType<typeof useTransactions>; selected: string; monthly: ReactNode; open: (id: string) => void; close: () => void;
 }) {
+  useHarbourRoot('account');
   const navigate = useNavigate();
   const payments = usePayments();
   const start = startDate(new Date());

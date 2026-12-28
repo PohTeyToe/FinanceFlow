@@ -130,7 +130,7 @@ function FirstPage({ accounts, total, latest, monthly }: { accounts: Account[]; 
     <HarbourScene harbour={harbour} running mine={mine}
       names={[kind(from), kind(to)]} balances={own || !demo ? real : undefined} before={mine ? before : undefined}
       sendAmount={see === 'send' ? amount : undefined}
-      onPress={press} disabled={!demo && !enough}
+      onPress={press} disabled={!demo && !enough} slip={see === 'send' || see === 'note' || (!demo && !enough)}
       onPier={accounts.length ? side => open(accounts.find(a => a.id === (side ? to : from).id)?.id ?? 'all') : undefined}
       onNote={demo && see !== 'note' ? () => open('note') : undefined}
       onOwn={enough && see !== 'send' && !pending ? () => { setMine(false); open('send'); } : undefined}>

@@ -5,6 +5,7 @@ import { GATE, type Harbour, type Way } from './engine';
 import { layout, View, type Layout } from './view';
 import { loadArt } from './print';
 import { useCalm } from './useCalm';
+import { useHarbourRoot } from './useHarbourRoot';
 
 // The real app has no film and no made-up trouble.
 const demo = import.meta.env.MODE === 'demo';
@@ -33,6 +34,8 @@ interface Props {
   /** The payment on the water was sent from here, so the harbour itself says how it goes. */
   mine?: boolean;
   disabled?: boolean;
+  /** A slip of paper is open in the sky. */
+  slip?: boolean;
   onPress: () => void;
   onPier?: (side: 0 | 1) => void;
   onNote?: () => void;
@@ -41,10 +44,10 @@ interface Props {
 }
 
 /** The picture and every hand on it. The buttons are real ones, laid over the drawing. */
-export default function HarbourScene({ harbour, running, names, balances, before, sendAmount, mine, disabled, onPress, onPier, onNote, onOwn, children }: Props) {
+export default function HarbourScene({ harbour, running, names, balances, before, sendAmount, mine, disabled, slip, onPress, onPier, onNote, onOwn, children }: Props) {
   useSyncExternalStore(harbour.subscribe, harbour.snapshot);
   const calm = useCalm();
-  const root = useRef<HTMLElement>(null), still = useRef<HTMLCanvasElement>(null), live = useRef<HTMLCanvasElement>(null);
+  const root = useRef<HTMLElement>(null), still = useRef<HTMLCanvasElement>(null), live = useRef<HTMLCanvasElement>(null), sky = useRef<HTMLCanvasElement>(null);
   const [place, setPlace] = useState<Layout>();
   const [view, setView] = useState<View>();
   const [paused, setPaused] = useState(false);
@@ -55,7 +58,7 @@ export default function HarbourScene({ harbour, running, names, balances, before
     const scale = innerWidth < 760 ? 1 : 1.2 * Math.min(2, devicePixelRatio || 1);
     // Without a canvas the words, numbers and buttons still tell the story.
     if (live.current?.getContext?.('2d')) void Promise.all([loadArt(scale), document.fonts?.load('800 40px Archivo')])
-      .then(([art]) => { if (!gone) setView(new View(still.current!, live.current!, art)); }, () => {});
+      .then(([art]) => { if (!gone) setView(new View(still.current!, live.current!, sky.current!, art)); }, () => {});
     return () => { gone = true; };
   }, []);
 
@@ -76,10 +79,17 @@ export default function HarbourScene({ harbour, running, names, balances, before
 
   useEffect(() => {
     if (!moving || !view) return;
-    let frame = 0, last = 0;
+    let frame = 0, last = 0, waited = false;
     const step = (now: number) => {
       frame = requestAnimationFrame(step);
-      if (last) { harbour.update(Math.min(.05, (now - last) / 1000)); view.draw(harbour); }
+      if (last) {
+        const { version } = harbour;
+        harbour.update(Math.min(.05, (now - last) / 1000));
+        // New words and a new picture in one frame is too much for a slow phone. The picture follows one frame later.
+        const told = harbour.version !== version;
+        if (!told || waited) view.draw(harbour);
+        waited = told && !waited;
+      }
       last = now;
     };
     const run = () => { cancelAnimationFrame(frame); last = 0; if (!document.hidden) frame = requestAnimationFrame(step); };
@@ -106,6 +116,7 @@ export default function HarbourScene({ harbour, running, names, balances, before
   });
 
   const { pay, words } = harbour;
+  useHarbourRoot(!place || place.short ? 'short' : place.tall ? 'tall' : 'wide', pay.own ? mine ? 'mine' : 'elsewhere' : undefined);
   const from = useRef(0);
   const L = place;
   const box = (left: number, top: number, width: number, height: number): CSSProperties => ({ left, top, width, height });
@@ -132,9 +143,9 @@ export default function HarbourScene({ harbour, running, names, balances, before
     </button>;
   };
 
-  return <section ref={root} className={'harbour' + (L ? L.tall ? ' tall' : L.short ? ' short' : ' wide' : '') + (harbour.pull.want > .3 ? ' apart' : '')} aria-label="The harbour" data-own={pay.own ? mine ? 'mine' : 'elsewhere' : undefined}
+  return <section ref={root} className={'harbour' + (L ? L.tall ? ' tall' : L.short ? ' short' : ' wide' : '') + (harbour.pull.want > .3 ? ' apart' : '') + (slip ? ' slipped' : '')} aria-label="The harbour"
     style={L && { '--u': L.u + 'px', '--quay': L.quay + 'px', '--pier': L.pier + 'px', '--deck': L.deck + 'px', '--floor': L.floor + 'px' } as CSSProperties}>
-    <canvas ref={still} aria-hidden="true" /><canvas ref={live} aria-hidden="true" />
+    <canvas ref={still} aria-hidden="true" /><canvas ref={live} aria-hidden="true" /><canvas ref={sky} aria-hidden="true" />
     <div className="words">
       <Headline words={words} calm={calm} />
       <p className="what">A small bank where money moves once.</p>
