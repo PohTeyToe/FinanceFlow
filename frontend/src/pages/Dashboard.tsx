@@ -1,8 +1,11 @@
-import { lazy, Suspense, useCallback, useContext, useEffect, useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useCallback, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAccounts } from '../hooks/useAccounts';
 import { useAuth } from '../hooks/useAuth';
-import { PaymentContext } from '../hooks/useTransactions';
+import { PaymentContext, useTransactions } from '../hooks/useTransactions';
+import { useAccountSummary } from '../hooks/useAnalytics';
+import { money as formatCurrency } from '../bank/format';
+import { Icon } from '../components/BankArt';
 import { completeLedger } from '../bank/snapshot';
 import { matchTransfer } from '../bank/receipt';
 import { armLoss } from '../demo/loss';
@@ -37,7 +40,7 @@ function useSee() {
   return { see, open, close };
 }
 
-function FirstPage({ accounts }: { accounts: Account[] }) {
+function FirstPage({ accounts, total, latest, monthly }: { accounts: Account[]; total: number; latest: ReturnType<typeof useTransactions>; monthly: ReactNode }) {
   const { see, open, close } = useSee();
   const { pending, receipt, outcome, send, check, dismiss } = useContext(PaymentContext) ?? idle;
   const enough = accounts.length > 1;
@@ -119,7 +122,7 @@ function FirstPage({ accounts }: { accounts: Account[] }) {
   }
 
   if (see === 'all' || accounts.some(a => a.id === see)) {
-    return <AccountView accounts={accounts} selected={see} open={id => open(id, true)} close={close} />;
+    return <AccountView accounts={accounts} total={total} latest={latest} selected={see} monthly={monthly} open={id => open(id, true)} close={close} />;
   }
   const real: [number, number] = [from.balance, to.balance];
   const kind = (a: Account) => from.accountType === to.accountType ? a.accountName : kinds[a.accountType] ?? a.accountName;
@@ -145,12 +148,46 @@ function NewAccount({ first }: { first: boolean }) {
     {first ? 'Create your first account' : 'Open a second account to send between them'}</button></section>;
 }
 
+function MonthlyFigure({ title, value, trend }: {
+  title: string; value: string; trend?: { percent: number; isGood: boolean };
+}) {
+  return <div>
+    <dt>{demo ? title.replace(' This Month', '') : title}</dt>
+    <dd>{value}
+      {trend && <small className={trend.isGood ? 'less' : undefined}>{trend.percent > 0 ? '↑' : '↓'} {Math.abs(trend.percent)}% vs last month</small>}
+    </dd>
+  </div>;
+}
+
 export default function Dashboard() {
   const { user } = useAuth();
+  const navigate = useNavigate();
+  // Everything behind the piers is asked for at once, so a pier opens without a wait.
   const { data: accounts, error, refetch } = useAccounts();
+  const { data: summary, error: summaryError, refetch: refreshSummary } = useAccountSummary();
+  const latest = useTransactions({ size: 5 });
+  const totalBalance = accounts?.reduce((sum, account) => sum + account.balance, 0) || 0;
+  const totalExpenses = summary?.thisMonthSpending || 0;
+  const spendingChangePercent = summary?.comparedToLastMonth || 0;
+  // The sample's summary covers the last 30 days, so it also has figures on the first of a month.
+  const monthly = <div className="monthly">
+    <div className="title"><h2>{demo ? 'Last 30 days' : 'This month'}</h2>
+      <button aria-label="View analytics" onClick={() => navigate('/analytics')}>Analytics <Icon name="next" size={17} /></button></div>
+    {summaryError ? <ErrorAlert message="Failed to load analytics" onRetry={() => refreshSummary()} /> : summary && <dl>
+      <MonthlyFigure title="Income This Month" value={formatCurrency(summary.thisMonthIncome || 0)} />
+      {totalExpenses ? <>
+        <MonthlyFigure title="Expenses This Month" value={formatCurrency(totalExpenses)}
+          trend={spendingChangePercent !== 0 ? {
+            percent: spendingChangePercent,
+            isGood: spendingChangePercent < 0,
+          } : undefined} />
+        <MonthlyFigure title="Top category" value={summary.topSpendingCategory || 'Uncategorized'} />
+      </> : <MonthlyFigure title="Expenses This Month" value="No spending yet" />}
+    </dl>}
+  </div>;
   return <>
     <h1 className="sr-only">Welcome back, {user?.firstName}</h1>
-    {accounts ? <FirstPage accounts={accounts} /> : <div className="harbour empty">
+    {accounts ? <FirstPage accounts={accounts} total={totalBalance} latest={latest} monthly={monthly} /> : <div className="harbour empty">
       {error ? <ErrorAlert message="Failed to load accounts" onRetry={() => refetch()} /> : <span role="status">Loading accounts…</span>}</div>}
   </>;
 }

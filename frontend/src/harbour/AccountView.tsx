@@ -1,9 +1,8 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import useTidePlayback from '../hooks/useTidePlayback';
 import { usePayments, useTransactions } from '../hooks/useTransactions';
-import { useAccountSummary } from '../hooks/useAnalytics';
 import { snapshot } from '../bank/snapshot';
 import { dayLabel, days, history, startDate } from '../bank/tides';
 import { description, format, isIncoming, money, signedAmount } from '../bank/format';
@@ -13,12 +12,9 @@ import BalanceTide from '../components/BalanceTide';
 import type { Account } from '../types';
 import './account.css';
 
-// The sample's summary covers the last 30 days, so it also has figures on the first of a month
-const rolling = import.meta.env.MODE === 'demo';
-
 /** Behind a pier: what the account holds, ninety days of its tide, and what came and went. */
-export default function AccountView({ accounts: current, selected, open, close }: {
-  accounts: Account[]; selected: string; open: (id: string) => void; close: () => void;
+export default function AccountView({ accounts: current, total, latest, selected, monthly, open, close }: {
+  accounts: Account[]; total: number; latest: ReturnType<typeof useTransactions>; selected: string; monthly: ReactNode; open: (id: string) => void; close: () => void;
 }) {
   const navigate = useNavigate();
   const payments = usePayments();
@@ -27,16 +23,15 @@ export default function AccountView({ accounts: current, selected, open, close }
   const loaded = !feed.error && !feed.isFetching ? feed.data : undefined;
   const accounts = loaded?.accounts ?? current;
   const account = accounts.find(a => a.id === selected);
-  const recent = useTransactions({ size: 6, ...(account && { accountId: account.id }) });
-  const { data: summary, error: summaryError, refetch: refreshSummary } = useAccountSummary();
+  const own = useTransactions({ size: 5, ...(account && { accountId: account.id }) });
+  const recent = account ? own : latest;
   const tide = useMemo(() => history(account ? [account] : accounts, loaded?.entries ?? [], new Date()), [account, accounts, loaded]);
   const playback = useTidePlayback(tide, !!loaded);
   const { index, select } = playback;
   const live = index === days - 1 || !loaded;
-  const balance = live ? account?.balance ?? accounts.reduce((sum, a) => sum + a.balance, 0) : tide[index].balance;
+  const balance = live ? account?.balance ?? total : tide[index].balance;
   const owed = accounts.reduce((sum, a) => sum + Math.max(0, -Math.round(a.balance * 100)), 0);
   const cash = (action: string) => navigate('/transactions?' + new URLSearchParams({ action, ...(account && { account: account.id }) }));
-  const spending = summary?.thisMonthSpending || 0, change = summary?.comparedToLastMonth || 0;
   const back = useRef<HTMLButtonElement>(null);
   useEffect(() => { back.current?.focus({ preventScroll: true }); }, []);
 
@@ -81,16 +76,7 @@ export default function AccountView({ accounts: current, selected, open, close }
         <ul className="holdings">{accounts.map(a => <li key={a.id}><button aria-current={a.id === account?.id ? 'true' : undefined} onClick={() => { select(days - 1); open(a.id); }}>
           <span>{a.accountName}<small>{a.accountNumber}</small></span><b>{money(a.balance)}</b></button></li>)}</ul>
         {owed > 0 && <p className="debt-note">You owe <strong>{money(owed / 100)}</strong> of this.</p>}
-        <div className="monthly">
-          <div className="title"><h2>{rolling ? 'Last 30 days' : 'This month'}</h2>
-            <button aria-label="View analytics" onClick={() => navigate('/analytics')}>Analytics <Icon name="next" size={17} /></button></div>
-          {summaryError ? <ErrorAlert message="Failed to load analytics" onRetry={() => refreshSummary()} /> : summary && <dl>
-            <div><dt>Income</dt><dd>{money(summary.thisMonthIncome || 0)}</dd></div>
-            <div><dt>Expenses</dt><dd>{spending ? money(spending) : 'No spending yet'}
-              {!!spending && !!change && <small>{change > 0 ? '↑' : '↓'} {Math.abs(change)}% vs last month</small>}</dd></div>
-            {!!spending && <div><dt>Top category</dt><dd>{summary.topSpendingCategory || 'Uncategorized'}</dd></div>}
-          </dl>}
-        </div>
+        {monthly}
       </section>
     </div>
   </article>;
