@@ -1,12 +1,4 @@
 .actions { display: flex; align-items: center; justify-content: center; gap: 10px; }
-.dawn {
-  position: absolute;
-  z-index: -3;
-  inset: 0;
-  background: linear-gradient(var(--sky), #f9bec2 23%, #ffdb94 54%, #ffe8be);
-  transition: opacity .3s ease;
-}
-.dark .dawn { background: linear-gradient(var(--sky), #433953 28%, #a85c54 65%); }
 .ledgers {
   display: grid;
   grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr);

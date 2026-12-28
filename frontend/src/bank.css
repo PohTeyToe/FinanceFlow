@@ -244,7 +244,6 @@
 }
 .account-total .harbor { height: 77%; }
 .account-total b { display: block; font: 570 clamp(39px, 5vw, 72px)/1.12 Fraunces, Georgia, serif; letter-spacing: -.05em; }
-.account-total p { font-size: 14px; margin-top: 7px; }
 .account-entry { display: grid; grid-template-columns: auto minmax(0,1fr) auto auto; gap: 24px; align-items: center; border-bottom: 1px solid var(--line); padding: 28px 0; }
 .bank .account-entry .stamp { width: clamp(66px, 7vw, 106px); }
 .account-entry h2 { font-size: clamp(24px, 2.2vw, 35px); margin-bottom: 8px; }
@@ -348,10 +347,6 @@
   *, *::before, *::after { transition-duration: 0s !important; animation: none !important; }
 }
 .MuiDialog-paper .MuiSelect-select.MuiSelect-select { white-space: normal; overflow-wrap: anywhere; }
-.bank .account-total p { display: inline-block; color: var(--ink); background: var(--paper); border-radius: 25px; padding: 4px 12px; }
-@media(max-width:760px) {
-  .bank .account-total p { font-size: 13px; }
-}
 .bank.dark button.solid:not(.MuiButtonBase-root) { background: #83e0ca; color: #102c3e; }
 .bank.dark button.solid:hover:not(:disabled) { background: #abeeda; }
 .bank.dark button.solid:disabled:not(.MuiButtonBase-root) { background: #345468; color: #cadde2; }

@@ -1,9 +1,10 @@
 .overview {
   --depth: clamp(128px, 11vw, 190px);
-  --sky-height: clamp(304px, 22vw, 386px);
+  --sky-height: clamp(337px, 165px + 16vw, 461px);
   --table: 126px;
   --inset: 18%;
   --boat: clamp(126px, 12.5vw, 208px);
+  --figure: clamp(68px,6.15vw,104px);
   overflow: clip;
   height: calc(var(--depth) + var(--sky-height) + var(--table));
 }
@@ -11,7 +12,8 @@
   bottom: var(--table);
   height: calc(var(--depth) * 2.58);
 }
-.headline { text-align: center; position: relative; padding-top: clamp(10px,1.4vw,28px); }
+.headline { text-align: center; position: relative; padding-top: clamp(5px,.65vw,15px); }
+.tide-intro { font-size: 16px; font-weight: 500; }
 .balance-label { display: flex; justify-content: center; align-items: center; gap: 6px; min-height: 38px; font-size: 18px; font-weight: 650; }
 .balance-label label { position: relative; display: flex; gap: 6px; align-items: center; min-height: 38px; max-width: 48vw; }
 .balance-label label:has(select:focus-visible) { outline: 3px solid var(--teal); outline-offset: 2px; }
@@ -20,7 +22,9 @@
 .balance-label select { cursor: pointer; position: absolute; width: 100%; height: 100%; inset: 0; opacity: 0; font: inherit; }
 .balance-label label > b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: inherit; }
 .balance {
-  font: 585 clamp(68px,6.15vw,104px)/1.1 Fraunces, Georgia, serif;
+  font: 585 var(--figure)/1.1 Fraunces, Georgia, serif;
+  min-height: calc(var(--figure) * 1.1);
+  display: grid; place-items: center;
   margin: 0 auto 19px;
   letter-spacing: -.035em;
 }
@@ -41,13 +45,6 @@
 .water { width: 100%; bottom: 0; height: var(--level); background: url(../art/water.svg) center / 100% 100% no-repeat; }
 .dark :is(.water,.finds,.sand) { filter: brightness(.66) saturate(.88); }
 .dark .tide::before { background: linear-gradient(#045160, #073549 60%, #102c3e); }
-.gauge { position: absolute; top: 0; bottom: 0; left: 6.5%; border-left: 2px solid #fffbe5; pointer-events: none; }
-.gauge span {
-  position: absolute; display: flex; align-items: center; right: 1px; transform: translateY(50%);
-  font-size: 12px; color: white; font-weight: 700; white-space: nowrap;
-  background: #103549; border-radius: 6px 0 0 6px; padding: 1px 6px;
-}
-.gauge span::after { content: ''; position: absolute; left: 100%; width: 10px; height: 2px; background: #fffbe5; }
 .tide-track { inset: 0 0 56px; touch-action: pan-y; cursor: ew-resize; user-select: none; }
 .tide-track:focus-visible { outline-color: #ffde73; outline-offset: -4px; }
 .rail { inset: 0 var(--inset) auto; height: var(--depth); }
@@ -64,35 +61,29 @@
 .trace span { position: absolute; top: calc(100% + 5px); transform: translateX(-50%); color: #fffef0; white-space: nowrap; font-size: 13px; font-weight: 600; }
 .tide-controls { position: absolute; width: 100%; bottom: 16px; display: flex; justify-content: center; align-items: center; color: #fffef0; font-size: 14px; gap: 4px; }
 .tide-controls button { min-height: 39px; border-radius: 99px; padding: 0 15px; }
+.tide-controls .playback { min-width: 132px; gap: 6px; }
+.playing :is(.float,.guide,.trace i) { transition: left 67ms linear; }
 .tide-controls button:hover { background: #ffffff30; }
 .tide-controls button[aria-pressed=true] { background: #fff3c5; color: #122f41; }
-.tide-controls .drag-hint { margin-right: 20px; gap: 6px; font-weight: 600; }
 .tide-controls :focus-visible { outline-color: #ffe682; }
 .tide .shoreline { height: 19px; }
-@media(max-width:1050px) {
-  .overview { --sky-height: 290px; }
-  .gauge { left: 7.2%; }
-}
 @media(max-width:760px) {
-  .overview { --sky-height: 331px; --depth: 104px; --table: 118px; --inset: 24%; --boat: 97px; }
+  .overview { --sky-height: 331px; --depth: 104px; --table: 118px; --boat: 97px; }
   .overview .harbor { height: 224px; }
   .overview .east { background-position: right -60px top; }
-  .headline { padding-top: 16px; }
+  .headline { padding-top: 4px; }
+  .tide-intro { font-size: clamp(12px,3.5vw,15px); }
   .balance-label { font-size: 15px; gap: 4px; }
-  .balance { font-size: clamp(45px,14.1vw,70px); margin-bottom: 15px; }
+  .balance { --figure: clamp(45px,14.1vw,70px); margin-bottom: 15px; }
   .balance.compact { font-size: 8.1vw; }
-  .gauge { left: 51px; }
-  .gauge span { font-size: 11px; padding: 1px 4px; }
-  .gauge span::after { width: 6px; }
-  .rail { left: 25%; }
+
   .finds { width: 48%; left: 45%; top: 9%; }
   .trace { height: 34px; }
   .trace span { font-size: 11px; }
   .trace span:nth-last-child(2), .trace span:nth-last-child(4) { display: none; }
+  .tide-controls .playback { min-width: 102px; gap: 4px; }
   .tide-controls { font-size: 13px; gap: 1px; }
   .tide-controls button { padding: 0 9px; }
-  .tide-controls .drag-hint { margin: 0; gap: 3px; }
-  .drag-hint span { display: none; }
   .tide .shoreline { height: 16px; }
 }
 @media(max-width:374px) {

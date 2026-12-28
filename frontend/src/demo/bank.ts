@@ -1,5 +1,5 @@
 import './demo.css';
-import { takeLoss } from './loss';
+import { showExample, takeLoss } from './loss';
 import axios, { AxiosError, type AxiosAdapter } from 'axios';
 import api from '../services/api';
 import { changeBank, checkGeneration, openBank, token, type Bank } from './store';
@@ -8,6 +8,14 @@ import { find, move, Rejection, validAmount } from './ledger';
 import { analytics } from './reports';
 
 let missedCheck = '';
+let lateCheck = '';
+
+// Keep previously saved sample accounts readable too.
+const suffixes: Record<string, string> = { 'CHK-SEED-0001': '4821', 'SAV-SEED-0001': '3764', 'CRD-SEED-0001': '9052' };
+function displayAccount(account: Account) {
+  const suffix = suffixes[account.accountNumber] ?? account.accountNumber.slice(-4);
+  return { ...account, accountNumber: '•• ' + suffix };
+}
 
 function respond(bank: Bank, url: URL, method: string, authorization: string, raw: string, key: string) {
   const [area, id, sub] = url.pathname.replace(/^\/api\//, '/').slice(1).split('/');
@@ -37,9 +45,9 @@ function respond(bank: Bank, url: URL, method: string, authorization: string, ra
   if (area === 'auth' && id === 'me') return person.user;
   if (area === 'accounts') {
     if (method === 'get') {
-      if (!id) return accounts;
+      if (!id) return accounts.map(displayAccount);
       const account = find(person, id);
-      return sub === 'balance' ? { balance: account.balance, currency: 'USD' } : account;
+      return sub === 'balance' ? { balance: account.balance, currency: 'USD' } : displayAccount(account);
     }
     if (method === 'delete') {
       if (find(person, id).balance !== 0) throw new Rejection(400, 'Cannot deactivate account with non-zero balance');
@@ -49,13 +57,12 @@ function respond(bank: Bank, url: URL, method: string, authorization: string, ra
     }
     const { accountName, accountType, initialDeposit = 0 } = data;
     if (accountName?.length > 100 || !validAmount(initialDeposit)) throw new Rejection(400, 'Invalid account details');
-    if (method === 'put') return Object.assign(find(person, id), { accountName });
-    const prefix = { CHECKING: 'CHK', SAVINGS: 'SAV', CREDIT: 'CRD' }[accountType as Account['accountType']];
-    if (!prefix) throw new Rejection(400, 'Invalid account type');
+    if (method === 'put') return displayAccount(Object.assign(find(person, id), { accountName }));
+    if (!['CHECKING', 'SAVINGS', 'CREDIT'].includes(accountType)) throw new Rejection(400, 'Invalid account type');
     const account = { createdAt: new Date().toISOString(), id: crypto.randomUUID(), accountName, accountType, balance: initialDeposit,
-      accountNumber: prefix + '-DEMO-' + crypto.randomUUID().slice(0, 6).toUpperCase() };
+      accountNumber: String(crypto.getRandomValues(new Uint32Array(1))[0] % 10000).padStart(4, '0') };
     accounts.push(account);
-    return account;
+    return displayAccount(account);
   }
   if (area === 'transactions') {
     if (method === 'post') return move(person, id, data, key);
@@ -92,6 +99,8 @@ export const adapter: AxiosAdapter = async config => {
     missedCheck = '';
     throw offline();
   }
+  const delayed = key && key === lateCheck && url.pathname === '/transactions/settle';
+  if (lost === 'late') showExample({ key, phase: 'sailing' });
   const mutation = config.method !== 'get' && !['/auth/login', '/auth/logout', '/auth/refresh'].includes(url.pathname);
   // Commit both legs or a durable refusal before simulating network latency.
   const { data, status } = await changeBank(mutation, bank => {
@@ -104,9 +113,15 @@ export const adapter: AxiosAdapter = async config => {
       return { status: error.status, data: { message: error.message, ...(error.refused && { outcome: 'REFUSED' }) } };
     }
   });
-  // Drop the response *after* committing, and let the immediate automatic check miss too.
-  if (lost) missedCheck = key;
-  await wait(transfer ? 1150 : 90);
+  // Both examples drop the original response. Only the manual checkbox drops
+  // the first check too. The dashboard lets that same check answer slowly.
+  if (lost === true) missedCheck = key;
+  if (delayed) {
+    lateCheck = '';
+    showExample({ key, phase: 'fog' });
+  }
+  await wait(transfer ? 1150 : delayed ? 3200 : 90);
+  if (lost === 'late') lateCheck = key;
   checkGeneration();
   if (lost || !navigator.onLine) throw offline();
   const response = { data, status, config, headers: {}, statusText: '' };

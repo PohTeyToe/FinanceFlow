@@ -43,6 +43,7 @@ export function useRefreshBalances() {
 
 interface Payments {
   pending?: Payment;
+  activeRequestKey?: string;
   pendingNotice?: ReactNode;
   waitingToSend?: boolean;
   draft?: MoneyRequest;

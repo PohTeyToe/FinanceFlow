@@ -31,7 +31,7 @@
   border-bottom: 1px solid var(--line);
 }
 .steps li { display: flex; gap: 10px; font-weight: 650; color: var(--muted); align-items: center; }
-.steps span, .seal { display: grid; place-items: center; border-radius: 50%; }
+.steps span { display: grid; place-items: center; border-radius: 50%; }
 .steps span { width: 32px; height: 32px; border: 1px solid var(--line); font-weight: 750; }
 .steps .reached { color: var(--teal); }
 .steps .reached span { background: #006458; color: #fffdf5; border-color: transparent; }
@@ -89,9 +89,10 @@
 .ticket-foot a { display: inline-flex; align-items: center; color: var(--teal); font-weight: 700; gap: 8px; text-decoration: none; min-height: 44px; }
 .ticket-foot a:hover { text-decoration: underline; text-underline-offset: 4px; }
 .ticket-foot button:not(.solid) { min-height: 44px; }
-.complete { text-align: center; }
-.complete p { max-width: 40ch; margin-bottom: 32px; }
-.seal { margin: 0 auto 20px; width: 68px; height: 68px; background: #006458; color: #fffdf5; }
+.complete { display: flex; flex-direction: column; justify-content: center; text-align: center; min-height: 266px; }
+.outcome .ticket-foot { min-height: 82px; }
+.outcome .ticket { margin-top: clamp(8px,5vh,64px); }
+.complete p { max-width: 40ch; }
 @media(max-width:960px) {
   .crossing { min-height: calc(100svh - 70px); padding-top: 24px; }
   .ticket { --pad: 26px; }
@@ -100,7 +101,7 @@
   .account-name { gap: 8px; }
 }
 @media(max-width:760px) {
-  .crossing { padding: 20px 0 133px; min-height: calc(100svh - 64px); }
+  .crossing { padding: 20px 0 30px; min-height: calc(100svh - 64px); }
   .ticket { --pad: 19px; max-width: 493px; border-radius: 18px; }
   .steps { padding: 17px var(--pad); border-radius: 18px 18px 0 0; }
   .steps li { gap: 5px; font-size: 13px; }
@@ -135,11 +136,8 @@
   .ticket-foot button.solid:not(.MuiButtonBase-root) { padding-inline: 11px; font-size: 13px; }
 }
 .transfer-amount { margin: 0; }
-.complete { padding-top: 6px; }
 .complete h1 { font-size: clamp(32px, 3.2vw, 46px); margin: 0 auto 15px; }
 .complete p { margin: 0 auto; font-size: 18px; }
-.seal { height: 52px; width: 52px; }
-.outcome { padding-top: clamp(32px, 8vh, 110px); }
 .passage {
   position: relative; isolation: isolate; background: linear-gradient(var(--sky),var(--horizon) 65%);
   min-height: 193px; padding-bottom: 105px;
@@ -199,9 +197,6 @@
 }
 .account-name.placeholder::before { content: "Select account"; color: var(--muted); }
 
-/* Leave a strip of open water below the crossing even on a short screen. */
-.crossing { padding-bottom: clamp(94px, 13vh, 160px); }
-.crossing > .harbor { height: clamp(320px, 32vw, 540px); }
 .crossing > .ticket { position: relative; }
 .crossing h1[tabindex="-1"]:focus, .crossing h2[tabindex="-1"]:focus { outline: 0; }
 .crossing .details .MuiFormHelperText-root { text-align: left; margin-inline: 0; }
@@ -217,7 +212,7 @@
 .complete .MuiAlert-action button:focus-visible { outline-color: #12384b; }
 .complete .checking-ledger { padding-top: 14px; font-size: 15px; color: var(--muted); }
 .checking-ledger button { color: var(--teal); text-decoration: underline; }
-.proof { margin-top: 20px; font-size: 16px; }
+.proof { margin-top: 12px; font-size: 16px; }
 .ticket .proof h2 {
   font: 750 15px/1.5 'DM Sans', sans-serif; color: var(--teal); letter-spacing: normal;
   display: flex; align-items: center; gap: 5px; margin: 0 0 6px;
@@ -229,14 +224,7 @@
 }
 .running-balance { display: flex; align-items: center; justify-content: flex-end; gap: 9px; color: var(--muted); font-size: 15px; }
 .proof-row strong { text-align: right; }
-.outcome:has(.proof) { padding-top: 24px; }
-.outcome .seal { margin-bottom: 12px; }
 @media(max-width:760px) {
-  .crossing { padding-bottom: 142px; }
-  .crossing > .harbor { height: 208px; }
-  .crossing > .harbor .west { background-position: left -30px top; }
-  .crossing > .harbor .east { background-position: right -38px top; }
-  .crossing > .harbor { --left-shore: left -30px top; --right-shore: right -38px top; }
   .crossing .ticket-body.complete { padding-block: 22px 17px; }
   .bank .complete .MuiAlert-root { padding: 8px 11px; font-size: 14px; margin-top: 18px; }
   .complete .MuiAlert-icon { display: none; }
@@ -245,7 +233,8 @@
   .proof { margin-top: 13px; font-size: 15px; }
   .proof-row { grid-template-columns: 1fr auto; gap: 2px 12px; padding-block: 7px; }
   .running-balance { grid-column: 1/-1; justify-content: start; font-size: 14px; }
-  .outcome:has(.proof) { padding-top: 12px; }
-  .outcome .seal { width: 40px; height: 40px; margin-bottom: 8px; }
+  .outcome .ticket { margin-top: 0; }
+  .outcome .ticket-foot { min-height: 74px; }
+  .complete { min-height: 234px; }
   .outcome .complete h1 { font-size: 29px; margin-bottom: 8px; }
 }

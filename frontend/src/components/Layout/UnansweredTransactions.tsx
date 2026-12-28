@@ -47,7 +47,7 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
     // Match only a key we saw for this person, never another person's result.
     const retired = previous.open.find((entry) => entry.userId === userId && entry.key === next.result?.key);
     if (retired && next.result && previous.revision !== next.revision) {
-      decision ??= { ...retired, ...next.result };
+      decision = decision ? { ...decision, toAccountId: retired.toAccountId } : { ...retired, ...next.result };
     }
     if (decision || next.open.some((entry) => entry.userId === userId) || previous.revision !== next.revision) {
       setAnswer(decision);
@@ -108,11 +108,12 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
     setOnline(navigator.onLine);
     setProblem(undefined);
     setAnswer(undefined);
-    setQueued({ ...details(request), toAccountId: request.action === 'transfer' ? request.data.toAccountId : undefined });
+    const payment = { ...details(request), toAccountId: request.action === 'transfer' ? request.data.toAccountId : undefined };
+    setQueued(payment);
     // Avoid announcing another tab for the ordinary asynchronous lock acquisition.
     const wait = window.setTimeout(() => setWaitingForTab(true), 200);
     transact(userId, publish, { request, revision: journal.revision })
-      .catch(() => setProblem(details(request)))
+      .catch(() => setProblem(payment))
       .finally(() => {
         window.clearTimeout(wait);
         setWaitingForTab(false);
@@ -127,7 +128,9 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
   const payment = pending ?? problem ?? answer;
   const label = payment ? paymentLabel(payment) : '';
   const account = accounts?.find((a) => a.id === payment?.accountId);
-  const accountName = account ? ` (${account.accountName})` : '';
+  const recipient = accounts?.find(a => a.id === payment?.toAccountId);
+  const accountName = account && recipient ? ` from ${account.accountName} to ${recipient.accountName}`
+    : account ? ` (${account.accountName})` : '';
   const notice = made ? `Your ${label} went through${accountName}.`
     : `Your ${label}${accountName} wasn’t made. No money moved.${answer?.reason ? ' ' + answer.reason : ''}`;
 
@@ -152,6 +155,7 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
 
   return (
     <PaymentContext.Provider value={{
+      activeRequestKey: online && !problem && !sent?.unreachable ? sent?.key : undefined,
       pending, pendingNotice, waitingToSend: !!queued && !sent,
       revision: journal.revision, send, receipt, dismiss, draft: answer?.draft, notice,
     }}>

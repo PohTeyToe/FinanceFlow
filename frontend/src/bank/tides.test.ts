@@ -45,14 +45,13 @@ test('an opening deposit appears on the local opening day, including across a cl
 });
 
 test.each([[0, 0], [0, .02], [0, 1], [0, 370], [8044.54, 16126.51], [0, 1_000_000], [-1267.28, -500], [-301.22, 600]])(
-  'the water, trace and marks use one signed scale from %s to %s', (low, high) => {
-    const { height, ticks } = scale([{ date: '', balance: low }, { date: '', balance: high }]);
+  'the water and trace use one signed scale from %s to %s', (low, high) => {
+    const { height } = scale([{ date: '', balance: low }, { date: '', balance: high }]);
     const floor = Math.min(0, low);
     const ceiling = Math.max(0, high);
-    expect(ticks).toContain(0);
     expect(height(low)).toBeLessThanOrEqual(height(high));
     if (high < 0) expect(height(0)).toBeCloseTo(100);
-    for (const value of [low, high, ...ticks]) {
+    for (const value of [low, high, 0, (low + high) / 2]) {
       expect(height(value)).toBeCloseTo((value - floor) * 100 / (ceiling - floor || 1), 8);
     }
   }

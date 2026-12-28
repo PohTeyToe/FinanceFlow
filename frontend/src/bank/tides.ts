@@ -21,9 +21,8 @@ function shift(date: string, offset: number) {
 // The bank's date filter uses UTC. Include the preceding day to cover local
 // midnight in time zones east of Greenwich. There is no upper request bound.
 export const startDate = (now: Date, zone?: string) => shift(calendar(zone)(now), -days);
-export const dayLabel = (date: string) => new Date(date + 'T12:00:00').toLocaleDateString('en-US', {
-  month: 'short', day: 'numeric',
-});
+const shortDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' });
+export const dayLabel = (date: string) => shortDate.format(new Date(date + 'T12:00:00'));
 
 export function history(accounts: Account[], entries: Transaction[], now: Date, zone?: string) {
   const day = calendar(zone);
@@ -62,12 +61,6 @@ export function scale(tide: Tide) {
   const floor = Math.min(0, values[low]);
   const ceiling = Math.max(0, values[high]);
   const span = ceiling - floor || 1;
-  const power = 10 ** Math.floor(Math.log10(span / 3));
-  const interval = Math.max(.01, [1, 2, 2.5, 5, 10].map(n => n * power).find(n => n >= span / 4)!);
-  const ticks: number[] = [];
-  for (let i = Math.ceil(floor / interval); i <= Math.floor(ceiling / interval); i++) {
-    ticks.push(Math.round(i * interval * 100) / 100);
-  }
   const height = (balance: number) => 100 * (balance - floor) / span;
-  return { ticks, height, low, high };
+  return { height, low, high };
 }

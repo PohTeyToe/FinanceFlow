@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { MenuItem, Select, TextField } from '@mui/material';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAccounts } from '../hooks/useAccounts';
 import { usePayments } from '../hooks/useTransactions';
-import { armLoss } from '../demo/loss';
+import { armLoss, useExample } from '../demo/loss';
 import tug from '../art/tug.svg';
 import { ErrorAlert } from '../components/common';
 import { Harbor, Icon, Shoreline, Stamp } from '../components/BankArt';
@@ -67,60 +67,90 @@ function Passage({ from, to, phase }: {
   </div>;
 }
 
-function LedgerProof({ receipt, accounts }: { receipt: Transaction; accounts?: Account[] }) {
-  const { data, isLoading, refetch } = useQuery({
+function TransferReceipt({ receipt, accounts }: { receipt: Transaction; accounts?: Account[] }) {
+  const { dismiss } = usePayments();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const from = accounts?.find(a => a.id === receipt.accountId);
+  const to = accounts?.find(a => a.id === receipt.recipientAccountId);
+  const { data, isFetching, refetch } = useQuery({
     queryKey: ['transactions', 'receipt', receipt.id],
     queryFn: async () => {
       const date = new Date(receipt.createdAt).toISOString().slice(0, 10);
       return matchTransfer(receipt, await completeLedger({ startDate: date, endDate: date })) ?? null;
     },
   });
-  if (isLoading) return <p className="checking-ledger">Checking both entries…</p>;
-  if (!data) return <p className="checking-ledger">We can’t see both entries yet. <button onClick={() => refetch()}>Check entries</button></p>;
-  return <div className="proof">
-    <h2><Icon name="check" size={19}/>Moved once</h2>
-    {data.map(({ row, before, after }, i) => <div className="proof-row" key={row.id}>
-      <span>{accounts?.find(a => a.id === row.accountId)?.accountName || (i ? 'To' : 'From')}</span>
-      <strong className={i ? 'positive' : ''}>{signedAmount(row)}</strong>
-      <span className="running-balance">
-        <span className="sr-only">Before </span>{money(before)}
-        <Icon name="next" size={16} /><span className="sr-only">After </span>{money(after)}
-      </span>
-    </div>)}
-  </div>;
+  useEffect(() => { heading.current?.focus({ preventScroll: true }); }, []);
+  const amount = money(receipt.amount);
+  const verified = demo && data;
+  const title = verified ? 'Your ' + amount.replace(/\.00$/, '') + ' moved once.'
+    : demo && isFetching ? 'Checking both entries…' : 'Transfer Successful!';
+  return <section className="crossing outcome">
+    <div className="ticket">
+      <div className="ticket-body complete" role="status">
+        <h1 ref={heading} tabIndex={-1}>{title}</h1>
+        {!verified && !(demo && isFetching) && <p>{amount} has been transferred{from && to ? ` from ${from.accountName} to ${to.accountName}` : ''}.</p>}
+        {data ? <div className="proof">
+          {!demo && <h2><Icon name="check" size={19}/>Moved once</h2>}
+          {data.map(({ row, before, after }, i) => <div className="proof-row" key={row.id}>
+            <span>{accounts?.find(a => a.id === row.accountId)?.accountName || (i ? 'To' : 'From')}</span>
+            <strong className={i ? 'positive' : ''}>{signedAmount(row)}</strong>
+            <span className="running-balance">
+              <span className="sr-only">Before </span>{money(before)}
+              <Icon name="next" size={16} /><span className="sr-only">After </span>{money(after)}
+            </span>
+          </div>)}
+        </div> : !isFetching && <p className="checking-ledger">
+          We can’t see both entries yet. <button onClick={() => refetch()}>Check entries</button>
+        </p>}
+      </div>
+      <Passage from={from} to={to} phase="arrived" />
+      <div className="ticket-foot">
+        <Link to="/transactions">View transactions</Link>
+        <button className="solid" onClick={dismiss}>Make Another Transfer</button>
+      </div>
+    </div>
+  </section>;
 }
 
 export default function Transfer() {
   const { revision, pending } = usePayments();
   if (!pending) return <TransferForm key={revision} />;
-  return <PendingTransfer />;
+  return demo ? <DemoPending /> : <PendingTransfer />;
 }
 
-function PendingTransfer() {
+function DemoPending() {
+  const { activeRequestKey } = usePayments();
+  const example = useExample();
+  if (!example || example.key !== activeRequestKey) return <PendingTransfer />;
+  const fog = example.phase === 'fog';
+  return <PendingTransfer example={{ phase: example.phase, title: fog ? 'The bank isn’t answering.' : 'Sending $40…',
+    message: fog ? 'We won’t send it again.' : undefined }} />;
+}
+
+function PendingTransfer({ example }: { example?: { phase: 'sailing' | 'fog'; title: string; message?: string } }) {
   const { pending, pendingNotice, waitingToSend } = usePayments();
   const { data: accounts } = useAccounts(false);
   const heading = useRef<HTMLHeadingElement>(null);
-  // Confirm Transfer has just left the page, and the focus went with it
   useEffect(() => { heading.current?.focus({ preventScroll: true }); }, []);
   if (!pending) return null;
 
   const action = { transfer: 'Transfer', deposit: 'Deposit', withdraw: 'Withdrawal' }[pending.action];
   return <section className="crossing outcome">
-    <Harbor /><Shoreline />
     <div className="ticket">
-      <div className="ticket-body complete">
-        <h1 ref={heading} tabIndex={-1}>{action} of {money(pending.amount)}</h1>
-        <p>You can start a new transfer once the bank confirms what happened.</p>
-        {pendingNotice}
+      <div className="ticket-body complete" role="status">
+        <h1 ref={heading} tabIndex={-1}>{example?.title ?? action + ' of ' + money(pending.amount)}</h1>
+        {example?.message && <p>{example.message}</p>}
+        {!example && pendingNotice}
       </div>
-      {pending.action === 'transfer' && <Passage phase={waitingToSend ? 'ready' : pending.unreachable ? 'fog' : 'sailing'}
+      {pending.action === 'transfer' && <Passage phase={example?.phase ?? (waitingToSend ? 'ready' : pending.unreachable ? 'fog' : 'sailing')}
         from={accounts?.find(a => a.id === pending.accountId)} to={accounts?.find(a => a.id === pending.toAccountId)} />}
+      <div className="ticket-foot"><Link to="/dashboard">Dashboard</Link></div>
     </div>
   </section>;
 }
 
 function TransferForm() {
-  const { receipt, send, dismiss, draft } = usePayments();
+  const { receipt, send, draft } = usePayments();
   const { data: accounts, error, refetch } = useAccounts(draft?.action === 'transfer' ? 'missing' : true);
   const restored = draft?.action === 'transfer' ? draft.data : undefined;
   const transfer = receipt?.transactionType === 'TRANSFER_OUT' ? receipt : undefined;
@@ -132,28 +162,23 @@ function TransferForm() {
   const stepHeading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
-    if (!accounts || restored || !location.state) return;
+    if (!accounts || restored || transfer || !location.state) return;
     const selected = accounts.find(account => account.id === location.state.from);
-    if (demo && location.state.lose) {
-      const from = selected && selected.balance >= 40 ? selected : accounts.find(a => a.balance >= 40);
-      const to = accounts.find(a => a.id !== from?.id);
-      if (from && to) {
-        setFormData({ fromAccountId: from.id, toAccountId: to.id, amount: 40, description: '' });
-        setLoseReply(true);
-      }
-    } else if (selected) {
+    if (selected) {
       setFormData({ ...emptyForm, fromAccountId: selected.id });
     }
     navigate('/transfer', { replace: true, state: null });
-  }, [accounts, location, navigate, restored]);
+  }, [accounts, location, navigate, restored, transfer]);
 
   useEffect(() => {
     stepHeading.current?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
   }, [activeStep, transfer]);
 
-  const from = accounts?.find(a => a.id === (transfer?.accountId ?? formData.fromAccountId));
-  const to = accounts?.find(a => a.id === (transfer?.recipientAccountId ?? formData.toAccountId));
+  if (transfer) return <TransferReceipt receipt={transfer} accounts={accounts} />;
+
+  const from = accounts?.find(a => a.id === formData.fromAccountId);
+  const to = accounts?.find(a => a.id === formData.toAccountId);
   const amount = formData.amount;
   const available = from?.balance || 0;
   const hasExtraDecimals = Number(amount.toFixed(2)) !== amount;
@@ -166,80 +191,76 @@ function TransferForm() {
     send({ action: 'transfer', data: formData });
   };
 
-  return <section className={'crossing' + (transfer ? ' outcome' : '')}>
-    <Harbor /><Shoreline />
-    {!transfer && <h1>Transfer money</h1>}
+  return <section className="crossing">
+    <h1>Transfer money</h1>
     <div className="ticket">
-      {!transfer && <ol className="steps" aria-label="Transfer steps">
+      <ol className="steps" aria-label="Transfer steps">
         {steps.map((label, i) => <li key={label} aria-current={activeStep === i ? 'step' : undefined}
           className={activeStep >= i ? 'reached' : ''}>
           <span>{activeStep > i ? <Icon name="check" size={18} /> : i + 1}</span>{label}
         </li>)}
-      </ol>}
+      </ol>
       <div className="ticket-body">
         {error && <ErrorAlert message="Failed to load accounts" onRetry={() => refetch()} />}
-        {transfer ? <div className="complete" role="status">
-          <span className="seal"><Icon name="check" size={32} /></span>
-          <h1 ref={stepHeading} tabIndex={-1}>Transfer Successful!</h1>
-          <p>{money(transfer.amount)} has been transferred{from && to ? ` from ${from.accountName} to ${to.accountName}` : ''}.</p>
-          <LedgerProof receipt={transfer} accounts={accounts} />
-        </div> : <>
-          <h2 ref={stepHeading} tabIndex={-1}>
-            {['Choose your accounts', 'How much?', 'Review your transfer'][activeStep]}
-          </h2>
-          {activeStep === 0 && <>
-            {accounts && accounts.length < 2 && <p>You need two accounts to make a transfer. <Link to="/accounts">Open an account</Link></p>}
-            <div className="picks">
-              <AccountPicker label="From" account={from} accounts={accounts || []} exclude={formData.toAccountId}
-                pick={fromAccountId => setFormData({ ...formData, fromAccountId })} />
-              <button className="swap" disabled={!validPair} aria-label="Swap accounts" title="Swap accounts"
-                onClick={() => setFormData({ ...formData, fromAccountId: to!.id, toAccountId: from!.id })}>
-                <Icon name="transfer" size={24} />
-              </button>
-              <AccountPicker label="To" account={to} accounts={accounts || []} exclude={formData.fromAccountId}
-                pick={toAccountId => setFormData({ ...formData, toAccountId })} />
-            </div>
-          </>}
-          {activeStep === 1 && <>
-            <div className="details">
-              <TextField fullWidth label="Amount" type="number" value={amount || ''}
-                onChange={e => setFormData({ ...formData, amount: parseFloat(e.target.value) || 0 })}
-                inputProps={{ inputMode: 'decimal', step: '0.01', min: '0.01' }}
-                InputProps={{ startAdornment: <span className="currency">$</span> }}
-                error={isTooMuch || exceedsLimit || hasExtraDecimals || amount < 0}
-                helperText={isTooMuch ? 'Amount exceeds available balance' : exceedsLimit ? 'Enter at most $1,000,000' : hasExtraDecimals
-                  ? 'Use at most two decimals' : amount < 0 ? 'Enter a positive amount' : 'Available: ' + money(available)} />
-              <TextField fullWidth label="Description (optional)" value={formData.description}
-                onChange={e => setFormData({ ...formData, description: e.target.value })}
-                inputProps={{ maxLength: 500 }} placeholder="Monthly savings transfer" />
-            </div>
-          </>}
-          {activeStep === 2 && <>
-            <div className="transfer-amount">{money(amount)}</div>
-            {formData.description && <p className="note">{formData.description}</p>}
-            {isTooMuch && <p role="alert">Amount exceeds available balance</p>}
-          </>}
-          {demo && <label className="simulate">
-            <input type="checkbox" checked={loseReply} onChange={e => setLoseReply(e.target.checked)} />
-            Pretend the bank’s answer gets lost
-          </label>}
+        <h2 ref={stepHeading} tabIndex={-1}>
+          {['Choose your accounts', 'How much?', 'Review your transfer'][activeStep]}
+        </h2>
+        {activeStep === 0 && <>
+          {accounts && accounts.length < 2 && <p>You need two accounts to make a transfer. <Link to="/accounts">Open an account</Link></p>}
+          <div className="picks">
+            <AccountPicker label="From" account={from} accounts={accounts || []} exclude={formData.toAccountId}
+              pick={fromAccountId => setFormData({ ...formData, fromAccountId })} />
+            <button className="swap" disabled={!validPair} aria-label="Swap accounts" title="Swap accounts"
+              onClick={() => setFormData({ ...formData, fromAccountId: to!.id, toAccountId: from!.id })}>
+              <Icon name="transfer" size={24} />
+            </button>
+            <AccountPicker label="To" account={to} accounts={accounts || []} exclude={formData.fromAccountId}
+              pick={toAccountId => setFormData({ ...formData, toAccountId })} />
+          </div>
         </>}
+        {activeStep === 1 && <>
+          <div className="details">
+            <TextField fullWidth label="Amount" type="number" value={amount || ''}
+              onFocus={event => event.target.select()}
+              onChange={e => setFormData({ ...formData, amount: parseFloat(e.target.value) || 0 })}
+              inputProps={{
+                inputMode: 'decimal', step: '0.01', min: '0.01',
+                // In WebKit the first click would put the caret back after the selected amount.
+                onMouseDown: (event: MouseEvent<HTMLInputElement>) => {
+                  if (event.button !== 0 || event.currentTarget === document.activeElement) return;
+                  event.preventDefault();
+                  event.currentTarget.focus();
+                },
+              }}
+              InputProps={{ startAdornment: <span className="currency">$</span> }}
+              error={isTooMuch || exceedsLimit || hasExtraDecimals || amount < 0}
+              helperText={isTooMuch ? 'Amount exceeds available balance' : exceedsLimit ? 'Enter at most $1,000,000' : hasExtraDecimals
+                ? 'Use at most two decimals' : amount < 0 ? 'Enter a positive amount' : 'Available: ' + money(available)} />
+            <TextField fullWidth label="Description (optional)" value={formData.description}
+              onChange={e => setFormData({ ...formData, description: e.target.value })}
+              inputProps={{ maxLength: 500 }} placeholder="Monthly savings transfer" />
+          </div>
+        </>}
+        {activeStep === 2 && <>
+          <div className="transfer-amount">{money(amount)}</div>
+          {formData.description && <p className="note">{formData.description}</p>}
+          {isTooMuch && <p role="alert">Amount exceeds available balance</p>}
+        </>}
+        {demo && activeStep === 2 && <label className="simulate">
+          <input type="checkbox" checked={loseReply} onChange={e => setLoseReply(e.target.checked)} />
+          Pretend the bank’s answer gets lost
+        </label>}
       </div>
-      <Passage from={from} to={to} phase={transfer ? 'arrived' : 'ready'} />
+      <Passage from={from} to={to} phase="ready" />
       <div className="ticket-foot">
-        {transfer ? <>
-          <Link to="/transactions">View transactions</Link>
-          <button className="solid" onClick={dismiss}>Make Another Transfer</button>
-        </> : <>
-          {activeStep === 0 ? <Link to="/dashboard"><Icon name="previous" size={17} /> Dashboard</Link> :
-            <button onClick={() => setActiveStep(activeStep - 1)}><Icon name="previous" size={17} /> Back</button>}
-          {activeStep === 2 ?
-            <button className="solid" disabled={!validPair || !isStep2Valid} onClick={confirm}>
-              Confirm Transfer<Icon name="check" size={18} />
-            </button> :
-            <button className="solid" disabled={!validPair || (activeStep === 1 && !isStep2Valid)}
-              onClick={() => setActiveStep(activeStep + 1)}>Continue <Icon name="next" size={18} /></button>}
-        </>}
+        {activeStep === 0 ? <Link to="/dashboard"><Icon name="previous" size={17} /> Dashboard</Link> :
+          <button onClick={() => setActiveStep(activeStep - 1)}><Icon name="previous" size={17} /> Back</button>}
+        {activeStep === 2 ?
+          <button className="solid" disabled={!validPair || !isStep2Valid} onClick={confirm}>
+            Confirm Transfer<Icon name="check" size={18} />
+          </button> :
+          <button className="solid" disabled={!validPair || (activeStep === 1 && !isStep2Valid)}
+            onClick={() => setActiveStep(activeStep + 1)}>Continue <Icon name="next" size={18} /></button>}
       </div>
     </div>
   </section>;

@@ -3,6 +3,7 @@
   font-size: 14px; color: #482f10; background: #ffebaa; width: 100%;
   padding: 4px 12px; min-height: 38px; text-align: center; flex-wrap: wrap;
 }
+.bank[role="status"] > .demo-label { position: absolute; inset: 0 0 auto; }
 .demo-label > b { font-weight: 800; }
 .demo-label > div { display: flex; gap: 14px; }
 .demo-label button { min-height: 30px; text-decoration: underline; text-underline-offset: 3px; }
