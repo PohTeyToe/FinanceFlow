@@ -16,7 +16,7 @@ export function DemoLinks() {
 
 export default function DemoLabel() {
   if (import.meta.env.MODE !== 'demo') return null;
-  return <div className="demo-label">
+  return <div className={'demo-label' + (demoStatus.notice || demoStatus.canRefresh ? ' wordy' : '')}>
     <b>Demo · made-up money</b>
     {demoStatus.notice && <span role="status">{demoStatus.notice}</span>}
     <div>

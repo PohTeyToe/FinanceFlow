@@ -128,12 +128,12 @@
 .bank button.solid:disabled:not(.MuiButtonBase-root) { background: #d5e2dd; color: #496569; cursor: default; }
 .bank button:is(.solid,.glass):active:not(:disabled) { transform: translateY(2px); box-shadow: none; }
 .bank .stamp { display: block; border-radius: 50%; width: 60px; aspect-ratio: 1; flex-shrink: 0; }
-.overview, .crossing {
+.crossing {
   background: linear-gradient(var(--sky), var(--sky-mid) 35%, var(--horizon) 72%);
   position: relative;
   isolation: isolate;
 }
-.overview::before, .crossing::before {
+.crossing::before {
   content: '';
   position: absolute;
   z-index: -1;
@@ -210,7 +210,6 @@
   .bank main > .MuiAlert-root { padding: 9px 13px; font-size: 14px; align-items: center; }
   .bank main > .MuiAlert-root .MuiAlert-icon { display: none; }
   .bank main > .MuiAlert-root .MuiButton-root { padding-inline: 15px; }
-  .dark .overview { --left-shore: -73px top; --right-shore: right -60px top; }
 }
 .ordinary { max-width: 1150px; }
 .page-heading, .cash, .report-filters, .filter-line, .manage, .manage a, .entrance .brand {

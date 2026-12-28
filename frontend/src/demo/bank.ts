@@ -1,5 +1,6 @@
 import './demo.css';
 import { showExample, takeLoss } from './loss';
+import { takeWire } from './wire';
 import axios, { AxiosError, type AxiosAdapter } from 'axios';
 import api from '../services/api';
 import { changeBank, checkGeneration, openBank, token, type Bank } from './store';
@@ -100,7 +101,8 @@ export const adapter: AxiosAdapter = async config => {
     throw offline();
   }
   const delayed = key && key === lateCheck && url.pathname === '/transactions/settle';
-  if (lost === 'late') showExample({ key, phase: 'sailing' });
+  const wire = transfer ? takeWire(key) : undefined;
+  await wire?.delivered;
   const mutation = config.method !== 'get' && !['/auth/login', '/auth/logout', '/auth/refresh'].includes(url.pathname);
   // Commit both legs or a durable refusal before simulating network latency.
   const { data, status } = await changeBank(mutation, bank => {
@@ -113,17 +115,20 @@ export const adapter: AxiosAdapter = async config => {
       return { status: error.status, data: { message: error.message, ...(error.refused && { outcome: 'REFUSED' }) } };
     }
   });
-  // Both examples drop the original response. Only the manual checkbox drops
-  // the first check too. The dashboard lets that same check answer slowly.
-  if (lost === true) missedCheck = key;
+  if (status < 400) wire?.posted();
+  // Somebody left the harbour while the answer was lost: then it stays lost, and the app's own check gets a slow one.
+  const late = !!wire && status < 400 && !(await wire.home);
+  if (late) showExample({ key, phase: 'sailing' });
+  // The checkbox on the Transfer page drops the first check too.
+  if (lost) missedCheck = key;
   if (delayed) {
     lateCheck = '';
     showExample({ key, phase: 'fog' });
   }
-  await wait(transfer ? 1150 : delayed ? 4500 : 90);
-  if (lost === 'late') lateCheck = key;
+  if (!wire || late) await wait(transfer ? 1150 : delayed ? 4500 : 90);
+  if (late) lateCheck = key;
   checkGeneration();
-  if (lost || !navigator.onLine) throw offline();
+  if (lost || late || !navigator.onLine) throw offline();
   const response = { data, status, config, headers: {}, statusText: '' };
   if (status >= 400) throw new AxiosError(String(status), AxiosError.ERR_BAD_REQUEST, config, null, response);
   return response;

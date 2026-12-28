@@ -15,7 +15,7 @@ export default function useTidePlayback(tide: Tide, ready: boolean) {
   const [reduced, setReduced] = useState(!!motion?.matches);
   const [mode, setMode] = useState<'playing' | 'paused' | 'idle'>(visited || reduced ? 'idle' : 'playing');
   const playing = mode === 'playing';
-  const [index, setIndex] = useState(playing ? 0 : last);
+  const [index, setIndex] = useState(last);
   const elapsed = useRef(0);
 
   function drag() {
@@ -34,7 +34,7 @@ export default function useTidePlayback(tide: Tide, ready: boolean) {
     if (mode === 'idle') {
       setShortcut(undefined);
       elapsed.current = 0;
-      setIndex(0);
+      setIndex(last);
     }
     setMode(playing ? 'paused' : 'playing');
   }
