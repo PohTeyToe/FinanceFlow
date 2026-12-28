@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { showMe } from './open.js'
+import { showRun } from './open.js'
 import { readFile } from 'node:fs/promises'
 
 test('spend a copied balance, recover and share the exact four requests', async ({page,context}) => {
@@ -8,7 +8,7 @@ test('spend a copied balance, recover and share the exact four requests', async 
   await page.emulateMedia({reducedMotion:'reduce'})
   await page.goto('/')
   await page.getByRole('link',{name:/^Receipt/}).click()
-  await showMe(page)
+  await showRun(page)
   const controls = page.locator('#receipts-stage :is(input,button,a)')
   const heights = await controls.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().height))
   expect(Math.min(...heights)).toBeGreaterThanOrEqual(44)

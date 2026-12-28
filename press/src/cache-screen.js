@@ -1,5 +1,5 @@
 import './cache.css'
-import { how } from './how.js'
+import { how, more } from './how.js'
 import { dollars, parseAmount, labels, OPENING } from './tape.js'
 import { LAST, NAMES, STEPS, cachedTotal, clock, explain, headline, move, readCache } from './cache.js'
 import { cacheJunit } from './export.js'
@@ -86,7 +86,7 @@ export function renderCache(code, { share, java }) {
     <div class="paper-shadow">
       <section class="paper" aria-label="Timeline settings">
         <div class="ticket-header"><h2>Move the steps</h2><button id="cache-reset">Reset</button></div>
-        <div class="cache-steps">${STEPS.map((name,i) => `<div class="line cache-step" data-step="${name}">
+        ${more(`<div class="cache-steps">${STEPS.map((name,i) => `<div class="line cache-step" data-step="${name}">
             <span id="step-${i}">${NAMES[name]}</span>
             <button data-move="-1">−</button>
             <output aria-labelledby="step-${i}"></output>
@@ -97,7 +97,7 @@ export function renderCache(code, { share, java }) {
         <div class="line field"><label for="k-amount">Jo → Cafe · each try</label>
           <span class="money">$<input id="k-amount" inputmode="decimal" autocomplete="off"
             aria-describedby="cache-error" value="${dollars(settings.amount).slice(1)}"></span></div>
-        <p id="cache-error" class="error" hidden>Enter $0.01 to $999.99 with up to two decimals.</p>
+        <p id="cache-error" class="error" hidden>Enter $0.01 to $999.99 with up to two decimals.</p>`)}
         ${how(`<p>The old Dashboard took Total Balance from a saved summary. Jo has ${dollars(OPENING)} in Checking and pays the Cafe with key A. The reply is lost.
         Each look reloads the Dashboard. Its totals come from a summary Redis keeps for ${minutes}. The Checking line is live.</p>
           <p>Today a reload adds up Total Balance from the live accounts. This month’s expenses still come from the saved summary.

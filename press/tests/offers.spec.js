@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { showMe, unfold } from './open.js'
+import { showMe, showRun, unfold } from './open.js'
 import { readFile } from 'node:fs/promises'
 
 test('answer the assistant’s offers, lose the bank’s reply and replay a shared run', async ({ page, context }) => {
@@ -8,7 +8,7 @@ test('answer the assistant’s offers, lose the bank’s reply and replay a shar
   await page.emulateMedia({ reducedMotion:'reduce' })
   await page.goto('/')
   await page.getByRole('link', { name:/^Offer/ }).click()
-  await showMe(page)
+  await showRun(page)
   await expect(page).toHaveURL(/#confirm\/500,y1x,n1$/)
   const title = page.locator('#offers-title'), reason = page.locator('#offers-reason')
   const bank = page.getByRole('region', { name:'The bank' }), app = page.getByRole('region', { name:'Jo’s app' })
@@ -106,5 +106,5 @@ test('Agent desk leads to Second thoughts', async ({ page }) => {
   await page.goto('/#agent/savings')
   await page.getByRole('link', { name:'Can I take back a yes?' }).click()
   await showMe(page)
-  await expect(page.locator('#offers-title')).toHaveText('Jo said no. Paid anyway.')
+  await expect(page.locator('#offers-title')).toHaveText('Yes. The no came too late.')
 })

@@ -59,7 +59,7 @@ test('pulling the plug stops the press and opens the power cut for the same paym
   await page.getByRole('button',{ name:'No',exact:true }).click()
   await expect(page).toHaveURL(/#power\/tA4200,5$/)
   await expect(page.locator('#thing')).toContainText('You called it')
-  await expect(page.locator('#power-title')).toHaveText('Not paid. No answer.')
+  await expect(page.locator('#power-title')).toHaveText('No. Nothing was saved.')
   // The thing from the shelf stands by its experiment and leads back.
   await page.getByRole('link',{ name:'Power. Back to the machine' }).click()
   await expect(page.locator('#amount')).toHaveValue('42')

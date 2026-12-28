@@ -7,7 +7,7 @@ test('guess every question from its link and see the run that settles it', async
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
   await page.emulateMedia({ reducedMotion:'reduce' })
-  for (const [i, [view, { ask, answers, right, run }]] of Object.entries(questions).entries()) {
+  for (const [i, [view, { ask, answers, right, run, so, why }]] of Object.entries(questions).entries()) {
     await page.goto('about:blank')
     await page.goto('/#'+view)
     await expect(page.getByRole('heading', { level:1 })).toHaveText(ask)
@@ -24,8 +24,11 @@ test('guess every question from its link and see the run that settles it', async
     await buttons.getByText(guess, { exact:true }).click()
     await expect(verdict(page), view).toHaveText(guess === right ? '✓ You called it' : '✕ You said '+guess)
     await expect(page).toHaveURL(new RegExp('#'+view+'/'+run.replace(/[.]/g, '\\.')+'$'))
-    await expect(page.locator('#'+view+'-stage h1')).toBeFocused()
-    await expect(page.locator('#'+view+'-stage h1')).toHaveAccessibleDescription(guess === right ? 'You called it.' : 'You said '+guess+'.')
+    const heading = page.locator('#'+view+'-stage h1')
+    await expect(heading).toBeFocused()
+    await expect(heading).toHaveText(so)
+    await expect(heading.locator('+ p')).toHaveText(why)
+    await expect(heading).toHaveAccessibleDescription(guess === right ? 'You called it.' : 'You said '+guess+'.')
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), view).toBeLessThanOrEqual(0)
   }
   expect(errors).toEqual([])
@@ -41,11 +44,21 @@ test('the verdict stands until something changes, and a friend gets the question
   await expect(page.getByLabel('Jo pays the Cafe')).toBeVisible()
   await expect(verdict(page)).toBeVisible()
   const top = () => page.locator('#power-title').evaluate(e => e.getBoundingClientRect().top + scrollY)
+  await expect(page.locator('#power-title')).toHaveText('No. Nothing was saved.')
   const before = await top()
   await page.getByRole('button', { name:'Jo tries again' }).click()
   await expect(page.locator('#power-title')).toHaveText('Jo paid once.')
   await expect(verdict(page)).toHaveCount(0)
   expect(await top()).toBeCloseTo(before, 0)
+
+  // Even a tap that changes nothing brings the experiment's own words back.
+  await page.goto('/#machine')
+  await page.goto('/#closed')
+  await page.getByRole('button', { name:'Just show me' }).click()
+  await expect(page.locator('#closed-paid')).toHaveText('Yes, the same one.')
+  await page.getByRole('button', { name:'After Sam closes' }).click()
+  await expect(page.locator('#closed-paid')).toHaveText('Jo paid $60.')
+  await page.goto('/#power/tA6000,5')
 
   await page.locator('#share').click()
   await expect(page.locator('#url')).toHaveValue(/#power\/tA6000,5$/)
@@ -74,4 +87,71 @@ test('a link to a run opens that run, with its settings out', async ({ page }) =
   await page.getByRole('link', { name:'Composer' }).click()
   await expect(page.locator('body')).not.toHaveClass(/asking/)
   await expect(page.locator('#ledger')).toBeVisible()
+})
+
+test('a shared run stays a run, and a payment stays with its question', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion:'reduce' })
+  // The machine's own link to Power is the same as this one. Back must still open the run.
+  await page.goto('/#power/tA6000,5')
+  await page.getByRole('link', { name:'Power. Back to the machine' }).click()
+  await expect(page.locator('#power-cut')).toHaveAttribute('href', '#power/tA6000,5')
+  await page.goBack()
+  await expect(page.locator('#power-title')).toHaveText('Not paid. No answer.')
+
+  await page.goto('about:blank')
+  await page.goto('/')
+  await page.locator('#amount').fill('42.17')
+  await page.locator('#power-cut').click()
+  await expect(page.getByRole('heading', { level:1 })).toHaveText(questions.power.ask)
+  await page.goBack()
+  await page.goForward()
+  await page.reload()
+  await page.getByRole('button', { name:'No', exact:true }).click()
+  await expect(page).toHaveURL(/#power\/tA4217,5$/)
+  await expect(page.locator('#power-title')).toHaveText(questions.power.so)
+  await expect(page.getByLabel('Jo pays the Cafe')).toBeHidden()
+})
+
+test('a double tap answers once, and moving the plug takes the verdict down', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion:'reduce' })
+  for (const [view, guess] of [['wallets','No'], ['confirm','Yes'], ['power','No']]) {
+    await page.goto('about:blank')
+    await page.goto('/#'+view)
+    const spot = await page.getByRole('button', { name:guess, exact:true }).boundingBox()
+    await page.mouse.dblclick(spot.x + spot.width / 2, spot.y + spot.height / 2, { delay:40 })
+    await expect(page).toHaveURL(new RegExp('#'+view+'/'+questions[view].run+'$'))
+    await expect(verdict(page)).toHaveText('✓ You called it')
+  }
+  const plug = page.locator('.plug'), last = page.locator('.power-page li').last()
+  await plug.hover()
+  const from = await plug.boundingBox(), to = await last.boundingBox()
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(from.x + from.width / 2, to.y + to.height * 2, { steps:6 })
+  await page.mouse.up()
+  await expect(page.locator('#power-title')).not.toHaveText(questions.power.so)
+  await expect(verdict(page)).toHaveCount(0)
+  await expect(page.locator('#power-title')).toHaveAccessibleDescription('')
+})
+
+test('a run FinanceFlow would never make says so with the settings closed', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion:'reduce' })
+  for (const [view, plain, odd, note] of [
+    ['power', 'After the save', 'Line by line', 'FinanceFlow never does this.'],
+    ['power', 'After the save', 'No retry key', 'FinanceFlow’s app always sends a key.'],
+    ['gateway', 'Slow bank', 'Paid twice', 'had no retry key before December 25, 2026.'],
+    ['session', 'Lost phone', 'Old app', 'FinanceFlow’s old app.']
+  ]) {
+    await page.goto('about:blank')
+    await page.goto('/#'+view)
+    await page.getByRole('button', { name:'Just show me' }).click()
+    const shown = page.locator('#'+view+'-stage .not-today'), example = name => page.locator('#'+view+'-stage .examples').getByRole('button', { name, exact:true })
+    await expect(shown).toBeHidden()
+    await example(odd).click()
+    await expect(page.locator('#'+view+'-stage .more')).not.toHaveAttribute('open')
+    await expect(shown).toBeVisible()
+    await expect(shown).toContainText(note)
+    await example(plain).click()
+    await expect(shown).toBeHidden()
+  }
 })

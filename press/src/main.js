@@ -226,6 +226,7 @@ function route() {
   player.settle()
   document.body.classList.remove('asking')
   verdict = undefined
+  guessing = false
   const [view, a, b] = location.hash.slice(1).split('/')
   const stages = ['race','trials',...machineViews]
   $('main').hidden = stages.includes(view)
@@ -236,9 +237,9 @@ function route() {
     player.sync()
     window.scrollTo(0,0)
     present(view)
-    const code = location.hash.slice(view.length+2)
     // A link to a run opens that run. The machine's own things ask first, and keep its payment for the answer.
-    if (!answered.has(view) && (!code || carried)) return ask(view, code)
+    const linked = location.hash.slice(view.length+2), code = linked || history.state?.code
+    if (!answered.has(view) && (!linked || fromShelf)) return ask(view, code)
     return open(view, code || questions[view].run)
   }
   if (view === 'trials') {
@@ -320,10 +321,13 @@ function open(view, code) {
 
 // Guess first. The answer starts the run that settles it.
 const answered = new Set()
-let verdict, carried = false
+let verdict, guessing = false
+// The link just taken from the shelf or the plug. The same link from anywhere else is somebody's run.
+let taken = '', fromShelf = false
 function ask(view, code) {
   const { ask, set, answers, run } = questions[view], stage = $('#'+view+'-stage')
-  history.replaceState(null, '', '#'+view)
+  // Kept with the page, so Back, Forward and a reload still ask about the same payment.
+  history.replaceState(code ? { code } : null, '', '#'+view)
   document.body.classList.add('asking')
   stage.innerHTML = `<section class="question"><h1>${ask}</h1><p>${set}</p>
     <div class="answers" role="group" aria-label="Your guess">${answers.map(text => `<button>${text}</button>`).join('')}</div>
@@ -343,8 +347,13 @@ function answer(view, code, guess) {
     // Back or another link got here first.
     if (location.hash !== '#'+view) return
     document.body.classList.remove('asking')
-    $('#'+view+'-stage').replaceChildren()
+    const stage = $('#'+view+'-stage')
+    stage.replaceChildren()
+    // The second half of a double tap must not land on whatever stands there now.
+    stage.style.pointerEvents = 'none'
+    setTimeout(() => { stage.style.pointerEvents = '' }, 500)
     verdict = guess
+    guessing = true
     landing = view
     open(view, code)
     scrollTo(0,0)
@@ -361,24 +370,34 @@ function answer(view, code, guess) {
 function dress(view) {
   const stage = $('#'+view+'-stage'), more = stage.querySelector('.more')
   for (const link of document.querySelectorAll('.next-experiment:not(:has(img))')) link.insertAdjacentHTML('afterbegin',picture(link.hash.slice(1)))
+  const { right, run, so, why } = questions[view], plain = guessing
   // Someone's own run shows the settings that made it.
-  if (more && !stage.querySelector('.examples [aria-pressed=true]')) more.open = true
-  if (verdict === undefined) return
-  // The thing holds up the verdict until the visitor changes something.
-  const right = verdict === questions[view].right, said = right ? 'You called it' : 'You said '+verdict
+  if (more && !plain && location.hash !== '#'+view+'/'+run && !stage.querySelector('.examples [aria-pressed=true]')) more.open = true
+  guessing = false
+  if (verdict === undefined && !plain) return
+  // First the answer in plain words. The experiment's own come back with the first change.
+  const heading = stage.querySelector('h1'), said = plain ? [[heading, so], [heading.nextElementSibling, why]] : []
+  const own = said.map(([line]) => line.innerHTML)
+  for (const [line, text] of said) line.textContent = text
+  // The thing holds up the verdict until then too.
   const label = $('#thing span')
-  label.className = right ? 'right' : 'wrong'
-  label.textContent = (right ? '✓ ' : '✕ ')+said
-  stage.querySelector('h1').ariaDescription = said+'.'
+  if (verdict !== undefined) {
+    const text = verdict === right ? 'You called it' : 'You said '+verdict
+    label.className = verdict === right ? 'right' : 'wrong'
+    label.textContent = (verdict === right ? '✓ ' : '✕ ')+text
+    heading.ariaDescription = text+'.'
+  }
   verdict = undefined
   const done = new AbortController()
   const change = event => {
-    if (!event.target.closest('button, input, select')) return
+    if (!event.target.closest(event.type === 'pointerdown' ? '.plug' : 'button, input, select')) return
     done.abort()
     if (label.isConnected) { label.className = ''; label.textContent = nameOf(view) }
-    stage.querySelector('h1').ariaDescription = null
+    heading.ariaDescription = null
+    // It may have written its own by now.
+    said.forEach(([line, text], i) => { if (line.textContent === text) line.innerHTML = own[i] })
   }
-  for (const kind of ['click','input']) stage.addEventListener(kind, change, { signal:done.signal })
+  for (const kind of ['click','input','pointerdown']) stage.addEventListener(kind, change, { signal:done.signal })
 }
 
 // Opening an experiment carries its thing from the shelf to its new place, and back again.
@@ -398,7 +417,8 @@ function travel() {
   const place = view => $('#shelf [data-view="'+view+'"]')
   const opener = document.activeElement?.closest?.('#shelf a, #thing, .next-experiment')
   shown = to
-  carried = mode === 'machine' && place(to)?.hash === location.hash
+  fromShelf = taken === location.hash
+  taken = ''
   if (!home && !machineViews.includes(from)) left = { top:scrollY }
   function arrive() {
     route()
@@ -521,7 +541,10 @@ function showShare(solution = false, custom = '') {
     }
   }
   if ($('#challenge')) $('#challenge').onclick = () => {
-    if (mode in questions) return showShare(false,mode)
+    if (mode in questions) {
+      showShare(false,mode)
+      return $('#copy').focus()
+    }
     if (goal) return showShare()
     const code = [tape.map(item=>item.amount).join(','),result.total,result.copies].join('-')
     if (challenge(settle,code)) return showShare(false,'puzzle/'+code)
@@ -532,6 +555,10 @@ function showShare(solution = false, custom = '') {
 try {
   $('#shelf').innerHTML = Object.entries(shelf).map(([view, { id, name, ask, to }]) =>
     `<a id="${id}" data-view="${view}" href="#${to}" aria-label="${name}. ${ask}" title="${ask}" draggable="false">${picture(view)}<span>${name}</span></a>`).join('')
+  $('#shelf').onclick = event => {
+    const link = event.target.closest('a')
+    if (link && mode === 'machine' && !(event.ctrlKey || event.metaKey || event.shiftKey)) taken = link.hash
+  }
   $('#how').onclick = showHow
   player = transport({
     onKey: turnKey,
@@ -539,7 +566,7 @@ try {
     onPlug: isIn => {
       clearTimeout(outage)
       const path = powerPath()
-      if (!isIn) outage = setTimeout(() => { location.hash = path },still.matches ? 0 : 650)
+      if (!isIn) outage = setTimeout(() => { location.hash = path; taken = location.hash },still.matches ? 0 : 650)
     },
     onTill: cents => {
       if (!result || $('#ledger').disabled) return

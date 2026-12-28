@@ -58,7 +58,7 @@ export function renderOffers(code, { share, java }) {
     <section>
       <h1 id="offers-title" aria-live="polite"></h1>
       <p id="offers-reason" aria-live="polite"></p>
-      <p class="offers-how">You answer for Jo. Tap Yes or No.</p>
+      <p class="offers-how">Your turn. Tap Yes or No for Jo.</p>
       <div class="offers-board">
         <div class="phone" role="region" aria-label="Jo’s app"><h2>Jo’s app</h2>
           <div class="nudges"><button data-act="a">Ask again</button><button data-act="w">Wait ${TTL} min</button><button data-act="m">Add ${dollars(TOP_UP)}</button></div>

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { showMe, unfold } from './open.js'
+import { showRun, unfold } from './open.js'
 import { readFile } from 'node:fs/promises'
 
 test('write session steps, lose a refresh reply and replay a shared run', async ({ page, context }) => {
@@ -8,7 +8,7 @@ test('write session steps, lose a refresh reply and replay a shared run', async 
   await page.emulateMedia({ reducedMotion:'reduce' })
   await page.goto('/')
   await page.getByRole('link', { name:/^Login/ }).click()
-  await showMe(page)
+  await showRun(page)
   await expect(page).toHaveURL(/#session\/L5px,L6c,L7i,L8p,1$/)
   const title = page.locator('#session-title'), reason = page.locator('#session-reason')
   const results = page.locator('.session-board tbody td:nth-child(3)')

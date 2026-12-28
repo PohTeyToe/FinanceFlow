@@ -1,5 +1,5 @@
 import './gateway.css'
-import { how, more } from './how.js'
+import { how, more, notToday } from './how.js'
 import { OPENING, dollars } from './tape.js'
 import { APPS, END, EXAMPLES, LAST, MAX_OTHERS, MAX_TAPS, PRICE, SAYS, TIMEOUT, bands, clock, explain, frameAt, headline, idle, paid, readGateway, summary, timedOut } from './gateway.js'
 import { gatewayJunit } from './gateway-export.js'
@@ -113,6 +113,7 @@ export function renderGateway(code, { share, java }) {
       <section class="paper" aria-label="Gateway settings">
         <div class="ticket-header"><h2>Try another</h2><button id="gateway-reset">Reset</button></div>
         <div class="examples" role="group" aria-label="Examples">${Object.keys(EXAMPLES).map(name => `<button>${name}</button>`).join('')}</div>
+        <p class="not-today" hidden></p>
         ${more(`<p class="gateway-result" aria-hidden="true"></p>
         <div class="field"><div class="line"><label for="gateway-lock">Cafe’s account locked for</label><output for="gateway-lock"></output></div>
           <input class="range" id="gateway-lock" type="range" min="0" max="${LAST - 1}"></div>
@@ -161,6 +162,8 @@ export function renderGateway(code, { share, java }) {
     }
     for (const b of $('#gateway-key').children) b.ariaPressed = String(b.value === settings.key)
     $('#gateway-key-note').textContent = notes[settings.key]
+    $('#gateway-key-note').hidden = !asks
+    notToday('gateway', !asks && notes[settings.key])
     $('#gateway-remove').disabled = settings.taps.length === 1
     $('#gateway-add').disabled = settings.taps.length === MAX_TAPS || settings.taps.at(-1) === LAST
     for (const b of $('#gateway-stage .examples').children) b.ariaPressed = String('gateway/'+EXAMPLES[b.textContent] === run.path)
@@ -211,8 +214,11 @@ export function renderGateway(code, { share, java }) {
   }
   function load(next) {
     settings = readGateway(next)
-    // Open on the first missing answer, when nobody can tell yet.
-    now = timedOut(settings).calls.find(call => call.status !== 'ok')?.replied ?? 0
+    // Today's app opens on the moment the money moves and the phone still has no answer.
+    // The older apps open on the first error, when nobody can tell yet.
+    const { calls } = timedOut(settings), silent = calls.find(call => call.status !== 'ok')
+    const late = settings.key === 'Q' && calls.find(call => call.status === 'late' && paid(call))
+    now = (late ? late.settled : silent?.replied) ?? 0
     rows()
     update()
   }

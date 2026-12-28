@@ -4,19 +4,20 @@
 .question h1 { font-size: clamp(44px,6.2vw,104px) !important; margin: 0 !important; text-wrap: balance }
 .question p { margin-top: 22px; max-width: 27em; font-size: clamp(18px,1.6vw,24px); line-height: 1.35; letter-spacing: -.035em; font-weight: 550; text-wrap: pretty }
 .answers { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 38px }
-.answers button { min-width: 160px; min-height: 80px !important; padding: 0 32px; border: 2.5px solid var(--ink); border-radius: 14px; background: var(--sheet); box-shadow: 0 7px var(--ink); font-size: 27px; font-weight: 850; letter-spacing: -.05em }
+.answers button { min-width: 190px; min-height: 80px !important; padding: 0 32px; border: 2.5px solid var(--ink); border-radius: 14px; background: var(--sheet); box-shadow: 0 7px var(--ink); font-size: 27px; font-weight: 850; letter-spacing: -.05em }
 .answers button:hover { background: #96edb5 }
 .answers button:active { transform: translateY(5px); box-shadow: 0 2px var(--ink) }
 .skip { min-height: 44px; margin-top: 26px; font-size: 15px; text-decoration: underline; text-underline-offset: 5px }
-.asking #thing { top: calc(50svh - 175px); right: 5vw; flex-direction: column; gap: 0 }
+.asking #thing { top: calc(50svh - 175px); right: 7vw }
 .asking #thing img { width: 320px; height: 320px; order: 0 }
-.asking #thing span { margin-top: -6px }
+.asking #thing span { display: none }
 
 /* The thing holds up the verdict. */
 #thing span:is(.right,.wrong) { padding: 5px 12px 6px; border: 2.5px solid; border-radius: 9px; transform: rotate(-3deg); background: var(--sheet); font-size: 19px; line-height: 1.15 }
 #thing .right { color: #0d5f42 }
 #thing .wrong { color: #ad3617 }
 
+.not-today { margin-top: 14px; font-size: 15px; line-height: 1.35; font-weight: 650; letter-spacing: -.02em }
 .more { margin: 14px 0 0; color: inherit; font-size: inherit; line-height: inherit; border-bottom: 1px solid var(--faint) }
 .more > summary { display: flex; align-items: center; justify-content: space-between; min-height: 52px; list-style: none; font-size: 16px; letter-spacing: -.03em }
 .more > summary::-webkit-details-marker { display: none }
@@ -24,6 +25,8 @@
 .more[open] > summary::after { content: '−' }
 .more > :last-child { border-bottom: 0 }
 .more p { margin-top: 0 }
+
+#confirm-stage .ticket-header { gap: 10px }
 
 @media (min-width: 1600px) { .asking #thing { right: 64px } }
 @media (max-width: 1120px) {
@@ -37,9 +40,11 @@
   .question h1 { font-size: min(10.2vw,60px) !important }
   .question p { margin-top: 14px; font-size: 17px }
   .answers { display: grid; grid-template-columns: 1fr 1fr; gap: 13px; margin-top: 24px }
+  .answers:has(> :nth-child(3):last-child) { grid-template-columns: repeat(3,1fr) }
   .answers button { min-width: 0; min-height: 68px !important; padding: 0 10px; font-size: 23px }
   .skip { margin-top: 16px }
   .asking #thing { margin: 4px auto 2px }
   .asking #thing img { width: 176px; height: 176px }
   #thing span:is(.right,.wrong) { display: block; font-size: 17px }
 }
+@media (max-width: 780px) and (max-height: 700px) { .asking #thing img { width: 104px; height: 104px } }

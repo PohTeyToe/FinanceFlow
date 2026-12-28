@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { showMe, unfold } from './open.js'
+import { showMe, showRun } from './open.js'
 import { readFile } from 'node:fs/promises'
 
 test.use({ timezoneId:'Asia/Kolkata' })
@@ -14,7 +14,7 @@ test('move a payment across New Year in two time zones and replay a shared run',
   expect(loaded.some(url => url.includes('months-screen'))).toBe(false)
   await page.getByRole('link', { name:/^Midnight/ }).click()
   expect(loaded.some(url => url.includes('months-screen'))).toBe(false)
-  await showMe(page)
+  await showRun(page)
   await expect(page).toHaveURL(/#month\/America\.Toronto,u,x,32\.36$/)
   const title = page.locator('#month-title'), reason = page.locator('#month-reason')
   const screen = name => page.getByRole('region', { name, exact:true })
@@ -35,6 +35,7 @@ test('move a payment across New Year in two time zones and replay a shared run',
   for (const code of ['America.Toronto,h,x,20.143', 'America.Toronto,u,_,20.60.143', 'Asia.Tokyo,h,A,20.90.143', 'Pacific.Honolulu,h,_,4.30.143']) {
     await page.goto('/#month/'+code)
     await expect(page.locator('#month-zone')).toHaveValue(code.split(',')[0].replace('.', '/'))
+    await expect(page.locator('.slides')).toBeVisible()
     for (let i = 0; i < 40; i++) {
       tops.add(await page.locator('.slides').evaluate(e => Math.round(e.getBoundingClientRect().top + scrollY)))
       names.add(await title.evaluate(e => [...e.children].some(line => line.scrollWidth > line.clientWidth)))

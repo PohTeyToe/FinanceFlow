@@ -1,5 +1,5 @@
 import './session.css'
-import { how, more } from './how.js'
+import { how, more, notToday } from './how.js'
 import { dollars } from './tape.js'
 import { ACTIONS, DEVICES, EXAMPLES, LAST, MAX_STEPS, PRICE, SAYS, clock, explain, headline, kicked, notable, readSession, trackSession } from './session.js'
 import { sessionJunit } from './session-export.js'
@@ -86,12 +86,13 @@ export function renderSession(code, { share, java }) {
       <section class="paper" aria-label="Session steps">
         <div class="ticket-header"><h2>Try another</h2><button id="session-reset">Reset</button></div>
         <div class="examples" role="group" aria-label="Examples">${Object.keys(EXAMPLES).map(name => `<button>${name}</button>`).join('')}</div>
+        <p class="not-today" hidden></p>
         ${more(`<ol class="session-steps"></ol>
         <div class="buttons"><button id="session-remove">− Last</button><button id="session-add">+ Step</button></div>
         <div class="field"><p id="overlap-label">FinanceFlow’s app</p>
           <div role="group" aria-labelledby="overlap-label" class="keys choice" id="session-share">
             <button value="1">Today</button><button value="0">Before</button></div>
-          <p class="overlap-note"></p></div>`)}
+          <p class="overlap-note">Requests share one refresh, and sending a payment never signs Jo out.</p></div>`)}
         ${how(`<p>Jo signs in on the laptop at ${clock(0)}. An access token works for ${auth.accessMinutes} minutes.
         After that the app trades its refresh token for a new pair, and the old one is gone. Tap a step to see who holds what.</p>
         <p>If a payment can’t renew the sign-in, the app keeps Jo’s form and says “${SAYS.payment}”</p>`, `<a href="${refreshSource}" target="_blank" rel="noopener">Java refresh</a>
@@ -115,8 +116,8 @@ export function renderSession(code, { share, java }) {
     $('#session-remove').disabled = settings.steps.length === 1
     $('#session-add').disabled = settings.steps.length === MAX_STEPS || settings.steps.at(-1).at === LAST
     for (const b of $('#session-share').children) b.ariaPressed = String((b.value === '1') === settings.share)
-    $('.overlap-note').textContent = settings.share ? 'Requests share one refresh, and sending a payment never signs Jo out.'
-      : 'Each request sent its own refresh, and any refused one signed Jo out.'
+    $('.overlap-note').hidden = !settings.share
+    notToday('session', !settings.share && 'FinanceFlow’s old app. Each request sent its own refresh, and any refused one signed Jo out.')
     for (const b of $('#session-stage .examples').children) b.ariaPressed = String('session/'+EXAMPLES[b.textContent] === run.path)
     settings.steps.forEach((step, i) => {
       const row = list.children[i], next = settings.steps[i + 1]?.at ?? LAST + 1, result = run.steps[i + 1]

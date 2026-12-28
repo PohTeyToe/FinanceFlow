@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { showMe, unfold } from './open.js'
+import { showRun, unfold } from './open.js'
 import { readFile } from 'node:fs/promises'
 
 test('follow two identical errors, set the delay and replay a shared run', async ({ page, context }) => {
@@ -8,11 +8,11 @@ test('follow two identical errors, set the delay and replay a shared run', async
   await page.emulateMedia({ reducedMotion:'reduce' })
   // Another experiment's example buttons stay in the page. They must not take over these.
   await page.goto('/#session')
-  await showMe(page)
+  await showRun(page)
   await expect(page.locator('#session-title')).toContainText('sign-out')
   await page.getByRole('link', { name:'Machine', exact:true }).click()
   await page.getByRole('link', { name:/^Timeout/ }).click()
-  await showMe(page)
+  await showRun(page)
   await expect(page).toHaveURL(/#gateway\/Q,12,4,0\.11\.16$/)
   const title = page.locator('#gateway-title'), reason = page.locator('#gateway-reason')
   const app = page.locator('.gateway-board tbody td:nth-child(2)'), bank = page.locator('.gateway-board tbody td:nth-child(3)')

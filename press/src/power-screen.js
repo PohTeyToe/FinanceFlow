@@ -1,5 +1,5 @@
 import './power.css'
-import { how, more } from './how.js'
+import { how, more, notToday } from './how.js'
 import { OPENING, dollars, parseAmount } from './tape.js'
 import { EXAMPLES, MAX_CUTS, label, powerCuts, readPower, story } from './power.js'
 import { powerJunit } from './power-export.js'
@@ -45,8 +45,9 @@ export function renderPower(code, { share, java }) {
       <section class="paper" aria-label="Settings">
         <div class="ticket-header"><h2>Try another</h2></div>
         <div class="examples" role="group" aria-label="Examples">${Object.keys(EXAMPLES).map(name => `<button>${name}</button>`).join('')}</div>
+        <p class="not-today" hidden></p>
         ${more(`${group('power-save', 'The bank saves…', { t:'All together', e:'Line by line' })}
-        <p class="power-rule"></p>
+        <p class="power-rule">FinanceFlow works this way. Nothing counts until the save.</p>
         ${group('power-key', 'Each try uses…', { A:'Same key', _:'No key' })}
         <p class="power-rule">A retry key tells the bank that it’s the same payment again.</p>
         <div class="line field"><label for="power-amount">Jo pays the Cafe</label>
@@ -74,8 +75,9 @@ export function renderPower(code, { share, java }) {
     for (const b of $('#power-stage .examples').children) b.ariaPressed = String(!invalid && 'power/'+EXAMPLES[b.textContent] === run.path)
     for (const b of $('#power-save').children) b.ariaPressed = String((b.value === 't') === settings.together)
     for (const b of $('#power-key').children) b.ariaPressed = String(b.value === settings.key)
-    $('#power-stage .power-rule').textContent = settings.together ? 'FinanceFlow works this way. Nothing counts until the save.'
-      : 'FinanceFlow never does this. It’s what could go wrong without one save for everything.'
+    $('#power-stage .power-rule').hidden = !settings.together
+    notToday('power', !settings.together ? 'FinanceFlow never does this. It’s what could go wrong without one save for everything.'
+      : settings.key === '_' && 'FinanceFlow’s app always sends a key.')
     paint()
   }
 

@@ -33,7 +33,7 @@ const settled = {
   receipts(code) {
     const run = checkReceipt(readReceipts(code)), [first, second, copy] = run.events
     assert.deepEqual([first.amount, second.amount, copy.status, copy.ref], [6000, 40000, 'repeat', first.ref])
-    assert.equal(first.wallet, 44000)
+    assert.deepEqual([first.wallet, copy.wallet], [44000, 4000])
     return { path:run.path, answer:yes(copy.wallet >= first.wallet) }
   },
   wallets(code) {
@@ -45,7 +45,8 @@ const settled = {
     const run = timedOut(readGateway(code)), [first] = run.calls
     assert.deepEqual([first.at, first.replied, TIMEOUT], [0, 10, 10])
     assert.notEqual(first.status, 'ok')
-    assert.ok(first.settled > first.replied)
+    assert.equal(first.settled - first.replied, 2.5)
+    assert.ok(run.calls.some(call => call.asks && call.status === 'ok' && call.receipt.ref === first.receipt.ref))
     return { path:run.path, answer:yes(paid(first)) }
   },
   confirm(code) {
@@ -57,17 +58,20 @@ const settled = {
   session(code) {
     const run = trackSession(readSession(code))
     assert.deepEqual(run.steps.map(s => s.status).slice(0, 3), ['in', 'lost', 'refused'])
-    return { path:run.path, answer:yes(run.kicked.length) }
+    assert.ok(run.steps[1].kept !== run.steps[1].held.token)
+    return { path:run.path, answer:yes(run.steps.slice(2).find(s => s.status !== 'refused').act === 'i') }
   },
   month(code) {
     const run = trackMonths(readMonths(code)), [payment] = run.payments
     assert.deepEqual([run.city, time(payment.slot), MONTHS[payment.jo]], ['Toronto', '8:00 PM', 'December'])
     assert.equal(run.summary.spending, payment.amount)
+    assert.equal(time(run.flip), '7:00 PM')
     return { path:run.path, answer:MONTHS[run.summary.month] }
   },
   spending(code) {
     const run = trackSpending(readSpending(...code.split('/')))
     assert.deepEqual([50000 - run.wallet, run.savings], [46000, 40000])
+    assert.equal(run.events[2].status, 'repeat')
     return { path:run.path, answer:dollars(run.spent) }
   },
   retry(code) {
@@ -83,13 +87,15 @@ const settled = {
   pages(code) {
     const run = readStatement(readPages(code))
     assert.equal(run.paid, 2)
+    assert.deepEqual(run.again.map(row => row.note), ['Books'])
+    assert.ok(run.missed.includes(run.retry))
     return { path:run.path, answer:['Never','Once','Twice'][run.seen] }
   },
   cache(code) {
     const run = cachedTotal(readCache(code)), [look, pay, again] = run.steps
     assert.deepEqual([look.name, pay.name, again.name, pay.amount], ['look1', 'pay', 'look2', 6000])
     assert.equal(again.at - pay.at, 1) // half a minute
-    assert.equal(again.live.total, 44000)
+    assert.deepEqual([look.shown.total, again.live.total], [50000, 44000])
     return { path:run.path, answer:dollars(again.shown.total) }
   }
 }
@@ -106,8 +112,9 @@ test('every question has the answer its run gives', () => {
   }
 })
 
-test('a question fits on one screen', () => {
-  for (const [view, { ask, set, answers }] of Object.entries(questions)) {
+test('a question fits on one screen and gets a short answer', () => {
+  for (const [view, { ask, set, answers, so, why }] of Object.entries(questions)) {
+    assert.ok(so.split(' ').length <= 7 && why.split(' ').length <= 26, view)
     const words = [ask, set, ...answers].join(' ').split(/\s+/).length
     assert.ok(words <= 40, view+' has '+words)
   }
