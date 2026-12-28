@@ -52,6 +52,9 @@ interface Payments {
   revision: string;
   send: (request: MoneyRequest) => void;
   receipt?: Transaction;
+  outcome?: 'made' | 'refused';
+  /** Ask the bank about the payment that is still open. Never sends money. */
+  check: () => void;
   dismiss: () => void;
 }
 

@@ -1,172 +1,156 @@
-import { useContext, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Skeleton } from '@mui/material';
-import useTidePlayback from '../hooks/useTidePlayback';
-import { armLoss } from '../demo/loss';
+import { lazy, Suspense, useCallback, useContext, useEffect, useState, useSyncExternalStore } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAccounts } from '../hooks/useAccounts';
-import { useQuery } from '@tanstack/react-query';
-import { PaymentContext, useTransactions } from '../hooks/useTransactions';
-import { snapshot } from '../bank/snapshot';
-import { dayLabel, days, history, startDate } from '../bank/tides';
-import { useAccountSummary } from '../hooks/useAnalytics';
 import { useAuth } from '../hooks/useAuth';
+import { PaymentContext } from '../hooks/useTransactions';
+import { completeLedger } from '../bank/snapshot';
+import { matchTransfer } from '../bank/receipt';
+import { armLoss } from '../demo/loss';
 import { ErrorAlert } from '../components/common';
 import { DemoLinks } from '../components/DemoLabel';
-import { CategoryIcon, Icon, Harbor, Shoreline, Stamp } from '../components/BankArt';
-import BalanceTide from '../components/BalanceTide';
-import { description, format, isIncoming, money as formatCurrency, signedAmount } from '../bank/format';
-import './dashboard.css';
+import { Harbour } from '../harbour/engine';
+import HarbourScene from '../harbour/HarbourScene';
+import AccountView from '../harbour/AccountView';
+import SendPanel from '../harbour/SendPanel';
+import { fault, type Draft } from '../harbour/draft';
+import { AccountType, type Account } from '../types';
+import '../harbour/harbour.css';
 
-// The sample's summary covers the last 30 days, so it also has figures on the first of a month
-const rolling = import.meta.env.MODE === 'demo';
+const demo = import.meta.env.MODE === 'demo';
+const NotePanel = demo ? lazy(() => import('../harbour/NotePanel')) : undefined;
+const kinds = { [AccountType.CHECKING]: 'Checking', [AccountType.SAVINGS]: 'Savings', [AccountType.CREDIT]: 'Credit card' };
+// Before the payment service is there, the page can still show what the accounts hold.
+const idle = { pending: undefined, receipt: undefined, outcome: undefined, send() {}, check() {}, dismiss() {} };
+// Stands in where the person has no account yet, so the sample's film still has two piers and something to send.
+const nowhere = (id: string, accountType: AccountType): Account =>
+  ({ id, accountType, accountName: kinds[accountType], accountNumber: '', balance: demo ? 1000 : 0 });
 
-function MonthlyFigure({ title, value, trend }: {
-  title: string; value: string; trend?: { percent: number; isGood: boolean };
-}) {
-  return <div>
-    <dt>{rolling ? title.replace(' This Month', '') : title}</dt>
-    <dd>{value}
-      {trend && <small className={trend.isGood ? 'positive' : ''}>
-        {trend.percent > 0 ? '↑' : '↓'} {Math.abs(trend.percent)}% vs last month
-      </small>}
-    </dd>
-  </div>;
+/** What is open lives in the address, so Back closes it and a reload keeps it. */
+function useSee() {
+  const [search, setSearch] = useSearchParams();
+  const { key } = useLocation();
+  const navigate = useNavigate();
+  const see = search.get('see') ?? '';
+  const open = useCallback((what: string, replace = false) => setSearch({ see: what }, { replace }), [setSearch]);
+  const close = useCallback(() => { if (key === 'default') setSearch({}, { replace: true }); else navigate(-1); }, [key, navigate, setSearch]);
+  useEffect(() => { window.scrollTo(0, 0); }, [see]);
+  return { see, open, close };
+}
+
+function FirstPage({ accounts }: { accounts: Account[] }) {
+  const { see, open, close } = useSee();
+  const { pending, receipt, outcome, send, check, dismiss } = useContext(PaymentContext) ?? idle;
+  const enough = accounts.length > 1;
+  const [draft, setDraft] = useState<Draft>(() => {
+    const from = accounts.find(a => a.balance >= 40) ?? accounts[0];
+    return { from: from?.id ?? '', to: accounts.find(a => a.id !== from?.id)?.id ?? '', amount: '40' };
+  });
+  // The film keeps the accounts and the amount of the last payment that was really sent.
+  const [route, setRoute] = useState(draft);
+  const from = accounts.find(a => a.id === route.from) ?? nowhere('00000000-0000-4000-8000-000000000001', AccountType.CHECKING);
+  const to = accounts.find(a => a.id === route.to) ?? nowhere('00000000-0000-4000-8000-000000000002', AccountType.SAVINGS);
+  // The film never tries to send more than there is.
+  const affordable = [Number(route.amount), 40].find(sum => sum && sum <= from.balance);
+  const payer = affordable ? from : nowhere('00000000-0000-4000-8000-000000000001', AccountType.CHECKING);
+  const [harbour] = useState(() => new Harbour(payer, to, affordable ?? 40, demo));
+  const [mine, setMine] = useState(false);
+  const [before, setBefore] = useState<[number, number]>();
+  const problem = fault(draft, accounts);
+  // The harbour changes by itself. This page only follows whose payment is on the water.
+  const own = useSyncExternalStore(harbour.subscribe, () => harbour.pay.own);
+  const amount = problem ? 0 : Number(draft.amount);
+  useEffect(() => {
+    if (see !== 'send' || !enough) return;
+    harbour.offer(amount);
+  }, [see, enough, amount, harbour]);
+  useEffect(() => see === 'send' ? () => { if (!harbour.pay.presses) harbour.finishOwn(); } : undefined, [see, harbour]);
+
+  // The bank's rule comes in after the first round is under way. Without it the film has no $900 round.
+  useEffect(() => {
+    if (!demo) return;
+    let gone = false;
+    const timer = window.setTimeout(() => void import('../guard/guard').then(({ decide, recorded }) => {
+      if (!gone) harbour.note = { amount: Number(recorded.amount), allowed: decide('note', recorded.amount, recorded.message).allowed };
+    }, () => {}), 1500);
+    return () => { gone = true; window.clearTimeout(timer); };
+  }, [harbour]);
+
+  // A real payment, sent here or left open on another page, is what the tug carries.
+  useEffect(() => {
+    if (pending?.action === 'transfer') {
+      if (!harbour.pay.own || harbour.pay.own.receipt || harbour.pay.own.refused) {
+        harbour.send({ amount: pending.amount });
+        // Sent from another page, or before a reload: the piers are this payment's accounts.
+        setRoute({ from: pending.accountId, to: pending.toAccountId!, amount: String(pending.amount) });
+      }
+      harbour.report({ lost: !!pending.unreachable });
+    } else if (!pending && harbour.pay.presses && harbour.pay.own && !harbour.pay.own.receipt) {
+      if (receipt) harbour.report({ receipt });
+      else if (outcome === 'refused') harbour.report({ refused: true });
+    }
+  }, [pending, receipt, outcome, harbour]);
+  useEffect(() => {
+    if (!receipt?.recipientAccountId || !mine) return;
+    let gone = false;
+    const date = receipt.createdAt.slice(0, 10);
+    completeLedger({ startDate: date, endDate: date }).then(rows => { if (!gone) harbour.report({ proof: matchTransfer(receipt, rows) }); }, () => {});
+    return () => { gone = true; };
+  }, [receipt, mine, harbour]);
+  // Some time after it arrived, the film goes on from the balances it left behind.
+  useEffect(() => {
+    if (!own || pending || !harbour.pay.presses) return;
+    const timer = window.setTimeout(() => { if (mine) dismiss(); setMine(false); harbour.finishOwn(); }, demo ? 9000 : 60_000);
+    return () => window.clearTimeout(timer);
+  }, [own, mine, pending, dismiss, harbour]);
+  useEffect(() => { if (demo && !mine && !pending && !own) harbour.use(payer, to, affordable ?? 40); });
+
+  function press() {
+    if (pending) { if (demo || own) harbour.press(); if (pending.unreachable) check(); return; }
+    if (see !== 'send' && demo) { harbour.press(); return; }
+    if (see !== 'send') { open('send'); return; }
+    if (problem || !enough) return;
+    setBefore([accounts.find(a => a.id === draft.from)!.balance, accounts.find(a => a.id === draft.to)!.balance]);
+    // Fog on the way back really loses the sample bank's first reply. The app then asks about the same payment.
+    if (demo && harbour.fog.back.on) armLoss('late');
+    setRoute(draft); setMine(true);
+    harbour.send({ amount });
+    send({ action: 'transfer', data: { fromAccountId: draft.from, toAccountId: draft.to, amount } });
+    close();
+  }
+
+  if (see === 'all' || accounts.some(a => a.id === see)) {
+    return <AccountView accounts={accounts} selected={see} open={id => open(id, true)} close={close} />;
+  }
+  const real: [number, number] = [from.balance, to.balance];
+  const kind = (a: Account) => from.accountType === to.accountType ? a.accountName : kinds[a.accountType] ?? a.accountName;
+  return <>
+    <HarbourScene harbour={harbour} running mine={mine}
+      names={[kind(from), kind(to)]} balances={own || !demo ? real : undefined} before={mine ? before : undefined}
+      sendAmount={see === 'send' ? amount : undefined}
+      onPress={press} disabled={!demo && !enough}
+      onPier={accounts.length ? side => open(accounts.find(a => a.id === (side ? to : from).id)?.id ?? 'all') : undefined}
+      onNote={demo && see !== 'note' ? () => open('note') : undefined}
+      onOwn={enough && see !== 'send' && !pending ? () => { setMine(false); open('send'); } : undefined}>
+      {!enough && !demo && <NewAccount first={!accounts.length} />}
+      {see === 'send' && enough && <SendPanel accounts={accounts} draft={draft} change={setDraft} close={close} />}
+      {see === 'note' && NotePanel && <Suspense fallback={null}><NotePanel harbour={harbour} close={close} /></Suspense>}
+    </HarbourScene>
+    {demo && <DemoLinks />}
+  </>;
+}
+
+function NewAccount({ first }: { first: boolean }) {
+  const navigate = useNavigate();
+  return <section className="slip"><button className="chip" onClick={() => navigate('/accounts')}>
+    {first ? 'Create your first account' : 'Open a second account to send between them'}</button></section>;
 }
 
 export default function Dashboard() {
   const { user } = useAuth();
-  const navigate = useNavigate();
-  const payments = useContext(PaymentContext);
-  const { data: current, error: accountsError, refetch } = useAccounts();
-  const { data: summary, error: summaryError, refetch: refreshSummary } = useAccountSummary();
-  const { data, error: historyError, refetch: refreshHistory } = useTransactions({ size: 5 });
-  const [selected, setSelected] = useState('');
-  const start = startDate(new Date());
-  const feed = useQuery({ queryKey: ['transactions', 'tide', start], queryFn: () => snapshot(start) });
-  const loaded = !feed.error && !feed.isFetching ? feed.data : undefined;
-  const accounts = loaded?.accounts ?? current;
-  const transactions = data?.content ?? [];
-  const account = accounts?.find(a => a.id === selected);
-  const tide = useMemo(() => history(account ? [account] : accounts ?? [], loaded?.entries ?? [], new Date()),
-    [account, accounts, loaded]);
-  const empty = accounts?.length === 0;
-  const playback = useTidePlayback(tide, !!loaded && !!accounts?.length);
-  const { index, select } = playback;
-  const live = index === days - 1 || !loaded || !accounts?.length;
-  const owed = accounts?.reduce((sum, a) => sum + Math.max(0, -Math.round(a.balance * 100)), 0) ?? 0;
-  const totalBalance = accounts?.reduce((sum, account) => sum + account.balance, 0) || 0;
-  const { date, balance: close } = tide[live ? days - 1 : index];
-  const balance = live ? account?.balance ?? totalBalance : close;
-  const dateLabel = dayLabel(date);
-  const cash = (action: string) => navigate('/transactions?' + new URLSearchParams({
-    action, ...(account && { account: account.id }),
-  }));
-  const from = account && account.balance >= 40 ? account : accounts?.find(a => a.balance >= 40);
-  const to = accounts?.find(a => a.id !== from?.id);
-  const totalExpenses = summary?.thisMonthSpending || 0;
-  const spendingChangePercent = summary?.comparedToLastMonth || 0;
-
+  const { data: accounts, error, refetch } = useAccounts();
   return <>
-    <section className={empty ? 'overview no-accounts' : 'overview'}>
-      <Harbor />
-      <div className="headline">
-        <h1 className="sr-only">Welcome back, {user?.firstName}</h1>
-        {!empty && !feed.error && <p className="tide-intro">90 days · More water means more money.</p>}
-        <div className="balance-label">
-          {accounts?.length ? <label><b>{account?.accountName || 'Total balance'}</b> <Icon name="down" size={17} />
-            <select aria-label="Balance for" value={account?.id ?? ''} onChange={e => { select(days - 1); setSelected(e.target.value); }}>
-              <option value="">Total balance</option>
-              {accounts?.map(a => <option key={a.id} value={a.id}>{a.accountName} · {a.accountNumber}</option>)}
-            </select>
-          </label> : 'Total balance'}
-          {!empty && <span> · {live ? 'Today' : dateLabel}</span>}{balance < 0 && <span> · Debt</span>}
-        </div>
-        <div className={'balance' + (formatCurrency(balance).length > 12 ? ' compact' : '')}>
-          {accounts && (!playback.playing || loaded || feed.error || empty) ? formatCurrency(balance) : '—'}
-        </div>
-        {empty ? <button className="solid" onClick={() => navigate('/accounts')}>Create your first account</button> :
-          <div className="actions">
-          <button className="solid" aria-label="Transfer money" onClick={() => navigate('/transfer', { state: { from: account?.id } })}>
-            <Icon name="transfer" />Transfer
-          </button>
-          <button disabled={!!payments?.pending} className="glass" onClick={() => cash('deposit')}>
-            <Icon name="deposit" />Deposit
-          </button>
-          <button disabled={!!payments?.pending} className="glass" onClick={() => cash('withdraw')}>
-            <Icon name="withdraw" />Withdraw
-          </button>
-        </div>}
-        {import.meta.env.MODE === 'demo' && payments && from && to && <button className="try-lost"
-          aria-description={`Move $40 of made-up money from ${from.accountName} to ${to.accountName}.`}
-          disabled={!!payments.pending} onClick={() => {
-            armLoss('late');
-            payments.send({ action: 'transfer', data: { fromAccountId: from.id, toAccountId: to.id, amount: 40 } });
-            navigate('/transfer');
-          }}>
-          Send $40. What if the reply is late?
-        </button>}
-      </div>
-      {accounts?.length && loaded ? <BalanceTide tide={tide} playback={playback} /> :
-        <>
-          {!empty && <div className="tide-fallback">
-            {feed.error ? <ErrorAlert message="Failed to load balance history" onRetry={() => feed.refetch()} /> :
-              !accountsError && <span role="status">Loading balances…</span>}
-          </div>}
-          <Shoreline />
-        </>}
-    </section>
-
-    <div className="wrap ledgers">
-      <section>
-        <div className="ledger-title"><h2>Accounts today</h2>
-          <button onClick={() => navigate('/accounts')}>View all <Icon name="next" size={17} /></button></div>
-        {!accountsError && owed > 0 && <p className="debt-note">Your total includes <strong>{formatCurrency(owed / 100)}</strong> of debt.</p>}
-        {accountsError ? <ErrorAlert message="Failed to load accounts" onRetry={() => refetch()} /> :
-          !accounts ? <Skeleton height={200} /> :
-          empty ? <p className="empty">No accounts yet</p> :
-          accounts.slice(0,4).map(account =>
-            <button className="ledger-row account" key={account.id}
-              onClick={() => navigate('/transactions?account=' + encodeURIComponent(account.id))}>
-              <Stamp account={account} />
-              <span className="row-label"><strong>{account.accountName}</strong>
-                <small>{account.accountType.toLowerCase()} · {account.accountNumber}</small></span>
-              <b className="value">{formatCurrency(account.balance)}</b><Icon name="right" size={16} />
-            </button>)}
-        <div className="monthly">
-          <div className="ledger-title"><h2>{rolling ? 'Last 30 days' : 'This month'}</h2>
-            <button aria-label="View analytics" onClick={() => navigate('/analytics')}>Analytics <Icon name="next" size={17} /></button></div>
-          {summaryError ? <ErrorAlert message="Failed to load analytics" onRetry={() => refreshSummary()} /> :
-            !summary ? <Skeleton height={64} /> : <dl>
-              <MonthlyFigure title="Income This Month" value={formatCurrency(summary.thisMonthIncome || 0)} />
-              {totalExpenses ? <>
-                <MonthlyFigure title="Expenses This Month" value={formatCurrency(totalExpenses)}
-                  trend={spendingChangePercent !== 0 ? {
-                    percent: spendingChangePercent,
-                    isGood: spendingChangePercent < 0,
-                  } : undefined} />
-                <MonthlyFigure title="Top category" value={summary.topSpendingCategory || 'Uncategorized'} />
-              </> : <MonthlyFigure title="Expenses This Month" value="No spending yet" />}
-            </dl>}
-        </div>
-      </section>
-      <section>
-        <div className="ledger-title"><h2>Recent transactions</h2>
-          <button onClick={() => navigate('/transactions')}>View all <Icon name="next" size={17} /></button></div>
-        {historyError ? <ErrorAlert message="Failed to load transactions" onRetry={() => refreshHistory()} /> :
-          !data ? <Skeleton height={200} /> :
-          !transactions.length ? <p className="empty">No transactions found</p> :
-          transactions.map(row => <button className="ledger-row activity" key={row.id}
-            onClick={() => navigate('/transactions?account=' + encodeURIComponent(row.accountId))}>
-            <span className="symbol"><CategoryIcon category={row.category} /></span>
-            <span className="row-label"><strong>{description(row)}</strong>
-              <small>{row.category || row.transactionType.toLowerCase()} · <time dateTime={row.createdAt}>
-                {format(new Date(row.createdAt), 'MMM dd, yyyy • h:mm a')}
-              </time></small></span>
-            <span className={'value' + (isIncoming(row) ? ' positive' : '')}>{signedAmount(row)}
-              <small className={import.meta.env.MODE === 'demo' && row.status === 'COMPLETED' ? 'sr-only' : ''}>{row.status.toLowerCase()}</small></span>
-          </button>)}
-      </section>
-    </div>
-    {rolling && <DemoLinks />}
+    <h1 className="sr-only">Welcome back, {user?.firstName}</h1>
+    {accounts ? <FirstPage accounts={accounts} /> : <div className="harbour empty">
+      {error ? <ErrorAlert message="Failed to load accounts" onRetry={() => refetch()} /> : <span role="status">Loading accounts…</span>}</div>}
   </>;
 }

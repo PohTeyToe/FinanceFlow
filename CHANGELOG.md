@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The bank app opens on the question a hanging payment raises: did the money go? A tug carries $40 across the harbour, and fog can stop the money on the way out or the news on the way back. Pressing Send again only asks, so ten presses are still one payment. A second layer lets the bank's own `TransferPolicy` decide about a $900 payment from a note. The 90 days of balances moved behind the piers, one account at a time or all together, and you can send your own amount from the first page. A second tab that settles the same payment again no longer clears the receipt in the first one (#109).
+
 - The harbour plays 90 days of balances once. The standalone demo can now show a late $40 reply and both account balances in one click (#107).
 
 - The bank app now charts 90 days of balances in the harbour, follows payments across a lost reply, and has a separate standalone demo with made-up accounts (#99). financeflow-landing.vercel.app serves that demo instead of redirecting to the guard demo (`docs/landing-redirect.md`).

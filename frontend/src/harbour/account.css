@@ -1,0 +1,67 @@
+/* What lies behind a pier. Same night, same inks, and the tide in the middle. */
+.account-view {
+  --depth: clamp(110px, 27svh, 300px); --table: 122px; --inset: 13%; --boat: clamp(104px, 21svh, 200px);
+  background: #1b4a60; color: #f6efdb; font-family: Archivo, 'DM Sans', sans-serif; padding-top: 86px; min-height: 100svh;
+}
+.bank .account-view :is(h2, .balance) { font-family: inherit; letter-spacing: -.015em; }
+.account-view button { font-family: inherit; }
+.account-view .headline { position: relative; width: min(87%, 1240px); margin: 0 auto; padding: 6px 0 clamp(14px, 3svh, 34px); display: grid; justify-items: start; }
+.to-harbour { position: relative; min-height: 40px; color: #d3e2dc; }
+.to-harbour:hover { color: #fff; }
+.balance-label { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 40px; font-size: 19px; font-weight: 620; }
+.balance-label label { position: relative; display: flex; gap: 6px; align-items: center; min-height: 40px; }
+.balance-label label:has(select:focus-visible) { outline: 3px solid #ffdc63; outline-offset: 2px; }
+.balance-label label:hover b { text-decoration: underline; text-underline-offset: 4px; }
+.balance-label select { cursor: pointer; position: absolute; width: 100%; height: 100%; inset: 0; opacity: 0; font: inherit; color: #0d2c40; }
+.account-view .balance { font-weight: 780; font-size: clamp(46px, min(8.4vw, 12svh), 108px); line-height: 1.02; font-variant-numeric: tabular-nums; }
+.account-view .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.account-view .actions button { min-height: 44px; padding: 0 18px; border-radius: 10px; background: #f6efdb; color: #0d2c40; }
+.account-view .actions button:hover:not(:disabled) { background: #fff; }
+.account-view .actions button:disabled { background: #35727f; color: #f6efdb; }
+.tide-fallback { height: calc(var(--depth) + var(--table)); display: grid; place-items: center; background: #17475d; }
+.behind { width: min(87%, 1240px); margin: 0 auto; padding: 34px 0 60px; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); gap: 0 8%; }
+.account-view .overview { border-bottom: 10px solid #6fa3a3; }
+.bank:has(.account-view) { background: #0f3145; }
+.account-view { background: linear-gradient(#1b4a60 60svh, #0f3145 60svh); }
+.behind .title { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+.bank .behind h2 { font-size: 27px; font-weight: 720; }
+.behind .title button { min-height: 40px; color: #d3e2dc; gap: 5px; white-space: nowrap; }
+.behind .title button:hover { color: #fff; text-decoration: underline; text-underline-offset: 4px; }
+.behind ul { list-style: none; margin: 0; padding: 0; }
+.moves li { display: flex; align-items: center; gap: 14px; padding: 13px 0; border-bottom: 1px solid #1d5368; }
+.moves li > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.moves strong { display: block; font-weight: 640; font-size: 17px; }
+.moves time, .behind small { display: block; font-size: 14px; color: #b9d3c9; font-weight: 500; }
+.behind b { font-weight: 700; font-size: 18px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.moves .in { color: #a9e0c4; }
+.holdings button { width: 100%; justify-content: space-between; text-align: left; padding: 11px 0; border-bottom: 1px solid #1d5368; font-weight: 640; }
+.holdings button:hover { background: #1d5368; box-shadow: 10px 0 #1d5368, -10px 0 #1d5368; }
+.holdings [aria-current] span { text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 2px; }
+.debt-note { margin-top: 10px; color: #d3e2dc; }
+.monthly { margin-top: 30px; }
+.monthly dl { display: flex; flex-wrap: wrap; gap: 10px 30px; }
+.monthly dt { color: #b9d3c9; font-size: 14px; }
+.monthly dd { font-size: 20px; font-weight: 700; }
+@media (max-width: 700px) {
+  .account-view .actions { flex-wrap: nowrap; }
+  .account-view .actions button { padding: 0 11px; font-size: 15px; gap: 5px; }
+}
+@media (max-width: 850px) {
+  .account-view { padding-top: 92px; --inset: 15%; --depth: clamp(96px, 20svh, 220px); }
+  /* At high tide the tug needs sky above the buttons. */
+  .account-view .tide { margin-top: calc(var(--boat) * .46); }
+  .behind { display: block; padding-top: 24px; }
+  .behind > section + section { margin-top: 34px; }
+  .balance-label { font-size: 17px; }
+}
+@media (max-width: 850px) and (max-height: 640px) {
+  .account-view { padding-top: 74px; --depth: 88px; }
+  .account-view .tide { margin-top: calc(var(--boat) * .38); }
+}
+@media (max-height: 520px) {
+  .account-view { --depth: 70px; --table: 108px; --boat: 84px; padding-top: 52px; }
+  .account-view .tide { margin-top: 26px; }
+  .account-view .headline { grid-template-columns: auto auto 1fr; column-gap: 20px; align-items: center; padding-block: 0 6px; }
+  .account-view .actions { margin: 0; justify-self: end; flex-wrap: nowrap; }
+  .account-view .balance { font-size: 38px; }
+}

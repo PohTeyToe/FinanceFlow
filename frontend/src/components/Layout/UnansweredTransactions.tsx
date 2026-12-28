@@ -25,12 +25,13 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
   const [online, setOnline] = useState(navigator.onLine);
   const [checking, setChecking] = useState(false);
   const checkInProgress = useRef(false);
+  const answered = useRef<string>();
   const refresh = useRefreshBalances();
   const refreshOnReturn = useRef(false);
   const sent = journal.open.find((entry) => entry.userId === userId);
   // Read the cache on other screens. A reload can lose the account name while a payment is open.
   const { data: accounts } = useAccounts(sent && online && !document.hidden ? 'missing' : false);
-  const dismiss = () => setAnswer(undefined);
+  const dismiss = useCallback(() => setAnswer(undefined), []);
 
   // Keep the new notice below the fixed header, including when a dialog returns focus
   // or a transfer form unmounts on a small screen.
@@ -50,7 +51,11 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
     if (retired && next.result && previous.revision !== next.revision) {
       decision = decision ? { ...decision, toAccountId: retired.toAccountId } : { ...retired, ...next.result };
     }
-    if (decision || next.open.some((entry) => entry.userId === userId) || previous.revision !== next.revision) {
+    // Storage reaches other tabs with a delay. One of them can settle a payment again that this tab has just
+    // answered: the same key, the same result, only a new revision. The receipt on screen still stands.
+    const repeated = !decision && next.result?.key === answered.current && !!answered.current;
+    if (decision) answered.current = next.result?.key;
+    if (decision || next.open.some((entry) => entry.userId === userId) || (previous.revision !== next.revision && !repeated)) {
       setAnswer(decision);
       setProblem(undefined);
     }
@@ -170,7 +175,8 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
       activeRequestKey: online && !problem && !sent?.unreachable ? sent?.key : undefined,
       pending, pendingNotice, waitingToSend: !!queued && !sent,
       preparing: !!queued && !sent && !waitingForTab && online,
-      revision: journal.revision, send, receipt, dismiss, draft: answer?.draft, notice,
+      revision: journal.revision, send, receipt, dismiss, draft: answer?.draft, notice, check,
+      outcome: answer && (made ? 'made' : 'refused'),
     }}>
       {damaged && (
         <Alert severity="warning" sx={{ mb: 2 }} onClose={() => setDamaged(false)}>

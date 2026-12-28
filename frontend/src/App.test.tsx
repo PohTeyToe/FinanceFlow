@@ -316,3 +316,15 @@ test.each(['focus', 'online', 'pageshow', 'visibilitychange'])(
     expect(bank.checks).toEqual([key]);
   }
 );
+
+test('another tab settling the same payment again keeps the receipt on screen', async () => {
+  await openApp(bank, '/transfer');
+  await submit('Confirm Transfer');
+  await screen.findByText('Transfer Successful!');
+  // The other tab read storage a moment too early, asked about the same key and saved the same answer.
+  const [key] = bank.keys;
+  localStorage.setItem('unansweredTransfers', JSON.stringify({ revision: 'again', open: [], result: { key, made: true } }));
+  await act(async () => { window.dispatchEvent(new StorageEvent('storage', { key: 'unansweredTransfers' })); });
+  await wait(100);
+  expect(screen.queryByText('Transfer Successful!')).not.toBeNull();
+});

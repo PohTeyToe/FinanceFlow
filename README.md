@@ -3,7 +3,7 @@
 A Spring Boot banking backend I'm turning into a place where an AI assistant can read everything about your money and still can't move a dollar on its own.
 
 **Live:**
-- [The bank app](https://financeflow-landing.vercel.app/) with made-up money: drag a tugboat through 90 days of balances, then see what the app does when the bank answers a transfer late. It runs entirely in your browser.
+- [The bank app](https://financeflow-landing.vercel.app/) with made-up money: a tug carries your $40 across a harbour. Put fog on the way out or on the way back, press Send as often as you like, and it still moves once. Then try to get past the bank with a $900 payment that a note asked an AI for, or open a pier to see 90 days of an account. It runs entirely in your browser.
 - [FinanceFlow guard demo](https://financeflow-guard.vercel.app/): watch Claude try to send $900 that a scam note asked for, and the bank's Java check refuse. Then change the amount, the recipient or your own message, and the real `TransferPolicy` code reruns in your browser. The Claude conversations are replays of real recorded runs. ([PR #34](https://github.com/PohTeyToe/FinanceFlow/pull/34))
 - [The Retry Machine](https://pohteytoe.github.io/FinanceFlow/) runs this repo's real transfer and idempotency code in your browser. Retry a $60 payment six times with and without an idempotency key and watch where the money goes, replay recorded PostgreSQL races, or check another agent's transfer decisions against the Java policy.
 
