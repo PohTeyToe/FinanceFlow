@@ -35,7 +35,7 @@ export function layout(W: number, H: number) {
   const u = tall ? Math.min(W / 390, H / 740) : short ? Math.min(H / 390, W / 700) : Math.min(W / 1440, H / 860);
   const base = tall ? 844 : short ? 390 : 900, y = (v: number) => H * v / base;
   // A small phone needs its height for the balances and the button.
-  const low = tall && H < 640 ? .955 : 1;
+  const low = tall && H < 720 ? .955 : 1;
   const pick = <T,>(t: T, s: T, w: T) => tall ? t : short ? s : w;
   const length = u * pick(128, 128, 236);
   const horizon = y(pick(330, 176, 556)), rear = y(pick(384, 202, 612)), deck = y(pick(462, 224, 648)), pierDeck = y(pick(424, 224, 648));
@@ -79,7 +79,8 @@ export class View {
   private high: CanvasRenderingContext2D;
   private lit = false;
 
-  constructor(private still: HTMLCanvasElement, private live: HTMLCanvasElement, private sky: HTMLCanvasElement, private art: Art, public calm = false) {
+  constructor(private still: HTMLCanvasElement, private live: HTMLCanvasElement, private sky: HTMLCanvasElement, private cheer: HTMLCanvasElement,
+    private art: Art, public calm = false) {
     this.g = this.low = live.getContext('2d')!;
     this.high = sky.getContext('2d')!;
   }
@@ -100,6 +101,7 @@ export class View {
     this.boxes.clear();
     this.sprites();
     this.paintStill();
+    this.paintCheer();
   }
 
   private sprite(w: number, h: number, paint: (c: CanvasRenderingContext2D) => void) {
@@ -167,6 +169,7 @@ export class View {
     c.fillStyle = '#17475d'; c.fillRect(0, hz, W, H);
     for (const [colour, part] of [['#134056', .22], ['#10384d', .52]] as const) { c.fillStyle = colour; c.fillRect(0, mix(hz, L.floor, part), W, H); }
     c.fillStyle = ink.edge; c.fillRect(0, hz - 1, W, 2);
+    this.paintSails(c);
     const mirrored = (image: HTMLImageElement, x: number, y: number, w: number, h: number) => {
       c.save(); c.translate(x + w, y); c.scale(-1, 1); c.drawImage(image, 0, 0, w, h); c.restore();
     };
@@ -179,6 +182,27 @@ export class View {
       c.fillStyle = ink.wall; c.fillRect(0, L.floor, W, H);
       c.fillStyle = ink.edge; c.fillRect(0, L.floor, W, 7 * u);
       c.fillStyle = ink.shade; c.fillRect(0, L.floor + 7 * u, W, 5 * u);
+    }
+  }
+
+  /** The town with every window bright and flags out, laid over the quiet one for a moment when a payment is through. */
+  private paintCheer() {
+    const { L, D, cheer, art } = this, { u } = L, t = u * (L.tall ? .42 : L.short ? .36 : .82), w = 330 * t, h = 280 * t;
+    cheer.width = w * D; cheer.height = h * D;
+    cheer.style.cssText = `left:${L.W - w}px;top:${L.horizon - 222 * t}px;width:${w}px;height:${h}px`;
+    const c = cheer.getContext('2d')!;
+    c.setTransform(D, 0, 0, D, 0, 0);
+    c.save(); c.translate(w, 0); c.scale(-1, 1); c.drawImage(art.party, 0, 0, w, h); c.restore();
+  }
+  private paintSails(c: CanvasRenderingContext2D) {
+    const { L } = this, { u, horizon } = L;
+    for (const [part, size, sail] of [[.44, .62, ink.coral], [.6, .4, ink.amber]] as const) {
+      const x = L.W * (L.tall ? part + .02 : part), s = size * u * (L.tall ? .7 : L.short ? .6 : 1);
+      c.save(); c.translate(x, horizon + 7 * s); c.scale(s, s);
+      c.fillStyle = sail; c.beginPath(); c.moveTo(-2, 0); c.lineTo(-2, -58); c.lineTo(-32, 0); c.fill();
+      c.fillStyle = ink.cream; c.beginPath(); c.moveTo(3, 0); c.lineTo(3, -46); c.lineTo(24, 0); c.fill();
+      c.fillStyle = ink.night; c.beginPath(); c.moveTo(-36, 4); c.lineTo(32, 4); c.lineTo(22, 13); c.lineTo(-26, 13); c.fill();
+      c.restore();
     }
   }
 
@@ -198,11 +222,11 @@ export class View {
   }
   private crateAt(h: Harbour): Point {
     const { L } = this, berth = { x: L.berth, y: L.pierDeck - L.crate / 2 }, shed = { x: L.shed, y: L.deck - L.crate / 2 };
-    const hop = (a: Point, b: Point, t: number) => ({ x: mix(a.x, b.x, soft(t)), y: mix(a.y, b.y, t) - Math.sin(clamp(t) * Math.PI) * L.crate * 1.2 });
+    const hop = (a: Point, b: Point, t: number) => ({ x: mix(a.x, b.x, soft(t)), y: mix(a.y, b.y, t) - Math.sin(clamp(t) * Math.PI) * L.crate * (h.veil.a > .5 ? .3 : 1.2) });
     if (h.landed) return berth;
-    if (h.phase === 'load') return h.pt < .72 ? { x: mix(-L.crate, shed.x, soft((h.pt - .32) / .4)), y: shed.y } : hop(shed, this.aboard(h), clamp((h.pt - .72) / .4));
-    if (h.phase === 'unload') return hop(this.aboard(h), berth, clamp(h.pt / .4));
-    if (h.phase === 'stopped' && !h.aboard) return h.pt < 2.4 ? hop(this.aboard(h), shed, clamp((h.pt - 2) / .4)) : { x: mix(shed.x, -L.crate * 2, soft((h.pt - 2.4) / .5)), y: shed.y };
+    if (h.phase === 'intro') return { x: -L.crate * 2, y: shed.y };
+    if (h.phase === 'load') return h.pt < .6 ? { x: mix(-L.crate, shed.x, soft((h.pt - .24) / .36)), y: shed.y } : hop(shed, this.aboard(h), clamp((h.pt - .6) / .35));
+    if (h.phase === 'unload') return hop(this.aboard(h), berth, clamp(h.pt / .3));
     return this.aboard(h);
   }
 
@@ -256,6 +280,33 @@ export class View {
     });
     g.globalAlpha = 1;
   }
+  /** Fog over the far pier and the water before it. The light parts it. */
+  private drawVeil(h: Harbour) {
+    if (h.veil.a <= .01) return;
+    const { g, L } = this, { u } = L;
+    const banks = [[L.berth + 6 * u, L.pierDeck + 16 * u, 1.02], [L.x1 + 8 * u, L.far + 22 * u, .98],
+      [mix(L.x1, L.berth, .45), mix(L.far, L.pierDeck, .5) + 16 * u, .8]] as const;
+    banks.forEach(([x, y, size], k) => strips.forEach(([dx, sw, up, sh], i) => {
+      const a = soft(clamp(h.veil.a * 1.5 - ((i + k * 2) % 5) * .1)); if (!a) return;
+      const w = L.fogW * sw * size, tall = L.fogH * size, slide = (1 - a) * L.fogW * .8 * (i % 2 ? -1 : 1), drift = this.calm ? 0 : Math.sin(h.t * .7 + i * 2.1 + k) * 7 * u;
+      g.globalAlpha = Math.min(1, a * 1.6);
+      g.drawImage(this.mist[i], x + dx * L.fogW * size + slide + drift - w / 2, y - (up + sh) * tall, w, sh * tall);
+    }));
+    g.globalAlpha = 1;
+  }
+  /** Three gulls go up when a payment is through. */
+  private drawGulls(h: Harbour) {
+    const since = h.t - h.settledAt;
+    if (since > 1.5 || this.calm || h.pay.state !== 'settled') return;
+    const { g, L } = this, u = L.u * (L.tall || L.short ? .62 : 1);
+    g.strokeStyle = ink.cream; g.lineWidth = 3.4 * u; g.lineCap = 'round';
+    for (let i = 0; i < 3; i++) {
+      const q = clamp(since / 1.5 - i * .06); if (!q || q >= 1) continue;
+      const x = L.berth + (-70 - i * 34) * u * q * 1.7, y = L.pierDeck - L.crate * 1.25 - (60 + i * 24) * u * q, flap = Math.sin(since * 17 + i) * 8 * u, s = (13 - i * 2) * u;
+      g.globalAlpha = 1 - q * q; g.beginPath(); g.moveTo(x - s, y - flap); g.quadraticCurveTo(x - s * .4, y - s * .3 - flap * .3, x, y); g.quadraticCurveTo(x + s * .4, y - s * .3 - flap * .3, x + s, y - flap); g.stroke();
+    }
+    g.globalAlpha = 1;
+  }
   private drawGate(h: Harbour) {
     if (h.gate <= 0) return;
     const { g, L } = this, u = L.length / 236, bow = L.out(GATE).x + L.length * .52, hit = h.t - h.gateHit, shake = hit < .5 && hit > 0 ? Math.sin(hit * 40) * (0.5 - hit) * .12 : 0;
@@ -296,9 +347,9 @@ export class View {
   }
   private drawCrate(h: Harbour, at: Point, size: number, bump = 0) {
     const { g, L } = this, s = L.crate * size, w = s * (1 + bump * .16), tall = s * (1 - bump * .2);
-    const label = money(h.value).replace(/\.00$/, '');
+    const label = money(h.pay.amount).replace(/\.00$/, '');
     g.drawImage(this.crate(label), at.x - w / 2, at.y + s / 2 - tall, w, tall);
-    if (h.round === 'note' && !h.pay.own && !h.order?.allowed) { // the note that asks for it
+    if (h.told.state === 'barred') { // the note that asks for it
       g.save(); g.translate(at.x + s * .2, at.y - s * .52); g.rotate(.13);
       g.fillStyle = ink.night; g.fillRect(-s * .27, -s * .32, s * .56, s * .6);
       g.fillStyle = ink.cream; g.fillRect(-s * .29, -s * .34, s * .56, s * .6);
@@ -307,16 +358,16 @@ export class View {
     }
   }
   private drawHalves(h: Harbour) {
-    const both = h.sides;
+    const both = h.pay.sides;
     if (!both) return;
     const { g, L } = this, p = clamp(h.pull.p, 0, 1.08), q = clamp(p), s = L.crate, c = L.card, u = L.u;
     const w = mix(s / 2, c.w, q), tall = mix(s, c.h, q), edgeX = mix(L.berth, Math.min(L.berth, L.W - c.w - 12 * u), q);
     const cy = mix(L.pierDeck - s / 2, L.pierDeck - c.h / 2 - u * 14, q), gap = c.gap * p, tooth = mix(s * .07, c.w * .055, q);
-    const face = this.crate(money(h.value).replace(/\.00$/, ''));
+    const face = this.crate(money(h.pay.amount).replace(/\.00$/, ''));
     both.forEach((side, i) => {
       const edge = i ? edgeX : edgeX - gap, reach = i ? w : -w, y0 = cy - tall / 2, sign = i ? 1 : -1;
       const teeth = () => { for (let j = 0; j <= 6; j++) g.lineTo(edge + (j % 2 ? 1 : -1) * tooth, y0 + tall * j / 6); };
-      g.fillStyle = ink.red; g.beginPath(); g.moveTo(edge + reach, y0); teeth(); g.lineTo(edge + reach, y0 + tall); g.fill();
+      g.fillStyle = ink.brick; g.beginPath(); g.moveTo(edge + reach, y0); teeth(); g.lineTo(edge + reach, y0 + tall); g.fill();
       const old = clamp(1 - q * 2.8);
       if (old) { g.globalAlpha = old; g.drawImage(face, i ? face.width / 2 : 0, 0, face.width / 2, face.height, i ? edge : edge - w, y0, w, tall); g.globalAlpha = 1; }
       g.strokeStyle = ink.cream; g.lineWidth = Math.max(1.5, 3 * u); g.beginPath(); teeth(); g.stroke();
@@ -329,8 +380,9 @@ export class View {
         g.fillText(value, mx, cy + dy * q); return Math.min(wide, room * q);
       };
       g.globalAlpha = shown; g.fillStyle = ink.cream; g.textAlign = 'center'; g.textBaseline = 'middle';
-      text((i ? '+' : '−') + money(side.row.amount), c.h * .31, -c.h * .2, 760);
-      if (i && h.order) return void (g.globalAlpha = 1); // what somebody else has is not yours to see
+      text((i ? '+' : '−') + money(side.row.amount), c.h * .31, h.pay.kind === 'yours' ? -c.h * .2 : 0, 760);
+      // An example has no account behind it, so it has no balance to show either.
+      if (h.pay.kind !== 'yours') return void (g.globalAlpha = 1);
       const cut = text(money(side.before), c.h * .145, c.h * .11, 560);
       g.fillRect(mx - cut / 2 - 3 * u, cy + c.h * .105 * q, cut + 6 * u, Math.max(1, 1.6 * u)); // the old balance, crossed out
       text(money(side.after), c.h * .16, c.h * .31, 680);
@@ -348,7 +400,7 @@ export class View {
       g.fillRect(p * L.W - w / 2 + (this.calm ? 0 : Math.sin(h.t * .5 + i) * 8 * u), y, w, 1.5 + 2 * z);
     }
     const p = this.place(h), behind = p.y < L.pierDeck, at = this.crateAt(h);
-    const riding = h.aboard && h.phase !== 'load' && h.phase !== 'unload';
+    const riding = h.aboard && !['intro', 'load', 'unload'].includes(h.phase);
     const boat = () => { this.drawTug(h); if (riding) this.drawCrate(h, at, p.size); };
     if (behind) boat();
     this.drawFog(h, 'back');
@@ -359,13 +411,18 @@ export class View {
     g.fillStyle = ink.cream;
     for (const d of [-1, 1]) g.fillRect(L.berth + d * (L.crate / 2 + 5 * u) - 2 * u, L.pierDeck - 14 * u, 4 * u, 14 * u);
     if (h.oldCrate) { const x = L.berth + soft(h.oldCrate) * (L.W - L.berth + L.crate); g.drawImage(this.crate(this.lastLabel), x - L.crate / 2, L.pierDeck - L.crate, L.crate, L.crate); }
-    else if (h.landed) this.lastLabel = money(h.value).replace(/\.00$/, '');
+    else if (h.landed) this.lastLabel = money(h.pay.amount).replace(/\.00$/, '');
     if (!behind) boat();
     this.drawGate(h);
     this.drawFog(h, 'out');
+    // What the fog hides stays hidden, until the light is on it.
+    const under = h.pull.p <= .012 && h.light.state !== 'on' && (h.landed || h.veil.a > .3 && h.phase === 'unload');
+    if (under) this.drawCrate(h, at, 1, h.landed ? Math.sin(h.bump * Math.PI) * h.bump : 0);
+    this.drawVeil(h);
     if (h.pull.p < .3) this.drawLight(h);
     if (h.landed && h.pull.p > .012) this.drawHalves(h);
-    else if (!riding) this.drawCrate(h, at, 1, h.landed ? Math.sin(h.bump * Math.PI) * h.bump : 0);
+    else if (!riding && !under) this.drawCrate(h, at, 1, h.landed ? Math.sin(h.bump * Math.PI) * h.bump : 0);
+    this.drawGulls(h);
 
     const lit = h.light.state !== 'off' || h.pull.p > .012;
     if (lit || this.lit) {

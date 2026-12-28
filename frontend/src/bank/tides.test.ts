@@ -57,7 +57,7 @@ test.each([[0, 0], [0, .02], [0, 1], [0, 370], [8044.54, 16126.51], [0, 1_000_00
   }
 );
 
-test('playback pauses at separated jumps without skipping or reversing a day', () => {
+test('playback opens on today, runs back without skipping a day, rests at the jumps and comes home', () => {
   const tide = Array.from({ length: 90 }, (_, day) => ({
     date: '', balance: day < 10 ? 0 : day < 11 ? 60 : day < 37 ? 110 : day < 70 ? 50 : 70,
   }));
@@ -66,8 +66,11 @@ test('playback pauses at separated jumps without skipping or reversing a day', (
   expect(restDays(tide.slice(0, 10))).toEqual([]);
   expect(duration).toBe(10_500);
   const times = Array.from({ length: duration }, (_, ms) => playbackDay(ms, stops));
-  expect([...new Set(times)]).toEqual(Array.from({ length: 89 }, (_, i) => i));
-  for (const i of stops) expect(times.filter(day => day === i).length).toBeGreaterThan(1400);
+  expect(times.slice(0, 1300).every(day => day === 89)).toBe(true);
+  const turn = times.indexOf(0), back = times.slice(0, turn + 1), forth = times.slice(turn);
+  expect([...new Set(back)]).toEqual(Array.from({ length: 90 }, (_, i) => 89 - i));
+  expect(forth.every((day, i) => !i || day >= forth[i - 1])).toBe(true);
+  for (const i of stops) expect(back.filter(day => day === i).length).toBeGreaterThan(1100);
   expect(playbackDay(duration, stops)).toBe(89);
   expect(playbackDay(duration, [])).toBe(89);
 });

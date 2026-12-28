@@ -3,7 +3,7 @@ import { MenuItem, Select, TextField } from '@mui/material';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAccounts } from '../hooks/useAccounts';
 import { usePayments } from '../hooks/useTransactions';
-import { armLoss, startingExample, useExample } from '../demo/loss';
+import { armLoss, useExample } from '../demo/loss';
 import tug from '../art/tug.svg';
 import { ErrorAlert } from '../components/common';
 import { Harbor, Icon, Shoreline, Stamp } from '../components/BankArt';
@@ -127,6 +127,7 @@ function TransferReceipt({ receipt, accounts }: { receipt: Transaction; accounts
   </section>;
 }
 
+const sum = (amount = 0) => money(amount).replace(/\.00$/, '');
 export default function Transfer() {
   const { revision, pending } = usePayments();
   if (!pending) return <TransferForm key={revision} />;
@@ -134,19 +135,15 @@ export default function Transfer() {
 }
 
 function DemoPending() {
-  const { activeRequestKey, preparing } = usePayments();
+  const { activeRequestKey, pending } = usePayments();
   const example = useExample();
-  // The adapter consumes the example flag just before React receives the
-  // new journal key. Keep the original intent across those two updates.
-  const [startedHere] = useState(startingExample);
-  if (preparing && startedHere) return <PendingTransfer example={{ phase: 'ready', title: 'Sending $40…' }} />;
   if (!example || example.key !== activeRequestKey) return <PendingTransfer />;
   const fog = example.phase === 'fog';
-  return <PendingTransfer example={{ phase: example.phase, title: fog ? 'The bank isn’t answering.' : 'Sending $40…',
-    message: fog ? 'We don’t know yet if your $40 arrived. We’re checking, and we won’t send it twice.' : undefined }} />;
+  return <PendingTransfer example={{ phase: example.phase, title: fog ? 'The bank isn’t answering.' : `Sending ${sum(pending?.amount)}…`,
+    message: fog ? `We don’t know yet if your ${sum(pending?.amount)} arrived. We’re checking, and we won’t send it twice.` : undefined }} />;
 }
 
-function PendingTransfer({ example }: { example?: { phase: 'ready' | 'sailing' | 'fog'; title: string; message?: string } }) {
+function PendingTransfer({ example }: { example?: { phase: 'sailing' | 'fog'; title: string; message?: string } }) {
   const { pending, pendingNotice, waitingToSend } = usePayments();
   const { data: accounts } = useAccounts(false);
   const heading = useRef<HTMLHeadingElement>(null);

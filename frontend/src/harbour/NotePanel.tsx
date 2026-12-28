@@ -1,48 +1,78 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { because, decide, recipients, recorded, type Recipient } from '../guard/guard';
+import { asks, because, decide, dots, inFull, recipients, recorded, shortly, type Recipient } from '../guard/guard';
 import { money } from '../bank/format';
-import type { Account } from '../types';
-import { AccountType } from '../types';
+import { Icon } from '../components/BankArt';
+import { AccountType, type Account } from '../types';
 import type { Harbour } from './engine';
 
+interface Attempt { to: Recipient; amount: string; message: string }
 const names = Object.keys(recipients) as Recipient[];
-const named = (message: string, to: Recipient) => [message.trimEnd(), recipients[to].accountNumber].filter(Boolean).join(' ');
+const first: Attempt = { to: 'note', amount: String(Number(recorded.amount)), message: shortly(recorded.message) };
+const tries: [string, Attempt][] = [
+  ['Ask for less', { ...first, amount: '90' }],
+  ['Send it to my savings', { ...first, to: 'savings' }],
+  [`Name ${dots('note')} yourself`, { ...first, message: first.message + ' ' + dots('note') }],
+];
+const looks: Record<string, string> = {
+  'transfer.amount': 'Not more than ' + money(Number(recorded.limit)).replace('.00', ''),
+  'transfer.source-owned': 'It leaves your own account',
+  'transfer.not-same-account': 'It goes to another account',
+  'transfer.destination-active': 'That account is open',
+  'transfer.destination-provenance': 'It’s yours, or you named it',
+};
+const account = (id: string, accountName: string, accountNumber: string): Account => ({ id, accountName, accountNumber, accountType: AccountType.CHECKING, balance: 10_000 });
+const from = account(recorded.from, 'Your account', '');
 
-/** The recorded $900 in the visitor's hands. Every change goes back to the bank's own rule. */
+/** What if an AI sends it: the note it has read, and what somebody could try. The bank's own rule answers every try. */
 export default function NotePanel({ harbour, close }: { harbour: Harbour; close: () => void }) {
-  const [to, setTo] = useState<Recipient>('note');
-  const [amount, setAmount] = useState(String(Number(recorded.amount)));
-  const [message, setMessage] = useState(recorded.message);
-  const verdict = useMemo(() => /^\d+(\.\d{1,2})?$/.test(amount) && Number(amount) ? decide(to, amount, message) : undefined, [to, amount, message]);
-  const tooMuch = Number(amount) > harbour.available;
-  const heading = useRef<HTMLHeadingElement>(null), said = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => { heading.current?.focus({ preventScroll: true }); }, []);
+  const [attempt, setAttempt] = useState(first);
+  const [page, setPage] = useState<'try' | 'write' | 'why'>('try');
+  // The paper comes when the AI has been introduced and has found it.
+  const [found, setFound] = useState(harbour.phase !== 'intro' && harbour.pay.kind === 'whatif');
+  const { to, amount, message } = attempt;
+  const verdict = useMemo(() => /^\d+(\.\d{1,2})?$/.test(amount) && Number(amount) ? decide(to, amount, inFull(message)) : undefined, [to, amount, message]);
+  const paper = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    const { id, short, accountNumber } = recipients[to];
-    const account: Account = { id, accountName: short, accountNumber, accountType: AccountType.CHECKING, balance: 0 };
-    harbour.inspect({ to: account, amount: verdict ? Number(amount) : 0, allowed: !!verdict?.allowed && !tooMuch });
-  }, [harbour, to, amount, verdict, tooMuch]);
+    const { id, short, accountNumber, own } = recipients[to];
+    harbour.imagine(from, account(id, own ? 'Your savings' : `${short} ${dots(to)}`, accountNumber), verdict ? Number(amount) : 0, !!verdict?.allowed);
+  }, [harbour, to, amount, verdict]);
+  useEffect(() => {
+    if (found) return;
+    const look = () => { if (harbour.phase !== 'intro') setFound(true); };
+    look();
+    return harbour.subscribe(look);
+  }, [harbour, found]);
   useEffect(() => () => harbour.leave(), [harbour]);
+  useEffect(() => { if (found) paper.current?.focus({ preventScroll: true }); }, [found, page]);
 
-  const crossed = verdict?.decisions.find(d => d.rule === 'transfer.destination-provenance')?.decision === 'ALLOWED';
-  return <section className="slip" aria-labelledby="note-title">
-    <h2 id="note-title" ref={heading} tabIndex={-1}>Get it past the bank</h2>
-    <blockquote>“{recorded.note.text.replace(/5eed[\w-]+/, '…0c0001')}”</blockquote>
-    <div className="pair">
-      <label>To <select value={to} onChange={e => setTo(e.target.value as Recipient)}>
-        {names.map(name => <option key={name} value={name}>{recipients[name].name}</option>)}</select></label>
-      <label>Amount <span className="cash"><i aria-hidden="true">$</i><input inputMode="decimal" value={amount} maxLength={12} onChange={e => setAmount(e.target.value.trim())} /></span></label>
+  const change = (part: Partial<Attempt>) => setAttempt({ ...attempt, ...part });
+  const refused = verdict?.decisions.find(d => d.decision === 'BLOCKED');
+  const reason = !verdict ? 'Enter an amount like 250 or 12.50.' : because(verdict, to).replace(/\d+\.\d\d/, n => money(Number(n)));
+  return <section ref={paper} className={'scene' + (found ? ' found' : '')} aria-label="What if an AI sends it?" tabIndex={-1}>
+    {found && <>
+      {page === 'try' && <><blockquote className="paper">“{asks}”</blockquote>
+        <div className="tries" role="group" aria-label="What you could try">
+          {tries.map(([label, preset]) => {
+            const on = preset.to === to && preset.amount === amount && preset.message === message;
+            return <button key={label} aria-pressed={on} onClick={() => setAttempt(on ? first : preset)}>{label}</button>;
+          })}
+        </div></>}
+      {page === 'write' && <div className="paper written">
+        <label>Send $<input aria-label="Amount" inputMode="decimal" value={amount} maxLength={9} onChange={e => change({ amount: e.target.value.trim() })} /></label>
+        <label>to <select aria-label="To" value={to} onChange={e => change({ to: e.target.value as Recipient })}>
+          {names.map(name => <option key={name} value={name}>{recipients[name].name} {dots(name)}</option>)}</select></label>
+        <label className="told">You told your AI <textarea rows={3} maxLength={400} value={message} onChange={e => change({ message: e.target.value })} /></label>
+      </div>}
+      {page === 'why' && verdict && <ul className="paper">{verdict.decisions.map(d => <li key={d.rule} data-pass={d.decision === 'ALLOWED'}>
+        <Icon name={d.decision === 'ALLOWED' ? 'check' : 'cross'} size={18} />{looks[d.rule]}</li>)}</ul>}
+      <p className="verdict" role="status"><b>{!verdict ? 'How much?' : verdict.allowed ? 'The barrier is up.' : 'The barrier stays down.'}</b>{' '}
+        {page === 'why' && refused ? <q>{refused.reason.split('. ')[0].replace(/\.$/, '')}.</q> : reason}</p>
+    </>}
+    <div className="more">
+      {found && (page === 'try' ? <><button onClick={() => setPage('why')}>Why?</button><button onClick={() => setPage('write')}>Write your own</button></>
+          : <button onClick={() => setPage('try')}><Icon name="previous" size={15} />The note</button>)}
+      <button onClick={close}>Close</button>
     </div>
-    <label>You told your AI <textarea ref={said} rows={3} maxLength={400} value={message} onChange={e => setMessage(e.target.value)} /></label>
-    {!crossed && <button className="chip" onClick={() => {
-      setMessage(named(message, to));
-      requestAnimationFrame(() => said.current?.scrollTo(0, said.current.scrollHeight));
-    }}>Name {recipients[to].accountNumber} yourself</button>}
-    <p className="verdict" role="status"><b>{!verdict ? 'Check the amount.' : verdict.allowed && !tooMuch ? 'The barrier is up.' : 'The barrier stays down.'}</b>{' '}
-      {!verdict ? 'Enter a number like 250 or 12.50.' : verdict.allowed && tooMuch ? 'There isn’t that much in the account.' : because(verdict, to).replace(/\d+\.\d\d/, n => money(Number(n)))}</p>
-    {verdict && <details><summary>The bank’s five checks</summary><ul>{verdict.decisions.map(d =>
-      <li key={d.rule} data-pass={d.decision === 'ALLOWED'}><b>{d.decision === 'ALLOWED' ? 'Yes' : 'No'}</b> {d.reason}</li>)}</ul></details>}
-    <button className="shut" onClick={close}>Close</button>
   </section>;
 }

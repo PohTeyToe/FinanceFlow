@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import transactionService from '../services/transactionService';
 import { localLedger } from '../bank/snapshot';
 import type { Payment } from '../services/unansweredTransactions';
+import type { Fate } from '../harbour/payment';
 import type { MoneyRequest, Transaction, TransactionFilters } from '../types';
 
 export function useTransactions(filters?: TransactionFilters) {
@@ -46,13 +47,13 @@ interface Payments {
   activeRequestKey?: string;
   pendingNotice?: ReactNode;
   waitingToSend?: boolean;
-  preparing?: boolean;
   draft?: MoneyRequest;
   notice: string;
   revision: string;
-  send: (request: MoneyRequest) => void;
+  send: (request: MoneyRequest, key?: string) => void;
+  /** What became of each payment this page has seen, by its key. */
+  fates: Record<string, Fate>;
   receipt?: Transaction;
-  outcome?: 'made' | 'refused';
   /** Ask the bank about the payment that is still open. Never sends money. */
   check: () => void;
   dismiss: () => void;

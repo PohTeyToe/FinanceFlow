@@ -13,6 +13,10 @@
 .balance-label label:focus-within { outline: 3px solid #ffdc63; outline-offset: 2px; }
 .balance-label label:hover b { text-decoration: underline; text-underline-offset: 4px; }
 .balance-label select { cursor: pointer; position: absolute; width: 100%; height: 100%; inset: 0; opacity: 0; font: inherit; color: #0d2c40; }
+.figure { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .5em; }
+.figure .day { font-size: clamp(20px, 2.6vw, 34px); font-weight: 620; color: #ffdc63; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.behind > section:first-child { min-height: 450px; }
+.quiet-day { padding: 16px 0; color: #d3e2dc; }
 .account-view .balance { font-weight: 780; font-size: clamp(46px, min(8.4vw, 12svh), 108px); line-height: 1.02; font-variant-numeric: tabular-nums; }
 .account-view .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .account-view .actions button { min-height: 44px; padding: 0 18px; border-radius: 10px; background: #f6efdb; color: #0d2c40; }
@@ -47,10 +51,11 @@
   .account-view .actions { flex-wrap: nowrap; }
   .account-view .actions button { padding: 0 11px; font-size: 15px; gap: 5px; }
 }
+@media (max-width: 370px) { .account-view .actions { gap: 5px; } .account-view .actions button { padding: 0 8px; font-size: 14px; } .account-view .actions svg { display: none; } }
 @media (max-width: 850px) {
   .account-view { padding-top: 92px; --inset: 15%; --depth: clamp(96px, 20svh, 220px); }
   /* At high tide the tug needs sky above the buttons. */
-  .account-view .tide { margin-top: calc(var(--boat) * .46); }
+  .account-view .tide { margin-top: calc(var(--boat) * .6); }
   .behind { display: block; padding-top: 24px; }
   .behind > section + section { margin-top: 34px; }
   .balance-label { font-size: 17px; }

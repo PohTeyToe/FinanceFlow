@@ -15,7 +15,7 @@ export interface Pending {
   unreachable?: boolean;
 }
 
-export type Payment = Pick<Pending, 'action' | 'accountId' | 'amount' | 'toAccountId' | 'unreachable'>;
+export type Payment = Pick<Pending, 'action' | 'accountId' | 'amount' | 'toAccountId' | 'unreachable'> & { key?: string };
 
 export function details({ action, data }: MoneyRequest): Payment {
   return { action, amount: data.amount, accountId: action === 'transfer' ? data.fromAccountId : data.accountId };
@@ -181,7 +181,8 @@ export const withdrawWaiting = () => { withdrawals++; };
 export function transact(
   userId: string,
   publish: Publish,
-  submission?: { request: MoneyRequest; revision: string },
+  /** A payment made on the first page brings its own key. */
+  submission?: { request: MoneyRequest; revision: string; key?: string },
 ): Promise<void> {
   const clicked = withdrawals;
   return exclusive(async () => {
@@ -203,7 +204,7 @@ export function transact(
       original = submission.request;
       const { action, data } = original;
       const sent: Pending = {
-        userId, key: newKey(), ...details(original),
+        userId, ...details(original), key: submission.key ?? newKey(),
         toAccountId: action === 'transfer' ? data.toAccountId : undefined,
       };
       pending.push(sent);

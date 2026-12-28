@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import { Alert, Button } from '@mui/material';
 import { useLocation } from 'react-router-dom';
 import type { MoneyRequest } from '../../types';
+import type { Fate } from '../../harbour/payment';
 import { useAccounts } from '../../hooks/useAccounts';
 import { useAuth } from '../../hooks/useAuth';
 import { PaymentContext, useRefreshBalances } from '../../hooks/useTransactions';
@@ -26,6 +27,13 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
   const [checking, setChecking] = useState(false);
   const checkInProgress = useRef(false);
   const answered = useRef<string>();
+  const [fates, setFates] = useState<Record<string, Fate>>({});
+  // Made and refused are final. Only a receipt may still join the first.
+  const learn = useCallback((key: string, fate: Fate) => setFates(known => {
+    const old = known[key];
+    if (old && ['made', 'refused', 'unsent'].includes(old.state) && !(fate.state === 'made' && fate.receipt && !old.receipt)) return known;
+    return { ...known, [key]: fate };
+  }), []);
   const refresh = useRefreshBalances();
   const refreshOnReturn = useRef(false);
   const sent = journal.open.find((entry) => entry.userId === userId);
@@ -41,6 +49,8 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
 
   const publish = useCallback((next: ReturnType<typeof readJournal>, decision?: Decision) => {
     if (userId !== storage().getItem(ownerKey)) return;
+    if (next.result) learn(next.result.key, { state: next.result.made ? 'made' : 'refused', receipt: decision?.receipt });
+    for (const { key, unreachable, ...entry } of next.open) if (entry.userId === userId) learn(key, { state: unreachable ? 'lost' : 'waiting' });
     const previous = latest.current;
     latest.current = next;
     setJournal(next);
@@ -63,7 +73,7 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
       if (document.hidden) refreshOnReturn.current = true;
       else refresh();
     }
-  }, [userId, refresh]);
+  }, [userId, refresh, learn]);
 
   const check = useCallback(() => {
     const current = readJournal();
@@ -109,12 +119,15 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
   // Another tab can sign this person out too.
   useEffect(() => withdrawWaiting, []);
 
-  const send = (request: MoneyRequest) => {
-    if (sent || queued) return;
+  const send = (request: MoneyRequest, key?: string) => {
+    if (sent || queued) {
+      if (key) learn(key, { state: 'unsent' });
+      return;
+    }
     setOnline(navigator.onLine);
     setProblem(undefined);
     setAnswer(undefined);
-    const payment = { ...details(request), toAccountId: request.action === 'transfer' ? request.data.toAccountId : undefined };
+    const payment = { ...details(request), toAccountId: request.action === 'transfer' ? request.data.toAccountId : undefined, key };
     setSuperseded(undefined);
     setQueued(payment);
     // Avoid announcing another tab for the ordinary asynchronous lock acquisition.
@@ -128,9 +141,11 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
       }
       first = false;
       publish(next, decision);
-    }, { request, revision: journal.revision })
+    }, { request, revision: journal.revision, key })
       .catch(() => setProblem(payment))
       .finally(() => {
+        // Not in the journal and never answered: another payment came first, or this browser couldn't write it down.
+        if (key) learn(key, { state: readJournal().open.some(entry => entry.key === key) ? 'lost' : 'unsent' });
         window.clearTimeout(wait);
         setWaitingForTab(false);
         setQueued(undefined);
@@ -174,9 +189,7 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
     <PaymentContext.Provider value={{
       activeRequestKey: online && !problem && !sent?.unreachable ? sent?.key : undefined,
       pending, pendingNotice, waitingToSend: !!queued && !sent,
-      preparing: !!queued && !sent && !waitingForTab && online,
-      revision: journal.revision, send, receipt, dismiss, draft: answer?.draft, notice, check,
-      outcome: answer && (made ? 'made' : 'refused'),
+      revision: journal.revision, send, receipt, dismiss, draft: answer?.draft, notice, check, fates,
     }}>
       {damaged && (
         <Alert severity="warning" sx={{ mb: 2 }} onClose={() => setDamaged(false)}>

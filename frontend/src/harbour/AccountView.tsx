@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import useTidePlayback from '../hooks/useTidePlayback';
 import { usePayments, useTransactions } from '../hooks/useTransactions';
 import { snapshot } from '../bank/snapshot';
-import { dayLabel, days, history, startDate } from '../bank/tides';
+import { dayLabel, days, history, localDay, startDate } from '../bank/tides';
 import { description, format, isIncoming, money, signedAmount } from '../bank/format';
 import { ErrorAlert } from '../components/common';
 import { CategoryIcon, Icon } from '../components/BankArt';
@@ -34,6 +34,11 @@ export default function AccountView({ accounts: current, total, latest, selected
   const balance = live ? account?.balance ?? total : tide[index].balance;
   const owed = accounts.reduce((sum, a) => sum + Math.max(0, -Math.round(a.balance * 100)), 0);
   const cash = (action: string) => navigate('/transactions?' + new URLSearchParams({ action, ...(account && { account: account.id }) }));
+  // While the tide runs the list stays on the latest entries. Once somebody stops at a day it is that day's list.
+  const day = live || playback.playing ? undefined : tide[index].date;
+  const onDay = useMemo(() => !day ? [] : (loaded?.entries ?? []).filter(row => localDay(row.createdAt) === day
+    && row.status === 'COMPLETED' && (account ? row.accountId === account.id : accounts.some(a => a.id === row.accountId))), [day, loaded, account, accounts]);
+  const rows = day ? onDay : recent.data?.content;
   const back = useRef<HTMLButtonElement>(null);
   useEffect(() => { back.current?.focus({ preventScroll: true }); }, []);
 
@@ -48,9 +53,9 @@ export default function AccountView({ accounts: current, total, latest, selected
               {accounts.map(a => <option key={a.id} value={a.id}>{a.accountName} · {a.accountNumber}</option>)}
             </select>
           </label>
-          <span> · {live ? 'Today' : dayLabel(tide[index].date)}</span>{balance < 0 && <span> · Debt</span>}
         </div>
-        <div className="balance">{!playback.playing || loaded || feed.error ? money(balance) : '—'}</div>
+        <div className="figure"><span className="balance">{money(balance)}</span>
+          <span className="day">{live ? 'today' : 'on ' + dayLabel(tide[index].date)}{balance < 0 && ', owed'}</span></div>
         <div className="actions">
           <button aria-label="Transfer money" onClick={() => navigate('/transfer', { state: { from: account?.id } })}><Icon name="transfer" />Transfer</button>
           <button disabled={!!payments.pending} onClick={() => cash('deposit')}><Icon name="deposit" />Deposit</button>
@@ -63,11 +68,11 @@ export default function AccountView({ accounts: current, total, latest, selected
     </div>
     <div className="behind">
       <section>
-        <div className="title"><h2>Came and went</h2>
+        <div className="title"><h2>{day ? dayLabel(day) : 'Latest'}</h2>
           <button onClick={() => navigate('/transactions' + (account ? '?account=' + encodeURIComponent(account.id) : ''))}>All transactions <Icon name="next" size={17} /></button></div>
-        {recent.error ? <ErrorAlert message="Failed to load transactions" onRetry={() => recent.refetch()} /> :
-          !recent.data ? <p role="status">Loading…</p> : !recent.data.content.length ? <p>Nothing yet.</p> :
-          <ul className="moves">{recent.data.content.map(row => <li key={row.id}>
+        {!day && recent.error ? <ErrorAlert message="Failed to load transactions" onRetry={() => recent.refetch()} /> :
+          !rows ? <p role="status">Loading…</p> : !rows.length ? <p className="quiet-day">{day ? 'Nothing came or went.' : 'Nothing yet.'}</p> :
+          <ul className="moves">{rows.map(row => <li key={row.id}>
             <CategoryIcon category={row.category} />
             <span><strong>{description(row)}</strong><time dateTime={row.createdAt}>{format(new Date(row.createdAt), 'MMM dd, yyyy • h:mm a')}</time></span>
             <b className={isIncoming(row) ? 'in' : ''}>{signedAmount(row)}{row.status !== 'COMPLETED' && <small>{row.status.toLowerCase()}</small>}</b>

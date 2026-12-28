@@ -33,7 +33,9 @@
 [data-harbour=account] .bank .demo-label { right: max(6.5%, calc(50% - 620px)); top: 88px; }
 [data-harbour=arriving] .bank .demo-label { right: 76px; top: calc(100svh - 56px); }
 [data-harbour=wide] .bank .demo-label { right: 76px; top: calc(100svh - 56px); }
-[data-harbour=tall] .bank .demo-label { right: 58px; top: calc(100svh - 33px); font-size: 12px; }
+[data-harbour=tall] .bank .demo-label { right: 58px; top: calc(100svh - 25px); font-size: 12px; line-height: 20px; }
+[data-harbour=tall] .bank .demo-label button { min-height: 22px; }
+@media (max-height: 520px) { [data-harbour=account] .bank .demo-label { top: 4px; right: 150px; } }
 [data-harbour=short] .bank .demo-label { right: 58px; top: calc(100svh - 38px); font-size: 12px; }
 /* With something to say or to do it needs more room, so it comes up under the header. */
 [data-harbour] .bank .demo-label.wordy {

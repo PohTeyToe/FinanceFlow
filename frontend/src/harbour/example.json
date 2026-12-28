@@ -1,0 +1,4 @@
+[
+  { "id": "e0000000-0000-4000-8000-000000000001", "accountNumber": "", "accountType": "CHECKING", "accountName": "You", "balance": 1000 },
+  { "id": "e0000000-0000-4000-8000-000000000002", "accountNumber": "", "accountType": "CHECKING", "accountName": "Sam", "balance": 1000 }
+]

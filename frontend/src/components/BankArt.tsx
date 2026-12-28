@@ -21,6 +21,7 @@ const icons = {
   pause: 'M8 5v14M16 5v14',
   play: 'M6 4v16l13-8z',
   check: 'm4 12 5 5L20 6',
+  cross: 'M5 5l14 14M19 5 5 19',
   alert: 'M12 3 1.5 21h21L12 3Zm0 6v5m0 3v.3',
   moon: 'M21 14a9 9 0 0 1-11-11 9 9 0 1 0 11 11z',
   sun: 'M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM2 12h2m16 0h2M12 2v2m0 16v2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1',

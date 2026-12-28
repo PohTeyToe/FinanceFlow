@@ -17,7 +17,7 @@ export default function SendPanel({ accounts, draft, change, close }: {
   const problem = fault(draft, accounts);
   return <section className="slip" aria-labelledby="send-title">
     <h2 id="send-title" ref={heading} tabIndex={-1}>Send your own</h2>
-    {pick('from', 'From')}{pick('to', 'To')}
+    <div className="pair">{pick('from', 'From')}{pick('to', 'To')}</div>
     <label>Amount <span className="cash"><i aria-hidden="true">$</i><input inputMode="decimal" value={draft.amount} maxLength={12} aria-invalid={!!problem}
       onFocus={e => e.target.select()} onChange={e => change({ ...draft, amount: e.target.value.trim() })} /></span></label>
     <p className="verdict" role="status">{problem ?? 'Now press Send.'}</p>

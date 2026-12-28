@@ -6,6 +6,7 @@ import eastSvg from '../art/east.svg?raw';
 export const ink = {
   red: '#e8432b', darkRed: '#a92a1d', cream: '#f6efdb', night: '#0a2333', light: '#ffdc63', pale: '#fff6c9',
   sky: '#1b4a60', wall: '#0f3145', edge: '#6fa3a3', shade: '#1d5368', glint: '#2c6677', mist: '#d3e2d8', dim: '#7fabab', foam: '#b9d3c9',
+  brick: '#c1301c', coral: '#e08a5b', amber: '#f0b04a',
 };
 const inks = ['#0a2333', '#123a50', '#1d5368', '#35727f', '#6fa3a3', '#b9d3c9', '#f6efdb'];
 const cuts = [.1, .2, .31, .46, .62, .8];
@@ -15,7 +16,15 @@ function printed(hex: string) {
   const light = .3 * r + .59 * g + .11 * b;
   return inks[cuts.filter(cut => light > cut).length];
 }
-const print = (svg: string) => svg.replace(/#[0-9a-f]{6}\b|#[0-9a-f]{3}\b/gi, printed);
+type Dyes = Record<string, string>;
+const print = (svg: string, dyes: Dyes = {}) => svg.replace(/#[0-9a-f]{6}\b|#[0-9a-f]{3}\b/gi, hex => dyes[hex.toLowerCase()] ?? printed(hex));
+// A few warm dyes on the night: a teal tug with amber trim, clay roofs, somebody home behind the windows.
+const boat: Dyes = { '#fb5030': '#2fa197', '#c82c21': '#1f7c76', '#f04c27': '#f0b04a', '#863434': '#a8691f', '#f9512e': '#f0b04a', '#ff5634': '#f0b04a', '#ff5a2e': '#e08a5b', '#b83d24': '#f0b04a' };
+const homes: Dyes = { '#a93e29': '#a4583c', '#d55633': '#cf7a4e', '#1c4857': '#ffcf6b', '#ed5337': '#e08a5b', '#eb5430': '#cf7a4e', '#af3e2a': '#a4583c', '#f25133': '#cf7a4e',
+  '#103750': '#ffcf6b', '#ffad5f': '#e9b678', '#ffa451': '#e9b678', '#ee6039': '#d98d63', '#227565': '#2a7a6c' };
+const party: Dyes = { ...homes, '#1c4857': '#fff3b8', '#ffad5f': '#ffd08e', '#ffa451': '#ffd08e', '#ee6039': '#f3a679', '#ffe7b2': '#fff6dc', '#ffd99a': '#fff6dc', '#ffdf9e': '#fff6dc' };
+const flags = Array.from({ length: 11 }, (_, i) => { const x = 40 + i * 21, y = 176 + Math.sin(i / 10 * Math.PI) * 17 + i * 5.4;
+  return `<path d="M${x} ${y}h15l-7.5 17z" fill="${['#f0b04a', '#e08a5b', '#f6efdb'][i % 3]}"/>`; }).join('');
 
 const file = (box: string, w: number, h: number, body: string) => 'data:image/svg+xml,' + encodeURIComponent(
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}" width="${w}" height="${h}" stroke-linejoin="round" stroke-linecap="round">${body}</svg>`);
@@ -45,16 +54,17 @@ const load = (src: string) => new Promise<HTMLImageElement>((resolve, reject) =>
   image.onerror = reject;
   image.src = src;
 });
-export const tugPicture = () => file('380 90 450 300', 450, 300, print(tugBody()));
+export const tugPicture = () => file('380 90 450 300', 450, 300, print(tugBody(), boat));
 
-export type Art = Record<'tug' | 'cape' | 'town' | 'hull' | 'bow' | 'stern', HTMLImageElement>;
+export type Art = Record<'tug' | 'cape' | 'town' | 'party' | 'hull' | 'bow' | 'stern', HTMLImageElement>;
 export async function loadArt(scale: number): Promise<Art> {
   const s = Math.max(1, scale);
-  const [tug, cape, town, hullEnd, bowEnd, sternEnd] = await Promise.all([
-    load(file('380 90 450 300', 450 * s, 300 * s, print(tugBody()))),
-    load(file('1036 0 404 360', 404 * s, 360 * s, print(group(eastSvg, 'cape')))),
-    load(file('0 60 330 280', 330 * s, 280 * s, print(group(westSvg, 'town')))),
-    ...[hull + fender, bow, stern].map(part => load(file('-90 90 180 300', 180 * s, 300 * s, print(part)))),
+  const [tug, cape, town, partyTown, hullEnd, bowEnd, sternEnd] = await Promise.all([
+    load(file('380 90 450 300', 450 * s, 300 * s, print(tugBody(), boat))),
+    load(file('1036 0 404 360', 404 * s, 360 * s, print(group(eastSvg, 'cape'), homes))),
+    load(file('0 60 330 280', 330 * s, 280 * s, print(group(westSvg, 'town'), homes))),
+    load(file('0 60 330 280', 330 * s, 280 * s, print(group(westSvg, 'town'), party) + flags)),
+    ...[hull + fender, bow, stern].map(part => load(file('-90 90 180 300', 180 * s, 300 * s, print(part, boat)))),
   ]);
-  return { tug, cape, town, hull: hullEnd, bow: bowEnd, stern: sternEnd };
+  return { tug, cape, town, party: partyTown, hull: hullEnd, bow: bowEnd, stern: sternEnd };
 }

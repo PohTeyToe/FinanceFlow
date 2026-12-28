@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- The bank app opens on the question a hanging payment raises: did the money go? A tug carries $40 across the harbour, and fog can stop the money on the way out or the news on the way back. Pressing Send again only asks, so ten presses are still one payment. A second layer lets the bank's own `TransferPolicy` decide about a $900 payment from a note. The 90 days of balances moved behind the piers, one account at a time or all together, and you can send your own amount from the first page. A second tab that settles the same payment again no longer clears the receipt in the first one (#109).
+- The bank app opens on the question a hanging payment raises: did the money go? A tug carries $40 across the harbour, and nobody on your side knows until the reply is home. However often you press Send, it is one payment with one key, in the sample and with a real gateway. A second scene asks what happens if an AI sends it and lets the bank's own `TransferPolicy` decide about a $900 payment from a note. The 90 days of balances moved behind **All accounts** and the piers. A second tab that settles the same payment again no longer clears the receipt in the first one (#109).
 
 - The harbour plays 90 days of balances once. The standalone demo can now show a late $40 reply and both account balances in one click (#107).
 

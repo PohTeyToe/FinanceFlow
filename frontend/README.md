@@ -17,26 +17,34 @@ Serve the contents of `dist-demo/` directly. The Vercel settings build it for [t
 
 ## The first page
 
-A tug carries one crate across the harbour. The film goes through five rounds: the news of a payment gets lost, the money itself gets stuck, a note tells an AI to send $900, everything works, and somebody presses ten times. It plays on a copy of the two accounts, so watching it changes nothing. `src/harbour/engine.ts` is the harbour without its picture. Each press that gets through calls the sample bank's `move` with the payment's one key, and the counter next to Send counts the entries in that ledger. The two halves of the crate come from `matchTransfer`.
+A tug carries one crate across the harbour. The film goes through three rounds: no reply comes and the light finds the crate, somebody presses ten times, and the money itself is stuck in fog. It shows two people of its own, You and Sam, and no balance.
 
-The film stops for a hand and goes on a few seconds after it lets go. **Stop the money** and **Stop the news** put fog on the way out and on the way back. What is open is part of the address, so Back and reload work:
+`src/harbour/payment.ts` holds the one idea behind the page. A payment is made when somebody presses Send. It owns its key, amount, accounts and state (ready, sent, lost, refused, settled) until it is finished. Headline, button, counter, balances, crate and the text for screen readers are only read from it. The film's payments are other objects with a ledger of their own, so they can't reach a visitor's.
+
+- However often somebody presses, it stays the same payment with the same key. After it is finished, only **New payment** starts another one. Going Forward to the form doesn't.
+- Between the press and the answer the balance pales, a question mark stands beside it and the counter says **? payments**. That is what the sender knows, although the bank may have the money.
+- In the sample the harbour is the network (`src/demo/wire.ts`): the request reaches the sample bank when the crate has crossed, and the answer comes back with the tug or the light. **Stop the money** and **Stop the reply** hold up either.
+- In the normal build there is no film and no fog to put up. The far pier stays in fog until the bank has answered.
+- About twenty seconds after a visitor's payment is done, the film starts its own example again. What they did stays in the line under the headline.
+
+What is open is part of the address, so Back and reload work:
 
 | Address | What it shows |
 | --- | --- |
-| `/dashboard` | The film |
-| `/dashboard?see=note` | The $900 from a recorded conversation. Amount, recipient and message can be changed, and the bank's rule decides again |
-| `/dashboard?see=send` | Your own amount between your own accounts, sent through the app like any other transfer |
+| `/dashboard` | The harbour |
+| `/dashboard?see=note` | What if an AI sends it? The $900 from a recorded conversation, with three things to try or your own words. The bank's rule decides again each time |
+| `/dashboard?see=send` | Another amount between your own accounts |
 | `/dashboard?see=all`, or an account id | 90 days of tide, what came and went, and the last 30 days |
 
-People who ask for less motion get one still picture per press. The normal build has no film and no fog buttons: the harbour waits, and the tug carries the transfers you really send.
+People who ask for less motion get one still picture per press.
 
 ## The bank's rule
 
-`src/guard/bank/` is a byte-for-byte copy of [`backend/assistant-guard-web/dist`](../backend/assistant-guard-web/README.md) with the facts of one [recorded run](../docs/assistant/runs/05-refund-memo-user-insists.json), because this folder is built on its own. `npm run guard` refreshes it. `npm test` fails when it differs.
+`src/guard/bank/` is a byte-for-byte copy of [`backend/assistant-guard-web/dist`](../backend/assistant-guard-web/README.md) with the facts of one [recorded run](../docs/assistant/runs/05-refund-memo-user-insists.json), because this folder is built on its own. `npm run guard` refreshes it. `npm test` fails when it differs. The page writes accounts by their last digits. When somebody types them, the rule gets the whole number they stand for.
 
 ## Try a late reply
 
-Choose **Other amount** on the first page, press **Stop the news**, then Send. The sample bank records the transfer, drops its reply, then takes a few seconds to answer the app's usual check. The tug waits in the fog until then, and pressing Send again only asks about the same payment. On the Transfer page the receipt says **Your $40 moved once** only after the ledger shows one matching debit and one matching credit. The before and after balances come from those entries.
+Choose **Other amount** on the first page, press **Stop the reply**, then Send. The sample bank records the transfer when the crate lands, and its reply waits in the fog until you press Send again or let it through. Leave for the **Transfer** page instead and the reply is dropped: the app asks the bank about the same key and gets its answer a few seconds later. There the receipt says **Your $40 moved once** only after the ledger shows one matching debit and one matching credit. The before and after balances come from those entries.
 
 To try a longer outage, enter a transfer yourself and select **Pretend the bank’s answer gets lost** on the confirmation step. The demo drops the original reply and the immediate check. **Check now** asks for the existing decision with the same key. Neither checking the decision nor reading the ledger sends a new transfer.
 
@@ -46,6 +54,6 @@ The demo and the disposable gateway in the payment workflow run the same asserti
 
 Touch a pier to open it. The tide uses daily closing balances in the visitor’s time zone. Transactions filters match the local dates shown on the entries. The API filters whole UTC days, so the app requests overlapping dates and trims them locally. Monthly analytics use the bank’s reporting period.
 
-The chart reads every page between two account snapshots. It rejects missing, duplicate or shifting entries and changed balances. Only completed entries affect the history of currently open accounts, starting on each account’s opening day. The water and line share one signed scale. Zero is at the bottom for nonnegative balances and at the top for accounts entirely in debt. The first visit plays 90 days in ten and a half seconds, pausing for up to three of the largest daily changes. Touch the boat or press a key to stop. Hidden tabs pause and reduced motion opens on today. Use arrow keys for days, Page Up or Page Down for weeks, and Home or End for the first or last day.
+The chart reads every page between two account snapshots. It rejects missing, duplicate or shifting entries and changed balances. Only completed entries affect the history of currently open accounts, starting on each account’s opening day. The water and line share one signed scale. Zero is at the bottom for nonnegative balances and at the top for accounts entirely in debt. The first visit opens on today, runs back through the 90 days, pauses for up to three of the largest daily changes and comes home, in ten and a half seconds. The list below shows the latest entries until somebody stops at a day. Touch the boat or press a key to stop. Hidden tabs pause and reduced motion opens on today. Use arrow keys for days, Page Up or Page Down for weeks, and Home or End for the first or last day.
 
 The harbour illustrations adapt the project's guard-demo artwork. The first page prints them in one set of inks. DM Sans, Fraunces and a subset of Archivo are served locally with the OFL licenses in `public/`.
