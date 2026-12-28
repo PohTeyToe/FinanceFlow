@@ -92,7 +92,8 @@ export function makePress(canvas, { onTap, onKey, onPlug, onScrub, onLetGo }) {
   belt.ctx.fillRect(9,0,4,128)
   belt.map.wrapS = T.RepeatWrapping
   belt.map.repeat.x = 21
-  decal(body,belt.map,0,1.185,0,8.47,2.48,true)
+  const LENGTH = 8.47, RIBS = 6
+  decal(body,belt.map,0,1.185,0,LENGTH,2.48,true)
   for (const z of [-1.36,1.36]) {
     box(body, steel,0,1.11,z,8.85,.24,.16,.06)
     box(body, porcelain,0,1.14,z,8.95,.18,.15)
@@ -205,7 +206,7 @@ export function makePress(canvas, { onTap, onKey, onPlug, onScrub, onLetGo }) {
     const stroke = smooth((t-.24)*9) - smooth((t-.43)*9)
     stamp.position.y = 1.99 - stroke*.52
     glow = .16 + stroke
-    belt.map.offset.x = -(t+index)*6
+    belt.map.offset.x = -(t+index)*RIBS
     sheet.position.set(-3.47 + smooth(t/.32)*2.85,1.26+.53*(1-smooth(t/.19)),0)
     sheet.visible = t < .37
     const travel = smooth((t-.4)/.53)
@@ -438,6 +439,8 @@ export function makePress(canvas, { onTap, onKey, onPlug, onScrub, onLetGo }) {
 
   const ray = new T.Raycaster(), spot = new T.Vector2()
   const right = new T.Vector3(1,0,0).applyQuaternion(camera.quaternion), up = new T.Vector3(0,1,0).applyQuaternion(camera.quaternion)
+  // How far the belt runs across the screen in one try. A finger on it moves that far too, or it slips.
+  const STEP = RIBS*LENGTH/belt.map.repeat.x*right.x
   function under(e) {
     const area = canvas.getBoundingClientRect()
     spot.set((e.clientX-area.left)/area.width*2-1,1-(e.clientY-area.top)/area.height*2)
@@ -474,7 +477,7 @@ export function makePress(canvas, { onTap, onKey, onPlug, onScrub, onLetGo }) {
       // Up and down belongs to the page. Only a sideways pull moves the belt.
       const across = Math.abs(e.clientX-drag.x)
       if (!drag.belt && across >= 6 && across > Math.abs(e.clientY-drag.y)) drag.belt = true
-      if (drag.belt) onScrub(moved/6)
+      if (drag.belt) onScrub(moved/STEP)
       return
     }
     if (!thing.held) return
@@ -500,7 +503,7 @@ export function makePress(canvas, { onTap, onKey, onPlug, onScrub, onLetGo }) {
     drag = undefined
     canvas.style.cursor = ''
     if (!thing) {
-      if (belt) onLetGo(!cancelled && e.timeStamp-time < 80 ? speed/6 : 0)
+      if (belt) onLetGo(!cancelled && e.timeStamp-time < 80 ? speed/STEP : 0)
       else if (!cancelled && far < 5) onTap()
       return
     }
