@@ -85,7 +85,9 @@ export class View {
   }
 
   resize(L: Layout, density: number) {
-    this.L = L; this.D = Math.min(2, density || 1);
+    this.L = L;
+    // Flat shapes don't need every pixel of a phone, and each one costs time.
+    this.D = Math.min(L.tall ? 1.75 : 2, density || 1);
     L.top = Math.max(0, Math.floor(L.lamp.y - 34 * L.u));
     const { live, sky, D } = this;
     // Only the light and the open crate reach up into the sky. That strip rests while neither is there.
