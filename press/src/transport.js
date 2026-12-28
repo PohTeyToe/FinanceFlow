@@ -71,9 +71,11 @@ export function transport({ onKey, onPlug, onTill }) {
     if (glide) {
       glide *= Math.exp(-delta/260)
       if (!move(glide*delta/1000) || Math.abs(glide) < .05) glide = 0
-    } else if (playing && !move(delta/pace)) {
-      playing = false
-      if (!touched && keyIn && result.events[0].key !== '_') press?.nudge()
+    } else if (playing) {
+      const before = index+phase
+      playing = move(delta/pace)
+      // The first copy is out, so the key has just done its job. Point at it.
+      if (before < 2 && index+phase >= 2 && !touched && keyIn && result.events[0].key !== '_') press?.nudge()
     }
     if (playing || glide) { draw(); frame = requestAnimationFrame(advance) } else sync()
   }
@@ -112,8 +114,9 @@ export function transport({ onKey, onPlug, onTill }) {
     }))
     if (rerun && !motion.matches) return start(Math.max(280,Math.min(PACE-1,2600/count())))
     pace = PACE
-    index = Math.min(focus ?? (rerun ? count()-1 : 0), count()-1)
-    phase = held ? .73 : 0
+    // A press that isn't running shows the whole run, or the one try being edited.
+    index = Math.min(focus ?? (held ? count()-1 : 0), count()-1)
+    phase = !held ? 0 : focus === undefined ? 1 : .73
     glide = 0
     playing = !held
     sync()

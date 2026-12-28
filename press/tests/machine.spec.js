@@ -25,7 +25,7 @@ test('pull the key out of the machine, watch the pile grow and put it back', asy
   page.on('pageerror', error => errors.push(error.message))
   await page.goto('/')
   await ready(page)
-  await expect(page.locator('#hint')).toHaveText('Pull out the retry key.')
+  await expect(page.locator('#hint')).toHaveText('Pull the key that stops repeats.')
   // Half a pull lets go again, and the key goes back by itself.
   await drag(page,KEY,.5,0)
   await expect(page.getByRole('switch')).toHaveAttribute('aria-checked','true')
@@ -62,14 +62,20 @@ test('pulling the plug stops the press and opens the power cut for the same paym
 })
 
 test('a moving key or plug never changes another page or another payment', async ({page}) => {
+  test.setTimeout(90000)
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
+  // Stretch the moment before the power cut opens, so a slow computer still gets its edit in.
+  await page.addInitScript(() => {
+    const later = window.setTimeout
+    window.setTimeout = (run, ms, ...rest) => later(run,ms === 650 ? 8000 : ms,...rest)
+  })
   await page.goto('/')
   await ready(page)
   // Leave while the tapped key is still on its way out.
   const key = await spot(page,KEY)
+  await page.locator('#model').evaluate(el => el.addEventListener('pointerup',() => { location.hash = 'compose/A100,B200' },{ once:true }))
   await page.mouse.click(key.x,key.y)
-  await page.evaluate(() => { location.hash = 'compose/A100,B200' })
   await expect(page.locator('#headline')).toHaveText('2 tries. 2 payments.')
   await page.waitForTimeout(500)
   await expect(page).toHaveURL(/#compose\/A100,B200$/)
@@ -79,8 +85,6 @@ test('a moving key or plug never changes another page or another payment', async
   // An edit puts the plug back, so the power cut doesn't open.
   await drag(page,PLUG,.2,1.6)
   await page.locator('#amount').fill('501')
-  await page.waitForTimeout(1200)
-  await expect(page).toHaveURL(/#machine$/)
   // $501 is more than the wallet holds. Don't pass it on as some other amount.
   await expect(page.locator('#power-cut')).toHaveAttribute('href','#power')
   await expect(page.locator('#edit-retry')).toHaveAttribute('href','#retry')
@@ -90,7 +94,27 @@ test('a moving key or plug never changes another page or another payment', async
   await page.locator('#amount').fill('60')
   await page.getByRole('switch').click()
   await expect(page.locator('#headline')).toHaveText('6 tries. 6 payments.')
+  await page.waitForTimeout(8000)
+  await expect(page).toHaveURL(/#machine$/)
   expect(errors).toEqual([])
+})
+
+test('calm motion rests on the finished run, never halfway through a payment', async ({page}) => {
+  await page.emulateMedia({ reducedMotion:'reduce' })
+  await page.goto('/')
+  await ready(page)
+  await expect(page.locator('#now')).toHaveText('6 · Copy')
+  const last = page.locator('.timeline button').last()
+  await expect(last).toHaveAttribute('style',/--progress: ?1;/)
+  await page.getByRole('switch').click()
+  await expect(page.locator('#now')).toHaveText('6 · Paid')
+  await expect(last).toHaveAttribute('style',/--progress: ?1;/)
+  // In an experiment, Machine is the way back, not where you are.
+  await page.locator('#power-cut').click()
+  await expect(page.locator('#power-title')).toBeVisible()
+  await expect(page.locator('header nav [aria-current]')).toHaveCount(0)
+  await page.getByRole('link',{ name:'Machine',exact:true }).click()
+  await expect(page.locator('header nav [aria-current]')).toHaveText('Machine')
 })
 
 test('a finger on the key pulls it without scrolling the page', async ({page,isMobile}) => {

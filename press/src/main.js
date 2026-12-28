@@ -93,10 +93,10 @@ function recompute(focus, rerun) {
     : mode === 'compose' ? 'The same key and amount gets the first answer again.'
     : short && !paid ? 'That costs more than the wallet holds. Try '+dollars(OPENING)+' or less.'
     : tape.length === 1 ? 'Slide to try again.'
-    : copies ? 'Pull out the retry key.'
+    : copies ? 'Pull the key that stops repeats.'
     : short ? count(short,'attempt')+' failed. The wallet ran low.'
     : 'Put the key back.'
-  $('#ledger').textContent = won ? 'Share solution' : 'Open ledger'
+  $('#ledger').textContent = won ? 'Share solution' : 'Ledger'
   // Said once, with the final numbers, however long the press takes to show them.
   $('#said').textContent = heading+' '+dollars(total)+' paid, '+dollars(result.balance)+' left.'
   $('#ledger').onclick = won ? () => showShare(true) : showLedger
@@ -164,7 +164,7 @@ function renderEditor() {
         `<button class="kbtn" data-index="${i}" data-key="${k}" aria-label="Attempt ${i+1}, ${k === '_' ? 'no key' : 'key '+k}" aria-pressed="${k===key}">${k==='_'?'–':k}</button>`).join('')}</div>
       <span class="status" id="status${i}"></span>
     </div>`).join('') +
-    (goal ? `<button id="guide" class="micro">Give me a hint</button><button id="inspect" class="micro">Open ledger</button>` :
+    (goal ? `<button id="guide" class="micro">Give me a hint</button><button id="inspect" class="micro">Ledger</button>` :
       `<p id="notice" hidden>Use $0.01 to $999.99 and up to two decimal places.</p>
       <div class="buttons"><button id="remove" ${tape.length===1?'disabled':''}>− Last</button>
         <span class="micro">– No key</span><button id="add" ${tape.length===MAX_TRIES?'disabled':''}>+ Attempt</button></div>`)
@@ -355,7 +355,7 @@ function travel() {
 
 function highlightMode() {
   for (const a of document.querySelectorAll('nav a')) {
-    if (a.hash === '#'+(machineViews.includes(mode) ? 'machine' : mode)) a.setAttribute('aria-current','page')
+    if (a.hash === '#'+mode) a.setAttribute('aria-current','page')
     else a.removeAttribute('aria-current')
   }
 }

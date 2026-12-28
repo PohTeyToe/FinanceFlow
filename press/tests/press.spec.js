@@ -162,7 +162,7 @@ test('no WebGL, reduced motion and an invalid link still leave usable transfers'
   })
   await page.goto('/#compose/A-500,Z10')
   await expect(page.locator('#still')).toBeVisible()
-  await expect(page.locator('#now')).toHaveText('1 · Paid')
+  await expect(page.locator('#now')).toHaveText('5 · Paid')
   await page.locator('#amount0').fill('500')
   await expect(page.locator('#total')).toHaveText('$500')
   await fits(page)

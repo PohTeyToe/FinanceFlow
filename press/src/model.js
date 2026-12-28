@@ -106,7 +106,7 @@ export function makePress(canvas, { onTap, onKey, onPlug, onScrub, onLetGo }) {
   const badge = texture(640,100)
   badge.ctx.fillStyle = '#222524'
   badge.ctx.fillRect(0,0,640,100)
-  text(badge.ctx,'F I N A N C E F L O W',320,53,43,'#fff5dd',true)
+  text(badge.ctx,'FinanceFlow',320,53,66,'#fff5dd')
   decal(body,badge.map,-2.87,.66,1.566,1.98,.31)
   for (const x of [-1.57,1.82,3.98]) bolt(x,.66,1.57)
 
