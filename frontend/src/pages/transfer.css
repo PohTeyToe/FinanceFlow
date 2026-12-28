@@ -228,7 +228,7 @@
 .complete .MuiAlert-action .MuiButton-root:hover { background: #00594f; }
 .complete .MuiAlert-action button:focus-visible { outline-color: #12384b; }
 .complete .checking-ledger {
-  display: flex; flex-direction: column; align-items: center;
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
   margin-top: 10px; font-size: 15px; color: var(--muted);
 }
 .checking-ledger button[aria-disabled=true] { cursor: progress; text-decoration: none; }
