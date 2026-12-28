@@ -517,9 +517,9 @@ test('a transfer that never left the first dock cannot lose the next reply', asy
   await expect(button(page, 'Check now')).toHaveCount(0)
 })
 
-// Only a press opens the form. A page that is already there isn't loaded again.
+// Only a press opens the form. WebKit would load a page again that is already there, and with it goes what a test holds in it.
 const openForm = async page => {
-  await page.goto(url + '#/dashboard')
+  if (!page.url().endsWith('#/dashboard')) await page.goto(url + '#/dashboard')
   await page.locator('.own').click()
   await expect(page.locator('.slip')).toBeVisible()
 }
