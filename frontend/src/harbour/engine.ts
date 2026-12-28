@@ -127,7 +127,7 @@ export class Harbour {
   /** The visitor's finished payment leaves the stage. What they did is kept. */
   private archive() {
     const { yours } = this;
-    if (!yours?.finished || this.pay !== yours) return;
+    if (!yours?.finished || yours.outrun || this.pay !== yours) return;
     this.record = { presses: this.record.presses + yours.presses, payments: this.record.payments + (yours.payments ?? 0) };
   }
 
@@ -410,7 +410,7 @@ export class Harbour {
         return [pay.trip?.first ?? `You send ${sum}.`, 'Did it go?'];
       case 'sent': return pay.missing ? ['Not there yet.', 'So it sails on.'] : [pay.trip?.first ?? `You send ${sum}.`, 'Did it go?'];
       case 'lost': return [pay.trip && this.round === 'money' ? 'Still no reply.' : 'No reply from the bank.', `Did ${pay.trip?.thing ?? 'the ' + sum} go?`];
-      case 'refused': return ['It wasn’t sent.', 'No money moved.'];
+      case 'refused': return pay.outrun ? ['This one wasn’t sent.', 'Another came first.'] : ['It wasn’t sent.', 'No money moved.'];
       case 'settled':
         if (pay.kind === 'whatif') return [`${sum} arrived,`, 'as you said.'];
         if (pay.presses > 2) return [(count[pay.presses] ?? pay.presses) + ' presses.', 'One payment.'];

@@ -176,7 +176,7 @@ function FirstPage({ accounts, read, total, latest, monthly }: { accounts: Accou
   return <>
     <HarbourScene harbour={harbour} piers={[pier(0), pier(1)]} mine={pay === yours && !!yours?.here} total={total} disabled={!demo && !enough}
       slip={slip || see === 'note' || !demo && !enough} onPress={press} onAccounts={() => look('all')}
-      sendLabel={demo && harbour.told.pay.kind === 'film' && yours ? 'Send another ' + formatCurrency(harbour.told.value).replace(/\.00$/, '') : undefined}
+      sendLabel={demo && harbour.told.pay.kind === 'film' && (yours || revision) ? 'Send another ' + formatCurrency(harbour.told.value).replace(/\.00$/, '') : undefined}
       onAsk={demo && see !== 'note' && !slip && !unfinished ? () => open('note') : undefined}
       own={enough && !slip && see !== 'note' && !unfinished && !pending ? { label: yours && pay === yours ? 'New payment' : 'Other amount', open: write } : undefined}>
       {!enough && !demo && <NewAccount first={!accounts.length} />}

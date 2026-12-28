@@ -1001,3 +1001,26 @@ test('a form out of the browser’s history never comes to life', async ({ page,
   await formless()
   await owner.verify(owner.checking, 4950, 2)
 })
+
+test('the first page says that a transfer from the Transfer page came first', async ({ page, request, context }) => {
+  // It hears of the other payment too late, as when both are pressed at the same moment.
+  await page.addInitScript(() => window.addEventListener('storage', event => event.stopImmediatePropagation(), true))
+  const owner = await pair(page, request)
+  const other = await context.newPage()
+  other.setDefaultTimeout(7000)
+  await other.goto(site + '/transfer')
+  const confirm = await prepare(other)
+  await fresh(page, '27.5')
+  const slow = await hold(other, transfer)
+  await confirm.click()
+  await slow.arrived
+  await press(page).click()
+  await page.waitForTimeout(500)
+  slow.release()
+  await expect(page.locator('.say')).toContainText('Another came first.')
+  await expect(page.locator('.say')).toContainText('This one wasn’t sent.')
+  await expect(page.locator('.count')).toContainText('not sent')
+  await expect(page.locator('main')).not.toContainText(/No money moved|0 payments/)
+  await expect(page.locator('.purse.near')).toContainText('$4,960.00')
+  await owner.verify(owner.checking, 4960, 1)
+})

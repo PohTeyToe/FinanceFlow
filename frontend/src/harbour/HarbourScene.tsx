@@ -153,7 +153,9 @@ export default function HarbourScene({ harbour, piers, mine, disabled, slip, tot
     const props = { className: 'purse ' + (side ? 'far' : 'near') + (known ? '' : ' open') };
     return open ? <button {...props} onClick={open} aria-label={`${name}, ${money(balance ?? 0)}${known ? '' : ', not known yet'}. Open 90 days`}>{inside}</button> : <div {...props}>{inside}</div>;
   };
-  const tally = `${plural(presses, 'press')}, ${known ? plural(payments, 'payment') : 'payment not known yet'}.`;
+  // Zero payments would be wrong if another one came first.
+  const made = pay.outrun ? 'not sent' : known ? plural(payments, 'payment') : undefined;
+  const tally = `${plural(presses, 'press')}, ${made ?? 'payment not known yet'}.`;
 
   return <section ref={root} className={'harbour' + (L ? L.tall ? ' tall' : L.short ? ' short' : ' wide' : '') + (harbour.apart ? ' apart' : '') + (slip ? ' slipped' : '')} aria-label="The harbour"
     style={L && { '--u': L.u + 'px', '--quay': L.quay + 'px', '--pier': L.pier + 'px', '--deck': L.deck + 'px', '--floor': L.floor + 'px' } as CSSProperties}>
@@ -185,14 +187,14 @@ export default function HarbourScene({ harbour, piers, mine, disabled, slip, tot
         picture(() => { harbour.hold(open); harbour.release(4); });
       }}><span aria-hidden="true">‹</span><span aria-hidden="true">›</span></button>}
     <div className="desk">
-      <button disabled={disabled} aria-disabled={state === 'barred' || undefined} className={'send ' + state + (harbour.down ? ' down' : '') + (sendLabel ? ' long' : '')}
+      <button disabled={disabled} aria-disabled={state === 'barred' || undefined} className={'send ' + state + (harbour.down ? ' down' : '') + (sendLabel ? sendLabel.length > 17 ? ' long longer' : ' long' : '')}
         onKeyDown={e => { if (e.repeat) e.preventDefault(); }} onClick={() => picture(onPress)}>
         <span className="face">{sendLabel ?? 'Send ' + sum}
           <svg className="mark" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="11" /><path d="M7 17l6 6 12-14" /></svg></span>
         {harbour.down > 0 && !calm && <span className="ripple" key={presses + ' ' + harbour.gateHit} />}
       </button>
       {(demo || presses > 0) && <p className="count"><b key={'p' + presses}>{plural(presses, 'press')}</b> · <b key={'m' + payments} className={payments ? 'paid' : ''}>
-        {known ? plural(payments, 'payment') : '? payments'}</b></p>}
+        {made ?? '? payments'}</b></p>}
       {own && <button className="own" onClick={own.open}>{own.label}</button>}
     </div>
     <button className="office" onClick={onAccounts}><House /><span>All accounts <b>{money(total)}</b></span></button>

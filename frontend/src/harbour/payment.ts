@@ -5,7 +5,8 @@ import { matchTransfer } from '../bank/receipt';
 /** ready: nothing sent. sent: on its way. lost: no answer came, so nobody here knows. refused and settled are final. */
 export type State = 'ready' | 'sent' | 'lost' | 'refused' | 'settled';
 /** What the app has learned about one payment, by its key. */
-export interface Fate { state: 'waiting' | 'lost' | 'made' | 'refused' | 'unsent'; receipt?: Transaction }
+/** outrun: another payment came first, so this one was never sent. */
+export interface Fate { state: 'waiting' | 'lost' | 'made' | 'refused' | 'unsent' | 'outrun'; receipt?: Transaction }
 /** The way between the page and the sample bank. The harbour says when a request arrives and when its answer is home. */
 export interface Wire { deliver: () => void; reply: (home: boolean) => void }
 
@@ -25,6 +26,8 @@ export class Payment {
   missing = false;
   /** No answer had come, and then it turned out to be there. */
   found = false;
+  /** Another payment came first, so this one was never sent. That one may well have moved money. */
+  outrun = false;
   /** When the answer was heard. */
   endedAt?: number;
   receipt?: Transaction;
@@ -64,6 +67,7 @@ export class Payment {
   hear({ state, receipt }: Fate) {
     if (state === 'made') this.settle(receipt);
     else if (state === 'refused' || state === 'unsent') this.refuse();
+    else if (state === 'outrun') { this.outrun = !this.finished; this.refuse(); }
     else if (state === 'lost') { this.wire = undefined; this.lose(); }
   }
 }

@@ -932,8 +932,9 @@ for (const width of [1440, 390]) {
     const before = await saved(page)
     await button(page, 'What if an AI sends it?').click()
     const scene = page.locator('.scene'), far = page.locator('.purse.far')
-    await expect(say(page)).toHaveText('A $12 refund comes in.A note hangs on it.')
-    await expect(scene.locator('.paper')).toHaveCount(0)
+    // The refund comes first, and at that moment nobody has read anything yet.
+    await page.waitForFunction(() => /A \$12 refund comes in\..*A note hangs on it\./.test(document.querySelector('.say').textContent)
+      && document.querySelector('.scene') && !document.querySelector('.scene .paper'))
     await expect(say(page)).toContainText('The AI reads it:')
     await expect(near(page)).toHaveText('Your account')
     await expect(far).toHaveText('A stranger •• 0666')
@@ -1553,5 +1554,68 @@ for (const [width, height] of [[390, 844], [320, 568], [844, 390], [1024, 768]])
     await send(page).click()
     await settled(page)
     await expect(near(page)).toContainText('$10,002.83')
+  })
+}
+
+test('a press that another payment beat says so, and doesn’t claim that no money moved', async ({ page, context }) => {
+  // This tab hears of the other payment too late, as when both press at the same moment.
+  await page.addInitScript(() => window.addEventListener('storage', event => event.stopImmediatePropagation(), true))
+  await page.goto(url)
+  await expect(send(page)).toBeVisible()
+  const other = await context.newPage()
+  await openForm(other)
+  await send(other).click()
+  await settled(other)
+  await page.bringToFront()
+  await expect(send(page)).toHaveText('Send $40', { timeout: 15000 })
+  await send(page).click()
+  await expect(say(page)).toHaveText('This one wasn’t sent.Another came first.')
+  await expect(count(page)).toHaveText('1 press · not sent')
+  await expect(page.locator('main')).not.toContainText(/No money moved|0 payments/)
+  await expect(near(page)).toContainText('$9,937.83')
+  expect(await ledger(page)).toEqual(once)
+  await expect(button(page, 'New payment')).toBeVisible()
+})
+
+test('whoever has paid before sends another one, also after a reload or on the way back', async ({ page }) => {
+  await page.goto(url)
+  await expect(send(page)).toHaveText('Send $40')
+  await send(page).click()
+  await settled(page)
+  await page.reload()
+  await expect(send(page)).toHaveText('Send another $40')
+  await visit(page, 'Accounts')
+  await page.goBack()
+  await expect(send(page)).toHaveText('Send another $40')
+  page.once('dialog', dialog => dialog.accept())
+  await button(page, 'Start over').click()
+  await expect(send(page)).toHaveText('Send $40')
+})
+
+for (const [width, height] of [[1440, 900], [1024, 768], [844, 390], [667, 375], [390, 844], [320, 568]]) {
+  test('every line and every label of the film fits at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    // Somebody has paid here before, so the button has its longest words.
+    await page.goto(url)
+    await expect(send(page)).toBeVisible()
+    await page.evaluate(() => localStorage.setItem('harbour.unansweredTransfers', JSON.stringify({ revision: 'earlier', open: [] })))
+    await page.reload()
+    await expect(send(page)).toHaveText('Send another $40')
+    const wrong = new Set()
+    for (let i = 0; i < 80; i++) {
+      for (const fault of await page.evaluate(() => {
+        const face = document.querySelector('.send .face'), box = document.querySelector('.send').getBoundingClientRect(), range = document.createRange()
+        range.selectNodeContents(face)
+        const text = range.getBoundingClientRect(), one = parseFloat(getComputedStyle(face).fontSize) * 1.9
+        return [...(text.left < box.left + 4 || text.right > box.right - 4 || text.height > one ? [face.textContent] : []),
+          ...[...document.querySelectorAll('.say .row > span:last-child')].filter(line => {
+            const words = document.createRange()
+            words.selectNodeContents(line)
+            return words.getBoundingClientRect().right > innerWidth - 4
+          }).map(line => line.textContent)]
+      })) wrong.add(fault)
+      await page.waitForTimeout(190)
+    }
+    expect([...wrong]).toEqual([])
   })
 }

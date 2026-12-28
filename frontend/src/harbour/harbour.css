@@ -186,11 +186,11 @@
 .tall .slip textarea { min-height: 0; }
 /* Below the header: its menu keeps working while the form is open. */
 .short .slip { right: 8px; top: 58px; width: 292px; padding: 6px 14px 7px; gap: 4px; max-height: none; }
-.short .slip :is(select, input) { padding-block: 3px; min-height: 31px; }
+.short .slip :is(select, input) { padding-block: 3px; height: 31px; min-height: 0; }
 .short .slip .verdict { font-size: 14px; }
 .short.slipped .say { font-size: calc(var(--u) * 23); }
 @media (max-height: 700px) and (orientation: portrait) {
-  .tall .slip :is(select, input) { padding-block: 3px; min-height: 31px; }
+  .tall .slip :is(select, input) { padding-block: 3px; height: 31px; min-height: 0; }
   .tall .slip { gap: 4px; padding-block: 7px 8px; max-height: calc(var(--floor) - var(--u) * 268); }
 }
 .harbour.empty { display: grid; place-items: center; }
@@ -202,7 +202,7 @@
 [data-harbour=tall] .bank main:has(.slip) > .MuiAlert-root { left: 10px; right: 10px; top: 58px; padding: 5px 10px; font-size: 13px; line-height: 1.25; }
 [data-harbour=short] .bank main:has(.slip) > .MuiAlert-root { left: 8px; right: 308px; top: 58px; }
 [data-harbour=account] .bank main > .MuiAlert-root { position: fixed; top: auto; bottom: 18px; }
-[data-own=mine] .bank main > .MuiAlert-standardSuccess { display: none; }
+[data-own=mine] .bank main > :is(.MuiAlert-standardSuccess, .outrun) { display: none; }
 [data-own=mine] .bank main > .MuiAlert-standardWarning:not(.asks) { display: none; }
 
 /* ---- ways in ---- */
@@ -223,7 +223,9 @@
 .wide .ask { right: calc(var(--u) * 56); top: calc(var(--u) * 248); }
 .tall .ask { right: calc(var(--u) * 16); top: calc(var(--u) * 196); min-height: 38px; }
 .short .ask { right: 14px; top: 62px; min-height: 36px; }
-.send.long .face { font-size: .82em; }
+.send.long .face { font-size: .82em; white-space: nowrap; }
+:is(.wide, .short) .send.long .face { font-size: .74em; }
+:is(.wide, .short) .send.longer .face { font-size: .62em; }
 
 /* ---- what if an AI sends it ---- */
 .ai { position: absolute; pointer-events: none; animation: hello .45s cubic-bezier(.2, 1.5, .5, 1) both; transform-origin: 50% 100%; }
