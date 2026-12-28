@@ -79,14 +79,14 @@ export default function HarbourScene({ harbour, running, names, balances, before
 
   useEffect(() => {
     if (!moving || !view) return;
-    let frame = 0, last = 0, waited = false;
+    let frame = 0, last = 0, waited = false, seen = harbour.version;
     const step = (now: number) => {
       frame = requestAnimationFrame(step);
       if (last) {
-        const { version } = harbour;
         harbour.update(Math.min(.05, (now - last) / 1000));
         // New words and a new picture in one frame is too much for a slow phone. The picture follows one frame later.
-        const told = harbour.version !== version;
+        const told = harbour.version !== seen;
+        seen = harbour.version;
         if (!told || waited) view.draw(harbour);
         waited = told && !waited;
       }

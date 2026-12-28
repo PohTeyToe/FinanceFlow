@@ -171,7 +171,9 @@ for (const width of [1440, 390]) {
     }
     expect(requests.filter(r => !r.startsWith(url) || r.includes('/api/'))).toEqual([])
     page.once('dialog', dialog => dialog.accept())
+    const fresh = page.waitForEvent('load')
     await button(page, 'Start over').click()
+    await fresh
     await expect(page.locator('.send')).toBeVisible()
     await behind(page)
     await expect(holding(page, 0)).toContainText('$9,977.83')
