@@ -41,8 +41,8 @@ test('pull the key out of the machine, watch the pile grow and put it back', asy
   await page.getByRole('switch').click()
   await expect(page.locator('#total')).toHaveText('$60',{ timeout:20000 })
   await expect(page.locator('#play')).toHaveAccessibleName('Play',{ timeout:20000 })
-  // Dragging the belt runs the payments backwards.
-  await drag(page,BELT,-4,0)
+  // Dragging the belt runs the payments backwards. Six units is one payment, so this passes one without a flick.
+  await drag(page,BELT,-7,0)
   await expect(page.locator('#now')).not.toHaveText('6 · Copy')
   expect(errors).toEqual([])
 })
