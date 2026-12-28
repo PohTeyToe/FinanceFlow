@@ -9,18 +9,20 @@ async function spot(page, [x, y]) {
   return { x:box.x+box.width/2+x/unit, y:box.y+box.height/2-y/unit, unit }
 }
 async function ready(page) {
-  await expect.poll(() => page.locator('#model').evaluate(el => el.width > 300 && !el.hidden)).toBeTruthy()
+  await expect.poll(() => page.locator('#model').evaluate(el => el.height !== 150 && !el.hidden)).toBeTruthy()
   await page.locator('#model').scrollIntoViewIfNeeded()
 }
 async function drag(page, from, dx, dy) {
   const { x, y, unit } = await spot(page, from)
   await page.mouse.move(x,y)
   await page.mouse.down()
-  await page.mouse.move(x+dx/unit,y-dy/unit,{ steps:12 })
+  await page.mouse.move(x+dx/unit,y-dy/unit,{ steps:6 })
   await page.mouse.up()
 }
 
 test('pull the key out of the machine, watch the pile grow and put it back', async ({page}) => {
+  // Several whole runs, which take a while without a graphics chip.
+  test.setTimeout(90000)
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
   await page.goto('/')
@@ -65,10 +67,15 @@ test('a moving key or plug never changes another page or another payment', async
   test.setTimeout(90000)
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
-  // Stretch the moment before the power cut opens, so a slow computer still gets its edit in.
+  // Keep hold of the power cut's timer, so this doesn't depend on how fast the computer is.
   await page.addInitScript(() => {
-    const later = window.setTimeout
-    window.setTimeout = (run, ms, ...rest) => later(run,ms === 650 ? 8000 : ms,...rest)
+    const later = window.setTimeout, cancel = window.clearTimeout
+    window.setTimeout = (run, ms, ...rest) => {
+      const id = later(run,ms === 650 ? 1e8 : ms,...rest)
+      if (ms === 650) window.outage = id
+      return id
+    }
+    window.clearTimeout = id => { if (id === window.outage) window.outage = 'cancelled'; cancel(id) }
   })
   await page.goto('/')
   await ready(page)
@@ -84,7 +91,9 @@ test('a moving key or plug never changes another page or another payment', async
   await expect(page.getByRole('switch')).toHaveAttribute('aria-checked','true')
   // An edit puts the plug back, so the power cut doesn't open.
   await drag(page,PLUG,.2,1.6)
+  expect(await page.evaluate(() => typeof window.outage)).toBe('number')
   await page.locator('#amount').fill('501')
+  expect(await page.evaluate(() => window.outage)).toBe('cancelled')
   // $501 is more than the wallet holds. Don't pass it on as some other amount.
   await expect(page.locator('#power-cut')).toHaveAttribute('href','#power')
   await expect(page.locator('#edit-retry')).toHaveAttribute('href','#retry')
@@ -94,7 +103,6 @@ test('a moving key or plug never changes another page or another payment', async
   await page.locator('#amount').fill('60')
   await page.getByRole('switch').click()
   await expect(page.locator('#headline')).toHaveText('6 tries. 6 payments.')
-  await page.waitForTimeout(8000)
   await expect(page).toHaveURL(/#machine$/)
   expect(errors).toEqual([])
 })

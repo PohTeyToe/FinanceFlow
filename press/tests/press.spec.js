@@ -6,7 +6,7 @@ const revision = execFileSync('git', ['rev-parse','HEAD'], {encoding:'utf8'}).tr
 
 async function ready(page) {
   await expect(page.locator('#total')).toHaveText(/^\$/)
-  await expect.poll(() => page.locator('#model').evaluate(el => el.width > 300 && !el.hidden)).toBeTruthy()
+  await expect.poll(() => page.locator('#model').evaluate(el => el.height !== 150 && !el.hidden)).toBeTruthy()
   await expect(page.locator('#still')).toBeHidden()
   await fits(page)
 }

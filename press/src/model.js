@@ -389,10 +389,24 @@ export function makePress(canvas, { onTap, onKey, onPlug, onScrub, onLetGo }) {
   }
 
   // One loop. It sleeps whenever nothing on the bench is moving.
-  let frame, lastFrame
-  function wake() { frame ??= requestAnimationFrame(step) }
+  let frame, lastFrame, asked, late = 0
+  function wake() {
+    if (frame) return
+    asked = performance.now()
+    frame = requestAnimationFrame(step)
+  }
+  // Without a graphics chip every frame comes late. Then a smaller picture without cast shadows keeps up with the hand.
+  function lighten() {
+    scene.traverse(item => { if (item.isLight) item.castShadow = false })
+    floor.visible = false
+    renderer.setPixelRatio(.6)
+  }
   function step(now) {
     frame = undefined
+    if (late < 8) {
+      late = performance.now()-asked > 50 ? late+1 : 0
+      if (late === 8) lighten()
+    }
     const dt = Math.min(.05,(now-(lastFrame ?? now-16))/1000)
     let busy = false
     for (const thing of Object.values(things)) busy = advance(thing,dt) || busy
