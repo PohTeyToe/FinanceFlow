@@ -49,6 +49,11 @@ async function person(request, firstName = 'Robin') {
     const history = await request.get(api + '/transactions?accountId=' + id, { headers })
     expect((await history.json()).totalElements).toBe(count)
   }
+  /** The accounts in the order the bank lists them. */
+  async function listed() {
+    const accounts = await request.get(api + '/accounts', { headers })
+    return (await accounts.json()).map(account => account.id)
+  }
   async function login(page, landing = 'Welcome back, ' + firstName) {
     await page.locator('input[name=email]').fill(email)
     await page.locator('input[name=password]').fill(password)
@@ -68,7 +73,7 @@ async function person(request, firstName = 'Robin') {
     const session = await request.post(api + '/auth/login', { data: { email, password } })
     headers.Authorization = 'Bearer ' + (await session.json()).accessToken
   }
-  return { id: user.id, checking, savings, verify, login, close, drain, expiresIn, renew }
+  return { id: user.id, checking, savings, verify, listed, login, close, drain, expiresIn, renew }
 }
 
 async function navigate(page, name) {
@@ -990,6 +995,8 @@ test('a form out of the browser’s history never comes to life', async ({ page,
   await page.goForward()
   await formless()
   await owner.verify(owner.checking, 4960, 1)
+  // A payment changes both rows, and the list keeps its order all the same.
+  expect(await owner.listed()).toEqual([owner.checking, owner.savings])
   // That form is left for another page, and another tab pays meanwhile.
   await button(page, 'Accounts').click()
   await expect(page).toHaveURL(/accounts$/)

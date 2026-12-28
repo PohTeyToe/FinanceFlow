@@ -19,9 +19,10 @@ import jakarta.persistence.LockModeType;
 public interface AccountRepository extends JpaRepository<Account, UUID> {
 
     /**
-     * Find all accounts for a specific user
+     * Find all active accounts of a user, oldest first. Without an order PostgreSQL may return
+     * them the other way round after a payment has updated a row.
      */
-    List<Account> findByUserIdAndIsActiveTrue(UUID userId);
+    List<Account> findByUserIdAndIsActiveTrueOrderByCreatedAtAscIdAsc(UUID userId);
 
     /**
      * Find all accounts for a user (including inactive)
