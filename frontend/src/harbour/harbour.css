@@ -151,7 +151,7 @@
 .tall .own { bottom: calc(100% + 14px); left: 0; margin: auto; font-size: max(13px, calc(var(--u) * 14.5)); min-height: 36px; max-width: 34%; white-space: normal; line-height: 1.15; }
 .short .own { bottom: calc(100% + 12px); font-size: 12px; min-height: 34px; max-width: 84px; white-space: normal; line-height: 1.1; }
 .slip {
-  position: absolute; z-index: 1; right: calc(var(--u) * 46); top: calc(var(--u) * 104); width: clamp(310px, calc(var(--u) * 420), 470px);
+  position: absolute; z-index: 3; right: calc(var(--u) * 46); top: calc(var(--u) * 104); width: clamp(310px, calc(var(--u) * 420), 470px);
   max-height: calc(var(--deck) - var(--u) * 130); overflow: auto; background: #f6efdb; color: #0d2c40; padding: 20px 22px 16px; user-select: text; -webkit-user-select: text;
   display: grid; gap: 11px; font-size: 16px; scrollbar-width: thin;
 }
@@ -181,7 +181,7 @@
 .tall.slipped .what { display: none; }
 .tall .slip textarea { min-height: 0; }
 /* Below the header: its menu keeps working while the form is open. */
-.short .slip { right: 8px; top: 58px; width: 292px; padding: 6px 14px 7px; gap: 4px; max-height: none; z-index: 4; }
+.short .slip { right: 8px; top: 58px; width: 292px; padding: 6px 14px 7px; gap: 4px; max-height: none; }
 .short .slip :is(select, input) { padding-block: 3px; min-height: 31px; }
 .short .slip .verdict { font-size: 14px; }
 .short.slipped .say { font-size: calc(var(--u) * 23); }
@@ -193,6 +193,10 @@
 /* The bank's notices lie in the sky, under the headline. */
 [data-harbour] .bank main { position: relative; }
 [data-harbour] .bank main > .MuiAlert-root { position: absolute; z-index: 2; left: 50%; translate: -50% 0; top: clamp(70px, 33svh, 300px); margin: 0; }
+/* While the form is open they lie beside or above it, never on it, and a very long one goes under it. */
+[data-harbour] .bank main:has(.slip) > .MuiAlert-root { left: 4%; right: 52%; translate: none; width: auto; }
+[data-harbour=tall] .bank main:has(.slip) > .MuiAlert-root { left: 10px; right: 10px; top: 58px; padding: 5px 10px; font-size: 13px; line-height: 1.25; }
+[data-harbour=short] .bank main:has(.slip) > .MuiAlert-root { left: 8px; right: 308px; top: 58px; }
 [data-harbour=account] .bank main > .MuiAlert-root { position: fixed; top: auto; bottom: 18px; }
 [data-own=mine] .bank main > .MuiAlert-standardSuccess { display: none; }
 [data-own=mine] .bank main > .MuiAlert-standardWarning:not(.asks) { display: none; }

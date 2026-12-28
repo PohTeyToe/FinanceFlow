@@ -970,3 +970,34 @@ test('a tab opened after the bank was paid shows what the bank says, before and 
   await holds()
   await expect(page.locator('.purse.near')).toContainText('$4,960.00')
 })
+
+test('a form out of the browser’s history never comes to life', async ({ page, request, context }) => {
+  const owner = await pair(page, request)
+  const formless = async () => {
+    await expect(press(page)).toBeVisible()
+    await page.waitForTimeout(500)
+    await expect(page.locator('.slip')).toHaveCount(0)
+    await expect(page).not.toHaveURL(/see=/)
+    // Here Send only opens a new form.
+    await press(page).click()
+    await expect(page.locator('.slip')).toBeVisible()
+  }
+  await fresh(page, '40')
+  await press(page).click()
+  await expect(page.locator('.count')).toContainText('1 payment')
+  await page.reload()
+  await expect(press(page)).toBeVisible()
+  await page.goForward()
+  await formless()
+  await owner.verify(owner.checking, 4960, 1)
+  // That form is left for another page, and another tab pays meanwhile.
+  await button(page, 'Accounts').click()
+  await expect(page).toHaveURL(/accounts$/)
+  const other = await context.newPage()
+  await fresh(other, '10')
+  await press(other).click()
+  await expect(other.locator('.count')).toContainText('1 payment')
+  await page.goBack()
+  await formless()
+  await owner.verify(owner.checking, 4950, 2)
+})

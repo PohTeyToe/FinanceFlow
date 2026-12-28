@@ -484,7 +484,8 @@ describe('one payment on the first page', () => {
   test('a press is written down before anything is sent', async () => {
     await openApp(bank, '/dashboard');
     await ownAmount('27.5');
-    act(() => { send().click(); });
+    // Everything but the clock may run on.
+    await act(async () => { send().click(); });
     expect(outstanding()).toMatchObject([{ userId: 'id-Robin', action: 'transfer', amount: 27.5, accountId: CHECKING, toAccountId: SAVINGS }]);
     expect(bank.keys).toHaveLength(0);
     const [{ key }] = outstanding();

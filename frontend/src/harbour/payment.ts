@@ -25,6 +25,8 @@ export class Payment {
   missing = false;
   /** No answer had come, and then it turned out to be there. */
   found = false;
+  /** When the answer was heard. */
+  endedAt?: number;
   receipt?: Transaction;
   proof?: ReturnType<typeof matchTransfer>;
   wire?: Wire;
@@ -54,7 +56,7 @@ export class Payment {
   lose() { if (this.state === 'sent') { this.state = 'lost'; this.wasLost = true; } }
   settle(receipt?: Transaction) {
     if (receipt) this.receipt ??= receipt;
-    if (!this.finished) { this.state = 'settled'; this.posted = true; }
+    if (!this.finished) { this.state = 'settled'; this.posted = true; this.endedAt = Date.now(); }
   }
   refuse() { if (!this.finished) this.state = 'refused'; }
   hear({ state, receipt }: Fate) {

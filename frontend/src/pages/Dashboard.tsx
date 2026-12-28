@@ -27,27 +27,28 @@ const demo = import.meta.env.MODE === 'demo';
 const NotePanel = demo ? lazy(() => import('../harbour/NotePanel')) : undefined;
 const kinds = { [AccountType.CHECKING]: 'Checking', [AccountType.SAVINGS]: 'Savings', [AccountType.CREDIT]: 'Credit card' };
 // Before the payment service is there, the page can still show what the accounts hold.
-const idle = { pending: undefined, fates: {} as Record<string, Fate>, revision: '', send() {}, note() {}, check() {}, dismiss() {} };
+const idle = { pending: undefined, fates: {} as Record<string, Fate>, revision: '', send() {}, check() {}, dismiss() {} };
 // The film's own two people. They have nothing to do with anybody's accounts.
 const cast = example as [Account, Account];
 // Whoever has no account yet has no pier with a balance either.
 const nobody: Account = { ...cast[0], id: '', accountName: '', balance: 0 };
 
-/** What is open lives in the address, so Back closes it and a reload keeps it. */
+/** What is open lives in the address, so Back closes it and a reload keeps it. The form is the exception, see below. */
 function useSee() {
   const [search, setSearch] = useSearchParams();
   const { key } = useLocation();
   const navigate = useNavigate();
   const see = search.get('see') ?? '';
   const open = useCallback((what: string, replace = false) => setSearch({ see: what }, { replace }), [setSearch]);
-  const close = useCallback(() => { if (key === 'default') setSearch({}, { replace: true }); else navigate(-1); }, [key, navigate, setSearch]);
+  const drop = useCallback(() => setSearch({}, { replace: true }), [setSearch]);
+  const close = useCallback(() => { if (key === 'default') drop(); else navigate(-1); }, [key, navigate, drop]);
   useEffect(() => { window.scrollTo(0, 0); }, [see]);
-  return { see, open, close };
+  return { see, open, close, drop };
 }
 
-function FirstPage({ accounts, total, latest, monthly }: { accounts: Account[]; total: number; latest: ReturnType<typeof useTransactions>; monthly: ReactNode }) {
-  const { see, open, close } = useSee();
-  const { pending, fates, revision, send, note, check, dismiss } = useContext(PaymentContext) ?? idle;
+function FirstPage({ accounts, read, total, latest, monthly }: { accounts: Account[]; /** When the bank last said so. */ read: number; total: number; latest: ReturnType<typeof useTransactions>; monthly: ReactNode }) {
+  const { see, open, close, drop } = useSee();
+  const { pending, fates, revision, send, check, dismiss } = useContext(PaymentContext) ?? idle;
   const enough = accounts.length > 1;
   const payer = accounts.find(a => a.balance >= 40) ?? accounts[0], payee = accounts.find(a => a.id !== payer?.id);
   const start = { from: payer?.id ?? '', to: payee?.id ?? '', amount: '40' };
@@ -55,16 +56,15 @@ function FirstPage({ accounts, total, latest, monthly }: { accounts: Account[]; 
   const [harbour] = useState(() => new Harbour(demo ? cast : [payer ?? nobody, payee ?? nobody], demo));
   useSyncExternalStore(harbour.subscribe, harbour.snapshot);
   const { pay, yours } = harbour;
-  // A press only pays from a form that was opened here after the last payment had ended, whoever sent that one. So a form
-  // knows the last payment of its time. Any payment that takes the stage uses the form up, and so does going Forward to it.
-  const form = useRef<string>(), film = useRef(revision);
-  const writing = () => see === 'send' && enough && !harbour.yours?.unfinished && (form.current !== undefined || !harbour.yours);
-  const slip = writing(), late = slip && form.current !== undefined && form.current !== revision;
+  // A form exists from the press that opened it in this page until a payment takes the stage or the page goes. It carries the
+  // last payment that had ended by then, whoever sent that one. An address alone opens no form, so nothing that comes back
+  // out of the history can pay.
+  const form = useRef<string>();
+  const writing = () => see === 'send' && enough && form.current !== undefined;
+  const slip = writing(), late = slip && form.current !== revision, stray = see === 'send' && !slip;
+  useEffect(() => { if (stray) drop(); }, [stray, drop]);
   const blocked = slip && pending ? 'Another payment is still waiting for its answer.' : late ? 'Another payment came first.' : undefined;
   const problem = blocked ?? fault(draft, accounts);
-  useEffect(() => { if (slip) form.current ??= revision; }, [slip, revision]);
-  // The film's payments last a few seconds each, and each is offered anew.
-  useEffect(() => { if (pay.kind === 'film') film.current = revision; }, [pay]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const from = accounts.find(a => a.id === draft.from), to = accounts.find(a => a.id === draft.to), amount = problem ? 0 : Number(draft.amount);
   const fromId = from?.id, toId = to?.id;
@@ -121,18 +121,17 @@ function FirstPage({ accounts, total, latest, monthly }: { accounts: Account[]; 
     payment.here = true;
     if (demo) payment.wire = layWire(payment.key, () => { payment.posted = true; harbour.changed(); });
     form.current = undefined;
-    // It is written down with the press. The button answers next, and only the request follows two frames later.
-    const request = { action: 'transfer' as const, data: { fromAccountId: payFrom.id, toAccountId: payTo.id, amount: value } };
-    note(request, payment.key, drawnUp);
     harbour.take(payment);
     harbour.press();
-    window.setTimeout(() => send(request, payment.key, drawnUp), 34);
+    // It is written down at once. The button answers first, and only the request follows two frames later.
+    send({ action: 'transfer', data: { fromAccountId: payFrom.id, toAccountId: payTo.id, amount: value } },
+      { key: payment.key, revision: drawnUp, pause: () => new Promise(resolve => { window.setTimeout(resolve, 34); }) });
   }
   function press() {
     const mine = harbour.yours;
     if (writing()) {
       if (problem || !from || !to) return;
-      pays(amount, from, to, form.current ?? revision);
+      pays(amount, from, to, form.current!);
       close();
     } else if (mine && harbour.pay === mine) {
       // However often: the same payment, and at most a question about it.
@@ -143,7 +142,7 @@ function FirstPage({ accounts, total, latest, monthly }: { accounts: Account[]; 
     } else if (!demo) {
       // The real quay is empty: Send opens the form, unless the bank still owes an answer about something else.
       if (!pending) write();
-    } else if (see !== 'note' && !pending && payer && payee && payer.balance >= 40) pays(40, payer, payee, film.current);
+    } else if (see !== 'note' && !pending && payer && payee && payer.balance >= 40) pays(40, payer, payee, revision);
     else harbour.press();
   }
   function write() {
@@ -164,9 +163,11 @@ function FirstPage({ accounts, total, latest, monthly }: { accounts: Account[]; 
     if (pay.kind === 'whatif') return { name: account.accountName };
     const twin = (side ? pay.from : pay.to).accountType === account.accountType, there = accounts.find(a => a.id === account.id);
     if (!there) return { name: account.accountName };
+    // The page only does sums for a payment it sent itself, from the very accounts it sent it with, and only until they are
+    // read again. After that, and for any other payment, it shows what the bank last said.
+    const sums = pay.here && there === account && !(pay.endedAt && read > pay.endedAt);
     return { name: twin ? account.accountName : kinds[account.accountType] ?? account.accountName,
-      // The page only does sums for a payment it sent itself. For any other one it shows what the bank last said.
-      balance: pay.here ? pay.balances[side] : there.balance, open: () => look(account.id) };
+      balance: sums ? pay.balances[side] : there.balance, open: () => look(account.id) };
   };
   const unfinished = !!yours?.unfinished;
   return <>
@@ -211,7 +212,7 @@ export default function Dashboard() {
   const { user } = useAuth();
   const navigate = useNavigate();
   // Everything behind the piers is asked for at once, so a pier opens without a wait.
-  const { data: accounts, error, refetch } = useAccounts();
+  const { data: accounts, dataUpdatedAt, error, refetch } = useAccounts();
   const { data: summary, error: summaryError, refetch: refreshSummary } = useAccountSummary();
   const latest = useTransactions({ size: 5 });
   const totalBalance = accounts?.reduce((sum, account) => sum + account.balance, 0) || 0;
@@ -235,7 +236,7 @@ export default function Dashboard() {
   </div>;
   return <>
     <h1 className="sr-only">Welcome back, {user?.firstName}</h1>
-    {accounts ? <FirstPage accounts={accounts} total={totalBalance} latest={latest} monthly={monthly} /> : <Arriving>
+    {accounts ? <FirstPage accounts={accounts} read={dataUpdatedAt} total={totalBalance} latest={latest} monthly={monthly} /> : <Arriving>
       {error ? <ErrorAlert message="Failed to load accounts" onRetry={() => refetch()} /> : <span role="status">Loading accounts…</span>}</Arriving>}
   </>;
 }

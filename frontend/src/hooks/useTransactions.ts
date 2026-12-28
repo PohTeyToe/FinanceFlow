@@ -2,7 +2,7 @@ import { createContext, useContext, useCallback, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import transactionService from '../services/transactionService';
 import { localLedger } from '../bank/snapshot';
-import type { Payment } from '../services/unansweredTransactions';
+import type { Payment, Submission } from '../services/unansweredTransactions';
 import type { Fate } from '../harbour/payment';
 import type { MoneyRequest, Transaction, TransactionFilters } from '../types';
 
@@ -42,7 +42,7 @@ export function useRefreshBalances() {
   }, [queryClient]);
 }
 
-interface Payments {
+export interface Payments {
   pending?: Payment;
   activeRequestKey?: string;
   pendingNotice?: ReactNode;
@@ -51,10 +51,8 @@ interface Payments {
   draft?: MoneyRequest;
   notice: string;
   revision: string;
-  /** `revision` is the last payment that had ended when this one was drawn up. If another has ended since, nothing is sent. */
-  send: (request: MoneyRequest, key?: string, revision?: string) => void;
-  /** Writes a payment down before it is sent. */
-  note: (request: MoneyRequest, key: string, revision: string) => void;
+  /** The first page says more about a payment. If another one has ended since `revision`, nothing is sent. */
+  send: (request: MoneyRequest, more?: Omit<Submission, 'request' | 'asked'>) => void;
   /** What became of each payment this page has seen, by its key. */
   fates: Record<string, Fate>;
   receipt?: Transaction;
