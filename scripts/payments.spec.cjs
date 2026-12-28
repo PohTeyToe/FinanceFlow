@@ -335,6 +335,84 @@ async function hold(page, url, drop = false) {
   return { arrived: arrived.promise, release: release.resolve }
 }
 
+const receiptHistory = url => url.pathname === '/api/transactions' && url.searchParams.has('endDate')
+const receiptHeading = page => page.getByRole('heading', { name: 'Transfer Successful!' })
+
+async function confirmedTransfer(page) {
+  await expect(receiptHeading(page)).toBeVisible()
+  await expect(page.getByText('$40.00 has been transferred from Everyday Checking to Rainy Day.')).toBeVisible()
+}
+
+async function checkingEntries(page) {
+  await expect(page.getByText('Checking both accounts…')).toBeVisible()
+  await confirmedTransfer(page)
+  await expect(button(page, 'Make Another Transfer')).toHaveCount(0)
+  await expect(page.getByText('Moved once')).toHaveCount(0)
+}
+
+test('a slow lookup keeps the confirmed transfer and amount visible until both entries arrive', async ({ page, request }) => {
+  const owner = await start(page, request, 1440)
+  const send = await prepare(page)
+  const lookup = await hold(page, receiptHistory)
+  await send.click()
+  expect((await lookup.arrived).status()).toBe(200)
+  await checkingEntries(page)
+  await picture(page, 'confirmed-during-lookup')
+  lookup.release()
+  await expect(page.getByText('Moved once')).toBeVisible()
+  await confirmedTransfer(page)
+  await expect(button(page, 'Make Another Transfer')).toBeVisible()
+  await owner.verify(owner.checking, 4960, 1)
+  await owner.verify(owner.savings, 40, 1)
+})
+
+test('a failed lookup and a keyboard recheck keep the confirmed transfer on screen', async ({ page, request }) => {
+  const owner = await start(page, request, 390)
+  const send = await prepare(page)
+  // Lose the initial lookup and its automatic retry. The bank's decision
+  // and both entries remain intact.
+  await page.route(receiptHistory, route => route.abort('connectionreset'), { times: 2 })
+  await send.click()
+  await checkingEntries(page)
+  const check = button(page, 'Check entries')
+  await expect(check).toBeVisible()
+  await confirmedTransfer(page)
+  await expect(page.getByText('Moved once')).toHaveCount(0)
+  const read = await hold(page, receiptHistory)
+  await check.press('Enter')
+  expect((await read.arrived).status()).toBe(200)
+  await expect(check).toBeFocused()
+  await expect(check).toHaveAttribute('aria-disabled', 'true')
+  await checkingEntries(page)
+  await picture(page, 'confirmed-during-recheck')
+  read.release()
+  await expect(receiptHeading(page)).toBeFocused()
+  await expect(page.getByText('Moved once')).toBeVisible()
+  await confirmedTransfer(page)
+  await owner.verify(owner.checking, 4960, 1)
+  await owner.verify(owner.savings, 40, 1)
+})
+
+test('a ledger that never answers cannot hide confirmation or offer another transfer during lookup', async ({ page, request }) => {
+  // Both GETs reach the browser's 15-second timeout. Leave the payment alone.
+  test.setTimeout(55000)
+  const owner = await start(page, request, 390)
+  const send = await prepare(page)
+  let reads = 0
+  await page.route(receiptHistory, () => { reads++ })
+  await send.click()
+  await checkingEntries(page)
+  await expect.poll(() => reads, { timeout: 23000 }).toBe(2)
+  await checkingEntries(page)
+  await expect(button(page, 'Check entries')).toBeVisible({ timeout: 20000 })
+  await confirmedTransfer(page)
+  await expect(page.getByText('Checking both accounts…')).toHaveCount(0)
+  await expect(page.getByText('Moved once')).toHaveCount(0)
+  await owner.renew()
+  await owner.verify(owner.checking, 4960, 1)
+  await owner.verify(owner.savings, 40, 1)
+})
+
 test('Robin returns to a paid transfer after Sam signs in', async ({ page, request, context }) => {
   const robin = await start(page, request, 1280)
   const sam = await person(request, 'Sam')

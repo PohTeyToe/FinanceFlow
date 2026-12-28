@@ -26,7 +26,7 @@ export default function TransactionList({ transactions, accounts, showDate = tru
         </div>
         <div className="entry-value">
           <strong className={incoming ? 'positive' : ''}>{signedAmount(transaction)}</strong>
-          <small>{transaction.status.toLowerCase()}</small>
+          <small className={import.meta.env.MODE === 'demo' && transaction.status === 'COMPLETED' ? 'sr-only' : ''}>{transaction.status.toLowerCase()}</small>
         </div>
       </li>;
     })}

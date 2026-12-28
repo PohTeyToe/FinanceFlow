@@ -1,45 +1,41 @@
 import { useRef, type PointerEvent, type CSSProperties } from 'react';
 import { dayLabel, position, scale, days, type Tide } from '../bank/tides';
+import type useTidePlayback from '../hooks/useTidePlayback';
 import { money } from '../bank/format';
 import { Icon, Shoreline } from './BankArt';
 import tug from '../art/tug.svg';
 import './tide.css';
 
 const last = days - 1;
-const mark = (n: number) => n >= 1_000_000 ? '$' + n / 1_000_000 + 'm' :
-  n >= 1000 ? '$' + n / 1000 + 'k' : '$' + n.toLocaleString('en-US');
-
-export default function BalanceTide({ tide, index, onChange }: {
-  tide: Tide; index: number; onChange: (day: number) => void;
+export default function BalanceTide({ tide, playback }: {
+  tide: Tide; playback: ReturnType<typeof useTidePlayback>;
 }) {
+  const { index, select, playing, reduced, toggle, paused } = playback;
   const ruler = useRef<HTMLDivElement>(null);
   const offset = useRef(0);
   const touch = useRef<{ x: number; y: number; day: number; swipe?: 'across' | 'scroll' }>();
-  const slider = useRef<HTMLDivElement>(null);
-  const { ticks, height, high, low } = scale(tide);
+  const { height, high, low } = scale(tide);
   const { date, balance } = tide[index];
   const debt = balance < 0;
   const y = (value: number) => 100 - height(value);
   const trace = tide.map((d, i) => position(i) + ',' + y(d.balance)).join(' ');
-  const move = (i: number) => onChange(Math.max(0, Math.min(last, i)));
+  const move = (i: number) => select(Math.max(0, Math.min(last, i)));
   function point(e: PointerEvent<HTMLDivElement>) {
     const { left, width } = ruler.current!.getBoundingClientRect();
     move(Math.round((e.clientX - left - offset.current) / width * last));
   }
-  const stops = [['Low tide', low], ['High tide', high], ['Today', last]] as const;
+  const stops = [['Lowest', low], ['Highest', high], ['Today', last]] as const;
   const keys: Record<string, number> = {
     ArrowLeft: index - 1, ArrowRight: index + 1, ArrowDown: index - 1, ArrowUp: index + 1,
     PageDown: index - 7, PageUp: index + 7, Home: 0, End: last,
   };
-  return <div className={'tide' + (debt ? ' debt' : '')} style={{
+  return <div className={'tide' + (playing ? ' playing' : '') + (debt ? ' debt' : '')} style={{
     '--x': position(index) + '%', '--level': height(balance) + '%', '--dot': y(balance) + '%',
   } as CSSProperties}>
     <div className="basin" aria-hidden="true">
       <div className="sand" /><div className="finds" /><div className="water" />
-      <div className="gauge">{ticks.map(n => <span key={n} style={{ bottom: height(n) + '%' }}>
-        {n < 0 ? '−' : ''}{mark(Math.abs(n))}</span>)}</div>
     </div>
-    <div className="tide-track" role="slider" tabIndex={0} ref={slider}
+    <div className="tide-track" role="slider" tabIndex={0}
       aria-label="Daily balance · 90 days" aria-valuemin={0} aria-valuemax={last} aria-valuenow={index}
       aria-valuetext={dayLabel(date) + ', ' + money(balance)}
       onKeyDown={event => {
@@ -48,12 +44,18 @@ export default function BalanceTide({ tide, index, onChange }: {
       onPointerDown={e => {
         if (!e.isPrimary || e.button !== 0) return;
         e.currentTarget.setPointerCapture(e.pointerId);
-        // A vertical gesture belongs to the browser, even if it starts on the boat.
-        if (e.pointerType !== 'touch') e.preventDefault();
+        const boat = e.target instanceof HTMLImageElement;
         const { left, width } = ruler.current!.getBoundingClientRect();
-        offset.current = e.target instanceof HTMLImageElement ? e.clientX - left - width * index / last : 0;
-        if (e.pointerType === 'touch') touch.current = { x: e.clientX, y: e.clientY, day: index };
-        else point(e);
+        offset.current = boat ? e.clientX - left - width * index / last : 0;
+        if (e.pointerType === 'touch') {
+          // Grabbing the boat stops it immediately. A touch on the water
+          // could still be a scroll, so wait for a tap or horizontal drag.
+          touch.current = { x: e.clientX, y: e.clientY, day: index };
+          if (boat) select(index);
+        } else {
+          e.preventDefault();
+          point(e);
+        }
       }}
       onPointerMove={e => {
         if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
@@ -63,7 +65,10 @@ export default function BalanceTide({ tide, index, onChange }: {
           if (Math.max(dx, dy) < 7) return;
           start.swipe = dx > dy ? 'across' : 'scroll';
         }
-        if (!start || start.swipe === 'across') point(e);
+        if (!start || start.swipe === 'across') {
+          playback.drag();
+          point(e);
+        }
       }}
       onPointerUp={e => {
         if (!e.isPrimary || !touch.current) return;
@@ -73,12 +78,16 @@ export default function BalanceTide({ tide, index, onChange }: {
       }}
       onPointerCancel={e => {
         if (!e.isPrimary || !touch.current) return;
-        move(touch.current.day);
+        if (touch.current.swipe === 'across') move(touch.current.day);
         touch.current = undefined;
       }}>
       <div className="rail" ref={ruler}>
         <div className="guide" aria-hidden="true" />
         <div className="float"><img alt="" draggable="false" src={tug} /></div>
+        {(playback.event || playback.hint) && <span aria-hidden="true"
+          className={'tide-caption' + (height(balance) < 44 ? ' above' : '')}>
+          {playback.event || '↔ Drag the boat'}
+        </span>}
         <div className="trace" aria-hidden="true">
           <svg viewBox="0 0 100 100" preserveAspectRatio="none">
             <polygon points={'0,100 ' + trace + ' 100,100'} fill="#a4efce" opacity=".18" />
@@ -91,11 +100,12 @@ export default function BalanceTide({ tide, index, onChange }: {
       </div>
     </div>
     <div className="tide-controls">
-      <button className="drag-hint" onClick={() => { move(index ? index - 7 : last); slider.current?.focus({ preventScroll: true }); }}>
-        <Icon name="drag" size={19} />Drag the boat<span> · 90 days</span>
-      </button>
-      {stops.map(([title, i]) => <button key={title} aria-pressed={index === i && (index === last ? title === 'Today' : title === (index === low ? 'Low tide' : 'High tide'))}
-        onClick={() => move(i)}>{title}</button>)}
+      {!reduced && <button className="playback" onClick={toggle}
+        onKeyDown={e => { if (e.key === ' ' || e.key === 'Enter') e.stopPropagation(); }}>
+        <Icon name={playing ? 'pause' : paused ? 'play' : 'reset'} size={16} />{playing ? 'Pause' : paused ? 'Resume' : 'Play again'}
+      </button>}
+      {stops.map(([title, i]) => <button key={title} aria-pressed={playback.active === title}
+        onClick={() => select(i, title)}>{title}</button>)}
     </div>
     <Shoreline />
   </div>;

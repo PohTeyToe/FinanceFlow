@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The harbour plays 90 days of balances once. The standalone demo can now show a late $40 reply and both account balances in one click (#107).
+
 - The bank app now charts 90 days of balances in the harbour, follows payments across a lost reply, and has a separate standalone demo with made-up accounts (#99). financeflow-landing.vercel.app serves that demo instead of redirecting to the guard demo (`docs/landing-redirect.md`).
 
 - Deposits, withdrawals and transfers keep the first receipt or refusal for each person and key without expiry. After a missing reply, the app checks with the bank across pages, sign-ins and tabs. Offline, the app checks on reconnect without sending money. A check that arrives first cancels the late payment (#97).

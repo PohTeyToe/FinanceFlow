@@ -106,15 +106,15 @@ export default function Analytics() {
               <td>{money(row.expenses)}</td><td>{money(row.netSavings)}</td></tr>)}</tbody>
           </table>
         </details>}
-      <section>
-        <h2>Account summary</h2>
-        {accountsError ? <ErrorAlert message="Failed to load accounts" onRetry={() => fetchAccounts()} /> :
-          accountsLoading ? <Skeleton height={120}/> : accounts?.length ? <table>
+      {accountsError ? <ErrorAlert message="Failed to load accounts" onRetry={() => fetchAccounts()} /> :
+        <details>
+          <summary>Account balances today</summary>
+          {accountsLoading ? <Skeleton height={120}/> : accounts?.length ? <table>
             <thead><tr><th>Account</th><th>Type</th><th>Balance</th></tr></thead>
             <tbody>{accounts.map(account => <tr key={account.id}><th>{account.accountName}</th>
               <td>{account.accountType.toLowerCase()}</td><td>{money(account.balance)}</td></tr>)}</tbody>
           </table> : <p className="quiet">No accounts yet</p>}
-      </section>
+        </details>}
     </div>
   );
 }

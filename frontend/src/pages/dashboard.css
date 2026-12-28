@@ -1,20 +1,14 @@
 .actions { display: flex; align-items: center; justify-content: center; gap: 10px; }
-.dawn {
-  position: absolute;
-  z-index: -3;
-  inset: 0;
-  background: linear-gradient(var(--sky), #f9bec2 23%, #ffdb94 54%, #ffe8be);
-  transition: opacity .3s ease;
-}
-.dark .dawn { background: linear-gradient(var(--sky), #433953 28%, #a85c54 65%); }
 .ledgers {
   display: grid;
   grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr);
   gap: 0 7%;
-  margin-top: 26px;
+  margin-top: 20px;
   padding-bottom: 54px;
 }
 .ledger-title { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
+.ledger-title:has(+ .debt-note) { margin-bottom: 0; }
+.debt-note { color: var(--muted); font-size: 15px; overflow-wrap: anywhere; }
 .ledger-title button { font-size: 15px; min-height: 42px; white-space: nowrap; gap: 5px; color: var(--teal); }
 .ledger-title button:hover { text-decoration: underline; text-underline-offset: 4px; }
 .ledgers button.ledger-row {

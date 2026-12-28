@@ -114,16 +114,14 @@ export default function Accounts() {
       </div>
       <section className="account-total">
         <Harbor /><Shoreline />
-        <div>Total balance</div>
+        <div>Total balance{accounts && ` across ${accountCount} account${accountCount !== 1 ? 's' : ''}`}</div>
         <b>{accounts ? money(totalBalance) : '—'}</b>
-        {accounts && <p>Across {accountCount} active account{accountCount !== 1 ? 's' : ''}</p>}
       </section>
       {error ? <ErrorAlert message="Failed to load accounts" onRetry={() => refetch()} /> :
         isLoading ? <Skeleton height={220} /> : accounts?.length ? accounts.map(account =>
           <AccountCard key={account.id} account={account} onEdit={() => handleEditOpen(account)}
             onDelete={() => handleDeleteOpen(account)} />) :
-          <div className="quiet"><h2>No accounts yet</h2><p>Create your first account to start tracking your finances.</p>
-            <Button variant="contained" onClick={handleCreateOpen}>Create Account</Button></div>}
+          <p className="quiet">No accounts yet</p>}
 
       {/* Create Account Dialog */}
       <Dialog open={createDialogOpen} onClose={() => setCreateDialogOpen(false)} maxWidth="sm" fullWidth>

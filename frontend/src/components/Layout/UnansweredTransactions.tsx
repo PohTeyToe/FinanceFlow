@@ -19,6 +19,7 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
   const [damaged, setDamaged] = useState(journal.damaged !== undefined);
   const [answer, setAnswer] = useState<Decision>();
   const [queued, setQueued] = useState<Payment>();
+  const [superseded, setSuperseded] = useState<Payment>();
   const [waitingForTab, setWaitingForTab] = useState(false);
   const [problem, setProblem] = useState<Payment>();
   const [online, setOnline] = useState(navigator.onLine);
@@ -47,7 +48,7 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
     // Match only a key we saw for this person, never another person's result.
     const retired = previous.open.find((entry) => entry.userId === userId && entry.key === next.result?.key);
     if (retired && next.result && previous.revision !== next.revision) {
-      decision ??= { ...retired, ...next.result };
+      decision = decision ? { ...decision, toAccountId: retired.toAccountId } : { ...retired, ...next.result };
     }
     if (decision || next.open.some((entry) => entry.userId === userId) || previous.revision !== next.revision) {
       setAnswer(decision);
@@ -108,11 +109,22 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
     setOnline(navigator.onLine);
     setProblem(undefined);
     setAnswer(undefined);
-    setQueued({ ...details(request), toAccountId: request.action === 'transfer' ? request.data.toAccountId : undefined });
+    const payment = { ...details(request), toAccountId: request.action === 'transfer' ? request.data.toAccountId : undefined };
+    setSuperseded(undefined);
+    setQueued(payment);
     // Avoid announcing another tab for the ordinary asynchronous lock acquisition.
     const wait = window.setTimeout(() => setWaitingForTab(true), 200);
-    transact(userId, publish, { request, revision: journal.revision })
-      .catch(() => setProblem(details(request)))
+    // The first snapshot under the lock precedes any write by this click.
+    // Report a competing payment separately from its eventual bank decision.
+    let first = true;
+    transact(userId, (next, decision) => {
+      if (first && (next.revision !== journal.revision || next.open.some(entry => entry.userId === userId))) {
+        setSuperseded(payment);
+      }
+      first = false;
+      publish(next, decision);
+    }, { request, revision: journal.revision })
+      .catch(() => setProblem(payment))
       .finally(() => {
         window.clearTimeout(wait);
         setWaitingForTab(false);
@@ -123,11 +135,14 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
   const successScreen = receipt?.transactionType === 'TRANSFER_OUT' && pathname === '/transfer';
   const restoredDialog = pathname === '/transactions' && answer?.draft && answer.draft.action !== 'transfer';
   const made = receipt || answer?.made;
+  const second = made && superseded && answer?.action === superseded.action && answer.amount === superseded.amount;
   const pending = sent ?? queued;
   const payment = pending ?? problem ?? answer;
   const label = payment ? paymentLabel(payment) : '';
   const account = accounts?.find((a) => a.id === payment?.accountId);
-  const accountName = account ? ` (${account.accountName})` : '';
+  const recipient = accounts?.find(a => a.id === payment?.toAccountId);
+  const accountName = account && recipient ? ` from ${account.accountName} to ${recipient.accountName}`
+    : account ? ` (${account.accountName})` : '';
   const notice = made ? `Your ${label} went through${accountName}.`
     : `Your ${label}${accountName} wasn’t made. No money moved.${answer?.reason ? ' ' + answer.reason : ''}`;
 
@@ -152,12 +167,20 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
 
   return (
     <PaymentContext.Provider value={{
+      activeRequestKey: online && !problem && !sent?.unreachable ? sent?.key : undefined,
       pending, pendingNotice, waitingToSend: !!queued && !sent,
+      preparing: !!queued && !sent && !waitingForTab && online,
       revision: journal.revision, send, receipt, dismiss, draft: answer?.draft, notice,
     }}>
       {damaged && (
         <Alert severity="warning" sx={{ mb: 2 }} onClose={() => setDamaged(false)}>
           We couldn’t read some saved payments. Check recent transactions before paying again.
+        </Alert>
+      )}
+      {superseded && !queued && (
+        <Alert severity="info" sx={{ mb: 2 }} onClose={() => setSuperseded(undefined)}>
+          {second ? `This tab didn’t send a second ${paymentLabel(superseded)}.`
+            : `This tab didn’t send your ${paymentLabel(superseded)} because another payment came first.`}
         </Alert>
       )}
       {pathname !== '/transfer' && pendingNotice}

@@ -21,11 +21,12 @@ function shift(date: string, offset: number) {
 // The bank's date filter uses UTC. Include the preceding day to cover local
 // midnight in time zones east of Greenwich. There is no upper request bound.
 export const startDate = (now: Date, zone?: string) => shift(calendar(zone)(now), -days);
-export const dayLabel = (date: string) => new Date(date + 'T12:00:00').toLocaleDateString('en-US', {
-  month: 'short', day: 'numeric',
-});
+const shortDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' });
+export const dayLabel = (date: string) => shortDate.format(new Date(date + 'T12:00:00'));
 
-export function history(accounts: Account[], entries: Transaction[], now: Date, zone?: string) {
+export type Tide = { date: string; balance: number; event?: 'Payday' | 'Rent' }[];
+
+export function history(accounts: Account[], entries: Transaction[], now: Date, zone?: string): Tide {
   const day = calendar(zone);
   const today = day(now);
   const balances = new Map(accounts.map(a => [a.id, cents(a.balance)]));
@@ -45,14 +46,49 @@ export function history(accounts: Account[], entries: Transaction[], now: Date, 
     for (const account of accounts) {
       if (opened.get(account.id)! <= date) balance += balances.get(account.id)!;
     }
+    let net = 0;
+    let largest: Transaction | undefined;
     for (const row of ledger.get(date) ?? []) {
-      balances.set(row.accountId, balances.get(row.accountId)! - (isIncoming(row) ? 1 : -1) * cents(row.amount));
+      if (!largest || row.amount > largest.amount) largest = row;
+      const delta = (isIncoming(row) ? 1 : -1) * cents(row.amount);
+      net += delta;
+      balances.set(row.accountId, balances.get(row.accountId)! - delta);
     }
-    return { date, balance: balance / 100 };
+    const close: Tide[number] = { date, balance: balance / 100 };
+    // Only name a jump when its largest entry and net direction agree.
+    if (net > 0 && largest?.transactionType === 'DEPOSIT' && /^payroll\b/i.test(largest.description ?? '')) close.event = 'Payday';
+    if (net < 0 && largest?.transactionType === 'WITHDRAWAL' && /^rent\b/i.test(largest.description ?? '')) close.event = 'Rent';
+    return close;
   }).reverse();
 }
 
-export type Tide = ReturnType<typeof history>;
+// Give the largest daily changes room to read. Nearby changes share one stop.
+export function restDays(tide: Tide) {
+  const changes = tide.map(({ balance }, i) => i ? cents(balance) - cents(tide[i - 1].balance) : 0);
+  const ranked = changes.map((change, i) => ({ i, size: Math.abs(change) }))
+    .filter(({ i, size }) => size && i < tide.length - 1)
+    .sort((a, b) => b.size - a.size);
+  const stops: number[] = [];
+  for (const { i } of ranked) {
+    if (stops.every(day => Math.abs(day - i) >= 10)) stops.push(i);
+    if (stops.length === 3) break;
+  }
+  return stops.sort((a, b) => a - b);
+}
+
+export const duration = 10_500;
+export function playbackDay(elapsed: number, stops: number[]) {
+  if (elapsed >= duration) return days - 1;
+  const rest = 1350;
+  const step = (duration - rest * stops.length) / (days - 1);
+  for (const i of stops) {
+    if (elapsed < i * step) break;
+    if (elapsed < i * step + rest) return i;
+    elapsed -= rest;
+  }
+  return Math.min(days - 1, Math.floor(elapsed / step));
+}
+
 export const position = (index: number) => 100 * index / (days - 1);
 
 export function scale(tide: Tide) {
@@ -62,12 +98,6 @@ export function scale(tide: Tide) {
   const floor = Math.min(0, values[low]);
   const ceiling = Math.max(0, values[high]);
   const span = ceiling - floor || 1;
-  const power = 10 ** Math.floor(Math.log10(span / 3));
-  const interval = Math.max(.01, [1, 2, 2.5, 5, 10].map(n => n * power).find(n => n >= span / 4)!);
-  const ticks: number[] = [];
-  for (let i = Math.ceil(floor / interval); i <= Math.floor(ceiling / interval); i++) {
-    ticks.push(Math.round(i * interval * 100) / 100);
-  }
   const height = (balance: number) => 100 * (balance - floor) / span;
-  return { ticks, height, low, high };
+  return { height, low, high };
 }

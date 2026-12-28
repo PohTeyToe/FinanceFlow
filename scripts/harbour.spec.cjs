@@ -5,6 +5,23 @@ const { readFileSync } = require('node:fs')
 const url = 'http://127.0.0.1:5307/'
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 
+async function manualTransfer(page, loseReply = false, picture = async () => {}) {
+  await button(page, 'Transfer money').click()
+  for (const [label, name] of [['From Account', /Everyday Checking/], ['To Account', /Rainy Day Savings/]]) {
+    await page.getByRole('combobox', { name: label }).click()
+    await page.getByRole('option', { name }).click()
+  }
+  await expect(page.getByRole('checkbox')).toHaveCount(0)
+  await picture('transfer')
+  await button(page, 'Continue').click()
+  await expect(page.getByRole('checkbox')).toHaveCount(0)
+  await page.getByRole('spinbutton').fill('40')
+  await picture('amount')
+  await button(page, 'Continue').click()
+  if (loseReply) await page.getByRole('checkbox').check()
+  await picture('confirm')
+}
+
 async function accessible(page) {
   await page.addScriptTag({ path: require.resolve('axe-core/axe.min.js') })
   const violations = await page.evaluate(async () => {
@@ -20,10 +37,7 @@ for (const width of [1440, 390]) {
   test('offline before sending restores the unchanged balance at ' + width, async ({ page, context }) => {
     await page.setViewportSize({ width, height: 844 })
     await page.goto(url)
-    await page.getByRole('button', { name: /What if the bank never answers/ }).click()
-    await page.getByRole('checkbox').uncheck()
-    await button(page, 'Continue').click()
-    await button(page, 'Continue').click()
+    await manualTransfer(page)
     await context.setOffline(true)
     await button(page, 'Confirm Transfer').click()
     await expect(page.getByText(/You’re offline/)).toBeVisible()
@@ -69,32 +83,25 @@ for (const width of [1440, 390]) {
     await expect(page.getByRole('slider')).toHaveAttribute('aria-valuenow', '88')
     await page.getByRole('slider').press('End')
     const measure = async () => {
-      const { balance, water, ticks, boat, offset } = await page.evaluate(() => {
+      const { water, trace, boat, offset } = await page.evaluate(() => {
         const box = selector => document.querySelector(selector).getBoundingClientRect()
-        const amount = text => Number(text.replace('−', '-').replace(/[^\d.-]/g, '')) *
-          (text.includes('k') ? 1000 : text.includes('m') ? 1_000_000 : 1)
         const basin = box('.basin'), boat = box('.float'), water = box('.water'), rail = box('.rail')
         const selected = Number(document.querySelector('.tide-track').getAttribute('aria-valuenow'))
         return {
-          balance: amount(document.querySelector('.balance').textContent), water: water.height,
-          ticks: Array.from(document.querySelectorAll('.gauge span'), el => {
-            const rect = el.getBoundingClientRect()
-            return [amount(el.textContent), basin.bottom - rect.top - rect.height / 2]
-          }),
+          water: water.height / basin.height,
+          trace: (box('.trace').bottom - box('.trace i').top - box('.trace i').height / 2) / box('.trace').height,
           boat: boat.top + boat.height * .84 - water.top,
           offset: boat.left + boat.width * .53 - rail.left - rail.width * selected / 89,
         }
       })
       expect(Math.abs(boat)).toBeLessThan(1)
       expect(Math.abs(offset)).toBeLessThan(1)
-      const [[v1, h1], [v2, h2]] = ticks
-      const level = value => h1 + (value - v1) * (h2 - h1) / (v2 - v1)
-      for (const [value, height] of ticks) expect(Math.abs(height - level(value))).toBeLessThan(1)
-      expect(Math.abs(water - level(balance))).toBeLessThan(1)
+      expect(Math.abs(water - trace)).toBeLessThan(.001)
+      await expect(page.locator('.gauge')).toHaveCount(0)
       await expect(page.locator('.tide-controls [aria-pressed=true]')).toHaveCount(1)
       return water
     }
-    for (const name of ['Low tide', 'High tide', 'Today']) {
+    for (const name of ['Lowest', 'Highest', 'Today']) {
       await button(page, name).click()
       await measure()
     }
@@ -104,16 +111,13 @@ for (const width of [1440, 390]) {
     await accounts.selectOption({ index: 3 })
     await expect(page.locator('.balance')).toHaveText('-$1,267.28')
     await measure()
-    await button(page, 'High tide').click()
+    await button(page, 'Highest').click()
     const high = await measure()
-    await button(page, 'Low tide').click()
+    await button(page, 'Lowest').click()
     expect(await measure()).toBeLessThan(high)
     await button(page, 'Today').click()
     await accounts.selectOption({ index: 0 })
-    await page.getByRole('button', { name: /What if the bank never answers/ }).click()
-    await expect(page.getByRole('checkbox')).toBeChecked()
-    await button(page, 'Continue').click()
-    await button(page, 'Continue').click()
+    await manualTransfer(page, true)
     await expect(button(page, 'Confirm Transfer')).toBeInViewport({ ratio: 1 })
     await accessible(page)
     await button(page, 'Confirm Transfer').click()
@@ -133,8 +137,7 @@ for (const width of [1440, 390]) {
     await expect(button(page, 'Check now')).toBeInViewport({ ratio: 1 })
     await accessible(page)
     await button(page, 'Check now').click()
-    await expect(page.getByText('Transfer Successful!')).toBeVisible()
-    await expect(page.getByText('Moved once')).toBeVisible()
+    await expect(page.getByText('Your $40 moved once.')).toBeVisible()
     const proof = page.locator('.proof-row')
     await expect(proof).toHaveCount(2)
     for (const value of ['$9,977.83', '-$40.00', '$9,937.83']) await expect(proof.first()).toContainText(value)
@@ -166,10 +169,7 @@ for (const [timezoneId, day] of [['America/Toronto', '2027-01-01'], ['Asia/Tokyo
     const page = await browser.newPage({ timezoneId })
     await page.clock.setFixedTime(new Date('2027-01-02T03:15:00Z'))
     await page.goto(url)
-    await page.locator('.try-lost').click()
-    await page.getByRole('checkbox').uncheck()
-    await button(page, 'Continue').click()
-    await button(page, 'Continue').click()
+    await manualTransfer(page)
     await button(page, 'Confirm Transfer').click()
     await page.getByText('View transactions').click()
     await button(page, 'Filters').click()
@@ -188,7 +188,7 @@ test('a vertical swipe from the water scrolls without moving the boat', async ({
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
   await page.goto(url)
   const track = page.getByRole('slider')
-  await expect(track).toHaveAttribute('aria-valuenow', '89')
+  await expect(button(page, 'Pause')).toBeVisible()
   const rect = await track.boundingBox()
   // Playwright's high-level touchscreen only has tap. Send a native sequence
   // through each engine's input protocol so the browser decides pan vs drag.
@@ -217,7 +217,14 @@ test('a vertical swipe from the water scrolls without moving the boat', async ({
     else await touch('touchEnd')
     await frame()
   }
+  const before = await day(page)
   await swipe(y)
+  await expect(button(page, 'Pause')).toBeVisible()
+  await expect.poll(() => day(page)).toBeGreaterThan(before)
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await button(page, 'Today').click()
+  await expect(track).toHaveAttribute('aria-valuenow', '89')
+  await swipe((await track.boundingBox()).y + 65)
   const result = await page.evaluate(() => ({ events: window.touchLog, scroll: scrollY }))
   console.log('Touch input over the water', browserName, result)
   expect(result.events).toContain('pointerdown')
@@ -255,9 +262,9 @@ for (const timezoneId of ['America/Toronto', 'Asia/Tokyo']) {
 test('the chosen account follows every action and keyboard focus survives Back', async ({ page }) => {
   await page.goto(url)
   const choose = page.getByRole('combobox', { name: 'Balance for' })
-  await button(page, 'Low tide').click()
-  await button(page, 'Back to today').press('Enter')
-  await expect(choose).toBeFocused()
+  await button(page, 'Lowest').click()
+  await button(page, 'Today').press('Enter')
+  await expect(button(page, 'Today')).toBeFocused()
   for (const action of ['Deposit', 'Withdraw', 'Transfer money']) {
     await choose.selectOption({ index: 2 })
     await button(page, action).click()
@@ -298,9 +305,7 @@ test('a retired Analytics file leaves navigation and Reload available', async ({
 
 test('a reset in another tab cancels the old payment, reply and journal', async ({ page, context }) => {
   await page.goto(url)
-  await page.locator('.try-lost').click()
-  await button(page, 'Continue').click()
-  await button(page, 'Continue').click()
+  await manualTransfer(page, true)
   const other = await context.newPage()
   await other.goto(url)
   await expect(other.locator('.trace')).toBeVisible()
@@ -316,6 +321,7 @@ test('a reset in another tab cancels the old payment, reply and journal', async 
   await reloaded
   for (const tab of [page, other]) {
     await expect(tab.locator('.trace')).toBeVisible()
+    await button(tab, 'Today').click()
     await expect(tab.locator('.balance')).toHaveText('$16,126.51')
     await expect(button(tab, 'Check now')).toHaveCount(0)
   }
@@ -370,9 +376,9 @@ for (const width of [1440, 390]) {
         await picture(name, false)
       }
       await select.selectOption({ index: 0 })
-      await button(page, 'High tide').click()
+      await button(page, 'Highest').click()
       await picture('high', false)
-      await button(page, 'Low tide').click()
+      await button(page, 'Lowest').click()
       await picture('low')
       await button(page, 'Today').click()
       await menu()
@@ -409,13 +415,7 @@ for (const width of [1440, 390]) {
       await page.locator('.periods button').nth(1).click()
       await picture('savings-month', false)
       await button(page, 'FinanceFlow').click()
-      await page.locator('.try-lost').click()
-      await expect(page.getByRole('checkbox')).toBeChecked()
-      await picture('transfer')
-      await button(page, 'Continue').click()
-      await picture('amount')
-      await button(page, 'Continue').click()
-      await picture('confirm')
+      await manualTransfer(page, true, picture)
       await button(page, 'Confirm Transfer').click()
       await expect(page.locator('.sailing')).toBeVisible()
       await picture('sailing')
@@ -438,13 +438,11 @@ for (const width of [1440, 390]) {
       // restore keyboard focus without painting a ring around the heading.
       page.once('dialog', dialog => dialog.accept())
       await button(page, 'Start over').click()
-      await page.locator('.try-lost').click()
-      await button(page, 'Continue').click()
-      await button(page, 'Continue').click()
+      await manualTransfer(page, true)
       await button(page, 'Confirm Transfer').click()
       await expect(button(page, 'Check now')).toBeVisible()
       await page.reload()
-      const heading = page.getByRole('heading', { name: 'Transfer Successful!' })
+      const heading = page.getByRole('heading', { name: 'Your $40 moved once.' })
       await expect(heading).toBeFocused()
       await expect(heading).toHaveCSS('outline-style', 'none')
       await expect(page.locator('.proof-row')).toHaveCount(2)
@@ -467,9 +465,7 @@ for (const width of [1440, 390]) {
 
 test('a transfer that never left the first dock cannot lose the next reply', async ({ page }) => {
   await page.goto(url)
-  await page.locator('.try-lost').click()
-  await button(page, 'Continue').click()
-  await button(page, 'Continue').click()
+  await manualTransfer(page, true)
   await page.evaluate(() => new Promise(ready => {
     const set = Storage.prototype.setItem
     Storage.prototype.setItem = function (key, value) {
@@ -490,11 +486,330 @@ test('a transfer that never left the first dock cannot lose the next reply', asy
   await page.evaluate(() => window.releasePayment())
   await expect(page.getByText(/Nothing was sent/)).toBeVisible()
   await button(page, 'FinanceFlow').click()
-  await page.locator('.try-lost').click()
-  await page.getByRole('checkbox').uncheck()
-  await button(page, 'Continue').click()
-  await button(page, 'Continue').click()
+  await manualTransfer(page)
   await button(page, 'Confirm Transfer').click()
-  await expect(page.getByText('Moved once')).toBeVisible()
+  await expect(page.getByText('Your $40 moved once.')).toBeVisible()
   await expect(button(page, 'Check now')).toHaveCount(0)
+})
+
+const example = page => button(page, 'Send $40. What if the reply is late?')
+const day = page => page.getByRole('slider').getAttribute('aria-valuenow').then(Number)
+const ledger = page => page.evaluate(() => {
+  const person = Object.values(JSON.parse(localStorage.getItem('harbour.bank.v2')).people)[0]
+  return {
+    entries: person.transactions.filter(row => row.referenceNumber.startsWith('DEMO-')).map(row => [row.transactionType, row.amount]),
+    balances: person.accounts.slice(0, 2).map(account => account.balance),
+    decisions: Object.keys(person.decisions).length,
+    pending: JSON.parse(localStorage.getItem('harbour.unansweredTransfers'))?.open.length ?? 0,
+  }
+})
+const once = { entries: [['TRANSFER_OUT', 40], ['TRANSFER_IN', 40]], balances: [9937.83, 7455.96], decisions: 1, pending: 0 }
+
+for (const width of [1440, 390]) {
+  test('90 days play once, then a drag and one late reply at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
+    await page.goto(url)
+    await expect(button(page, 'Pause')).toBeInViewport({ ratio: 1 })
+    const start = Date.now()
+    await page.evaluate(() => {
+      window.shortcuts = []
+      window.headings = []
+      // Observe every DOM change, including states shorter than one video frame.
+      new MutationObserver(() => {
+        const active = document.querySelector('.playing .tide-controls [aria-pressed=true]')
+        if (active) window.shortcuts.push(active.textContent)
+        const message = document.querySelector('.complete')?.textContent
+        if (message && message !== window.headings.at(-1)?.message) {
+          window.headings.push({ message, time: performance.now() })
+        }
+      }).observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true })
+    })
+    const buttons = await page.locator('.actions').boundingBox()
+    const water = async () => (await page.locator('.water').boundingBox()).height
+    const first = await water()
+    expect(await day(page)).toBeLessThan(12)
+    await expect(page.locator('.ledger-row.account').first()).toContainText('•• 4821')
+    await expect(page.locator('.ledger-row.account').first()).toContainText('$9,977.83')
+    await expect(page.locator('.debt-note')).toHaveText('Your total includes $1,267.28 of debt.')
+    await expect(page.locator('.debt-note')).toBeInViewport({ ratio: 1 })
+    await expect(example(page)).toHaveAccessibleDescription(/Move \$40 of made-up money from Everyday Checking to Rainy Day Savings/)
+    await expect(page.getByText('Payday', { exact: true })).toBeVisible()
+    await expect.poll(() => day(page), { timeout: 7000 }).toBeGreaterThan(30)
+    expect(await day(page)).toBeLessThan(89)
+    await expect(page.locator('.balance-label')).not.toContainText('Today')
+    await expect(button(page, 'Play again')).toBeVisible({ timeout: 10000 })
+    expect(Date.now() - start).toBeGreaterThan(9400)
+    expect(await page.evaluate(() => window.shortcuts)).toEqual([])
+    await expect(button(page, 'Today')).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByText('↔ Drag the boat')).toBeVisible()
+    expect(await day(page)).toBe(89)
+    expect(await water()).toBeGreaterThan(first)
+    const boat = await page.locator('.float img').boundingBox()
+    const rail = await page.locator('.rail').boundingBox()
+    const x = boat.x + boat.width / 2, y = boat.y + boat.height / 2
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x - rail.width * 45 / 89, y, { steps: 5 })
+    await page.mouse.up()
+    expect(await day(page)).toBe(44)
+    await expect(page.locator('.tide-caption')).toHaveCount(0)
+    expect(await page.locator('.actions').boundingBox()).toEqual(buttons)
+    const question = await example(page).boundingBox()
+    expect((await page.locator('.float').boundingBox()).y).toBeGreaterThan(question.y + question.height)
+    expect((await ledger(page)).entries).toEqual([])
+    await example(page).click()
+    await expect(page.locator('.sailing')).toBeVisible()
+    await expect(page.locator('.steps, .simulate, .crossing > .harbor')).toHaveCount(0)
+    const position = () => page.locator('.passage').boundingBox()
+    const pier = await position()
+    await expect(page.locator('.fog')).toBeVisible()
+    expect(await position()).toEqual(pier)
+    await expect(page.getByText('The bank isn’t answering.')).toBeVisible()
+    await expect(page.locator('.fog .carrier')).toHaveCSS('animation-name', 'rock')
+    await expect(page.locator('.fog .carrier')).not.toHaveCSS('transform', 'none')
+    await expect(page.getByText('We don’t know yet if your $40 arrived. We’re checking, and we won’t send it twice.')).toBeVisible()
+    expect(await ledger(page)).toEqual({ ...once, pending: 1 })
+    await expect(page.getByText(/Successful|moved once|Check now/)).toHaveCount(0)
+    await expect(page.getByText('Checking both accounts…', { exact: true })).toBeVisible({ timeout: 7000 })
+    await expect(page.getByRole('heading', { name: 'Your $40 arrived.' })).toBeVisible()
+    await expect(page.getByText(/Successful|moved once|isn’t answering/)).toHaveCount(0)
+    await expect(button(page, 'Make Another Transfer')).toHaveCount(0)
+    await expect(page.locator('.complete h1 svg')).toHaveCount(0)
+    expect(await position()).toEqual(pier)
+    await expect(page.getByRole('heading', { name: 'Your $40 moved once.' })).toBeVisible()
+    await expect(page.locator('.complete h1 svg')).toBeVisible()
+    await expect(button(page, 'Make Another Transfer')).toBeVisible()
+    const hull = await page.locator('.arrived .carrier').boundingBox()
+    const dock = await page.locator('.pier').last().boundingBox()
+    const sign = await page.locator('.port').last().boundingBox()
+    // The drawing has a transparent margin. The bow itself must reach the pier.
+    expect(hull.x + hull.width * .9).toBeGreaterThan(dock.x)
+    expect(hull.x).toBeLessThan(dock.x)
+    expect(hull.y).toBeGreaterThan(sign.y + sign.height)
+    const headings = await page.evaluate(() => window.headings)
+    expect(headings[0].message).toBe('Sending $40…')
+    expect(headings.some(item => /Preparing|Successful/.test(item.message))).toBe(false)
+    const checking = headings.find(item => item.message.includes('Checking both accounts'))
+    expect(headings.at(-1).time - checking.time).toBeGreaterThan(1000)
+    expect(await position()).toEqual(pier)
+    await expect(page.getByText(/Checking both entries|isn’t answering/)).toHaveCount(0)
+    await expect(page.locator('.proof-row')).toHaveCount(2)
+    expect(await ledger(page)).toEqual(once)
+    await button(page, 'FinanceFlow').click()
+    await expect(button(page, 'Play again')).toBeVisible()
+    expect(await day(page)).toBe(89)
+    await expect(page.locator('.tide-caption')).toHaveCount(0)
+  })
+}
+
+test('Pause fits on a short laptop and a small phone', async ({ page }) => {
+  for (const [width, height] of [[1366, 657], [375, 667], [320, 568], [844, 390]]) {
+    await page.setViewportSize({ width, height })
+    await page.goto(url)
+    const pause = button(page, 'Pause')
+    await expect(pause).toBeInViewport({ ratio: 1 })
+    if (width < 400) {
+      await expect(page.locator('.debt-note')).toBeInViewport({ ratio: 1 })
+      await expect(example(page)).toBeInViewport({ ratio: 1 })
+      expect(await example(page).evaluate(button => {
+        const text = document.createRange()
+        text.selectNodeContents(button)
+        return text.getClientRects().length
+      })).toBe(1)
+    }
+    const payday = page.getByText('Payday', { exact: true })
+    await expect(payday).toBeVisible()
+    await pause.click()
+    await expect(payday).toBeVisible()
+    await expect(button(page, 'Resume')).toBeInViewport({ ratio: 1 })
+    expect(await page.evaluate(() => scrollY)).toBe(0)
+  }
+})
+
+test('today’s debt sums all negative balances and disappears at zero', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(url)
+  await expect(page.locator('.debt-note')).toBeVisible()
+  for (const balances of [[100, -1.07, -5.03], [100, 0, 5]]) {
+    await page.evaluate(balances => {
+      const bank = JSON.parse(localStorage.getItem('harbour.bank.v2'))
+      Object.values(bank.people)[0].accounts.forEach((a, i) => { a.balance = balances[i] })
+      localStorage.setItem('harbour.bank.v2', JSON.stringify(bank))
+    }, balances)
+    await page.reload()
+    await expect(page.getByRole('slider')).toBeVisible()
+    if (balances[1] < 0) await expect(page.locator('.debt-note')).toHaveText('Your total includes $6.10 of debt.')
+    else await expect(page.locator('.debt-note')).toHaveCount(0)
+  }
+})
+
+test('a key, grabbing the boat and Pause interrupt early, midway and near the end', async ({ page }) => {
+  await page.goto(url)
+  await expect(button(page, 'Pause')).toBeVisible()
+  for (const [target, stop] of [[2, 'key'], [42, 'boat'], [76, 'pause']]) {
+    if (target > 2) await button(page, 'Play again').click()
+    await expect.poll(() => day(page), { timeout: 10500, intervals: [70] }).toBeGreaterThanOrEqual(target)
+    if (stop === 'key') await page.keyboard.press('Escape')
+    if (stop === 'boat') {
+      const boat = await page.locator('.float img').boundingBox()
+      await page.mouse.move(boat.x + boat.width / 2, boat.y + boat.height / 2)
+      await page.mouse.down()
+    }
+    if (stop === 'pause') await button(page, 'Pause').click()
+    const stopped = await day(page)
+    expect(stopped).toBeLessThan(89)
+    await page.waitForTimeout(250)
+    expect(await day(page)).toBe(stopped)
+    if (stop === 'boat') await page.mouse.up()
+    if (stop === 'pause') {
+      await button(page, 'Resume').click()
+      await expect.poll(() => day(page), { intervals: [40] }).toBeGreaterThan(stopped)
+      await page.keyboard.press('Escape')
+      continue
+    }
+    await page.getByRole('slider').press('ArrowLeft')
+    expect(await day(page)).toBe(stopped - 1)
+  }
+})
+
+test('hidden time never advances the boat and less motion goes straight to today', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.hideTab = hidden => {
+      Object.defineProperty(document, 'hidden', { configurable: true, value: hidden })
+      document.dispatchEvent(new Event('visibilitychange'))
+    }
+    window.hideTab(true)
+  })
+  await page.goto(url)
+  await expect(page.getByRole('slider')).toBeVisible()
+  await page.waitForTimeout(300)
+  expect(await day(page)).toBe(0)
+  await page.evaluate(() => window.hideTab(false))
+  await expect.poll(() => day(page)).toBeGreaterThan(1)
+  await page.evaluate(() => window.hideTab(true))
+  const stopped = await day(page)
+  await page.waitForTimeout(450)
+  expect(await day(page)).toBe(stopped)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect(page.locator('.playback')).toHaveCount(0)
+  expect(await day(page)).toBe(89)
+  await page.reload()
+  await expect(page.getByRole('slider')).toHaveAttribute('aria-valuenow', '89')
+  await expect(page.locator('.playback')).toHaveCount(0)
+})
+
+test('leaving the example while sailing keeps the same transfer and names both accounts', async ({ page }) => {
+  await page.goto(url)
+  await example(page).click()
+  await expect(page.locator('.sailing')).toBeVisible()
+  await button(page, 'Accounts').click()
+  await expect(page.getByRole('alert')).toContainText('from Everyday Checking to Rainy Day Savings')
+  await expect(page.getByRole('alert')).toContainText('went through', { timeout: 11000 })
+  await expect(page.locator('.account-entry').first()).toContainText('$9,937.83')
+  await button(page, 'Transfer').click()
+  await expect(page.locator('.proof-row')).toHaveCount(2)
+  expect(await ledger(page)).toEqual(once)
+})
+
+test('reloading in the fog retrieves the decision without posting again', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto(url)
+  await example(page).click()
+  await expect(page.locator('.fog')).toBeVisible()
+  await expect(page.locator('.fog .carrier')).toHaveCSS('animation-name', 'none')
+  expect(await ledger(page)).toEqual({ ...once, pending: 1 })
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Your $40 moved once.' })).toBeVisible()
+  expect(await ledger(page)).toEqual(once)
+})
+
+test('two tabs starting the example from the same revision only move $40 once', async ({ page, context }) => {
+  const other = await context.newPage()
+  for (const tab of [page, other]) {
+    await tab.goto(url)
+    await expect(example(tab)).toBeEnabled()
+  }
+  // Hold the ordinary payment lock until both clicks have queued.
+  await page.evaluate(() => new Promise(ready => navigator.locks.request('financeflow-money', () =>
+    new Promise(release => { window.releaseBoth = release; ready() }))))
+  for (const tab of [page, other]) {
+    await example(tab).click()
+    await expect(tab.getByText(/Waiting for the other tab/)).toBeVisible()
+  }
+  await page.evaluate(() => window.releaseBoth())
+  await expect(page.locator('.proof-row')).toHaveCount(2, { timeout: 11000 })
+  await expect(other.getByText(/went through/)).toBeVisible()
+  await expect(other.getByText('This tab didn’t send a second $40.00 transfer.')).toBeVisible()
+  expect(await ledger(other)).toEqual(once)
+})
+
+test('typing over a reviewed amount replaces it and still requires confirmation', async ({ page }) => {
+  await page.goto(url)
+  await manualTransfer(page)
+  await button(page, 'Back').click()
+  const input = page.getByRole('spinbutton')
+  await expect(input).toHaveValue('40')
+  await input.click()
+  await page.keyboard.type('50')
+  await expect(input).toHaveValue('50')
+  await button(page, 'Continue').click()
+  await expect(page.locator('.transfer-amount')).toHaveText('$50.00')
+  expect((await ledger(page)).entries).toEqual([])
+  await button(page, 'Confirm Transfer').click()
+  await expect(page.getByText('Your $50 moved once.')).toBeVisible()
+  expect((await ledger(page)).entries).toEqual([['TRANSFER_OUT', 50], ['TRANSFER_IN', 50]])
+})
+
+test('the receipt waits for a matching credit before it says once', async ({ page }) => {
+  await page.goto(url)
+  await example(page).click()
+  await expect(page.locator('.fog')).toBeVisible()
+  // The check already has its answer. Hide just the credit from subsequent
+  // ledger reads, without changing the saved transfer or the reply.
+  await page.evaluate(() => {
+    const read = Storage.prototype.getItem
+    Storage.prototype.getItem = function (key) {
+      const value = read.call(this, key)
+      if (key !== 'harbour.bank.v2') return value
+      const data = JSON.parse(value)
+      Object.values(data.people)[0].transactions.splice(1, 1)
+      return JSON.stringify(data)
+    }
+    window.restoreCredit = () => { Storage.prototype.getItem = read }
+  })
+  await expect(button(page, 'Check entries')).toBeVisible({ timeout: 11000 })
+  await expect(page.getByText(/moved once/i)).toHaveCount(0)
+  await expect(page.locator('.proof-row')).toHaveCount(0)
+  await page.evaluate(() => window.restoreCredit())
+  const check = button(page, 'Check entries')
+  await check.press('Enter')
+  await expect(check).toBeFocused()
+  await expect(check).toHaveAttribute('aria-disabled', 'true')
+  await expect(button(page, 'Make Another Transfer')).toHaveCount(0)
+  await expect(page.getByText('Checking both accounts…', { exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Your $40 arrived.' })).toBeVisible()
+  await expect(page.getByText(/Successful|moved once/)).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Your $40 moved once.' })).toBeFocused()
+  expect(await ledger(page)).toEqual(once)
+})
+
+test('a different transfer waiting in another tab explains why it was not sent', async ({ page, context }) => {
+  const other = await context.newPage()
+  await page.goto(url)
+  await other.goto(url)
+  await manualTransfer(other)
+  await button(other, 'Back').click()
+  await other.getByRole('spinbutton').fill('25')
+  await button(other, 'Continue').click()
+  await page.evaluate(() => new Promise(ready => navigator.locks.request('financeflow-money', () =>
+    new Promise(release => { window.releaseBoth = release; ready() }))))
+  await example(page).click()
+  await button(other, 'Confirm Transfer').click()
+  await expect(other.getByText(/Waiting for the other tab before sending your \$25.00 transfer/)).toBeVisible()
+  await page.evaluate(() => window.releaseBoth())
+  await expect(other.getByText('This tab didn’t send your $25.00 transfer because another payment came first.'))
+    .toBeVisible({ timeout: 10000 })
+  await expect(other.getByText(/Your \$40.00 transfer went through/)).toBeVisible()
+  await expect(page.getByText(/This tab didn’t send/)).toHaveCount(0)
+  expect(await ledger(other)).toEqual(once)
 })

@@ -166,7 +166,8 @@ describe.each(actions)('$action', ({ action, noun, label, page, balance }) => {
     await screen.findByText(WARNING);
     bank.check = 'answer';
     await act(async () => { window.dispatchEvent(new Event('online')); });
-    await screen.findByText(`Your $40.00 ${noun} went through (Primary Checking).`);
+    await screen.findByText(action === 'transfer' ? 'Your $40.00 transfer went through from Primary Checking to Emergency Fund.'
+      : `Your $40.00 ${noun} went through (Primary Checking).`);
     expect(bank.keys).toHaveLength(1);
     expect(outstanding()).toHaveLength(0);
   });

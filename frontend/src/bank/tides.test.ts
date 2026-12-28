@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { history, position, scale, startDate } from './tides';
+import { duration, history, playbackDay, position, restDays, scale, startDate } from './tides';
 import { AccountType, TransactionStatus, TransactionType, type Transaction } from '../types';
 
 const now = new Date('2026-12-27T20:00:00Z');
@@ -45,15 +45,42 @@ test('an opening deposit appears on the local opening day, including across a cl
 });
 
 test.each([[0, 0], [0, .02], [0, 1], [0, 370], [8044.54, 16126.51], [0, 1_000_000], [-1267.28, -500], [-301.22, 600]])(
-  'the water, trace and marks use one signed scale from %s to %s', (low, high) => {
-    const { height, ticks } = scale([{ date: '', balance: low }, { date: '', balance: high }]);
+  'the water and trace use one signed scale from %s to %s', (low, high) => {
+    const { height } = scale([{ date: '', balance: low }, { date: '', balance: high }]);
     const floor = Math.min(0, low);
     const ceiling = Math.max(0, high);
-    expect(ticks).toContain(0);
     expect(height(low)).toBeLessThanOrEqual(height(high));
     if (high < 0) expect(height(0)).toBeCloseTo(100);
-    for (const value of [low, high, ...ticks]) {
+    for (const value of [low, high, 0, (low + high) / 2]) {
       expect(height(value)).toBeCloseTo((value - floor) * 100 / (ceiling - floor || 1), 8);
     }
   }
 );
+
+test('playback pauses at separated jumps without skipping or reversing a day', () => {
+  const tide = Array.from({ length: 90 }, (_, day) => ({
+    date: '', balance: day < 10 ? 0 : day < 11 ? 60 : day < 37 ? 110 : day < 70 ? 50 : 70,
+  }));
+  const stops = restDays(tide);
+  expect(stops).toEqual([10, 37, 70]);
+  expect(restDays(tide.slice(0, 10))).toEqual([]);
+  expect(duration).toBe(10_500);
+  const times = Array.from({ length: duration }, (_, ms) => playbackDay(ms, stops));
+  expect([...new Set(times)]).toEqual(Array.from({ length: 89 }, (_, i) => i));
+  for (const i of stops) expect(times.filter(day => day === i).length).toBeGreaterThan(1400);
+  expect(playbackDay(duration, stops)).toBe(89);
+  expect(playbackDay(duration, [])).toBe(89);
+});
+
+test('a daily label needs a matching description, direction and transaction type', () => {
+  const payroll = { ...row, transactionType: TransactionType.DEPOSIT, description: 'Payroll - Example', amount: 20 };
+  const rent = { ...row, id: '2', transactionType: TransactionType.WITHDRAWAL, description: 'Rent', amount: 18 };
+  const label = (...rows: Transaction[]) => history([a], rows, now)[89].event;
+  expect(label(payroll)).toBe('Payday');
+  expect(label(rent)).toBe('Rent');
+  expect(label(payroll, rent)).toBe('Payday');
+  expect(label(payroll, rent, { ...rent, id: '3' })).toBeUndefined();
+  expect(label({ ...payroll, transactionType: TransactionType.TRANSFER_IN })).toBeUndefined();
+  expect(label({ ...payroll, description: 'Reimbursement' })).toBeUndefined();
+  expect(label({ ...rent, status: TransactionStatus.FAILED })).toBeUndefined();
+});
