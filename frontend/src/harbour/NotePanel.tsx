@@ -47,7 +47,14 @@ export default function NotePanel({ harbour, close }: { harbour: Harbour; close:
     return harbour.subscribe(look);
   }, [harbour, step]);
   useEffect(() => () => harbour.leave(), [harbour]);
-  useEffect(() => { if (found) paper.current?.focus({ preventScroll: true }); }, [found, page]);
+  // The scene has the focus from its first moment, so a keyboard is never left outside.
+  useEffect(() => { paper.current?.focus({ preventScroll: true }); }, [page]);
+  useEffect(() => {
+    // In an open list Escape only closes the list.
+    const escape = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented && !(e.target instanceof HTMLSelectElement)) close(); };
+    document.addEventListener('keydown', escape);
+    return () => document.removeEventListener('keydown', escape);
+  }, [close]);
 
   const change = (part: Partial<Attempt>) => setAttempt({ ...attempt, ...part });
   const refused = verdict?.decisions.find(d => d.decision === 'BLOCKED');

@@ -39,7 +39,7 @@ interface Journal {
   revision: string;
   open: Pending[];
   // A returning tab can match this to its last pending key, even after missing a storage event.
-  result?: { key: string; made: boolean; reason?: string };
+  result?: { key: string; made: boolean; reason?: string; action?: Action };
   damaged?: string;
 }
 
@@ -91,7 +91,8 @@ export function readJournal(value = storage().getItem(storageKey)): Journal {
     if (result !== undefined) {
       if (nonblank(result?.key) && typeof result.made === 'boolean'
           && (result.reason === undefined || typeof result.reason === 'string')) {
-        journal.result = { key: result.key, made: result.made, reason: result.reason };
+        journal.result = { key: result.key, made: result.made, reason: result.reason,
+          ...(result.action in nouns && { action: result.action }) };
       } else journal.damaged = value;
     }
   } catch {
@@ -241,7 +242,7 @@ export function transact(
       journal = {
         revision: newKey(),
         open: journal.open.filter((entry) => entry.key !== sent.key || entry.userId !== userId),
-        result: { key: sent.key, made: !!decision.receipt, reason: decision.reason },
+        result: { key: sent.key, made: !!decision.receipt, reason: decision.reason, action: sent.action },
       };
       save(journal, publish, decision);
     }

@@ -388,7 +388,7 @@ for (const width of [1440, 390]) {
       await expect(page.locator('.send')).toBeVisible()
       await picture('first', false)
       await page.goto(url + '#/dashboard?see=note')
-      await expect(page.locator('.scene .verdict')).toBeVisible()
+      await expect(page.locator('.scene .tries')).toBeVisible()
       await picture('note', false)
       await openForm(page)
       await picture('send', false)
@@ -1082,14 +1082,26 @@ test('Forward and a changed form never touch the payment under way, or repeat it
   await expect(near(page)).toContainText('$9,937.83')
 })
 
-test('a press pays exactly what the button says, in every round', async ({ page }) => {
-  await page.goto(url)
-  await expect(send(page)).toHaveText('Send $1,600', { timeout: 15000 })
-  await send(page).click()
-  await settled(page)
-  expect((await ledger(page)).entries).toEqual([['TRANSFER_OUT', 1600], ['TRANSFER_IN', 1600]])
-  await expect(near(page)).toContainText('$8,377.83')
-})
+for (const [amount, words, left] of [[40, 'You pay for dinner.', '$9,937.83'], [18, 'You pay the taxi.', '$9,959.83'], [1600, 'You pay the rent.', '$8,377.83']]) {
+  test('a press pays exactly what the button says: $' + amount, async ({ page }) => {
+    await page.goto(url)
+    // The press lands in the very moment its round is on the button.
+    await page.evaluate(label => new Promise(done => {
+      const look = () => {
+        const button = document.querySelector('.send')
+        if (button?.textContent !== label) return requestAnimationFrame(look)
+        window.__round = document.querySelector('.say').textContent
+        button.click()
+        done()
+      }
+      look()
+    }), 'Send $' + amount.toLocaleString('en-US'))
+    expect(await page.evaluate(() => window.__round)).toContain(words)
+    await settled(page)
+    expect((await ledger(page)).entries).toEqual([['TRANSFER_OUT', amount], ['TRANSFER_IN', amount]])
+    await expect(near(page)).toContainText(left)
+  })
+}
 
 test('no fog lies on the name and the amount at the far pier', async ({ page }) => {
   for (const [width, height] of [[1440, 900], [1024, 768], [844, 390], [390, 844], [320, 568]]) {
@@ -1407,6 +1419,10 @@ for (const after of [0, 10, 40]) {
 
 for (const after of [0, 5, 18]) {
   test('a reload ' + after + ' ms after the press finds nothing at all, or a payment written down', async ({ page }) => {
+    // The first number each page load shows. A moment later the film counts its own presses.
+    await page.addInitScript(() => new MutationObserver(() => {
+      window.__first ??= document.querySelector('.count')?.textContent
+    }).observe(document, { childList: true, subtree: true }))
     await openForm(page)
     await page.evaluate(after => {
       addEventListener('pagehide', () => sessionStorage.setItem('left', localStorage.getItem('harbour.unansweredTransfers') ?? ''))
@@ -1423,10 +1439,14 @@ for (const after of [0, 5, 18]) {
     else {
       await page.waitForTimeout(1500)
       await expect(lost).toHaveCount(0)
-      // The film has started again, and it knows of no press by the visitor.
+      // Nobody counts a press that was never written down.
+      expect(await page.evaluate(() => window.__first)).toContain('0 presses · 0 payments')
       await expect(page.locator('.what')).not.toContainText('You:')
     }
     expect(await ledger(page)).toMatchObject({ entries: [], balances: [9977.83, 7415.96], pending: 0 })
+    // Nothing was paid, so there is no "another", also not after one more reload.
+    await page.reload()
+    await expect(send(page)).toHaveText('Send $40')
   })
 }
 
@@ -1611,7 +1631,7 @@ for (const [width, height] of [[1440, 900], [1024, 768], [844, 390], [667, 375],
     // Somebody has paid here before, so the button has its longest words.
     await page.goto(url)
     await expect(send(page)).toBeVisible()
-    await page.evaluate(() => localStorage.setItem('harbour.unansweredTransfers', JSON.stringify({ revision: 'earlier', open: [] })))
+    await page.evaluate(() => localStorage.setItem('harbour.unansweredTransfers', JSON.stringify({ revision: 'earlier', open: [], result: { key: 'earlier', made: true, action: 'transfer' } })))
     await page.reload()
     await expect(send(page)).toHaveText('Send another $40')
     const wrong = new Set()
@@ -1630,5 +1650,43 @@ for (const [width, height] of [[1440, 900], [1024, 768], [844, 390], [667, 375],
       await page.waitForTimeout(190)
     }
     expect([...wrong]).toEqual([])
+  })
+}
+
+test('a keyboard goes into the robot scene at once, leaves it with Escape and is back where it was', async ({ page, browserName }) => {
+  await page.goto(url)
+  const ask = button(page, 'What if an AI sends it?'), inside = () => page.evaluate(() => !!document.activeElement.closest('.scene'))
+  for (const way of ['Escape', 'Close']) {
+    await ask.focus()
+    await page.keyboard.press('Enter')
+    await expect(say(page)).toContainText('A $12 refund comes in.')
+    await expect.poll(inside).toBe(true)
+    await expect(say(page)).toContainText('The bank says no.', { timeout: 8000 })
+    expect(await inside()).toBe(true)
+    if (way === 'Close') {
+      await button(page, 'Close').focus()
+      await page.keyboard.press('Enter')
+    } else await page.keyboard.press('Escape')
+    await expect(page.locator('.scene')).toHaveCount(0)
+    await expect(ask).toBeFocused()
+  }
+  await expect(page).not.toHaveURL(/see=/)
+})
+
+for (const [width, height] of [[320, 568], [390, 844], [844, 390], [1440, 900]]) {
+  test('the ring of a press runs over no number at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await page.goto(url)
+    await expect(send(page)).toBeVisible()
+    await page.evaluate(() => document.querySelector('.send').click())
+    // The ring at its largest, just before it is gone.
+    const boxes = await page.evaluate(() => {
+      const ring = document.querySelector('.ripple')
+      for (const move of ring.getAnimations()) { move.pause(); move.currentTime = 449 }
+      const box = part => { const { top, bottom } = part.getBoundingClientRect(); return { top, bottom } }
+      return { ring: box(ring), count: box(document.querySelector('.count')), amounts: [...document.querySelectorAll('.purse b')].map(box) }
+    })
+    expect(boxes.ring.bottom).toBeLessThanOrEqual(boxes.count.top + 1)
+    for (const amount of boxes.amounts) expect(boxes.ring.top).toBeGreaterThanOrEqual(amount.bottom - 3)
   })
 }

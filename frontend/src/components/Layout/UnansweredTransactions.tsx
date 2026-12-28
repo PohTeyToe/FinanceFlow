@@ -191,7 +191,7 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
       activeRequestKey: online && !problem && !sent?.unreachable ? sent?.key : undefined,
       pending, pendingNotice, waitingToSend: !!queued && !sent,
       preparing: !!queued && !sent && !waitingForTab && online,
-      revision: journal.revision, send, receipt, dismiss, draft: answer?.draft, notice, check, fates,
+      revision: journal.revision, paid: !!journal.result?.made && journal.result.action === 'transfer', send, receipt, dismiss, draft: answer?.draft, notice, check, fates,
     }}>
       {damaged && (
         <Alert severity="warning" sx={{ mb: 2 }} onClose={() => setDamaged(false)}>

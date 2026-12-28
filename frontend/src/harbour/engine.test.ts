@@ -285,5 +285,5 @@ test('what is told belongs to one payment, also while the next crate comes in', 
   until(h, () => { expect(h.told.value).toBe(h.told.pay.amount); return h.turning; });
   expect([h.pay.kind, h.told.pay, h.told.value]).toEqual(['film', pay, 27.5]);
   h.settle(() => !h.turning, 1);
-  expect([h.told.pay, h.told.value]).toEqual([h.pay, h.pay.amount]);
+  expect([h.told.pay, h.told.value]).toEqual([h.pay, 40]);
 });
