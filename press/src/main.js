@@ -390,7 +390,7 @@ function dress(view) {
   verdict = undefined
   const done = new AbortController()
   const change = event => {
-    if (!event.target.closest(event.type === 'pointerdown' ? '.plug' : 'button, input, select')) return
+    if (!event.target.closest(event.type === 'pointerdown' ? '.plug' : 'button, input, select, tr:has([data-tap])')) return
     done.abort()
     if (label.isConnected) { label.className = ''; label.textContent = nameOf(view) }
     heading.ariaDescription = null

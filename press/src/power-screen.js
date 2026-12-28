@@ -76,8 +76,9 @@ export function renderPower(code, { share, java }) {
     for (const b of $('#power-save').children) b.ariaPressed = String((b.value === 't') === settings.together)
     for (const b of $('#power-key').children) b.ariaPressed = String(b.value === settings.key)
     $('#power-stage .power-rule').hidden = !settings.together
-    notToday('power', !settings.together ? 'FinanceFlow never does this. It’s what could go wrong without one save for everything.'
-      : settings.key === '_' && 'FinanceFlow’s app always sends a key.')
+    // With a bad amount the board still shows the last valid run.
+    notToday('power', !run.settings.together ? 'FinanceFlow never does this. It’s what could go wrong without one save for everything.'
+      : run.settings.key === '_' && 'FinanceFlow’s app always sends a key.')
     paint()
   }
 
@@ -218,7 +219,7 @@ export function renderPower(code, { share, java }) {
     const cents = parseAmount(amount.value)
     change({ amount:cents !== null && cents <= OPENING ? cents : null })
   }
-  $('#share').onclick = () => { change({}); share(false, run.path) }
+  $('#share').onclick = () => { if (live) change({}); share(false, run.path) }
   $('#power-test').onclick = () => { change({}); download(run) }
   update(0)
   return stop

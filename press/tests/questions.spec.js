@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { questions } from '../src/questions.js'
+import { unfold } from './open.js'
 
 const verdict = page => page.locator('#thing :is(.right,.wrong)')
 
@@ -112,6 +113,22 @@ test('a shared run stays a run, and a payment stays with its question', async ({
   await expect(page.getByLabel('Jo pays the Cafe')).toBeHidden()
 })
 
+test('looking at the share link keeps the answer, and tapping a row takes it down', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion:'reduce' })
+  await page.goto('/#power')
+  await page.getByRole('button', { name:'No', exact:true }).click()
+  await page.locator('#share').click()
+  await page.getByRole('button', { name:'Close', exact:true }).click()
+  await expect(page.locator('#power-title')).toHaveText(questions.power.so)
+  await expect(verdict(page)).toHaveText('✓ You called it')
+  await page.goto('/#gateway')
+  await page.getByRole('button', { name:'Yes', exact:true }).click()
+  await expect(page.locator('#gateway-title')).toHaveText(questions.gateway.so)
+  await page.locator('.gateway-board tbody').getByText('Never sent').first().click()
+  await expect(page.locator('#gateway-title')).toHaveText('1 payment. Jo knows.')
+  await expect(verdict(page)).toHaveCount(0)
+})
+
 test('a double tap answers once, and moving the plug takes the verdict down', async ({ page }) => {
   await page.emulateMedia({ reducedMotion:'reduce' })
   for (const [view, guess] of [['wallets','No'], ['confirm','Yes'], ['power','No']]) {
@@ -154,4 +171,12 @@ test('a run FinanceFlow would never make says so with the settings closed', asyn
     await example(plain).click()
     await expect(shown).toBeHidden()
   }
+  // A bad amount leaves the last valid run on the board, so its warning stays too.
+  await page.goto('/#power/eA6000,4')
+  await expect(page.locator('#power-title')).toHaveText('$60 is missing.')
+  await unfold(page)
+  await page.getByLabel('Jo pays the Cafe').fill('0')
+  await page.locator('#power-save').getByRole('button', { name:'All together' }).click()
+  await expect(page.locator('.power-totals b').last()).toHaveText('$440')
+  await expect(page.locator('#power-stage .not-today')).toContainText('FinanceFlow never does this.')
 })

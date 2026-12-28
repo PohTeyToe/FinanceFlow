@@ -23,7 +23,7 @@ export const questions = {
     so:'Yes. The no came too late.', why:'The bank paid when Jo said yes. Only its answer got lost, so the app doesn’t know yet.' },
   session:{ ask:'One reply gets lost. Does Jo have to sign in again?', set:'The app was renewing Jo’s sign-in, and the new one never arrived. Then Jo opens the Dashboard.',
     answers:yesNo, right:'Yes', run:'L5px,L6c,L7i,L8p,1',
-    so:'Yes. The old one is used up.', why:'A sign-in can be renewed once. The bank swapped it for a new one, and that’s the one that got lost.' },
+    so:'Yes. The old one is used up.', why:'Each one can be swapped for a new one only once. The bank made that swap, and the new one got lost.' },
   month:{ ask:'Paid at 8 PM on December\u00a031. Which month?', set:'Jo is in Toronto. Where does the Dashboard count it?',
     answers:['December', 'January'], right:'January', run:'America.Toronto,u,x,32.36',
     so:'January.', why:'The Dashboard goes by UTC, the world’s standard time. Its midnight is 7 PM in Toronto, so 8 PM is already January.' },
