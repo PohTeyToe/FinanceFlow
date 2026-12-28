@@ -1033,3 +1033,19 @@ test('a transfer left open elsewhere rides the same tug, between its own account
   await expect(count(page)).toContainText('1 press')
   expect((await ledger(page)).decisions).toBe(1)
 })
+
+test('the header stays where it is while the accounts come in', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.places = new Set()
+    const look = () => {
+      const brand = document.querySelector('.mast .brand')
+      if (brand && document.querySelector('.harbour')) window.places.add(Math.round(brand.getBoundingClientRect().top))
+      requestAnimationFrame(look)
+    }
+    look()
+  })
+  await page.goto(url)
+  await expect(page.locator('.send')).toBeVisible()
+  await expect(count(page)).toContainText('1 press')
+  expect(await page.evaluate(() => [...window.places])).toHaveLength(1)
+})

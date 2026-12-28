@@ -16,6 +16,7 @@ import HarbourScene from '../harbour/HarbourScene';
 import AccountView from '../harbour/AccountView';
 import SendPanel from '../harbour/SendPanel';
 import { fault, type Draft } from '../harbour/draft';
+import { useHarbourRoot } from '../harbour/useHarbourRoot';
 import { AccountType, type Account } from '../types';
 import '../harbour/harbour.css';
 
@@ -142,6 +143,12 @@ function FirstPage({ accounts, total, latest, monthly }: { accounts: Account[]; 
   </>;
 }
 
+/** The harbour before its accounts are in. The header already lies where it will stay. */
+function Arriving({ children }: { children: ReactNode }) {
+  useHarbourRoot('arriving');
+  return <div className="harbour empty">{children}</div>;
+}
+
 function NewAccount({ first }: { first: boolean }) {
   const navigate = useNavigate();
   return <section className="slip"><button className="chip" onClick={() => navigate('/accounts')}>
@@ -187,7 +194,7 @@ export default function Dashboard() {
   </div>;
   return <>
     <h1 className="sr-only">Welcome back, {user?.firstName}</h1>
-    {accounts ? <FirstPage accounts={accounts} total={totalBalance} latest={latest} monthly={monthly} /> : <div className="harbour empty">
-      {error ? <ErrorAlert message="Failed to load accounts" onRetry={() => refetch()} /> : <span role="status">Loading accounts…</span>}</div>}
+    {accounts ? <FirstPage accounts={accounts} total={totalBalance} latest={latest} monthly={monthly} /> : <Arriving>
+      {error ? <ErrorAlert message="Failed to load accounts" onRetry={() => refetch()} /> : <span role="status">Loading accounts…</span>}</Arriving>}
   </>;
 }

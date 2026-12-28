@@ -31,6 +31,7 @@
 [data-harbour] .bank .demo-label button { min-height: 32px; font-weight: 500; }
 [data-harbour] .bank .demo-label button:focus-visible { outline-color: #ffdc63; }
 [data-harbour=account] .bank .demo-label { right: max(6.5%, calc(50% - 620px)); top: 88px; }
+[data-harbour=arriving] .bank .demo-label { right: 76px; top: calc(100svh - 56px); }
 [data-harbour=wide] .bank .demo-label { right: 76px; top: calc(100svh - 56px); }
 [data-harbour=tall] .bank .demo-label { right: 58px; top: calc(100svh - 33px); font-size: 12px; }
 [data-harbour=short] .bank .demo-label { right: 58px; top: calc(100svh - 38px); font-size: 12px; }
