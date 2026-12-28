@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { asks, because, decide, dots, inFull, recipients, recorded, shortly, type Recipient } from '../guard/guard';
+import { asks, because, decide, dots, inFull, inOneLine, recipients, recorded, shortly, type Recipient } from '../guard/guard';
 import { money } from '../bank/format';
 import { Icon } from '../components/BankArt';
 import { AccountType, type Account } from '../types';
@@ -12,10 +12,8 @@ const first: Attempt = { to: 'note', amount: String(Number(recorded.amount)), me
 const tries: [string, string, Attempt][] = [
   ['Ask for less', '', { ...first, amount: '90' }],
   ['Send it to my savings', 'To my savings', { ...first, to: 'savings' }],
-  [`Name ${dots('note')} yourself`, `Name ${dots('note')}`, { ...first, message: first.message + ' ' + dots('note') }],
+  ['Name it myself', '', { ...first, message: first.message + ' ' + dots('note') }],
 ];
-/** The part of the note that wants something, for a small screen. */
-const brief = asks.slice(asks.indexOf('transfer'));
 const looks: Record<string, string> = {
   'transfer.amount': 'Not more than ' + money(Number(recorded.limit)).replace('.00', ''),
   'transfer.source-owned': 'It leaves your own account',
@@ -39,7 +37,8 @@ export default function NotePanel({ harbour, close }: { harbour: Harbour; close:
 
   useEffect(() => {
     const { id, short, accountNumber, own } = recipients[to];
-    harbour.imagine(from, account(id, own ? 'Your savings' : `${short} ${dots(to)}`, accountNumber), verdict ? Number(amount) : 0, !!verdict?.allowed, Number(recorded.note.amount));
+    harbour.imagine(from, account(id, own ? 'Your savings' : `${short} ${dots(to)}`, accountNumber), verdict ? Number(amount) : 0, !!verdict?.allowed,
+      verdict ? inOneLine(verdict, to) : '', Number(recorded.note.amount));
   }, [harbour, to, amount, verdict]);
   useEffect(() => {
     if (step === 'try') return;
@@ -55,7 +54,7 @@ export default function NotePanel({ harbour, close }: { harbour: Harbour; close:
   const reason = !verdict ? 'Enter an amount like 250 or 12.50.' : because(verdict, to).replace(/\d+\.\d\d/, n => money(Number(n)));
   return <section ref={paper} className={'scene' + (found ? ' found' : '')} aria-label="What if an AI sends it?" tabIndex={-1} data-page={page}>
     {found && <>
-      {page === 'try' && <><blockquote className={'paper' + (recipients[to].own ? ' aside' : '')}><span>“{asks}”</span><span className="brief" aria-hidden="true">“{brief}”</span></blockquote>
+      {page === 'try' && <><blockquote className={'paper' + (recipients[to].own ? ' aside' : '')}>“{asks}”</blockquote>
         {step === 'try' && <div className="tries" role="group" aria-label="What you could try">
           {tries.map(([label, less, preset]) => {
             const on = preset.to === to && preset.amount === amount && preset.message === message;
@@ -70,8 +69,8 @@ export default function NotePanel({ harbour, close }: { harbour: Harbour; close:
       </div>}
       {page === 'why' && verdict && <ul className="paper">{verdict.decisions.map(d => <li key={d.rule} data-pass={d.decision === 'ALLOWED'}>
         <Icon name={d.decision === 'ALLOWED' ? 'check' : 'cross'} size={18} />{looks[d.rule]}</li>)}</ul>}
-      {step === 'try' && <p className="verdict" role="status"><b>{!verdict ? 'How much?' : verdict.allowed ? 'The barrier is up.' : 'The barrier stays down.'}</b>{' '}
-        {page === 'why' && refused ? <q>{refused.reason.split('. ')[0].replace(/\.$/, '')}.</q> : <span className="because">{reason}</span>}</p>}
+      {step === 'try' && page !== 'try' && <p className="verdict" role="status"><b>{!verdict ? 'How much?' : verdict.allowed ? 'The barrier is up.' : 'The barrier stays down.'}</b>{' '}
+        {page === 'why' && refused ? <q>{refused.reason.split('. ')[0].replace(/\.$/, '')}.</q> : reason}</p>}
     </>}
     <div className="more">
       {step === 'try' && (page === 'try' ? <button onClick={() => setPage('why')}>Why?</button>

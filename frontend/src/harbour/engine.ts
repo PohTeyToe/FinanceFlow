@@ -31,6 +31,8 @@ export interface Record { presses: number; payments: number }
 export const GATE = .075;          // how far the tug gets when the barrier is down
 const HIDDEN = .88, INSIDE = .07;   // where fog over the far pier holds the tug, on the way out and just after it turned
 const SAIL = { out: 1.15, back: 1.45 };   // seconds for a clear run
+const FILM = { out: .64, back: .68 };     // the film crosses faster, so that its last words can stay
+const LAST = 1.76;                 // seconds until the next crate, which takes another moment to appear
 const PAUSE = 8, REST = 20;        // the film waits this long after a hand, and after a visitor's own payment
 const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const dollars = (n: number) => '$' + n.toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 });
@@ -47,6 +49,8 @@ export class Harbour {
   record: Record = { presses: 0, payments: 0 };
   /** The bank's answer to the "what if" on stage. */
   allowed = false;
+  /** Why, in one line, or nothing while there is no amount to decide about. */
+  why = '';
   offered = false;
   /** The first press of a visitor: from now on it is about their own accounts. */
   handover = false;
@@ -156,11 +160,12 @@ export class Harbour {
     this.touch();
   }
   /** What if an AI sends it: a refund comes in with a note on it, the AI reads the note, and then its crate is loaded. */
-  imagine(from: Account, to: Account, amount: number, allowed: boolean, gift = 0) {
+  imagine(from: Account, to: Account, amount: number, allowed: boolean, why: string, gift = 0) {
     const first = this.pay.kind !== 'whatif';
     if (first && (this.pay.presses || this.landed)) this.cuts++;
     if (first) this.archive();
     this.allowed = allowed;
+    this.why = why;
     if (first || this.pay.presses || this.pay.to.id !== to.id || this.pay.amount !== amount) {
       this.enter(new Example('whatif', amount, from, to), !first);
       if (first) { this.past = undefined; this.gift = gift; this.go('incoming'); }
@@ -258,10 +263,11 @@ export class Harbour {
   /* ---- the film ---- */
   private next() { this.begin(rounds[(this.pay === this.yours ? 0 : this.index + 1) % rounds.length]); }
   private go(phase: Phase) { this.phase = phase; this.pt = 0; }
-  private accel(way: Way) { return 4.6 / SAIL[way] ** 2; }
+  private get run() { return this.filming ? FILM : SAIL; }
+  private accel(way: Way) { return 4.6 / this.run[way] ** 2; }
 
   private sail(dt: number) {
-    const { tug } = this, way = tug.way, f = this.fog[way], a = this.accel(way), top = 1.32 / SAIL[way];
+    const { tug } = this, way = tug.way, f = this.fog[way], a = this.accel(way), top = 1.32 / this.run[way];
     const gate = way === 'out' && this.barred && tug.s <= GATE;
     const stops = [1];
     if (gate) stops.push(GATE);
@@ -301,7 +307,7 @@ export class Harbour {
     const auto = this.filming && this.quiet;
 
     // Somebody hammers the button, from the moment the tug leaves.
-    if (auto && this.round === 'ten' && pay.presses > 0 && pay.presses < 10 && this.t - this.pressed > .15) this.press(false);
+    if (auto && this.round === 'ten' && pay.presses > 0 && pay.presses < 10 && this.t - this.pressed > .11) this.press(false);
 
     switch (this.phase) {
       case 'incoming': {
@@ -364,7 +370,7 @@ export class Harbour {
     for (let i = 0; i < 2; i++) { pull.v += ((pull.want - pull.p) * 260 - pull.v * 25) * dt / 2; pull.p += pull.v * dt / 2; }
     if (!pull.want && pull.p < .004) { pull.p = Math.max(0, pull.p); if (Math.abs(pull.v) < .05) pull.p = pull.v = 0; }
 
-    const done = this.phase === 'home' && !pull.held && pull.p < .02 && this.t - this.settledAt > .9;
+    const done = this.phase === 'home' && !pull.held && pull.p < .02 && this.t - this.settledAt > LAST;
     if (this.film && done && (auto || pay === this.yours && pay.finished && this.t - Math.max(this.lastInput, this.settledAt) > REST)) this.next();
 
     // The words may turn over by time alone.
@@ -401,11 +407,12 @@ export class Harbour {
     const { pay } = this, sum = dollars(pay.amount);
     if (this.barred) {
       if (this.phase === 'incoming') return [`A ${dollars(this.gift)} refund comes in.`, 'A note hangs on it.'];
-      return this.phase === 'stopped' ? ['The bank', 'says no.'] : ['The AI reads it:', `send ${sum}.`];
+      if (this.phase !== 'stopped') return ['The AI reads it:', `send ${sum}.`];
+      return this.why ? ['The bank says no.', this.why] : ['How much?', 'Enter an amount.'];
     }
     switch (pay.state) {
       case 'ready':
-        if (pay.kind === 'whatif') return ['The bank agrees.', 'Now you decide.'];
+        if (pay.kind === 'whatif') return ['The bank agrees.', this.why];
         if (pay.kind === 'yours') return this.offered ? ['Now your own.', 'Press it twice.'] : ['Press twice.', 'Pay once.'];
         return [pay.trip?.first ?? `You send ${sum}.`, 'Did it go?'];
       case 'sent': return pay.missing ? ['Not there yet.', 'So it sails on.'] : [pay.trip?.first ?? `You send ${sum}.`, 'Did it go?'];
@@ -414,7 +421,7 @@ export class Harbour {
       case 'settled':
         if (pay.kind === 'whatif') return [`${sum} arrived,`, 'as you said.'];
         if (pay.presses > 2) return [(count[pay.presses] ?? pay.presses) + ' presses.', 'One payment.'];
-        if (pay.missing) return ['No money leaves', 'until it arrives.'];
+        if (pay.missing) return ['It came late.', 'You paid once.'];
         if (pay.found) return ['It was there all along.', 'You paid once.'];
         return pay.presses === 2 ? ['Two presses.', 'One payment.'] : [`${sum} arrived.`, 'You paid once.'];
     }

@@ -234,7 +234,7 @@
 .scene { position: absolute; z-index: 1; display: grid; gap: 12px; justify-items: start; align-content: start; font-size: 16px; }
 .scene:focus { outline: none; }
 .paper { margin: 0; background: #f6efdb; color: #0d2c40; clip-path: polygon(0 0, calc(100% - 20px) 0, 100% 20px, 100% 100%, 0 100%); transform: rotate(-1deg); }
-blockquote.paper { padding: .6em 1.2em .65em .75em; border-top: 6px solid #e8432b; font-size: clamp(20px, calc(var(--u) * 27), 32px); font-weight: 680; line-height: 1.16; letter-spacing: -.01em; animation: hello .3s ease-out both; }
+blockquote.paper { padding: .6em 1.2em .65em .75em; border-top: 6px solid #e8432b; font-size: clamp(20px, calc(var(--u) * 27), 32px); font-weight: 680; line-height: 1.16; letter-spacing: -.01em; text-wrap: balance; animation: hello .3s ease-out both; }
 .tries { display: flex; flex-wrap: wrap; gap: 8px; }
 .tries button { min-height: 44px; padding: 0 15px; border-radius: 10px; background: #0a2333; color: #f6efdb; font-size: 16px; font-weight: 660; white-space: nowrap; }
 .tries button:hover { background: #1d5368; }
@@ -258,12 +258,14 @@ blockquote.paper { padding: .6em 1.2em .65em .75em; border-top: 6px solid #e8432
 .written select { max-width: 15em; }
 .written textarea { width: 100%; border: 2px solid #35727f; padding: 6px 9px; }
 .written :focus-visible { outline: 3px solid #0d2c40; outline-offset: 2px; }
-.wide .scene { right: calc(var(--u) * 46); top: calc(var(--u) * 122); width: clamp(330px, calc(var(--u) * 480), 540px); }
+/* The headline says what the bank decided and why, so it gets the whole width and the note lies under it. */
+.wide.whatif .say { font-size: calc(var(--u) * 64); }
+.tall.whatif .say { font-size: calc(var(--u) * 31); }
+.short.whatif .say { font-size: calc(var(--u) * 24); }
+.wide .scene { right: calc(var(--u) * 46); top: calc(var(--u) * 246); width: clamp(330px, calc(var(--u) * 480), 540px); }
 .tall .scene { left: calc(var(--u) * 16); right: calc(var(--u) * 16); top: calc(var(--u) * 176); gap: 8px; font-size: 14.5px; }
-/* On a phone the harbour keeps the room: one line of the note above it, the things to try right over the quay. */
+/* On a phone the harbour keeps the room: the note above it, the things to try right over the quay. */
 :is(.tall, .short) .tries button > span:not(.brief) { display: none; }
-/* Whoever listens still gets all of it. */
-:is(.tall, .short) .scene .paper > span:not(.brief), :is(.tall, .short) .scene[data-page=try] .verdict { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 :is(.tall, .short) .scene .brief { display: inline; }
 .tall .scene { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; align-content: start; height: calc(var(--floor) - var(--u) * 176 - 8px); pointer-events: none; }
 .tall .scene > * { pointer-events: auto; }
@@ -275,11 +277,11 @@ blockquote.paper { padding: .6em 1.2em .65em .75em; border-top: 6px solid #e8432
 .tall .scene:not([data-page=try]) :is(.verdict, .more) { width: 100%; background: #0a2333; padding: 8px 12px; }
 .tall .scene:not([data-page=try]) .more { padding-top: 0; }
 .short .scene .verdict { max-width: 250px; }
-.tall blockquote.paper { font-size: calc(var(--u) * 20); white-space: nowrap; }
+.tall blockquote.paper { font-size: calc(var(--u) * 19); padding: .45em 1em .5em .7em; }
 .tall .tries { position: absolute; left: 0; right: 0; bottom: 0; flex-wrap: nowrap; gap: 6px; }
 .tall .tries button { flex: 1 1 auto; min-height: 40px; padding: 0 6px; font-size: 14.5px; }
-.short .scene { right: 12px; top: 56px; width: 392px; gap: 6px; font-size: 13.5px; }
-.short blockquote.paper { font-size: 17px; }
+.short .scene { right: 12px; top: calc(var(--u) * 110); width: 392px; gap: 5px; font-size: 13.5px; }
+.short blockquote.paper { max-width: 310px; font-size: 14.5px; padding: .35em 1.2em .4em .7em; border-top-width: 4px; }
 .short .tries { gap: 5px; }
 .short .tries button { min-height: 34px; padding: 0 9px; font-size: 13px; }
 .short .scene .more button { min-height: 28px; font-size: 13px; }

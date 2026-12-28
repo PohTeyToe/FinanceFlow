@@ -139,7 +139,7 @@ export default function HarbourScene({ harbour, piers, mine, disabled, slip, tot
   };
   const cut = (name: Way) => demo && <button className={'fog ' + name} style={way(name)} data-on={harbour.fog[name].on || undefined}
     onClick={() => picture(() => harbour.cut(name))}>
-    {name === 'back' && <Icon name="previous" size={15} />}<Cloud />{harbour.fog[name].on ? 'Let' : 'Stop'} the {name === 'out' ? 'money' : 'reply'}{harbour.fog[name].on && ' through'}{name === 'out' && <Icon name="next" size={15} />}
+    {name === 'back' && <Icon name="previous" size={15} />}<Cloud />{harbour.fog[name].on ? 'Let' : name === 'out' ? 'Delay' : 'Lose'} the {name === 'out' ? 'money' : 'reply'}{harbour.fog[name].on && ' through'}{name === 'out' && <Icon name="next" size={15} />}
   </button>;
   const sum = sums(told.value);
   // Until the answer is home, the near side has a question mark. An example has no account behind it, so it shows only what it moves.
@@ -157,7 +157,7 @@ export default function HarbourScene({ harbour, piers, mine, disabled, slip, tot
   const made = pay.outrun ? 'not sent' : known ? plural(payments, 'payment') : undefined;
   const tally = `${plural(presses, 'press')}, ${made ?? 'payment not known yet'}.`;
 
-  return <section ref={root} className={'harbour' + (L ? L.tall ? ' tall' : L.short ? ' short' : ' wide' : '') + (harbour.apart ? ' apart' : '') + (slip ? ' slipped' : '')} aria-label="The harbour"
+  return <section ref={root} className={'harbour' + (L ? L.tall ? ' tall' : L.short ? ' short' : ' wide' : '') + (harbour.apart ? ' apart' : '') + (slip ? ' slipped' : '') + (pay.kind === 'whatif' ? ' whatif' : '')} aria-label="The harbour"
     style={L && { '--u': L.u + 'px', '--quay': L.quay + 'px', '--pier': L.pier + 'px', '--deck': L.deck + 'px', '--floor': L.floor + 'px' } as CSSProperties}>
     <div className="airs" ref={airs} aria-hidden="true">{rounds.map((round, i) => <canvas key={round} className={i <= rounds.indexOf(harbour.round) ? 'now' : undefined} />)}</div>
     <canvas ref={still} aria-hidden="true" /><canvas ref={cheer} className={'cheer' + (state === 'sent' ? ' lit' : '')} aria-hidden="true" />
@@ -167,7 +167,7 @@ export default function HarbourScene({ harbour, piers, mine, disabled, slip, tot
       <p className="what">{film && record.presses > 0 ? `You: ${plural(record.presses, 'press')}, ${plural(record.payments, 'payment')}. This is the example again.`
         : pay.kind === 'whatif' ? 'Only an example. Nothing of yours moves.' : 'A small bank where money moves once.'}</p>
     </div>
-    {pay.kind === 'whatif' && harbour.phase !== 'incoming' && L && <div className="ai" style={L.tall ? { right: 20 * L.u, top: 84 * L.u, height: 66 * L.u } : { left: L.shed - (L.short ? 100 : 142) * L.u, bottom: L.H - L.deck, height: (L.short ? 56 : 92) * L.u }}><Robot /></div>}
+    {pay.kind === 'whatif' && harbour.phase !== 'incoming' && L && <div className="ai" style={L.tall ? { right: 18 * L.u, top: 60 * L.u, height: 46 * L.u } : { left: L.shed - (L.short ? 100 : 142) * L.u, bottom: L.H - L.deck, height: (L.short ? 56 : 92) * L.u }}><Robot /></div>}
     {pay.kind !== 'whatif' && <>{cut('back')}{cut('out')}</>}
     {purse(0)}{purse(1)}
     {L && <button className="box" hidden={!known || !harbour.landed || !pay.sides} aria-label="Pull the crate apart: both sides of the payment"

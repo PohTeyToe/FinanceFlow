@@ -38,7 +38,7 @@ function honest(h: Harbour) {
     payments === undefined && !presses && 'not known without a press',
     payments === 1 && state !== 'sent' && 'paid, but the button says ' + state,
     payments === 0 && presses > 0 && pay.state !== 'refused' && 'says nothing was paid after a press',
-    state === 'waiting' && /paid once|One payment|arrived|No money leaves|all along/.test(all) && 'an answer in the headline while the button waits: ' + all,
+    state === 'waiting' && /paid once|One payment|arrived|came late|all along/.test(all) && 'an answer in the headline while the button waits: ' + all,
     state === 'sent' && /Did |No reply|Not there/.test(all) && 'a question after the answer: ' + all,
     h.phase !== 'load' && /all along|No reply/.test(all) && !pay.wasLost && 'something got lost that never was: ' + all,
     state !== 'waiting' && payments === 1 && presses === 0 && 'paid without a press',
@@ -68,7 +68,7 @@ test('the question and its answer are both there by about second four, and nobod
   expect(h.pay.presses).toBe(2);
 });
 
-test.each([['reply', 2, 'You paid once.'], ['ten', 10, 'One payment.'], ['money', 2, 'until it arrives.']] as const)(
+test.each([['reply', 2, 'You paid once.'], ['ten', 10, 'One payment.'], ['money', 2, 'You paid once.']] as const)(
   'round %s ends after %i presses with one payment', (round, presses, last) => {
     const h = film();
     h.begin(round, true);
@@ -102,6 +102,17 @@ test('each round has its own payment, and the last one stays whole until the nex
     before = told;
   }
   for (const first of ['You pay for dinner.', 'You pay the taxi.', 'You pay the rent.']) expect(firsts).toContain(first);
+});
+
+test('the last words of every round stay for two seconds, and the film is no longer than sixteen', () => {
+  const h = film(), stays: { [words: string]: number } = {};
+  for (let i = 0; i < 16 * 60; i++) {
+    h.update(frame);
+    const words = h.told.words.join(' ');
+    stays[words] = (stays[words] ?? 0) + frame;
+  }
+  for (const words of ['It was there all along. You paid once.', 'Ten presses. One payment.', 'It came late. You paid once.']) expect(stays[words]).toBeGreaterThan(1.99);
+  expect([h.round, h.told.words[0]]).toEqual(['reply', 'You pay for dinner.']);
 });
 
 test('in the third round the tug itself stands in the fog, in plain sight and well before the pier', () => {
@@ -156,7 +167,7 @@ test('a cut on the way out keeps the request from the bank until the same crate 
   expect([bank.requests, h.landed]).toEqual([0, false]);
   h.press();
   until(h, () => pay.finished);
-  expect([bank.moved, h.told.words[0]]).toEqual([1, 'No money leaves']);
+  expect([bank.moved, h.told.words[0]]).toEqual([1, 'It came late.']);
 });
 
 test('nobody presses for a visitor: left alone, the fog lifts', () => {
@@ -237,16 +248,19 @@ test('a final answer stays final', () => {
 test('what if an AI sends it: first the refund with the note, then who reads it, and Send only rattles the barrier until the bank agrees', () => {
   const h = film(), { pay } = visit(h);
   until(h, () => pay.finished);
-  h.imagine(checking, savings, 900, false, 12);
+  h.imagine(checking, savings, 900, false, 'Only the note named it.', 12);
   expect([h.landed, h.told.words[0]]).toEqual([false, 'A $12 refund comes in.']);
   until(h, () => h.phase === 'intro');
   expect(h.told.words).toEqual(['The AI reads it:', 'send $900.']);
   until(h, () => h.phase === 'stopped');
   for (let i = 0; i < 6; i++) { h.press(); run(h, .2, () => honest(h)); }
   expect([h.told.presses, h.told.payments, h.told.state]).toEqual([0, 0, 'barred']);
-  h.imagine(checking, savings, 900, true);
+  expect(h.told.words).toEqual(['The bank says no.', 'Only the note named it.']);
+  h.imagine(checking, savings, 0, false, '');
+  expect(h.told.words).toEqual(['How much?', 'Enter an amount.']);
+  h.imagine(checking, savings, 900, true, 'Both accounts are yours.');
   run(h, 30);
-  expect(h.told.words[0]).toBe('The bank agrees.');
+  expect(h.told.words).toEqual(['The bank agrees.', 'Both accounts are yours.']);
   h.press();
   until(h, () => { honest(h); return h.pay.finished; });
   expect(h.told.words[0]).toBe('$900 arrived,');
