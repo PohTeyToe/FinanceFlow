@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { showRun, unfold } from './open.js'
 import { readFile } from 'node:fs/promises'
 
 test('move Dashboard reads around a cached summary and replay a shared run', async ({page, context}) => {
@@ -6,7 +7,10 @@ test('move Dashboard reads around a cached summary and replay a shared run', asy
   page.on('pageerror', error => errors.push(error.message))
   await page.emulateMedia({ reducedMotion:'reduce' })
   await page.goto('/#pages')
+  await showRun(page)
   await page.getByRole('link',{ name:'Can Jo check the Dashboard instead?' }).click()
+  await showRun(page)
+  await unfold(page)
   await expect(page).toHaveURL(/#cache\/_6000,0\.2\.3\.4\.7,1$/)
   const heading = page.locator('#cache-paid')
   const reason = page.locator('#cache-reason')

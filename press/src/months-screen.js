@@ -1,5 +1,5 @@
 import './months.css'
-import { how } from './how.js'
+import { how, more } from './how.js'
 import { dollars } from './tape.js'
 import { CITIES, DECEMBER, EXAMPLES, JANUARY, LAST, MIDNIGHT, MONTHS, NAMES, RETRIES, SERVERS, STEPS, cityOf, date, explain, headline, listed, meaning, offsetOf, place, readMonths, stepsOf, time, trackMonths, withRetry } from './months.js'
 import { monthsJunit } from './months-export.js'
@@ -87,14 +87,14 @@ export function renderMonths(code, { share, java }) {
     </section>
     <div class="paper-shadow">
       <section class="paper" aria-label="Clocks and retry">
-        <div class="ticket-header"><h2>Set the clocks</h2></div>
-        <button class="month-now" aria-label="Back to the result"></button>
+        <div class="ticket-header"><h2>Try another</h2></div>
         <div class="examples" role="group" aria-label="Examples">${Object.keys(EXAMPLES).map(name => `<button>${name}</button>`).join('')}</div>
+        ${more(`<button class="month-now" aria-label="Back to the result"></button>
         <div class="field"><div class="line"><label for="month-zone">Jo is in</label><select id="month-zone"></select></div>
           <button id="month-own">Use my time zone</button></div>
         ${group('month-server', 'The server’s clock runs on…', SERVERS)}
         ${group('month-retry', 'The first reply is lost. Jo retries…', RETRIES,
-          '<p class="hint">Key A was on the first payment. Using it again tells the bank this is the same one.</p>')}
+          '<p class="hint">Key A was on the first payment. Using it again tells the bank this is the same one.</p>')}`)}
         ${how(`<p>FinanceFlow stores the exact moment of every payment, and that part is right. The month depends on whose midnight you use.
         The Dashboard files payments by UTC midnight, and the server’s clock decides which month is “this month”.
         The chart uses the server’s clock. FinanceFlow’s Docker setup runs it on UTC.</p>`, `<a href="${blob(facts.service, facts.summaryStart, facts.summaryEnd)}" target="_blank" rel="noopener">Java month</a>

@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { showRun } from './open.js'
 import { readFile } from 'node:fs/promises'
 
 test('close the recipient account, move the retry and replay a shared run', async ({page, context}) => {
@@ -6,7 +7,9 @@ test('close the recipient account, move the retry and replay a shared run', asyn
   page.on('pageerror', error => errors.push(error.message))
   await page.emulateMedia({ reducedMotion:'reduce' })
   await page.goto('/#wallets')
+  await showRun(page)
   await page.getByRole('link',{ name:'What if Sam closes the account before Jo retries?' }).click()
+  await showRun(page)
   const heading = page.locator('#closed-paid')
   const reply = page.locator('.retry-reply strong')
   const results = page.locator('.closed-board tbody td:first-of-type')

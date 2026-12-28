@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { showRun } from './open.js'
 import { readFile } from 'node:fs/promises'
 
 test('move the incoming payment, compare receipts and replay a shared run', async ({page, context}) => {
@@ -7,6 +8,7 @@ test('move the incoming payment, compare receipts and replay a shared run', asyn
   await page.emulateMedia({ reducedMotion:'reduce' })
   await page.goto('/')
   await page.getByRole('link',{ name:/^Wallets/ }).click()
+  await showRun(page)
   const heading = page.locator('#jo-paid')
   const receipt = page.locator('.wallet-board tbody td:first-of-type')
   const balances = page.locator('.balances strong')

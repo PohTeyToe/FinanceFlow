@@ -43,7 +43,7 @@ export function explain({ first, retry, total, closed }, { after }) {
   }
   if (retry.status === 'repeat') {
     return after < 2 ? 'Jo retries before Sam closes Checking, so key A returns receipt #1.'
-      : closed ? 'Java checks key A before it looks up either account. Sam’s Checking is closed, and Jo still gets receipt #1.'
+      : closed ? 'The bank checks key A before it looks up either account. Sam’s Checking is closed, and Jo still gets receipt #1.'
       : 'Sam’s Checking still had money, so it stayed open. Key A returns receipt #1.'
   }
   if (retry.status === 'paid') return 'Without key A the retry is a new payment, and Sam’s Checking was open when Jo retried. Jo paid twice.'

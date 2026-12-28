@@ -6,9 +6,11 @@ A payment succeeds and the reply gets lost. What should the app do next?
 
 The machine starts with a fictional $500 wallet. Send the same $60 request six times with its retry key and the till gets $60. Pull the blue key out of the machine and it sends them again: the till gets $360. Drag along the belt to run the payments back and forth, or tap a segment under the machine to stop there. Pull the plug to cut the power halfway through a payment.
 
-The things on the shelf open the experiments below and keep your amount where they can. Each one stands next to its experiment and leads back to the machine. **How it works** on every slip holds the method, the limits, the Java source and **Save JUnit test**.
+The things on the shelf open the experiments below. Each one asks its question first. Take a guess, or tap **Just show me**, and the run that settles it opens, with your amount where it can. The thing stands next to its experiment and leads back to the machine. **Change it yourself** holds the settings of the bigger ones. **How it works** on every slip holds the method, the limits, the Java source and **Save JUnit test**.
 
 ## Take a run with you
+
+A link to a run opens that run. A link without one, such as [#power](https://pohteytoe.github.io/FinanceFlow/#power), asks the question, so whoever opens it guesses first. **Share** offers both. [The questions](src/questions.js) name the run that settles each one, and [a test](tests/questions.test.mjs) reads the right answer from that run, so a change in the Java code can’t leave a wrong one behind.
 
 ### What does a retry key protect?
 
@@ -157,7 +159,7 @@ Share the run by link or iframe, or **Save JUnit test** for analytics-service. I
 
 ### What counts as spending?
 
-[Open the statement](https://pohteytoe.github.io/FinanceFlow/#spending) or choose **What counts as spending?** on the machine or in Composer to bring your own requests. In the example, $460 leaves Checking. You spent $60 at the Cafe and moved $400 into your own Savings. Change the first recipient to Cafe. Checking still has $40, but now you spent $460.
+[Open the statement](https://pohteytoe.github.io/FinanceFlow/#spending) or choose **Shopping** in Composer to bring your own requests. In the example, $460 leaves Checking. You spent $60 at the Cafe and moved $400 into your own Savings. Change the first recipient to Cafe. Checking still has $40, but now you spent $460.
 
 Edit amounts and keys, or add a request to retry the last one. A copy, a conflicting key or a failed payment leaves all three balances alone. Share the exact statement by link or iframe. Each edit runs the Java transfers in memory. The browser counts the Cafe balance as spending because it is the only outside account.
 

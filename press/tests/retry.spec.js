@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { showMe, showRun } from './open.js'
 import { readFile } from 'node:fs/promises'
 
 test('edit a retry, inspect the debit and take the exact experiment away', async ({page,context}) => {
@@ -8,6 +9,7 @@ test('edit a retry, inspect the debit and take the exact experiment away', async
   await page.goto('/')
   await page.locator('#amount').fill('60')
   await page.getByRole('link',{name:/^Edit/}).click()
+  await showRun(page)
   const title=page.locator('#retry-title')
   const button=name => page.getByRole('button',{name,exact:true})
   await expect(title).toHaveText('Same receipt.')
@@ -66,6 +68,10 @@ test('edit a retry, inspect the debit and take the exact experiment away', async
   await page.getByRole('link',{name:'Machine',exact:true}).click()
   await page.locator('#amount').fill('43.25')
   await page.locator('#edit-retry').click()
+  // The amount waits through the question, a reload included.
+  await expect(page.locator('.question')).toBeVisible()
+  await page.reload()
+  await showMe(page)
   await expect(page.locator('#retry-amount')).toHaveValue('43.25')
   await expect(page.locator('#retry-stub')).toHaveAttribute('data-result','repeat')
   await page.locator('#share').click()

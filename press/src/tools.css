@@ -6,7 +6,7 @@
 .row .kbtn { width: clamp(28px,2.25vw,36px); height: 34px; border-radius: 5px; font-size: 15px }
 .row .kbtn[aria-pressed=true] { color: var(--sheet); background: var(--ink) }
 .row b { min-width: 45px }
-.status { min-width: 67px; font-size: 12px; text-align: right }
+.status { min-width: 67px; font-size: 13px; font-weight: 700; text-align: right }
 [data-kind=short], [data-kind=refused], [data-kind=conflict] { color: #ad3617 }
 [data-kind=paid], .match { color: #156445 }
 .buttons, .date { gap: 8px; padding: 10px 0 }

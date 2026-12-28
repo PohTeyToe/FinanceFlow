@@ -1,5 +1,5 @@
 import './offers.css'
-import { how } from './how.js'
+import { how, more } from './how.js'
 import { dollars } from './tape.js'
 import { ANSWERS, EXAMPLES, MAX_OFFERS, MAX_STEPS, OPENINGS, PRICE, TOP_UP, TTL, clock, explain, headline, outcome, readOffers, trackOffers } from './offers.js'
 import { offersJunit } from './offers-export.js'
@@ -58,10 +58,8 @@ export function renderOffers(code, { share, java }) {
     <section>
       <h1 id="offers-title" aria-live="polite"></h1>
       <p id="offers-reason" aria-live="polite"></p>
-      <p class="offers-how">The AI can only make an offer. You answer for Jo. Tap Yes or No.</p>
+      <p class="offers-how">Your turn. Tap Yes or No for Jo.</p>
       <div class="offers-board">
-        <div class="next-answer"><p id="answer-label">Next time Jo says yes</p>
-          <div role="group" aria-labelledby="answer-label" class="keys choice">${Object.entries(ANSWERS).map(([value, text]) => `<button value="${value}">${text}</button>`).join('')}</div></div>
         <div class="phone" role="region" aria-label="Jo’s app"><h2>Jo’s app</h2>
           <div class="nudges"><button data-act="a">Ask again</button><button data-act="w">Wait ${TTL} min</button><button data-act="m">Add ${dollars(TOP_UP)}</button></div>
           <div class="offer-list"></div>
@@ -78,9 +76,11 @@ export function renderOffers(code, { share, java }) {
         <div class="examples" role="group" aria-label="Examples">${Object.keys(EXAMPLES).map(name => `<button>${name}</button>`).join('')}</div>
         <ol class="offer-steps"></ol>
         <div class="offer-foot"><p class="offer-note"></p><button id="offers-clear">Start over</button></div>
+        ${more(`<div class="field next-answer"><p id="answer-label">Next time Jo says yes, it’s</p>
+          <div role="group" aria-labelledby="answer-label" class="keys choice">${Object.entries(ANSWERS).map(([value, text]) => `<button value="${value}">${text}</button>`).join('')}</div></div>
         <div class="field"><p id="opening-label">Checking starts with</p>
-          <div role="group" aria-labelledby="opening-label" class="keys choice" id="offers-opening">${OPENINGS.map(cents => `<button value="${cents}">${dollars(cents)}</button>`).join('')}</div></div>
-        ${how(`<p>No model runs here, so every offer is the same. The buttons stand in for its confirm and reject calls.</p>`, `<a href="${blob(facts.confirmStart, facts.confirmEnd)}" target="_blank" rel="noopener">Java yes</a>
+          <div role="group" aria-labelledby="opening-label" class="keys choice" id="offers-opening">${OPENINGS.map(cents => `<button value="${cents}">${dollars(cents)}</button>`).join('')}</div></div>`)}
+        ${how(`<p>The AI can only make an offer. No model runs here, so every offer is the same. The buttons stand in for its confirm and reject calls.</p>`, `<a href="${blob(facts.confirmStart, facts.confirmEnd)}" target="_blank" rel="noopener">Java yes</a>
           <a href="${blob(facts.rejectStart, facts.rejectEnd)}" target="_blank" rel="noopener">Java no</a>
           <a href="${java}" target="_blank" rel="noopener">Java transfer</a>
           <button id="offers-test">Save JUnit test</button>`)}

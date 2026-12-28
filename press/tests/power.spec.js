@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { showMe, showRun, unfold } from './open.js'
 import { readFile } from 'node:fs/promises'
 
 const parts = page => ({
@@ -14,6 +15,7 @@ test('cut the power on any line, try again and replay a shared run', async ({ pa
   await page.emulateMedia({ reducedMotion:'reduce' })
   await page.goto('/')
   await page.getByRole('link', { name:/^Power/ }).click()
+  await showRun(page)
   await expect(page).toHaveURL(/#power\/tA6000,5$/)
   const { title, reason, said, totals, tries, lines, line, button } = parts(page)
   const states = () => lines.evaluateAll(all => all.map(li => li.dataset.state).join(' '))
@@ -41,6 +43,7 @@ test('cut the power on any line, try again and replay a shared run', async ({ pa
   expect((await button('Run it live').boundingBox()).y).toBeCloseTo(place.y, 0)
   await expect(title).toHaveText('Jo paid once.')
   await expect(reason).toContainText('Trying again with key A finds receipt #1')
+  await unfold(page)
   await button('No key').press('Enter')
   await expect(title).toHaveText('Jo paid twice.')
   await expect(totals).toHaveText(['$380','$120','$500'])
@@ -57,7 +60,7 @@ test('cut the power on any line, try again and replay a shared run', async ({ pa
   await expect(title).toHaveText('$60 is missing.')
   await tries.nth(1).click()
   await expect(reason).toContainText('the bank never finishes the payment')
-  await expect(page.locator('.power-rule').first()).toContainText('FinanceFlow never does this')
+  await expect(page.locator('#power-stage .not-today')).toContainText('FinanceFlow never does this')
   await expect(totals).toHaveText(['$440','$0','$440'])
   await expect(page.locator('.power-totals')).toHaveClass(/is-short/)
   await page.locator('#power-save').getByRole('button', { name:'All together' }).click()
@@ -252,6 +255,8 @@ test('examples work after visiting every other experiment', async ({ page }) => 
   const examples = { session:'Lost phone', gateway:'Paid twice', confirm:'Money later', month:'Empty month', power:'After the save' }
   for (const round of [1, 2]) for (const [view, name] of Object.entries(examples)) {
     await page.evaluate(hash => { location.hash = hash }, view)
+    // Asked once. The second visit goes straight to the run.
+    if (round === 1) await showMe(page)
     const example = page.locator('#'+view+'-stage .examples').getByRole('button', { name, exact:true })
     await example.click()
     await expect(example, view+' round '+round).toHaveAttribute('aria-pressed', 'true')

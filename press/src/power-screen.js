@@ -1,5 +1,5 @@
 import './power.css'
-import { how } from './how.js'
+import { how, more, notToday } from './how.js'
 import { OPENING, dollars, parseAmount } from './tape.js'
 import { EXAMPLES, MAX_CUTS, label, powerCuts, readPower, story } from './power.js'
 import { powerJunit } from './power-export.js'
@@ -43,15 +43,16 @@ export function renderPower(code, { share, java }) {
     </section>
     <div class="paper-shadow">
       <section class="paper" aria-label="Settings">
-        <div class="ticket-header"><h2>Change the bank</h2></div>
+        <div class="ticket-header"><h2>Try another</h2></div>
         <div class="examples" role="group" aria-label="Examples">${Object.keys(EXAMPLES).map(name => `<button>${name}</button>`).join('')}</div>
-        ${group('power-save', 'The bank saves…', { t:'All together', e:'Line by line' })}
-        <p class="power-rule"></p>
+        <p class="not-today" hidden></p>
+        ${more(`${group('power-save', 'The bank saves…', { t:'All together', e:'Line by line' })}
+        <p class="power-rule">FinanceFlow works this way. Nothing counts until the save.</p>
         ${group('power-key', 'Each try uses…', { A:'Same key', _:'No key' })}
         <p class="power-rule">A retry key tells the bank that it’s the same payment again.</p>
         <div class="line field"><label for="power-amount">Jo pays the Cafe</label>
           <span class="money">$<input id="power-amount" inputmode="decimal" autocomplete="off" aria-describedby="power-error"></span></div>
-        <p id="power-error" class="error" hidden>Enter $0.01 to ${dollars(OPENING)} with up to two decimals.</p>
+        <p id="power-error" class="error" hidden>Enter $0.01 to ${dollars(OPENING)} with up to two decimals.</p>`)}
         ${how(`<p>Jo starts at ${dollars(OPENING)} and the Cafe at $0. When the power comes back, the bank has only what it saved.</p>`, `<a href="${java}" target="_blank" rel="noopener">Java transfer</a>
           <button id="power-test">Save JUnit test</button>`)}
       </section>
@@ -74,8 +75,10 @@ export function renderPower(code, { share, java }) {
     for (const b of $('#power-stage .examples').children) b.ariaPressed = String(!invalid && 'power/'+EXAMPLES[b.textContent] === run.path)
     for (const b of $('#power-save').children) b.ariaPressed = String((b.value === 't') === settings.together)
     for (const b of $('#power-key').children) b.ariaPressed = String(b.value === settings.key)
-    $('#power-stage .power-rule').textContent = settings.together ? 'FinanceFlow works this way. Nothing counts until the save.'
-      : 'FinanceFlow never does this. It’s what could go wrong without one save for everything.'
+    $('#power-stage .power-rule').hidden = !settings.together
+    // With a bad amount the board still shows the last valid run.
+    notToday('power', !run.settings.together ? 'FinanceFlow never does this. It’s what could go wrong without one save for everything.'
+      : run.settings.key === '_' && 'FinanceFlow’s app always sends a key.')
     paint()
   }
 
@@ -216,7 +219,7 @@ export function renderPower(code, { share, java }) {
     const cents = parseAmount(amount.value)
     change({ amount:cents !== null && cents <= OPENING ? cents : null })
   }
-  $('#share').onclick = () => { change({}); share(false, run.path) }
+  $('#share').onclick = () => { if (live) change({}); share(false, run.path) }
   $('#power-test').onclick = () => { change({}); download(run) }
   update(0)
   return stop

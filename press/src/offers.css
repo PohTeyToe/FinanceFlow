@@ -12,13 +12,6 @@
 }
 .offers-board :focus-visible { outline-color:var(--sun) }
 .offers-board h2 { font-size:clamp(17px,1.4vw,21px); letter-spacing:-.045em }
-.next-answer { grid-column:1/-1; display:flex; align-items:center; gap:16px }
-.next-answer p { font-weight:700; letter-spacing:-.03em; white-space:nowrap }
-.next-answer .choice { flex:1; padding:3px; gap:3px; background:#fffdf324 }
-.next-answer button { flex:1; min-height:42px; border-radius:5px; font-size:15px; letter-spacing:-.02em }
-.next-answer button:hover { background:#fffdf32e }
-.next-answer [aria-pressed=true], .next-answer [aria-pressed=true]:hover { background:var(--mint); color:var(--ink) }
-.next-answer [value=x][aria-pressed=true], .next-answer [value=d][aria-pressed=true] { background:var(--orange) }
 .phone { background:#eeeade; color:var(--ink); border-radius:16px; padding:14px }
 .phone :focus-visible { outline-color:#2056b6 }
 .offer-list { display:grid; gap:8px; margin-top:10px }
@@ -73,6 +66,7 @@
 #confirm-stage .field > p { font-weight:650; font-size:16px; letter-spacing:-.03em }
 #confirm-stage .field .choice { padding:3px; gap:3px; margin-top:8px }
 #confirm-stage .field .choice button { flex:1; min-height:44px; border-radius:5px; font-size:16px }
+#confirm-stage .next-answer button { font-size:15px; letter-spacing:-.03em }
 #confirm-stage .field [aria-pressed=true] { background:var(--ink); color:var(--sheet) }
 #confirm-stage .buttons { flex-wrap:wrap; column-gap:16px }
 #confirm-stage .buttons button { min-height:40px }
@@ -86,21 +80,15 @@
 @media (max-width:1100px) {
   #confirm-stage { grid-template-columns:minmax(0,1fr) 320px; gap:2.4vw }
   .offers-board { grid-template-columns:minmax(0,1fr) }
-  .next-answer { display:block }
-  .next-answer .choice { margin-top:8px }
 }
 @media (max-width:780px) {
   #confirm-stage { display:block; padding:14px 0 }
   #offers-title { font-size:min(9.35vw,50px); min-height:2.08em; margin-bottom:4px }
   #offers-reason { min-height:5.4em; font-size:15px }
   .offers-board { margin-top:12px; padding:12px; gap:10px; border-radius:14px; box-shadow:0 4px #a35b1b }
-  .next-answer p { font-size:15px }
-  .next-answer .choice { margin-top:6px }
-  .next-answer button { min-height:44px; font-size:min(3.9vw,16px) }
   .phone { padding:11px; border-radius:11px }
   /* Keep both balances in view while a thumb is on Yes. */
   .bank-side { display:contents }
-  .offers-board > .next-answer { order:1 }
   .phone { order:2 }
   .bank-side h2 { order:3; margin-top:4px }
   .wire { order:4; margin-top:0 }

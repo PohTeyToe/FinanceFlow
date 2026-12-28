@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { showMe, showRun } from './open.js'
 import { readFile } from 'node:fs/promises'
 
 test.use({ timezoneId:'Asia/Kolkata' })
@@ -12,6 +13,8 @@ test('move a payment across New Year in two time zones and replay a shared run',
   await expect(page.locator('#month-end')).toBeVisible()
   expect(loaded.some(url => url.includes('months-screen'))).toBe(false)
   await page.getByRole('link', { name:/^Midnight/ }).click()
+  expect(loaded.some(url => url.includes('months-screen'))).toBe(false)
+  await showRun(page)
   await expect(page).toHaveURL(/#month\/America\.Toronto,u,x,32\.36$/)
   const title = page.locator('#month-title'), reason = page.locator('#month-reason')
   const screen = name => page.getByRole('region', { name, exact:true })
@@ -32,6 +35,7 @@ test('move a payment across New Year in two time zones and replay a shared run',
   for (const code of ['America.Toronto,h,x,20.143', 'America.Toronto,u,_,20.60.143', 'Asia.Tokyo,h,A,20.90.143', 'Pacific.Honolulu,h,_,4.30.143']) {
     await page.goto('/#month/'+code)
     await expect(page.locator('#month-zone')).toHaveValue(code.split(',')[0].replace('.', '/'))
+    await expect(page.locator('.slides')).toBeVisible()
     for (let i = 0; i < 40; i++) {
       tops.add(await page.locator('.slides').evaluate(e => Math.round(e.getBoundingClientRect().top + scrollY)))
       names.add(await title.evaluate(e => [...e.children].some(line => line.scrollWidth > line.clientWidth)))
@@ -150,6 +154,7 @@ test('move a payment across New Year in two time zones and replay a shared run',
   await page.getByRole('button', { name:'Close', exact:true }).click()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize().width)
   await page.getByRole('link', { name:'What counts as spending at all?' }).click()
+  await showMe(page)
   await expect(page.locator('#spent')).toBeVisible()
   expect(errors).toEqual([])
 })
@@ -157,6 +162,7 @@ test('move a payment across New Year in two time zones and replay a shared run',
 test('a calendar that can’t load says so and leaves the machine working', async ({ page }) => {
   await page.route('**/months-screen*.js', route => route.abort())
   await page.goto('/#month')
+  await showMe(page)
   await expect(page.locator('#month-stage [role=status]')).toHaveText('The calendar didn’t load. Reload the page to try again.')
   await page.getByRole('link', { name:'Machine', exact:true }).click()
   await expect(page.locator('#ledger')).toBeEnabled()

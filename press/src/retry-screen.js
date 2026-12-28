@@ -14,8 +14,8 @@ function choices(field, options) {
 function explain(first, last) {
   switch (last.status) {
     case 'repeat': return last.note !== last.receiptNote
-      ? `You asked for “${last.note}”. Java ignores the note on a retry, so receipt #${last.ref} still says “${last.receiptNote}”.`
-      : 'Same key, accounts and amount. Java returns the first receipt without charging again.'
+      ? `You asked for “${last.note}”. The bank ignores the note on a retry, so receipt #${last.ref} still says “${last.receiptNote}”.`
+      : 'Same key, accounts and amount. The bank returns the first receipt without charging again.'
     case 'conflict': {
       const changed = ['from','to','amount'].filter(k => first[k] !== last[k])
         .map(k => ({from:'source',to:'recipient',amount:'amount'})[k])

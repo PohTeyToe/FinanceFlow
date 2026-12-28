@@ -1,5 +1,5 @@
 import './pages.css'
-import { how } from './how.js'
+import { how, more } from './how.js'
 import { dollars, parseAmount, labels, OPENING } from './tape.js'
 import { HISTORY, SIZES, WHEN, explain, headline, readPages, readStatement } from './pages.js'
 import source from '../engine/target/source.json' with { type: 'json' }
@@ -66,13 +66,13 @@ export function renderPages(code, { share, saveTest, java }) {
     <div class="paper-shadow">
       <section class="paper" aria-label="Statement settings">
         <div class="ticket-header"><h2>Change the retry</h2><button id="pages-reset">Reset</button></div>
-        ${group('pages-when','Jo retries…',Object.fromEntries(WHEN.map((text,i) => [i,text.replace(/ (\S+ ?\d?)$/,' <span>$1</span>')])))}
+        ${more(`${group('pages-when','Jo retries…',Object.fromEntries(WHEN.map((text,i) => [i,text.replace(/ (\S+ ?\d?)$/,' <span>$1</span>')])))}
         ${group('pages-key','The retry uses…',keys)}
         ${group('pages-size','Rows per page',Object.fromEntries(SIZES.map(n => [n,String(n)])),SIZES.map(n => n+' rows per page'))}
         <div class="line field"><label for="p-amount">Jo → Cafe · each try</label>
           <span class="money">$<input id="p-amount" inputmode="decimal" autocomplete="off"
             aria-describedby="pages-error" value="${dollars(settings.amount).slice(1)}"></span></div>
-        <p id="pages-error" class="error" hidden>Enter $0.01 to $999.99 with up to two decimals.</p>
+        <p id="pages-error" class="error" hidden>Enter $0.01 to $999.99 with up to two decimals.</p>`)}
         ${how(`<p>Checking starts at ${dollars(OPENING)} and pays ${HISTORY.map(([note,cents]) => note+' '+dollars(cents)).join(', ')}.
         Jo tries to pay the Cafe with key A and gets no reply.</p>`, `<a href="${java}" target="_blank" rel="noopener">Java transfer</a>
           <a href="${listSource}" target="_blank" rel="noopener">Java history</a>

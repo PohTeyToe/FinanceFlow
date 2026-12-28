@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { showRun, unfold } from './open.js'
 import { readFile } from 'node:fs/promises'
 
 test('write session steps, lose a refresh reply and replay a shared run', async ({ page, context }) => {
@@ -7,6 +8,7 @@ test('write session steps, lose a refresh reply and replay a shared run', async 
   await page.emulateMedia({ reducedMotion:'reduce' })
   await page.goto('/')
   await page.getByRole('link', { name:/^Login/ }).click()
+  await showRun(page)
   await expect(page).toHaveURL(/#session\/L5px,L6c,L7i,L8p,1$/)
   const title = page.locator('#session-title'), reason = page.locator('#session-reason')
   const results = page.locator('.session-board tbody td:nth-child(3)')
@@ -17,7 +19,8 @@ test('write session steps, lose a refresh reply and replay a shared run', async 
   await expect(reason).toContainText('swaps refresh token #1 for #2, but the reply is lost.')
   await expect(holder('auth-service')).toContainText('#2')
   await expect(holder('Laptop')).toContainText('Dead token')
-  await expect(reason).toContainText('The app keeps Jo’s form and says “We couldn’t renew your sign-in.')
+  await expect(reason).toContainText('Nothing was paid. Refresh token #1 is used up')
+  await expect(page.locator('#session-stage .how')).toContainText('the app keeps Jo’s form and says “We couldn’t renew your sign-in.')
   await page.getByRole('button', { name:'Laptop Opens Dashboard' }).click()
   await expect(reason).toContainText('offers refresh token #1, but auth-service only keeps #2.')
   await expect(holder('Laptop')).toContainText('Sign-in page')
@@ -27,6 +30,7 @@ test('write session steps, lose a refresh reply and replay a shared run', async 
   await expect(reason).toHaveText('The laptop’s access token is good until 11:45, so the payment goes through.')
   await expect(holder('Laptop')).toContainText('Works until 11:45')
 
+  await unfold(page)
   // With the reply, the same payment goes through and Jo stays signed in.
   await step(2).getByRole('button', { name:'Lose the refresh reply in step 2' }).click()
   await expect(title).toHaveText('0 surprise sign-outs. 2 payments.')
