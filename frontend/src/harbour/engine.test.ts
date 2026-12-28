@@ -104,21 +104,28 @@ test('each round has its own payment, and the last one stays whole until the nex
   for (const first of ['You pay for dinner.', 'You pay the taxi.', 'You pay the rent.']) expect(firsts).toContain(first);
 });
 
-test('the last words of every round stay for two seconds, and the film is no longer than sixteen', () => {
-  const h = film(), stays: { [words: string]: number } = {};
-  for (let i = 0; i < 16 * 60; i++) {
-    h.update(frame);
-    const words = h.told.words.join(' ');
-    stays[words] = (stays[words] ?? 0) + frame;
-  }
-  for (const words of ['It was there all along. You paid once.', 'Ten presses. One payment.', 'It came late. You paid once.']) expect(stays[words]).toBeGreaterThan(1.99);
-  expect([h.round, h.told.words[0]]).toEqual(['reply', 'You pay for dinner.']);
+test('every headline of the film stands long enough to be read, and the film takes about sixteen seconds', () => {
+  // The lines take a third of a second to change places. Only then does a headline stand still.
+  const h = film(), stands: { [words: string]: number } = {}, change = .33, words = () => h.told.words.join(' ');
+  let time = 0;
+  do {
+    const now = words();
+    stands[now] = until(h, () => words() !== now) - change;
+    time += stands[now] + change;
+  } while (words() !== 'You pay for dinner. Did it go?');
+  expect(Object.keys(stands)).toEqual(['You pay for dinner. Did it go?', 'No reply from the bank. Did the $40 go?', 'It was there all along. You paid once.',
+    'You pay the taxi. Did it go?', 'Ten presses. One payment.', 'You pay the rent. Did it go?', 'Not there yet. So it sails on.', 'It came late. You paid once.']);
+  for (const [headline, seconds] of Object.entries(stands)) expect(seconds, headline).toBeGreaterThan(1.2);
+  expect(stands['No reply from the bank. Did the $40 go?']).toBeGreaterThan(1.4);
+  for (const end of ['It was there all along. You paid once.', 'Ten presses. One payment.', 'It came late. You paid once.']) expect(stands[end] + change).toBeGreaterThan(1.99);
+  expect(time).toBeLessThan(16.1);
 });
 
 test('in the third round the tug itself stands in the fog, in plain sight and well before the pier', () => {
   const h = film();
   h.begin('money', true);
-  until(h, () => h.told.words[0] === 'Still no reply.');
+  until(h, () => h.pay.state === 'lost');
+  expect(h.told.words).toEqual(['You pay the rent.', 'Did it go?']);
   expect([h.veil.on, h.mist.on, h.landed, h.pay.posted]).toEqual([false, true, false, false]);
   expect(h.tug.s).toBeCloseTo(.5, 1);
   until(h, () => h.pay.finished);

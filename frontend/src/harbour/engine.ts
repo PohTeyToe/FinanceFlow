@@ -10,10 +10,10 @@ export type Round = 'reply' | 'ten' | 'money';
 export type Phase = 'incoming' | 'intro' | 'load' | 'ready' | 'out' | 'pier' | 'unload' | 'back' | 'home' | 'stopped';
 export const rounds: Round[] = ['reply', 'ten', 'money'];
 /** The film's three payments: a small one, one in a hurry, and the one that must not go wrong. */
-const trips: { [round in Round]: { amount: number; to: number; first: string; thing: string } } = {
-  reply: { amount: 40, to: 1, first: 'You pay for dinner.', thing: 'the $40' },
-  ten: { amount: 18, to: 2, first: 'You pay the taxi.', thing: 'the $18' },
-  money: { amount: 1600, to: 3, first: 'You pay the rent.', thing: 'the rent' },
+const trips: { [round in Round]: { amount: number; to: number; trip: string } } = {
+  reply: { amount: 40, to: 1, trip: 'You pay for dinner.' },
+  ten: { amount: 18, to: 2, trip: 'You pay the taxi.' },
+  money: { amount: 1600, to: 3, trip: 'You pay the rent.' },
 };
 
 /** What somebody on the near side knows. The page shows nothing else. */
@@ -31,7 +31,7 @@ export interface Record { presses: number; payments: number }
 export const GATE = .075;          // how far the tug gets when the barrier is down
 const HIDDEN = .88, INSIDE = .07;   // where fog over the far pier holds the tug, on the way out and just after it turned
 const SAIL = { out: 1.15, back: 1.45 };   // seconds for a clear run
-const FILM = { out: .64, back: .68 };     // the film crosses faster, so that its last words can stay
+const FILM = { out: .58, back: .8 };      // the film crosses faster, so that its last words can stay
 const LAST = 1.76;                 // seconds until the next crate, which takes another moment to appear
 const PAUSE = 8, REST = 20;        // the film waits this long after a hand, and after a visitor's own payment
 const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -92,7 +92,7 @@ export class Harbour {
     if (film) this.veil.on = true;
   }
   private trip(round: Round) {
-    const { amount, to, ...trip } = trips[round];
+    const { amount, to, trip } = trips[round];
     return Object.assign(new Example('film', amount, this.cast[0], this.cast[to]), { trip });
   }
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
@@ -361,7 +361,8 @@ export class Harbour {
     if (pay.finished !== this.finished) { this.finished = pay.finished; this.settledAt = this.t; this.fog.back.on = false; this.changed(); }
 
     // Nobody answers, so the film presses again. Over a visitor's payment the fog lifts by itself instead: nobody presses for them.
-    if (this.held > .45 && auto && this.light.state === 'off' && !this.freed && !pay.finished) this.press(false);
+    // Before that the question about the first payment stands long enough to be read.
+    if (this.held > (this.round === 'reply' ? .88 : .45) && auto && this.light.state === 'off' && !this.freed && !pay.finished) this.press(false);
     if (this.held && this.quiet && (pay.finished || !this.filming)) this.fog.out.on = this.fog.back.on = false;
     this.shine(dt);
 
@@ -414,9 +415,10 @@ export class Harbour {
       case 'ready':
         if (pay.kind === 'whatif') return ['The bank agrees.', this.why];
         if (pay.kind === 'yours') return this.offered ? ['Now your own.', 'Press it twice.'] : ['Press twice.', 'Pay once.'];
-        return [pay.trip?.first ?? `You send ${sum}.`, 'Did it go?'];
-      case 'sent': return pay.missing ? ['Not there yet.', 'So it sails on.'] : [pay.trip?.first ?? `You send ${sum}.`, 'Did it go?'];
-      case 'lost': return [pay.trip && this.round === 'money' ? 'Still no reply.' : 'No reply from the bank.', `Did ${pay.trip?.thing ?? 'the ' + sum} go?`];
+        return [pay.trip ?? `You send ${sum}.`, 'Did it go?'];
+      case 'sent': return pay.missing ? ['Not there yet.', 'So it sails on.'] : [pay.trip ?? `You send ${sum}.`, 'Did it go?'];
+      // The rent round shows the tug in the fog, so its first question may simply stay until the light has looked.
+      case 'lost': return pay.trip && this.round === 'money' ? [pay.trip, 'Did it go?'] : ['No reply from the bank.', `Did the ${sum} go?`];
       case 'refused': return pay.outrun ? ['This one wasn’t sent.', 'Another came first.'] : ['It wasn’t sent.', 'No money moved.'];
       case 'settled':
         if (pay.kind === 'whatif') return [`${sum} arrived,`, 'as you said.'];
