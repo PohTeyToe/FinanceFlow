@@ -61,6 +61,38 @@ test('pulling the plug stops the press and opens the power cut for the same paym
   await expect(page.locator('#thing')).toBeHidden()
 })
 
+test('a moving key or plug never changes another page or another payment', async ({page}) => {
+  const errors = []
+  page.on('pageerror', error => errors.push(error.message))
+  await page.goto('/')
+  await ready(page)
+  // Leave while the tapped key is still on its way out.
+  const key = await spot(page,KEY)
+  await page.mouse.click(key.x,key.y)
+  await page.evaluate(() => { location.hash = 'compose/A100,B200' })
+  await expect(page.locator('#headline')).toHaveText('2 tries. 2 payments.')
+  await page.waitForTimeout(500)
+  await expect(page).toHaveURL(/#compose\/A100,B200$/)
+  await page.goto('/#machine')
+  await ready(page)
+  await expect(page.getByRole('switch')).toHaveAttribute('aria-checked','true')
+  // An edit puts the plug back, so the power cut doesn't open.
+  await drag(page,PLUG,.2,1.6)
+  await page.locator('#amount').fill('501')
+  await page.waitForTimeout(1200)
+  await expect(page).toHaveURL(/#machine$/)
+  // $501 is more than the wallet holds. Don't pass it on as some other amount.
+  await expect(page.locator('#power-cut')).toHaveAttribute('href','#power')
+  await expect(page.locator('#edit-retry')).toHaveAttribute('href','#retry')
+  await page.locator('#amount').fill('')
+  await expect(page.getByRole('switch')).toBeDisabled()
+  await expect(page.locator('#tries')).toBeDisabled()
+  await page.locator('#amount').fill('60')
+  await page.getByRole('switch').click()
+  await expect(page.locator('#headline')).toHaveText('6 tries. 6 payments.')
+  expect(errors).toEqual([])
+})
+
 test('a finger on the key pulls it without scrolling the page', async ({page,isMobile}) => {
   test.skip(!isMobile,'touch only')
   await page.goto('/')
@@ -73,6 +105,18 @@ test('a finger on the key pulls it without scrolling the page', async ({page,isM
   await touch('touchEnd',[])
   await expect(page.getByRole('switch')).toHaveAttribute('aria-checked','false')
   expect(await page.evaluate(() => scrollY)).toBe(before)
+  await expect(page.locator('#total-label')).toHaveText('Total paid',{ timeout:20000 })
+  await expect(page.locator('#total')).toHaveText('$360')
+  // Anywhere else, up and down still scrolls and leaves the belt alone.
+  const belt = await spot(page,BELT)
+  await touch('touchStart',[{ x:belt.x, y:belt.y }])
+  for (let i=1;i<=10;i++) {
+    await touch('touchMove',[{ x:belt.x+i*.6, y:belt.y-i*12 }])
+    await page.waitForTimeout(16)
+  }
+  await touch('touchEnd',[])
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(before)
+  await expect(page.locator('#now')).toHaveText('6 · Paid')
 })
 
 test('every thing on the shelf opens its experiment, with a keyboard and calm motion', async ({page}) => {
@@ -81,7 +125,8 @@ test('every thing on the shelf opens its experiment, with a keyboard and calm mo
   await page.goto('/')
   const links = page.locator('#shelf a')
   await expect(links).toHaveCount(10)
-  for (let i=0;i<10;i++) {
+  // Midnight twice: its page loads late, so the second time the old headline is still there.
+  for (const i of [0,1,2,3,4,5,6,7,8,9,7]) {
     const view = await links.nth(i).getAttribute('data-view')
     await links.nth(i).focus()
     await page.keyboard.press('Enter')

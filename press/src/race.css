@@ -31,11 +31,9 @@ body[data-mode=race] { --sun: #88e3bc; background: var(--sun); box-shadow: 0 0 0
 .returns :is(td,th):first-child { text-align:left }
 @media(max-width:1180px) {
   nav a { padding-inline:11px }
-  .long { display:none }
 }
 @media(max-width:960px) {
   nav a { padding-inline:8px }
-  nav .star { display:none }
 }
 @media(max-width:850px) {
   nav a { font-size:13px; padding-inline:6px }

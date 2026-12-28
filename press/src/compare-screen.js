@@ -43,7 +43,7 @@ export function renderComparison(code, { share, saveTest, java }) {
     </section>
     <div class="paper-shadow">
       <section class="paper" aria-label="Compare settings">
-        <div class="ticket-header"><h2>Three wallets</h2><button id="compare-reset">Reset</button></div>
+        <div class="ticket-header"><h2>Try again</h2><button id="compare-reset">Reset</button></div>
         <div class="step-controls">
           <button id="compare-back" aria-label="One fewer attempt">−</button>
           <button id="compare-next">Retry all three</button>

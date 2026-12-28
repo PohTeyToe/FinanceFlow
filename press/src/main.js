@@ -45,6 +45,7 @@ function puzzlePath(withKeys) {
 }
 
 function recompute(focus, rerun) {
+  clearTimeout(outage)
   const invalid = [...inputs.querySelectorAll('input[inputmode]')].some(field => {
     const bad = parseAmount(field.value) === null
     field.setAttribute('aria-invalid',String(bad))
@@ -52,6 +53,9 @@ function recompute(focus, rerun) {
   })
   if ($('#notice')) $('#notice').hidden = !invalid
   $('#ledger').disabled = $('#share').disabled = invalid
+  // Until the amount makes sense, the key and the slider have no run to change.
+  for (const control of inputs.querySelectorAll('#retry, #tries')) control.disabled = invalid
+  player.hold(mode === 'machine' && !invalid)
   if (invalid) {
     $('#total').textContent = '—'
     $('#subtotals').textContent = 'Showing the last valid run.'
@@ -60,10 +64,10 @@ function recompute(focus, rerun) {
   if (mode === 'machine') {
     machine.amount = parseAmount($('#amount').value)
     tape = burst(machine)
-    // The bench objects carry this payment along. Two of them can't take more than the wallet holds.
-    const first = original(Math.min(machine.amount,OPENING))
+    // Two things carry this payment along. More than the wallet holds would be a different payment there, so they start with their own.
+    const first = original(machine.amount)
     $('#power-cut').href = '#'+powerPath()
-    $('#edit-retry').href = '#'+retryPath(first, { ...first, note:'Dinner' })
+    $('#edit-retry').href = '#'+(machine.amount > OPENING ? 'retry' : retryPath(first, { ...first, note:'Dinner' }))
   } else if (mode === 'compose') {
     tape.forEach((entry,i) => { entry.amount = parseAmount($('#amount'+i).value) })
     composed = tape
@@ -83,7 +87,7 @@ function recompute(focus, rerun) {
   $('#headline').textContent = heading
   $('#headline').classList.toggle('compact', heading.length > 20)
   $('#subtotals').innerHTML = goal ? `<span>${count(copies,'copy','copies')} of ${goal.copies} needed</span><strong class="match">${won ? 'Solved' : dollars(goal.total)+' target'}</strong>` :
-    `<span></span><span>${dollars(result.balance)} of ${dollars(OPENING)} left</span>`
+    `<span></span><span><span id="left"></span> of ${dollars(OPENING)} left</span>`
   $('#hint').textContent = goal ? (won ? 'Solved.' :
       'Get ' + count(goal.copies,'copy','copies') + ' too. The same key and amount makes a copy.')
     : mode === 'compose' ? 'The same key and amount gets the first answer again.'
@@ -112,10 +116,12 @@ function recompute(focus, rerun) {
   player.update(result, focus, rerun)
 }
 
-const powerPath = () => 'power/t'+(machine.reuse ? 'A' : '_')+Math.min(machine.amount,OPENING)+',5'
+let outage
+const powerPath = () => machine.amount > OPENING ? 'power' : 'power/t'+(machine.reuse ? 'A' : '_')+machine.amount+',5'
 
 // The switch on the slip and the key on the machine are the same thing.
 function turnKey(isIn) {
+  if (mode !== 'machine') return
   machine.reuse = isIn
   $('#retry').setAttribute('aria-checked',String(isIn))
   recompute(undefined,true)
@@ -213,6 +219,8 @@ function route() {
   $('#shelf').hidden = true
   leaveView?.()
   leaveView = undefined
+  clearTimeout(outage)
+  player.settle()
   const [view, a, b] = location.hash.slice(1).split('/')
   const stages = ['race','trials',...machineViews]
   $('main').hidden = stages.includes(view)
@@ -327,7 +335,7 @@ function travel() {
       if (opener) place(from)?.focus({ preventScroll:true })
     } else if (opener && !home) {
       landing = to
-      land()
+      if (to !== 'month') land()
     }
   }
   const start = machineViews.includes(from) ? $('#thing') : place(to)
@@ -451,12 +459,19 @@ try {
   $('#how').onclick = showHow
   player = transport({
     onKey: turnKey,
-    // The press is dark. Give it a moment, then show what a power cut does to this payment.
-    onPlug: () => setTimeout(() => { if (mode === 'machine') location.hash = powerPath() },still.matches ? 0 : 650),
+    // The press is dark. Give it a moment, then show what a power cut does to this payment, unless the plug goes back in.
+    onPlug: isIn => {
+      clearTimeout(outage)
+      const path = powerPath()
+      if (!isIn) outage = setTimeout(() => { location.hash = path },still.matches ? 0 : 650)
+    },
     onTill: cents => {
-      if (!result) return
-      const text = dollars(cents ?? result.total)
-      if (!$('#ledger').disabled && $('#total').textContent !== text) $('#total').textContent = text
+      if (!result || $('#ledger').disabled) return
+      // Total and wallet move together, so the two always add up.
+      const show = (at, text) => { if (at && at.textContent !== text) at.textContent = text }
+      show($('#total-label'),cents === null ? 'Total paid' : 'Paid so far')
+      show($('#total'),dollars(cents ?? result.total))
+      show($('#left'),dollars(cents === null ? result.balance : OPENING-cents))
     }
   })
   shown = location.hash.slice(1).split('/')[0]

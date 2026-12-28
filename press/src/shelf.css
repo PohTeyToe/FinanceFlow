@@ -38,4 +38,6 @@ body { position: relative }
   #shelf a { font-size: min(3.5vw,14px); padding: 0 }
   #thing { position: static; justify-content: flex-start; gap: 6px; font-size: 18px; margin: 2px 0 -12px -8px; width: max-content }
   #thing img { width: 62px; height: 62px; order: 0 }
+  /* On a phone the name would be a label above the headline. The link keeps it for screen readers. */
+  #thing span { display: none }
 }

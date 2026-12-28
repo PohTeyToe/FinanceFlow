@@ -57,7 +57,7 @@ export function renderSpending(code, recipients, { share, saveTest, java }) {
         <div class="spend-fields micro"><span>Amount</span><span>Key</span><span>Send to</span></div>
         <div id="spend-requests"></div>
         <div class="buttons"><button id="undo-request">− Last</button><button id="add-request">+ Request</button></div>
-        ${how(`<p>${dollars(OPENING)} starts in Checking.</p>`, `<a href="${query}" target="_blank" rel="noopener">Analytics SQL</a><button id="spending-test">Save JUnit test</button>`)}
+        ${how(`<p>${dollars(OPENING)} starts in Checking.</p>`, `<a href="${query}" target="_blank" rel="noopener">Analytics SQL</a><a href="${java}" target="_blank" rel="noopener">Java transfers</a><button id="spending-test">Save JUnit test</button>`)}
       </section>
     </div>`
 

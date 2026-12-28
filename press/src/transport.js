@@ -155,6 +155,7 @@ export function transport({ onKey, onPlug, onTill }) {
     press?.set('key',key,animate)
     press?.set('plug',plug,animate)
   }
+  const settle = () => press?.settle()
   function hold(on) { hands = on; press?.hold(on) }
   let hands = true
   import('./model.js').then(({ makePress }) => {
@@ -163,11 +164,12 @@ export function transport({ onKey, onPlug, onTill }) {
       onKey: isIn => { touched = true; keyIn = isIn; onKey(isIn) },
       onPlug: isIn => {
         plugged = isIn
-        if (isIn) return
-        playing = false
-        glide = 0
-        sync()
-        onPlug()
+        if (!isIn) {
+          playing = false
+          glide = 0
+          sync()
+        }
+        onPlug(isIn)
       },
       onScrub: by => { touched = held = true; playing = false; glide = 0; move(by); sync() },
       onLetGo: speed => { glide = motion.matches ? 0 : speed; sync() }
@@ -177,5 +179,5 @@ export function transport({ onKey, onPlug, onTill }) {
     pose(keyIn,plugged,false)
     sync()
   }).catch(error => { console.error(error); fallback() })
-  return { update, sync, seek, pose, hold }
+  return { update, sync, seek, pose, settle, hold }
 }

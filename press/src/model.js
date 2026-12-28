@@ -348,6 +348,18 @@ export function makePress(canvas, { onTap, onKey, onPlug, onScrub, onLetGo }) {
     else thing.script = [slideOut(thing,() => drop(thing))]
     wake()
   }
+  // Leaving the page or the run ends whatever was in the air. Each thing lands where it already counts as being.
+  function settle() {
+    if (drag) canvas.style.cursor = ''
+    drag = undefined
+    for (const thing of Object.values(things)) {
+      thing.script = []
+      thing.held = false
+      put(thing,thing.in ? thing.home : thing.rest,thing.in ? thing.turn : thing.flat)
+    }
+    trail()
+    wake()
+  }
   function nudge() {
     const thing = things.key
     if (still.matches || thing.held || !thing.in || thing.script.length) return
@@ -406,7 +418,7 @@ export function makePress(canvas, { onTap, onKey, onPlug, onScrub, onLetGo }) {
     lastFrame = busy ? now : undefined
     if (busy) wake()
   }
-  let unit = .01
+  let unit = .01, drag
   function size() {
     const w = canvas.clientWidth, h = canvas.clientHeight
     if (!w || !h) return
@@ -433,7 +445,6 @@ export function makePress(canvas, { onTap, onKey, onPlug, onScrub, onLetGo }) {
     const hit = ray.intersectObjects(Object.values(things).filter(thing => thing.live).map(thing => thing.grip))[0]
     return hit?.object.userData.thing
   }
-  let drag
   // A finger on the key or the plug holds it. Anywhere else it can still scroll the page.
   canvas.addEventListener('touchstart',e => { if (under(e.touches[0])) e.preventDefault() },{ passive:false })
   canvas.onpointerdown = e => {
@@ -460,7 +471,10 @@ export function makePress(canvas, { onTap, onKey, onPlug, onScrub, onLetGo }) {
       drag.last = e.clientX
       drag.time = e.timeStamp
       drag.speed = mix(drag.speed,moved/seconds,.6)
-      if (drag.far >= 5) onScrub(moved/6)
+      // Up and down belongs to the page. Only a sideways pull moves the belt.
+      const across = Math.abs(e.clientX-drag.x)
+      if (!drag.belt && across >= 6 && across > Math.abs(e.clientY-drag.y)) drag.belt = true
+      if (drag.belt) onScrub(moved/6)
       return
     }
     if (!thing.held) return
@@ -482,12 +496,12 @@ export function makePress(canvas, { onTap, onKey, onPlug, onScrub, onLetGo }) {
   }
   function release(e, cancelled) {
     if (!drag || e.pointerId !== drag.id) return
-    const { thing, far, speed, time } = drag
+    const { thing, far, speed, time, belt } = drag
     drag = undefined
     canvas.style.cursor = ''
     if (!thing) {
-      if (!cancelled && far < 5) onTap()
-      else if (far >= 5) onLetGo(e.timeStamp-time < 80 ? speed/6 : 0)
+      if (belt) onLetGo(!cancelled && e.timeStamp-time < 80 ? speed/6 : 0)
+      else if (!cancelled && far < 5) onTap()
       return
     }
     if (!thing.held) return
@@ -505,7 +519,7 @@ export function makePress(canvas, { onTap, onKey, onPlug, onScrub, onLetGo }) {
     }
     wake()
   }
-  canvas.onpointercancel = e => release(e,true)
+  canvas.onpointercancel = canvas.onlostpointercapture = e => release(e,true)
   canvas.onpointerup = e => release(e,false)
-  return { paint, set, nudge, hold:on => { things.key.live = things.plug.live = on } }
+  return { paint, set, settle, nudge, hold:on => { things.key.live = things.plug.live = on } }
 }

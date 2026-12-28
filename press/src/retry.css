@@ -19,7 +19,6 @@
 #retry-stage [aria-pressed=true] { background:var(--ink); color:var(--sheet) }
 #retry-stage .money { flex:1; background:var(--sheet); padding:5px 9px; font-size:17px }
 #penny { background:var(--sun) }
-#share-retry { margin-top:16px }
 .retry-table { width:100%; margin-top:20px; font:500 clamp(11px,3.1vw,15px) var(--figures); font-variant-numeric:tabular-nums; border-collapse:collapse; text-align:right }
 .retry-table th:first-child { text-align:left }
 .retry-table :is(th,td) { padding:12px 0; border-bottom:1px solid var(--faint) }
