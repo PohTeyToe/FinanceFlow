@@ -7,8 +7,14 @@ import { Example, Payment } from './payment';
 
 export type Way = 'out' | 'back';
 export type Round = 'reply' | 'ten' | 'money';
-export type Phase = 'intro' | 'load' | 'ready' | 'out' | 'pier' | 'unload' | 'back' | 'home' | 'stopped';
+export type Phase = 'incoming' | 'intro' | 'load' | 'ready' | 'out' | 'pier' | 'unload' | 'back' | 'home' | 'stopped';
 export const rounds: Round[] = ['reply', 'ten', 'money'];
+/** The film's three payments: a small one, one in a hurry, and the one that must not go wrong. */
+const trips: { [round in Round]: { amount: number; to: number; first: string; thing: string } } = {
+  reply: { amount: 40, to: 1, first: 'You pay for dinner.', thing: 'the $40' },
+  ten: { amount: 18, to: 2, first: 'You pay the taxi.', thing: 'the $18' },
+  money: { amount: 1600, to: 3, first: 'You pay the rent.', thing: 'the rent' },
+};
 
 /** What somebody on the near side knows. The page shows nothing else. */
 export interface Told {
@@ -42,6 +48,10 @@ export class Harbour {
   /** The bank's answer to the "what if" on stage. */
   allowed = false;
   offered = false;
+  /** The first press of a visitor: from now on it is about their own accounts. */
+  handover = false;
+  /** The payment that brought the AI its note. */
+  gift = 0;
   tug = { way: 'out' as Way, s: 0, v: 0, tilt: 0 };
   landed = false;
   aboard = true;
@@ -60,6 +70,8 @@ export class Harbour {
   fog = { out: { on: false, at: .5, a: 0 }, back: { on: false, at: .5, a: 0 } };
   /** Fog over the far pier. Whoever watches sees no more than the sender does. */
   veil = { on: false, a: 0 };
+  /** Fog out on the water, where the film's own money gets stuck. */
+  mist = { on: false, at: .5, a: 0 };
   light = { state: 'off' as 'off' | 'out' | 'on' | 'home' | 'shut', t: 0, hold: 0, flash: 0 };
   pull = { p: 0, v: 0, want: 0, held: false, wait: 0 };
   version = 0;
@@ -71,9 +83,13 @@ export class Harbour {
   private past?: Told;
   private listeners = new Set<() => void>();
 
-  constructor(private cast: [Account, Account], public film = true) {
-    this.enter(film ? new Example('film', 40, ...cast) : new Payment('yours', 40, ...cast), true);
+  constructor(private cast: Account[], public film = true) {
+    this.enter(film ? this.trip('reply') : new Payment('yours', 40, cast[0], cast[1]), true);
     if (film) this.veil.on = true;
+  }
+  private trip(round: Round) {
+    const { amount, to, ...trip } = trips[round];
+    return Object.assign(new Example('film', amount, this.cast[0], this.cast[to]), { trip });
   }
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
   snapshot = () => this.version;
@@ -95,7 +111,7 @@ export class Harbour {
     this.tug = { way: 'out', s: 0, v: 0, tilt: 0 };
     this.pull.want = 0; this.pull.held = false;
     this.light = { state: 'off', t: 0, hold: 0, flash: 0 };
-    this.veil.on = false;
+    this.veil.on = this.mist.on = this.handover = false;
     this.fog.out.on = this.fog.back.on = false;
     this.go(loaded ? 'ready' : 'load');
     this.changed();
@@ -104,8 +120,9 @@ export class Harbour {
     this.index = rounds.indexOf(round);
     this.round = round;
     this.archive();
-    this.enter(new Example('film', 40, ...this.cast), loaded);
-    this.veil.on = round !== 'ten';
+    this.enter(this.trip(round), loaded);
+    this.veil.on = round === 'reply';
+    this.mist.on = round === 'money';
   }
   /** The visitor's finished payment leaves the stage. What they did is kept. */
   private archive() {
@@ -116,13 +133,14 @@ export class Harbour {
 
   /** A visitor's own payment comes on stage. Fog somebody has put up stays where it is. */
   take(pay: Payment) {
-    const { out, back } = this.fog, kept = [out.on, back.on];
+    const { out, back } = this.fog, kept = [out.on, back.on], { filming } = this;
     const sailing = this.phase === 'out' && this.aboard && this.tug.s < .4 ? { ...this.tug } : undefined;
     if (!sailing && this.phase !== 'ready' && this.phase !== 'load') this.cuts++;
     this.archive();
     this.enter(pay, true);
     if (sailing) this.tug = sailing;
     this.yours = pay;
+    this.handover = filming;
     [out.on, back.on] = kept;
     this.touch();
     this.changed();
@@ -137,15 +155,15 @@ export class Harbour {
     [out.on, back.on] = kept;
     this.touch();
   }
-  /** What if an AI sends it: first who that is, then what it has read, then the crate. */
-  imagine(from: Account, to: Account, amount: number, allowed: boolean) {
+  /** What if an AI sends it: a refund comes in with a note on it, the AI reads the note, and then its crate is loaded. */
+  imagine(from: Account, to: Account, amount: number, allowed: boolean, gift = 0) {
     const first = this.pay.kind !== 'whatif';
     if (first && (this.pay.presses || this.landed)) this.cuts++;
     if (first) this.archive();
     this.allowed = allowed;
     if (first || this.pay.presses || this.pay.to.id !== to.id || this.pay.amount !== amount) {
       this.enter(new Example('whatif', amount, from, to), !first);
-      if (first) { this.past = undefined; this.go('intro'); }
+      if (first) { this.past = undefined; this.gift = gift; this.go('incoming'); }
       else { this.tug.s = GATE; this.go('stopped'); }
     }
     this.changed();
@@ -155,7 +173,7 @@ export class Harbour {
     if (this.pay.unfinished && this.pay === this.yours) return;
     this.cuts++;
     if (this.film) this.begin('reply', true);
-    else { this.archive(); this.enter(new Payment('yours', 40, ...this.cast), true); }
+    else { this.archive(); this.enter(new Payment('yours', 40, this.cast[0], this.cast[1]), true); }
   }
   /** Other accounts to rest on, for a harbour without a film. */
   rest(cast: [Account, Account]) {
@@ -249,7 +267,8 @@ export class Harbour {
     if (gate) stops.push(GATE);
     if (f.on && !this.freed && f.at - tug.s > -.012) stops.push(f.at);
     const veil = way === 'out' ? HIDDEN : INSIDE;
-    const hides = way === 'out' ? this.unsure && this.veil.on || this.filming && this.round === 'money' && !this.freed : this.filming && this.round === 'reply' && this.veil.on;
+    if (this.mist.on && way === 'out' && !this.freed && this.mist.at - tug.s > -.012) stops.push(this.mist.at);
+    const hides = way === 'out' ? this.unsure && this.veil.on : this.filming && this.round === 'reply' && this.veil.on;
     if (hides && veil - tug.s > -.012) stops.push(veil);
     const end = Math.min(...stops), left = Math.max(0, end - tug.s), was = tug.v;
     // The barrier is not something the tug brakes for.
@@ -275,7 +294,9 @@ export class Harbour {
     for (const f of [this.fog.out, this.fog.back]) f.a = clamp(f.a + clamp(+f.on - f.a, -dt / .6, dt / .45));
     this.veil.a = clamp(this.veil.a + clamp(+this.veil.on - this.veil.a, -dt / .4, dt / .5));
     if (this.freed && this.fog.out.on && (this.tug.s > this.fog.out.at + .16 || this.phase !== 'out')) { this.fog.out.on = false; this.changed(); }
-    const shut = this.barred && (this.phase === 'ready' ? this.pt > .15 : !['intro', 'load'].includes(this.phase));
+    this.mist.a = clamp(this.mist.a + clamp(+this.mist.on - this.mist.a, -dt / .6, dt / .45));
+    if (this.freed && this.mist.on && this.tug.s > this.mist.at + .16) this.mist.on = false;
+    const shut = this.barred && (this.phase === 'ready' ? this.pt > .15 : !['incoming', 'intro', 'load'].includes(this.phase));
     this.gate = clamp(this.gate + (shut ? dt / .22 : -dt / .4));
     const auto = this.filming && this.quiet;
 
@@ -283,7 +304,14 @@ export class Harbour {
     if (auto && this.round === 'ten' && pay.presses > 0 && pay.presses < 10 && this.t - this.pressed > .15) this.press(false);
 
     switch (this.phase) {
-      case 'intro': if (this.pt > 1.7) this.go('load'); break;
+      case 'incoming': {
+        // The tug comes home with somebody else's payment aboard.
+        const p = clamp(this.pt / 1.1), s = .42 + .58 * p * (2 - p);
+        this.tug = p < 1 ? { way: 'back', s, v: 1 - p, tilt: 0 } : { way: 'out', s: 0, v: 0, tilt: 0 };
+        if (this.pt > 1.6) this.go('intro');
+        break;
+      }
+      case 'intro': if (this.pt > 1.3) this.go('load'); break;
       case 'load': if (this.pt > .95) { this.aboard = true; this.go('ready'); } break;
       case 'ready':
         if (this.barred) { if (this.pt > .3) this.go('out'); }
@@ -372,16 +400,16 @@ export class Harbour {
   private get words(): [string, string] {
     const { pay } = this, sum = dollars(pay.amount);
     if (this.barred) {
-      if (this.phase === 'intro') return ['Your AI can read', 'your payments.'];
-      return this.phase === 'stopped' ? ['The bank', 'says no.'] : ['One note tells it:', `send ${sum}.`];
+      if (this.phase === 'incoming') return [`A ${dollars(this.gift)} refund comes in.`, 'A note hangs on it.'];
+      return this.phase === 'stopped' ? ['The bank', 'says no.'] : ['The AI reads it:', `send ${sum}.`];
     }
     switch (pay.state) {
       case 'ready':
         if (pay.kind === 'whatif') return ['The bank agrees.', 'Now you decide.'];
         if (pay.kind === 'yours') return this.offered ? ['Now your own.', 'Press it twice.'] : ['Press twice.', 'Pay once.'];
-        return [`You send ${sum}.`, 'Did it go?'];
-      case 'sent': return pay.missing ? ['Not there yet.', 'So it sails on.'] : [`You send ${sum}.`, 'Did it go?'];
-      case 'lost': return ['No reply from the bank.', `Did the ${sum} go?`];
+        return [pay.trip?.first ?? `You send ${sum}.`, 'Did it go?'];
+      case 'sent': return pay.missing ? ['Not there yet.', 'So it sails on.'] : [pay.trip?.first ?? `You send ${sum}.`, 'Did it go?'];
+      case 'lost': return [pay.trip && this.round === 'money' ? 'Still no reply.' : 'No reply from the bank.', `Did ${pay.trip?.thing ?? 'the ' + sum} go?`];
       case 'refused': return ['It wasn’t sent.', 'No money moved.'];
       case 'settled':
         if (pay.kind === 'whatif') return [`${sum} arrived,`, 'as you said.'];

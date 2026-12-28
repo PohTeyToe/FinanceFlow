@@ -15,7 +15,10 @@
   position: relative; height: 100svh; min-height: 330px; overflow: hidden; background: #1b4a60; color: #f6efdb;
   font-family: Archivo, 'DM Sans', sans-serif; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
 }
-.harbour > canvas { position: absolute; left: 0; top: 0; pointer-events: none; }
+.harbour > canvas, .airs canvas { position: absolute; left: 0; top: 0; pointer-events: none; }
+/* Evening, night, first light: each is painted once and only fades over the one before. */
+.airs canvas { opacity: 0; transition: opacity 1.2s; }
+.airs .now { opacity: 1; }
 [data-harbour] .bank :focus-visible { outline: 3px solid #ffdc63; outline-offset: 3px; }
 .words { position: absolute; pointer-events: none; }
 .say { font-weight: 780; line-height: 1; letter-spacing: -.018em; }
@@ -50,6 +53,7 @@
 }
 .purse.near i { left: 0; right: auto; }
 @keyframes side { 0% { transform: translateY(25%); opacity: 0; } 14%, 72% { transform: none; opacity: 1; } 100% { transform: translateY(-30%); opacity: 0; } }
+.purse i.hand { background: #ffdc63; color: #0d2c40; font-size: 1em; font-weight: 700; padding: .25em .6em; white-space: nowrap; animation-duration: 2.4s; }
 .harbour .box { position: absolute; cursor: grab; touch-action: none; }
 .harbour .box[hidden] { display: none; }
 /* Two small arrows say that the crate comes apart, and two short words that there is more behind a pier. */
@@ -233,6 +237,10 @@ blockquote.paper { padding: .6em 1.2em .65em .75em; border-top: 6px solid #e8432
 .tries button { min-height: 44px; padding: 0 15px; border-radius: 10px; background: #0a2333; color: #f6efdb; font-size: 16px; font-weight: 660; white-space: nowrap; }
 .tries button:hover { background: #1d5368; }
 .tries button[aria-pressed=true] { background: #ffdc63; color: #0d2c40; }
+.brief { display: none; }
+/* Somebody chose where the money goes, so the note is no longer what happens. */
+.paper { transition: opacity .3s, transform .3s; transform-origin: 0 100%; }
+.paper.aside { opacity: .45; transform: rotate(-3deg) scale(.72); }
 .scene .verdict { line-height: 1.35; text-shadow: none; }
 .scene q { quotes: '“' '”'; }
 .scene .more { display: flex; flex-wrap: wrap; gap: 0 18px; }
@@ -250,9 +258,24 @@ blockquote.paper { padding: .6em 1.2em .65em .75em; border-top: 6px solid #e8432
 .written :focus-visible { outline: 3px solid #0d2c40; outline-offset: 2px; }
 .wide .scene { right: calc(var(--u) * 46); top: calc(var(--u) * 122); width: clamp(330px, calc(var(--u) * 480), 540px); }
 .tall .scene { left: calc(var(--u) * 16); right: calc(var(--u) * 16); top: calc(var(--u) * 176); gap: 8px; font-size: 14.5px; }
-.tall blockquote.paper { font-size: calc(var(--u) * 20.5); }
-.tall .tries { gap: 6px; }
-.tall .tries button { min-height: 38px; padding: 0 11px; font-size: 15px; }
+/* On a phone the harbour keeps the room: one line of the note above it, the things to try right over the quay. */
+:is(.tall, .short) .tries button > span:not(.brief) { display: none; }
+/* Whoever listens still gets all of it. */
+:is(.tall, .short) .scene .paper > span:not(.brief), :is(.tall, .short) .scene[data-page=try] .verdict { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+:is(.tall, .short) .scene .brief { display: inline; }
+.tall .scene { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; align-content: start; height: calc(var(--floor) - var(--u) * 176 - 8px); pointer-events: none; }
+.tall .scene > * { pointer-events: auto; }
+.tall .scene .paper { width: 100%; }
+.tall .paper.aside { transform-origin: 100% 100%; }
+:is(.tall, .short) .scene[data-page=try] .more { background: #0a2333; border-radius: 10px; padding: 0 12px; }
+.tall .scene .more { margin-left: auto; }
+.tall .scene:not([data-page=try]) { gap: 0; }
+.tall .scene:not([data-page=try]) :is(.verdict, .more) { width: 100%; background: #0a2333; padding: 8px 12px; }
+.tall .scene:not([data-page=try]) .more { padding-top: 0; }
+.short .scene .verdict { max-width: 250px; }
+.tall blockquote.paper { font-size: calc(var(--u) * 20); white-space: nowrap; }
+.tall .tries { position: absolute; left: 0; right: 0; bottom: 0; flex-wrap: nowrap; gap: 6px; }
+.tall .tries button { flex: 1 1 auto; min-height: 40px; padding: 0 6px; font-size: 14.5px; }
 .short .scene { right: 12px; top: 56px; width: 392px; gap: 6px; font-size: 13.5px; }
 .short blockquote.paper { font-size: 17px; }
 .short .tries { gap: 5px; }
@@ -261,8 +284,8 @@ blockquote.paper { padding: .6em 1.2em .65em .75em; border-top: 6px solid #e8432
 .wide.slipped .say { font-size: calc(var(--u) * 55); }
 @media (max-height: 700px) and (orientation: portrait) {
   .tall .scene { gap: 5px; top: calc(var(--u) * 168); }
-  .tall blockquote.paper { font-size: 17.5px; padding-block: .4em .45em; }
-  .tall .tries button { min-height: 34px; font-size: 14px; padding: 0 9px; }
+  .tall blockquote.paper { padding-block: .4em .45em; }
+  .tall .tries button { min-height: 36px; font-size: 14px; }
   .tall .scene .more button { min-height: 27px; }
 }
 @media (max-width: 370px) { .tall .office b { display: none; } }

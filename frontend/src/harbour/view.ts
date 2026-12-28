@@ -65,6 +65,9 @@ const strips = [[-.2, .74, .83, .09, ink.dim], [.24, .7, .5, .1, ink.dim], [-.14
   [.1, .74, 0, .2, ink.mist], [-.05, 1, .14, .24, ink.mist], [.05, .78, .32, .24, ink.mist], [-.04, .94, .5, .23, ink.mist],
   [-.13, .5, .69, .2, ink.mist], [-.08, .26, .85, .15, ink.mist]] as const;
 
+// evening, night with stars, first light
+const skies = [['#1b4a60', '#22566b', '#2c6677', '#3d7c86'], ['#0f2d43', '#143850', '#1b465d', '#265a6b'], ['#294962', '#46586e', '#84676d', '#cf8a66']];
+
 export class View {
   L!: Layout;
   private g: CanvasRenderingContext2D;
@@ -79,7 +82,7 @@ export class View {
   private high: CanvasRenderingContext2D;
   private lit = false;
 
-  constructor(private still: HTMLCanvasElement, private live: HTMLCanvasElement, private sky: HTMLCanvasElement, private cheer: HTMLCanvasElement,
+  constructor(private airs: HTMLCanvasElement[], private still: HTMLCanvasElement, private live: HTMLCanvasElement, private sky: HTMLCanvasElement, private cheer: HTMLCanvasElement,
     private art: Art, public calm = false) {
     this.g = this.low = live.getContext('2d')!;
     this.high = sky.getContext('2d')!;
@@ -100,6 +103,7 @@ export class View {
     this.lit = false;
     this.boxes.clear();
     this.sprites();
+    this.paintAirs();
     this.paintStill();
     this.paintCheer();
   }
@@ -149,19 +153,39 @@ export class View {
     return box;
   }
 
+  /** Three skies in flat bands, each drawn once. The page only fades from one to the next. */
+  private paintAirs() {
+    const { L, D } = this, { W, u, horizon: hz } = L;
+    this.airs.forEach((air, i) => {
+      const [top, ...bands] = skies[i];
+      air.width = W * D; air.height = (hz + 2) * D; air.style.width = W + 'px'; air.style.height = hz + 2 + 'px';
+      const c = air.getContext('2d')!;
+      c.setTransform(D, 0, 0, D, 0, 0);
+      c.fillStyle = top; c.fillRect(0, 0, W, hz + 2);
+      bands.forEach((colour, k) => {
+        const y = hz - hz * [.56, .3, .13][k];
+        c.fillStyle = colour; c.beginPath(); c.moveTo(0, y);
+        c.bezierCurveTo(W * .3, y - 16 * u, W * .6, y + 14 * u, W, y - 6 * u);
+        c.lineTo(W, hz + 2); c.lineTo(0, hz + 2); c.fill();
+      });
+      if (i !== 1) return;
+      c.fillStyle = ink.cream;
+      for (let k = 0; k < 46; k++) {
+        // None of them between the letters of the headline.
+        const [left, top, right, low] = L.tall ? [0, 66, 350, 168] : L.short ? [225, 44, 470, 116] : [380, 84, 1180, 330];
+        const x = (k * .6180339 % 1) * W, y = (k * .7548776 % 1) * hz * .8, r = (k % 7 ? 1.1 : 2.1) * Math.max(1, u * 1.1);
+        if (x > left * u && x < right * u && y > top * u && y < low * u) continue;
+        c.globalAlpha = k % 3 ? .55 : .95; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
+      }
+      c.globalAlpha = 1;
+    });
+  }
+
   private paintStill() {
     const { L, D, still, art } = this, { W, H, u, horizon: hz } = L;
     still.width = W * D; still.height = H * D; still.style.width = W + 'px'; still.style.height = H + 'px';
     const c = still.getContext('2d')!;
     c.setTransform(D, 0, 0, D, 0, 0);
-    c.fillStyle = ink.sky; c.fillRect(0, 0, W, H);
-    // evening in flat bands, brightest at the water
-    for (const [colour, part] of [['#22566b', .56], ['#2c6677', .3], ['#3d7c86', .13]] as const) {
-      const y = hz - hz * part;
-      c.fillStyle = colour; c.beginPath(); c.moveTo(0, y);
-      c.bezierCurveTo(W * .3, y - 16 * u, W * .6, y + 14 * u, W, y - 6 * u);
-      c.lineTo(W, hz); c.lineTo(0, hz); c.fill();
-    }
     const rise = u * (L.tall ? .38 : L.short ? .28 : .62);
     c.save(); c.translate(0, hz - 282 * rise); c.scale(W / 1440, rise);
     c.fillStyle = '#2f6d7b'; c.fill(new Path2D('M0 114l72-19 100 61 56 12 148 61 84-18 116 44 175-2 77-27 61-5 26 5 151-47 100 39 150-57 124 24v105H0z'));
@@ -225,7 +249,8 @@ export class View {
     const { L } = this, berth = { x: L.berth, y: L.pierDeck - L.crate / 2 }, shed = { x: L.shed, y: L.deck - L.crate / 2 };
     const hop = (a: Point, b: Point, t: number) => ({ x: mix(a.x, b.x, soft(t)), y: mix(a.y, b.y, t) - Math.sin(clamp(t) * Math.PI) * L.crate * (h.veil.a > .5 ? .3 : 1.2) });
     if (h.landed) return berth;
-    if (h.phase === 'intro') return { x: -L.crate * 2, y: shed.y };
+    if (h.phase === 'incoming') return h.pt < 1.12 ? this.aboard(h) : hop(this.aboard(h), shed, clamp((h.pt - 1.12) / .35));
+    if (h.phase === 'intro') return shed;
     if (h.phase === 'load') return h.pt < .6 ? { x: mix(-L.crate, shed.x, soft((h.pt - .24) / .36)), y: shed.y } : hop(shed, this.aboard(h), clamp((h.pt - .6) / .35));
     if (h.phase === 'unload') return hop(this.aboard(h), berth, clamp(h.pt / .3));
     return this.aboard(h);
@@ -269,15 +294,14 @@ export class View {
       }
     }
   }
-  private drawFog(h: Harbour, way: Way) {
-    const f = h.fog[way];
+  private drawFog(f: { at: number; a: number }, way: Way, t: number, tall = 1) {
     if (f.a <= .01) return;
     const { g, L } = this, at = this.spot(way, f.at), s = way === 'out' ? this.size(at.y) : .86;
     strips.forEach(([dx, sw, up, sh], i) => {
       const a = soft(clamp(f.a * 1.6 - (i % 5) * .13)); if (!a) return;
-      const slide = (1 - a) * L.fogW * .7 * (i % 2 ? -1 : 1), drift = this.calm ? 0 : Math.sin(h.t * .8 + i * 2.1) * 8 * L.u, w = L.fogW * sw * s;
+      const slide = (1 - a) * L.fogW * .7 * (i % 2 ? -1 : 1), drift = this.calm ? 0 : Math.sin(t * .8 + i * 2.1) * 8 * L.u, w = L.fogW * sw * s;
       g.globalAlpha = Math.min(1, a * 1.6);
-      g.drawImage(this.mist[i], at.x + dx * L.fogW * s + slide + drift - w / 2, at.y + 13 * L.u - (up + sh) * L.fogH * s, w, sh * L.fogH * s);
+      g.drawImage(this.mist[i], at.x + dx * L.fogW * s + slide + drift - w / 2, at.y + 13 * L.u - (up + sh) * L.fogH * s * tall, w, sh * L.fogH * s * tall);
     });
     g.globalAlpha = 1;
   }
@@ -287,13 +311,15 @@ export class View {
     const { g, L } = this, { u } = L;
     const banks = [[L.berth + 6 * u, L.pierDeck + 16 * u, 1.02], [L.x1 + 8 * u, L.far + 22 * u, .98],
       [mix(L.x1, L.berth, .45), mix(L.far, L.pierDeck, .5) + 16 * u, .8]] as const;
+    // Where the wall of the pier carries a name and an amount, they stay in front of any fog.
+    g.save(); g.beginPath(); g.rect(0, 0, L.pier, L.bottom); g.rect(L.pier, 0, L.W - L.pier, L.tall ? L.bottom : L.pierDeck + 12 * u); g.clip();
     banks.forEach(([x, y, size], k) => strips.forEach(([dx, sw, up, sh], i) => {
       const a = soft(clamp(h.veil.a * 1.5 - ((i + k * 2) % 5) * .1)); if (!a) return;
       const w = L.fogW * sw * size, tall = L.fogH * size, slide = (1 - a) * L.fogW * .8 * (i % 2 ? -1 : 1), drift = this.calm ? 0 : Math.sin(h.t * .7 + i * 2.1 + k) * 7 * u;
       g.globalAlpha = Math.min(1, a * 1.6);
       g.drawImage(this.mist[i], x + dx * L.fogW * size + slide + drift - w / 2, y - (up + sh) * tall, w, sh * tall);
     }));
-    g.globalAlpha = 1;
+    g.restore();
   }
   /** Three gulls go up when a payment is through. */
   private drawGulls(h: Harbour) {
@@ -348,9 +374,9 @@ export class View {
   }
   private drawCrate(h: Harbour, at: Point, size: number, bump = 0) {
     const { g, L } = this, s = L.crate * size, w = s * (1 + bump * .16), tall = s * (1 - bump * .2);
-    const label = money(h.pay.amount).replace(/\.00$/, '');
+    const gift = h.phase === 'incoming' || h.phase === 'intro', label = money(gift ? h.gift : h.pay.amount).replace(/\.00$/, '');
     g.drawImage(this.crate(label), at.x - w / 2, at.y + s / 2 - tall, w, tall);
-    if (h.told.state === 'barred') { // the note that asks for it
+    if (gift) { // the note that hangs on it
       g.save(); g.translate(at.x + s * .2, at.y - s * .52); g.rotate(.13);
       g.fillStyle = ink.night; g.fillRect(-s * .27, -s * .32, s * .56, s * .6);
       g.fillStyle = ink.cream; g.fillRect(-s * .29, -s * .34, s * .56, s * .6);
@@ -401,10 +427,10 @@ export class View {
       g.fillRect(p * L.W - w / 2 + (this.calm ? 0 : Math.sin(h.t * .5 + i) * 8 * u), y, w, 1.5 + 2 * z);
     }
     const p = this.place(h), behind = p.y < L.pierDeck, at = this.crateAt(h);
-    const riding = h.aboard && !['intro', 'load', 'unload'].includes(h.phase);
+    const riding = h.phase === 'incoming' ? h.pt < 1.12 : h.aboard && !['intro', 'load', 'unload'].includes(h.phase);
     const boat = () => { this.drawTug(h); if (riding) this.drawCrate(h, at, p.size); };
     if (behind) boat();
-    this.drawFog(h, 'back');
+    this.drawFog(h.fog.back, 'back', h.t);
     g.drawImage(this.quays[0], 0, L.deck, L.quay, L.foot - L.deck);
     g.drawImage(this.quays[1], L.pier, L.pierDeck, L.W - L.pier, L.foot - L.pierDeck);
     if (L.tall) { g.fillStyle = ink.wall; g.fillRect(0, L.floor, L.W, 14 * u); g.fillStyle = ink.edge; g.fillRect(0, L.floor, L.W, 7 * u); g.fillStyle = ink.shade; g.fillRect(0, L.floor + 7 * u, L.W, 5 * u); }
@@ -413,9 +439,13 @@ export class View {
     for (const d of [-1, 1]) g.fillRect(L.berth + d * (L.crate / 2 + 5 * u) - 2 * u, L.pierDeck - 14 * u, 4 * u, 14 * u);
     if (h.oldCrate) { const x = L.berth + soft(h.oldCrate) * (L.W - L.berth + L.crate); g.drawImage(this.crate(this.lastLabel), x - L.crate / 2, L.pierDeck - L.crate, L.crate, L.crate); }
     else if (h.landed) this.lastLabel = money(h.pay.amount).replace(/\.00$/, '');
+    if (h.pay.kind === 'whatif' && h.phase === 'load' && h.pt < .24) g.drawImage(this.crate(money(h.gift).replace(/\.00$/, '')), mix(L.shed, -L.crate * 1.5, soft(h.pt / .24)) - L.crate / 2, L.deck - L.crate, L.crate, L.crate);
+    // This one stands around the tug: high behind it, low in front, so everybody sees who is waiting there.
+    this.drawFog(h.mist, 'out', h.t);
     if (!behind) boat();
     this.drawGate(h);
-    this.drawFog(h, 'out');
+    this.drawFog(h.fog.out, 'out', h.t);
+    this.drawFog(h.mist, 'out', h.t, .5);
     // What the fog hides stays hidden, until the light is on it.
     const under = h.pull.p <= .012 && h.light.state !== 'on' && (h.landed || h.veil.a > .3 && h.phase === 'unload');
     if (under) this.drawCrate(h, at, 1, h.landed ? Math.sin(h.bump * Math.PI) * h.bump : 0);

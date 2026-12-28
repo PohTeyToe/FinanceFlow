@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type AnimationEvent, type CSSProperties, type ReactNode } from 'react';
 import { Icon } from '../components/BankArt';
 import { money } from '../bank/format';
-import type { Harbour, Way } from './engine';
+import { rounds, type Harbour, type Way } from './engine';
 import { layout, View, type Layout } from './view';
 import { loadArt } from './print';
 import { useCalm } from './useCalm';
@@ -59,7 +59,7 @@ const sums = (n: number) => money(n).replace(/\.00$/, '');
 export default function HarbourScene({ harbour, piers, mine, disabled, slip, total, sendLabel, onPress, onAccounts, onAsk, own, children }: Props) {
   useSyncExternalStore(harbour.subscribe, harbour.snapshot);
   const calm = useCalm();
-  const root = useRef<HTMLElement>(null), still = useRef<HTMLCanvasElement>(null), live = useRef<HTMLCanvasElement>(null), cheer = useRef<HTMLCanvasElement>(null), sky = useRef<HTMLCanvasElement>(null);
+  const root = useRef<HTMLElement>(null), airs = useRef<HTMLDivElement>(null), still = useRef<HTMLCanvasElement>(null), live = useRef<HTMLCanvasElement>(null), cheer = useRef<HTMLCanvasElement>(null), sky = useRef<HTMLCanvasElement>(null);
   const [place, setPlace] = useState<Layout>();
   const [view, setView] = useState<View>();
   const [paused, setPaused] = useState(false);
@@ -70,7 +70,7 @@ export default function HarbourScene({ harbour, piers, mine, disabled, slip, tot
     const scale = innerWidth < 760 ? 1 : 1.2 * Math.min(2, devicePixelRatio || 1);
     // Without a canvas the words, numbers and buttons still tell the story.
     if (live.current?.getContext?.('2d')) void Promise.all([loadArt(scale), document.fonts?.load('800 40px Archivo')])
-      .then(([art]) => { if (!gone) setView(new View(still.current!, live.current!, sky.current!, cheer.current!, art)); }, () => {});
+      .then(([art]) => { if (!gone) setView(new View([...airs.current!.querySelectorAll('canvas')], still.current!, live.current!, sky.current!, cheer.current!, art)); }, () => {});
     return () => { gone = true; };
   }, []);
 
@@ -148,7 +148,8 @@ export default function HarbourScene({ harbour, piers, mine, disabled, slip, tot
     const real = balance !== undefined;
     const inside = <><span>{name}{open && <small> <em>90 days</em> ›</small>}</span>
       {real ? <b>{money(balance)}{!known && <u>?</u>}</b> : presses > 0 && state !== 'barred' && pay.state !== 'refused' && <b className={known ? 'moved' : ''}>{delta}{!known && <u>?</u>}</b>}
-      {real && !calm && !!payments && <i key={pay.key} aria-hidden="true">{delta}</i>}</>;
+      {real && !calm && !!payments && <i key={pay.key} aria-hidden="true">{delta}</i>}
+      {real && !side && harbour.handover && !payments && <i className="hand" key={'hand' + pay.key}>Now your own accounts</i>}</>;
     const props = { className: 'purse ' + (side ? 'far' : 'near') + (known ? '' : ' open') };
     return open ? <button {...props} onClick={open} aria-label={`${name}, ${money(balance ?? 0)}${known ? '' : ', not known yet'}. Open 90 days`}>{inside}</button> : <div {...props}>{inside}</div>;
   };
@@ -156,6 +157,7 @@ export default function HarbourScene({ harbour, piers, mine, disabled, slip, tot
 
   return <section ref={root} className={'harbour' + (L ? L.tall ? ' tall' : L.short ? ' short' : ' wide' : '') + (harbour.apart ? ' apart' : '') + (slip ? ' slipped' : '')} aria-label="The harbour"
     style={L && { '--u': L.u + 'px', '--quay': L.quay + 'px', '--pier': L.pier + 'px', '--deck': L.deck + 'px', '--floor': L.floor + 'px' } as CSSProperties}>
+    <div className="airs" ref={airs} aria-hidden="true">{rounds.map((round, i) => <canvas key={round} className={i <= rounds.indexOf(harbour.round) ? 'now' : undefined} />)}</div>
     <canvas ref={still} aria-hidden="true" /><canvas ref={cheer} className={'cheer' + (state === 'sent' ? ' lit' : '')} aria-hidden="true" />
     <canvas ref={live} aria-hidden="true" key="live" /><canvas ref={sky} aria-hidden="true" />{harbour.cuts > 0 && <i className="dip" key={harbour.cuts} aria-hidden="true" />}
     <div className="words">
@@ -163,7 +165,7 @@ export default function HarbourScene({ harbour, piers, mine, disabled, slip, tot
       <p className="what">{film && record.presses > 0 ? `You: ${plural(record.presses, 'press')}, ${plural(record.payments, 'payment')}. This is the example again.`
         : pay.kind === 'whatif' ? 'Only an example. Nothing of yours moves.' : 'A small bank where money moves once.'}</p>
     </div>
-    {pay.kind === 'whatif' && L && <div className="ai" style={L.tall ? { right: 20 * L.u, top: 84 * L.u, height: 66 * L.u } : { left: L.shed - 66 * L.u, bottom: L.H - L.deck, height: (L.short ? 56 : 92) * L.u }}><Robot /></div>}
+    {pay.kind === 'whatif' && harbour.phase !== 'incoming' && L && <div className="ai" style={L.tall ? { right: 20 * L.u, top: 84 * L.u, height: 66 * L.u } : { left: L.shed - (L.short ? 100 : 142) * L.u, bottom: L.H - L.deck, height: (L.short ? 56 : 92) * L.u }}><Robot /></div>}
     {pay.kind !== 'whatif' && <>{cut('back')}{cut('out')}</>}
     {purse(0)}{purse(1)}
     {L && <button className="box" hidden={!known || !harbour.landed || !pay.sides} aria-label="Pull the crate apart: both sides of the payment"

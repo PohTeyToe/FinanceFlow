@@ -1,5 +1,4 @@
 import { useEffect, useRef } from 'react';
-import { money } from '../bank/format';
 import type { Account } from '../types';
 import { fault, type Draft } from './draft';
 
@@ -15,7 +14,7 @@ export default function SendPanel({ accounts, draft, change, close, blocked, aga
     <select value={draft[side]} onChange={e => {
       const other = side === 'from' ? 'to' : 'from';
       change({ ...draft, [side]: e.target.value, ...(draft[other] === e.target.value && { [other]: draft[side] }) });
-    }}>{accounts.map(a => <option key={a.id} value={a.id}>{a.accountName} · {money(a.balance)}</option>)}</select></label>;
+    }}>{accounts.map(a => <option key={a.id} value={a.id}>{a.accountName}</option>)}</select></label>;
   const problem = blocked ?? fault(draft, accounts);
   return <section className="slip" aria-labelledby="send-title">
     <h2 id="send-title" ref={heading} tabIndex={-1}>Send your own</h2>

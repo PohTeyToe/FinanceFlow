@@ -6,7 +6,7 @@ import { Harbour, rounds } from './engine';
 import { Example, Payment } from './payment';
 
 const [checking, savings] = seed.accounts as Account[];
-const cast = example as [Account, Account];
+const cast = example as Account[];
 const frame = 1 / 60;
 const run = (h: Harbour, seconds: number, each?: () => void) => { for (let i = 0; i < seconds * 60; i++) { h.update(frame); each?.(); } };
 const until = (h: Harbour, done: () => boolean, seconds = 40) => {
@@ -84,10 +84,42 @@ test('the film has payments of its own and never reaches the visitor’s', () =>
   until(h, () => pay.finished);
   expect(h.told.words).toEqual(['$100 arrived.', 'You paid once.']);
   expect(pay.balances).toEqual([9877.83, 7515.96]);
-  // Their payment keeps the stage for a good while. Then the film starts its own example, for $40 between its own two people.
+  // Their payment keeps the stage for a good while. Then the film starts its own three examples, between its own people.
   expect(until(h, () => h.pay !== pay)).toBeGreaterThan(19);
-  run(h, 60, () => { expect(h.pay).toBeInstanceOf(Example); expect(h.pay.amount).toBe(40); });
+  run(h, 60, () => { expect(h.pay).toBeInstanceOf(Example); expect([h.pay.to.accountName, h.pay.amount]).toEqual({ reply: ['Sam', 40], ten: ['Taxi', 18], money: ['Landlord', 1600] }[h.round]); });
   expect([pay.presses, pay.state, bank.moved, h.record]).toEqual([1, 'settled', 1, { presses: 1, payments: 1 }]);
+});
+
+test('each round has its own payment, and the last one stays whole until the next crate appears', () => {
+  const h = film(), firsts = new Set<string>();
+  let before = h.told;
+  for (let i = 0; i < 30 * 60; i++) {
+    h.update(frame);
+    const { told } = h;
+    if (told.value !== before.value) expect(told.pay).not.toBe(before.pay);
+    else expect(told.pay.to).toBe(before.pay.to);
+    firsts.add(told.words[0]);
+    before = told;
+  }
+  for (const first of ['You pay for dinner.', 'You pay the taxi.', 'You pay the rent.']) expect(firsts).toContain(first);
+});
+
+test('in the third round the tug itself stands in the fog, in plain sight and well before the pier', () => {
+  const h = film();
+  h.begin('money', true);
+  until(h, () => h.told.words[0] === 'Still no reply.');
+  expect([h.veil.on, h.mist.on, h.landed, h.pay.posted]).toEqual([false, true, false, false]);
+  expect(h.tug.s).toBeCloseTo(.5, 1);
+  until(h, () => h.pay.finished);
+  expect(h.mist.on).toBe(false);
+});
+
+test('only the first press of a visitor says that it is about their own accounts now', () => {
+  const h = film(), { pay } = visit(h);
+  expect(h.handover).toBe(true);
+  until(h, () => pay.finished);
+  visit(h);
+  expect(h.handover).toBe(false);
 });
 
 test('thirteen fast presses are one payment', () => {
@@ -202,11 +234,13 @@ test('a final answer stays final', () => {
   expect([pay.state, pay.presses, pay.payments]).toEqual(['settled', 2, 1]);
 });
 
-test('what if an AI sends it: first who that is, and Send only rattles the barrier until the bank agrees', () => {
+test('what if an AI sends it: first the refund with the note, then who reads it, and Send only rattles the barrier until the bank agrees', () => {
   const h = film(), { pay } = visit(h);
   until(h, () => pay.finished);
-  h.imagine(checking, savings, 900, false);
-  expect([h.landed, h.told.words[0]]).toEqual([false, 'Your AI can read']);
+  h.imagine(checking, savings, 900, false, 12);
+  expect([h.landed, h.told.words[0]]).toEqual([false, 'A $12 refund comes in.']);
+  until(h, () => h.phase === 'intro');
+  expect(h.told.words).toEqual(['The AI reads it:', 'send $900.']);
   until(h, () => h.phase === 'stopped');
   for (let i = 0; i < 6; i++) { h.press(); run(h, .2, () => honest(h)); }
   expect([h.told.presses, h.told.payments, h.told.state]).toEqual([0, 0, 'barred']);
@@ -237,5 +271,5 @@ test('what is told belongs to one payment, also while the next crate comes in', 
   until(h, () => { expect(h.told.value).toBe(h.told.pay.amount); return h.turning; });
   expect([h.pay.kind, h.told.pay, h.told.value]).toEqual(['film', pay, 27.5]);
   h.settle(() => !h.turning, 1);
-  expect([h.told.pay, h.told.value]).toEqual([h.pay, 40]);
+  expect([h.told.pay, h.told.value]).toEqual([h.pay, h.pay.amount]);
 });

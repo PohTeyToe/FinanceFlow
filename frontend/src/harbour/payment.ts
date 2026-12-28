@@ -30,6 +30,8 @@ export class Payment {
   receipt?: Transaction;
   proof?: ReturnType<typeof matchTransfer>;
   wire?: Wire;
+  /** What the film pays for, and how its question names it. */
+  trip?: { first: string; thing: string };
   /** Sent from this page, so the harbour itself says how it ends. Any other payment keeps the app's own notice. */
   here = false;
 
