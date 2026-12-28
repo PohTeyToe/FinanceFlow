@@ -1,5 +1,3 @@
-#track-spending, #signed-out, #timed-out, #second-thoughts, #month-end, #power-cut, #two-wallets, #check-receipt, #compare-cash { display:block; padding:13px 0 2px; text-align:center; font-size:15px; font-weight:750 }
-#compare-cash { min-height:44px; padding-block:12px }
 #spending-stage { display:grid; grid-template-columns:minmax(0,1fr) clamp(384px,35vw,500px); align-items:center; min-height:88svh; gap:5vw; padding:32px 0 }
 #spent { font-size:clamp(44px,6vw,96px) }
 #spend-reason { min-height:2.7em; font-size:clamp(17px,1.5vw,24px); font-weight:550; line-height:1.34; letter-spacing:-.03em; max-width:33em }
@@ -14,20 +12,19 @@
 :is(.buckets,.ruler) > :nth-child(2) { background:var(--green) }
 :is(.buckets,.ruler) > :last-child { background:var(--orange) }
 .register .line { padding:15px 0; font-size:21px }
-#owned { font:500 22px var(--mono); color:var(--green) }
+#owned { font:500 22px var(--figures); font-variant-numeric:tabular-nums; color:var(--green) }
 .spend-tip { font-size:16px; font-weight:600; margin-top:24px; letter-spacing:-.02em }
 #sample { padding:11px; background:var(--sun); border-radius:6px; font-size:14px }
 .spend-fields { display:grid; grid-template-columns:26% 17% 1fr; gap:7px }
 .spend-fields.micro { padding:14px 0 0; color:#555246 }
 .spend-row { padding:9px 0; border-bottom:1px dashed #bfb9a6 }
 .spend-row p { font-size:12px; margin-top:5px; letter-spacing:-.03em; min-height:1.4em }
-.spend-row .money, .spend-row select { font:500 16px var(--mono); background:#eeeade; border:1px solid #d9d4c5; padding:5px; gap:0; border-radius:6px }
+.spend-row .money, .spend-row select { font:500 16px var(--figures); font-variant-numeric:tabular-nums; background:#eeeade; border:1px solid #d9d4c5; padding:5px; gap:0; border-radius:6px }
 .spend-row .money input { min-width:0; width:100%; letter-spacing:-.07em }
 .spend-row .keys { padding:2px; gap:2px }
 .spend-row button { flex:1; min-height:40px; border-radius:5px; font-size:15px }
 .spend-row [aria-pressed=true] { background:var(--ink); color:var(--sheet) }
 #spending-stage .buttons a { font-weight:700; font-size:14px }
-#spending-stage .paper-note { margin:0 }
 @media (max-width:1000px) {
   #spending-stage { grid-template-columns:minmax(0,1fr) 350px; gap:3vw }
   .buckets div { padding:8px; font-size:14px }

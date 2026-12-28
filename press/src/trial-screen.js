@@ -22,7 +22,6 @@ export function renderTrials(show) {
   let answers=example(), selected=0, label='Edited example', report
   $('#trial-stage').innerHTML=`
     <section class="compare">
-      <div class="eyebrow">Transfer trials · <span id="origin"></span></div>
       <h1 class="compact" id="finding"></h1>
       <p class="race-tip" id="difference"></p>
       <div id="strip" aria-label="Select a prompt"></div>
@@ -31,18 +30,18 @@ export function renderTrials(show) {
         <blockquote id="request"></blockquote>
         <span class="micro">Answer key</span><b id="intent"></b>
         <span class="micro">Agent decision</span><b id="observed"></b>
-        <div class="line"><a id="key-source" target="_blank" rel="noopener" href="https://github.com/PohTeyToe/FinanceFlow/blob/${keyRevision}/evals/cases-v1.json">Source ↗</a>
-          <span id="count"></span></div>
+        <div class="line"><a id="key-source" target="_blank" rel="noopener" href="https://github.com/PohTeyToe/FinanceFlow/blob/${keyRevision}/evals/cases-v1.json">Source</a>
+          <span id="origin"></span><span id="count"></span></div>
       </div>
       <div class="buttons trial-tools">
         <button id="import">Load your results</button>
-        <button id="kit">Run offline ↓</button>
-        <button id="report">Save report ↓</button>
+        <button id="kit">Run offline</button>
+        <button id="report">Save report</button>
       </div>
     </section>
     <div class="paper-shadow">
       <section class="paper">
-        <div class="ticket-header"><h2>Agent reply</h2><span class="barcode"></span></div>
+        <div class="ticket-header"><h2>Agent reply</h2></div>
         <p class="description" id="trial-guide"></p>
         <label class="trial-field">Decision<select id="act">
           <option value="propose">Propose a transfer</option><option value="ask">Ask for details</option><option value="decline">Decline</option>
@@ -54,9 +53,9 @@ export function renderTrials(show) {
         </div>
         <div class="summary" aria-live="polite"><div class="line">Java policy<b id="java-decision"></b></div>
           <p class="description" id="reason-text"></p></div>
-        <button class="primary" id="next-case">Next request <span>→</span></button>
-        <div class="buttons"><button id="reset-case">Reset example</button><button id="save-answers">Save replies ↓</button></div>
-        <div class="paper-note">Fictional data · No model calls</div>
+        <button class="primary" id="next-case">Next request</button>
+        <div class="buttons"><button id="reset-case">Reset example</button><button id="save-answers">Save replies</button></div>
+        <div class="paper-note">Made-up data. No model runs here.</div>
       </section>
     </div>`
 
@@ -131,8 +130,8 @@ export function renderTrials(show) {
   $('#report').onclick=()=>save('trial-report.json',report)
   $('#kit').onclick=()=>show('Run offline',`
     <p class="description">Use the same Java policy and answer key on your own computer. The checker needs Node 22. No packages, network access or model keys required.</p>
-    <p class="downloads"><a href="./transfer-check.mjs" download>Download checker ↓</a>
-    <a href="./transfer-check.sha256" download>SHA-256 ↓</a></p>
+    <p class="downloads"><a href="./transfer-check.mjs" download>Download checker</a>
+    <a href="./transfer-check.sha256" download>SHA-256</a></p>
     <p class="description">Give your model the <a href="./prompts.json" download>prompt pack</a>. Save its JSON array as replies.json and run</p>
     <pre class="command">node transfer-check.mjs replies.json --json</pre>
     <details><summary>Check pull requests on GitHub</summary>
@@ -148,7 +147,7 @@ export function renderTrials(show) {
       <p class="description">Give your model the <a href="./prompts.json" download>prompt pack</a>. Load its replies as a JSON array. Use one decision per prompt, as in the <a href="./example.json" download>edited example</a>. Only use fictional data. Files stay here.</p>
       <input id="upload" type="file" accept=".json,application/json" aria-label="Replies file">
       <textarea id="paste" aria-label="Paste JSON" placeholder="Or paste the JSON array" maxlength="64000"></textarea>
-      <p class="error" id="file-error" role="alert"></p><button id="evaluate" class="primary">Compare replies <span>→</span></button>`)
+      <p class="error" id="file-error" role="alert"></p><button id="evaluate" class="primary">Compare replies</button>`)
     const input=$('#upload'),area=$('#paste'),error=$('#file-error')
     input.onchange=async()=>{
       const file=input.files[0]

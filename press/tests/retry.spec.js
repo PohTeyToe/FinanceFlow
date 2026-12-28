@@ -7,7 +7,7 @@ test('edit a retry, inspect the debit and take the exact experiment away', async
   await page.emulateMedia({reducedMotion:'reduce'})
   await page.goto('/')
   await page.locator('#amount').fill('60')
-  await page.getByRole('link',{name:/Edit a retry/}).click()
+  await page.getByRole('link',{name:/^Edit/}).click()
   const title=page.locator('#retry-title')
   const button=name => page.getByRole('button',{name,exact:true})
   await expect(title).toHaveText('Same receipt.')
@@ -21,7 +21,7 @@ test('edit a retry, inspect the debit and take the exact experiment away', async
   await button('Checking').click()
   await button('Market').click()
   await expect(page.locator('#retry-reason')).toContainText('recipient')
-  await button('Match first request').click()
+  await button('Reset').click()
   await button('+1¢').click()
   await expect(page.locator('#retry-reason')).toContainText('amount')
   await button('Dinner').click()
@@ -37,11 +37,12 @@ test('edit a retry, inspect the debit and take the exact experiment away', async
   await expect(table.locator('tbody tr').last().locator('td').last()).toHaveText('$60.01')
   await button('Close').click()
   const pending=page.waitForEvent('download')
+  await page.locator('.how > summary:visible').click()
   await page.locator('#retry-test').click()
   const download=await pending
   const java=await readFile(await download.path(),'utf8')
   expect(java).toContain('send(6001, "B", 2, 3, "Dinner", "paid", 2, "Dinner", 43999, 4, 44000, 6000, 43999, 6001);')
-  await page.locator('#share-retry').click()
+  await page.locator('#share').click()
   const url=await page.locator('#url').inputValue()
   expect(url).toBe(page.url())
   expect(java).toContain(url.split('#')[1])
@@ -52,7 +53,7 @@ test('edit a retry, inspect the debit and take the exact experiment away', async
   await expect(other.locator('#retry-total')).toHaveText('$120.01 paid · 4 ledger entries')
   await other.close()
   await page.locator('#retry-amount').fill('0.001')
-  for (const selector of ['#share','#share-retry','#retry-test','#balances']) {
+  for (const selector of ['#share','#retry-test','#balances']) {
     await expect(page.locator(selector)).toBeDisabled()
   }
   await page.locator('#retry-amount').fill('999.99')

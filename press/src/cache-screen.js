@@ -1,4 +1,5 @@
 import './cache.css'
+import { how } from './how.js'
 import { dollars, parseAmount, labels, OPENING } from './tape.js'
 import { LAST, NAMES, STEPS, cachedTotal, clock, explain, headline, move, readCache } from './cache.js'
 import { cacheJunit } from './export.js'
@@ -66,7 +67,6 @@ export function renderCache(code, { share, java }) {
   const minutes = cache.ttlMinutes+' minute'+(cache.ttlMinutes === 1 ? '' : 's')
   $('#cache-stage').innerHTML = `
     <section>
-      <div class="eyebrow">Cached total · Before Dec 25, 2026</div>
       <div aria-live="polite" aria-atomic="true">
         <h1 id="cache-paid"></h1>
         <p id="cache-reason"></p>
@@ -80,11 +80,8 @@ export function renderCache(code, { share, java }) {
           <tbody></tbody>
         </table>
       </div>
-      <p class="cache-start">Before December 25, 2026, FinanceFlow’s Dashboard took Total Balance from a saved summary. Jo has ${dollars(OPENING)} in Checking and pays the Cafe with key A. The reply is lost.
-        Each look reloads the Dashboard. Its totals come from a summary Redis keeps for ${minutes}. The Checking line is live.</p>
-      <p class="cache-start">Today a reload adds up Total Balance from the live accounts. This month’s expenses still come from the saved summary.
-        If a reply goes missing, the Transfer page asks the bank about that key. Asking never pays. A new form gets a new key and pays again.</p>
-      <a class="next-experiment" href="#session">Can a lost reply sign Jo out too? →</a>
+      <p class="honest">This is the Dashboard from before December 25, 2026.</p>
+      <a class="next-experiment" href="#session">Can a lost reply sign Jo out too?</a>
     </section>
     <div class="paper-shadow">
       <section class="paper" aria-label="Timeline settings">
@@ -101,12 +98,13 @@ export function renderCache(code, { share, java }) {
           <span class="money">$<input id="k-amount" inputmode="decimal" autocomplete="off"
             aria-describedby="cache-error" value="${dollars(settings.amount).slice(1)}"></span></div>
         <p id="cache-error" class="error" hidden>Enter $0.01 to $999.99 with up to two decimals.</p>
-        <button id="share-cache" class="primary">Share this run <span>↗</span></button>
-        <div class="buttons"><a href="${java}" target="_blank" rel="noopener">Java transfer ↗</a>
-          <a href="${summarySource}" target="_blank" rel="noopener">Java summary ↗</a>
-          <a href="${configSource}" target="_blank" rel="noopener">Redis TTL ↗</a>
-          <button id="cache-test">Save JUnit test ↓</button></div>
-        <div class="paper-note">Fictional accounts · Local replay</div>
+        ${how(`<p>The old Dashboard took Total Balance from a saved summary. Jo has ${dollars(OPENING)} in Checking and pays the Cafe with key A. The reply is lost.
+        Each look reloads the Dashboard. Its totals come from a summary Redis keeps for ${minutes}. The Checking line is live.</p>
+          <p>Today a reload adds up Total Balance from the live accounts. This month’s expenses still come from the saved summary.
+        If a reply goes missing, the Transfer page asks the bank about that key. Asking never pays. A new form gets a new key and pays again.</p>`, `<a href="${java}" target="_blank" rel="noopener">Java transfer</a>
+          <a href="${summarySource}" target="_blank" rel="noopener">Java summary</a>
+          <a href="${configSource}" target="_blank" rel="noopener">Redis TTL</a>
+          <button id="cache-test">Save JUnit test</button>`)}
       </section>
     </div>`
 
@@ -128,7 +126,7 @@ export function renderCache(code, { share, java }) {
     })
     const invalid = settings.amount === null
     $('#cache-error').hidden = !invalid
-    $('#share').disabled = $('#share-cache').disabled = $('#cache-test').disabled = invalid
+    $('#share').disabled = $('#cache-test').disabled = invalid
     if (invalid) {
       $('#cache-paid').textContent = 'Check the amount.'
       $('#cache-reason').textContent = 'Showing the last valid run.'
@@ -170,7 +168,7 @@ export function renderCache(code, { share, java }) {
     input.removeAttribute('aria-invalid')
     update()
   }
-  $('#share').onclick = $('#share-cache').onclick = () => share(false,run.path)
+  $('#share').onclick = () => share(false,run.path)
   $('#cache-test').onclick = () => download(run)
   update()
 }

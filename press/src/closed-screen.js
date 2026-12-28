@@ -1,4 +1,5 @@
 import './closed.css'
+import { how } from './how.js'
 import { dollars, parseAmount, OPENING } from './tape.js'
 import { STEPS, closedLabels, closeAccount, explain, readClosed } from './closed.js'
 import source from '../engine/target/source.json' with { type: 'json' }
@@ -36,7 +37,6 @@ export function renderClosed(code, { share, saveTest, java }) {
     </div>`
   $('#closed-stage').innerHTML = `
     <section>
-      <div class="eyebrow">Closed account · One retry</div>
       <div aria-live="polite" aria-atomic="true">
         <h1 id="closed-paid"></h1>
         <p id="closed-reason"></p>
@@ -53,8 +53,7 @@ export function renderClosed(code, { share, saveTest, java }) {
           <tbody></tbody>
         </table>
       </div>
-      <p class="closed-start">Jo starts at ${dollars(OPENING)}. Sam starts at $0. Jo’s reply to the first try is lost.</p>
-      <a class="next-experiment" href="#pages">Can Jo check the statement before retrying? →</a>
+      <a class="next-experiment" href="#pages">Can Jo check the statement before retrying?</a>
     </section>
     <div class="paper-shadow">
       <section class="paper" aria-label="Retry settings">
@@ -64,11 +63,9 @@ export function renderClosed(code, { share, saveTest, java }) {
         ${field('amount','Jo → Sam · each try')}
         ${field('move','Sam → Savings · once')}
         <p id="closed-error" class="error" hidden>Enter $0.01 to $999.99 with up to two decimals.</p>
-        <button id="share-closed" class="primary">Share this run <span>↗</span></button>
-        <div class="buttons"><a href="${java}" target="_blank" rel="noopener">Java transfer ↗</a>
-          <a href="${closeSource}" target="_blank" rel="noopener">Java close ↗</a>
-          <button id="closed-test">Save JUnit test ↓</button></div>
-        <div class="paper-note">Fictional accounts · Local replay</div>
+        ${how(`<p>Jo starts at ${dollars(OPENING)}. Sam starts at $0. Jo’s reply to the first try is lost.</p>`, `<a href="${java}" target="_blank" rel="noopener">Java transfer</a>
+          <a href="${closeSource}" target="_blank" rel="noopener">Java close</a>
+          <button id="closed-test">Save JUnit test</button>`)}
       </section>
     </div>`
 
@@ -80,7 +77,7 @@ export function renderClosed(code, { share, saveTest, java }) {
     for (const b of choices) b.ariaPressed = String(b.value === settings.key)
     const invalid = settings.amount === null || settings.move === null
     $('#closed-error').hidden = !invalid
-    $('#share').disabled = $('#share-closed').disabled = $('#closed-test').disabled = invalid
+    $('#share').disabled = $('#closed-test').disabled = invalid
     if (invalid) {
       $('#closed-paid').textContent = 'Check the amount.'
       $('#closed-reason').textContent = 'Showing the last valid run.'
@@ -120,7 +117,7 @@ export function renderClosed(code, { share, saveTest, java }) {
     }
     update()
   }
-  $('#share').onclick = $('#share-closed').onclick = () => share(false,run.path)
+  $('#share').onclick = () => share(false,run.path)
   $('#closed-test').onclick = () => saveTest(run)
   update()
 }

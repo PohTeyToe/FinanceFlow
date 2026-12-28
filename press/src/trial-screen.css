@@ -4,22 +4,22 @@ body[data-mode=trials] { --sun:#ff9674; background:var(--sun); box-shadow:0 0 0 
 #trial-stage a { font-weight:700 }
 #finding { font-size:clamp(46px,5vw,80px); line-height:1; max-width:13em }
 #strip { margin:28px 0 0; display:grid; grid-template-columns:repeat(10,1fr); gap:5px }
-#strip button { min-width:0; position:relative; background:#ffb496; padding:12px 0; border-radius:7px 7px 0 0; font:500 17px var(--mono) }
+#strip button { min-width:0; position:relative; background:#ffb496; padding:12px 0; border-radius:7px 7px 0 0; font:500 17px var(--figures); font-variant-numeric:tabular-nums }
 #strip .miss::after { content:''; height:6px; width:6px; border-radius:50%; background:var(--ink); position:absolute; top:5px; right:6px }
 #strip button[aria-pressed=true] { background:var(--ink); color:var(--sheet) }
 #strip .miss[aria-pressed=true]::after { background:var(--sun) }
 .specimen { background:var(--ink); color:var(--sheet); padding:clamp(22px,2.5vw,40px); border-radius:0 0 13px 13px }
-.specimen .micro { color:var(--sun); text-transform:uppercase; letter-spacing:1px; font-size:12px }
+.specimen .micro { color:var(--sun); font-size:12px }
 .specimen b { display:block; font-size:clamp(15px,1.5vw,22px); letter-spacing:-.035em; margin:4px 0 18px }
 #request { margin:8px 0 24px; font-size:clamp(22px,2.15vw,34px); line-height:1.16; font-weight:600; letter-spacing:-.04em; overflow-wrap:anywhere }
-.specimen .line { border-top:1px dashed #6b695f; padding-top:15px; font:500 13px var(--mono) }
+.specimen .line { border-top:1px dashed #6b695f; padding-top:15px; font:500 13px var(--figures); font-variant-numeric:tabular-nums }
 .trial-tools button { font-size:16px }
 .trial-field { display:flex; flex-direction:column; margin-bottom:15px; gap:5px; font-size:14px; font-weight:700 }
 .trial-field select { min-width:0; background:#eeeade; padding:10px 7px; border-radius:6px; font:500 15px 'DM Sans Variable',sans-serif; text-overflow:ellipsis }
 #trial-stage .summary { margin-top:15px; padding-bottom:0 }
-#java-decision { font:500 16px var(--mono) }
+#java-decision { font:500 16px var(--figures); font-variant-numeric:tabular-nums }
 #value { width:9.1ch }
-#paste,.command { display:block; font:500 14px var(--mono); width:100%; white-space:pre-wrap; overflow-wrap:anywhere; padding:14px; background:#eeeade; border:0; border-radius:6px }
+#paste,.command { display:block; font:500 14px var(--figures); font-variant-numeric:tabular-nums; width:100%; white-space:pre-wrap; overflow-wrap:anywhere; padding:14px; background:#eeeade; border:0; border-radius:6px }
 #paste { min-height:160px; margin-top:16px; resize:vertical }
 #file-error { margin:12px 0 }
 #upload { max-width:100%; font-size:14px }

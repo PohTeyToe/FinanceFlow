@@ -1,5 +1,6 @@
 import './style.css'
 import './tools.css'
+import './shelf.css'
 import { dollars, parseAmount, burst, run, day, puzzle, challenge, solved, encode, decode, labels, DEFAULT, OPENING, MAX_TRIES } from './tape.js'
 import { transport } from './transport.js'
 import { junit } from './export.js'
@@ -21,6 +22,7 @@ import { renderGateway } from './gateway-screen.js'
 import { renderOffers } from './offers-screen.js'
 import { renderPower } from './power-screen.js'
 import { original, retryPath } from './retry.js'
+import { shelf, nameOf, picture } from './shelf.js'
 
 const $ = selector => document.querySelector(selector)
 const dialog = $('#details')
@@ -42,7 +44,7 @@ function puzzlePath(withKeys) {
   return withKeys ? path+'/'+tape.map(e => e.key).join('') : path
 }
 
-function recompute(focus) {
+function recompute(focus, rerun) {
   const invalid = [...inputs.querySelectorAll('input[inputmode]')].some(field => {
     const bad = parseAmount(field.value) === null
     field.setAttribute('aria-invalid',String(bad))
@@ -50,9 +52,6 @@ function recompute(focus) {
   })
   if ($('#notice')) $('#notice').hidden = !invalid
   $('#ledger').disabled = $('#share').disabled = invalid
-  $('#edit-retry').hidden = mode !== 'machine' || invalid
-  $('#track-spending').hidden = invalid || !!goal
-  $('#compare-cash').hidden = $('#two-wallets').hidden = $('#check-receipt').hidden = $('#signed-out').hidden = $('#timed-out').hidden = $('#second-thoughts').hidden = $('#month-end').hidden = $('#power-cut').hidden = mode !== 'machine'
   if (invalid) {
     $('#total').textContent = '—'
     $('#subtotals').textContent = 'Showing the last valid run.'
@@ -61,8 +60,9 @@ function recompute(focus) {
   if (mode === 'machine') {
     machine.amount = parseAmount($('#amount').value)
     tape = burst(machine)
-    $('#edit-retry').hidden = machine.amount > OPENING
-    const first = original(machine.amount)
+    // The bench objects carry this payment along. Two of them can't take more than the wallet holds.
+    const first = original(Math.min(machine.amount,OPENING))
+    $('#power-cut').href = '#'+powerPath()
     $('#edit-retry').href = '#'+retryPath(first, { ...first, note:'Dinner' })
   } else if (mode === 'compose') {
     tape.forEach((entry,i) => { entry.amount = parseAmount($('#amount'+i).value) })
@@ -82,20 +82,19 @@ function recompute(focus) {
   const heading = goal ? (won ? 'Ledger balanced!' : 'Pay exactly '+dollars(goal.total)+'.') : tries + '. ' + payments + '.'
   $('#headline').textContent = heading
   $('#headline').classList.toggle('compact', heading.length > 20)
-  $('#edition').textContent = goal ? (goal.date ? 'Daily puzzle · '+goal.date : 'Custom puzzle') : mode === 'compose' ? 'Transfer composer' : 'The retry machine'
-  $('#total').textContent = dollars(total)
   $('#subtotals').innerHTML = goal ? `<span>${count(copies,'copy','copies')} of ${goal.copies} needed</span><strong class="match">${won ? 'Solved' : dollars(goal.total)+' target'}</strong>` :
-    `<span>Wallet · ${dollars(OPENING)} start</span><span>${dollars(result.balance)} left</span>`
-  $('#hint').textContent = goal ? (won ? 'Solved. Share your solution or edit the requests.' :
-      'Get ' + count(goal.copies,'copy','copies') + ' too. Match a payment’s key and amount for a copy. Change only the amount for a conflict.')
-    : mode === 'compose' ? 'Same key and amount? Get the first answer again. Change the amount and the key blocks it.'
+    `<span></span><span>${dollars(result.balance)} of ${dollars(OPENING)} left</span>`
+  $('#hint').textContent = goal ? (won ? 'Solved.' :
+      'Get ' + count(goal.copies,'copy','copies') + ' too. The same key and amount makes a copy.')
+    : mode === 'compose' ? 'The same key and amount gets the first answer again.'
     : short && !paid ? 'That costs more than the wallet holds. Try '+dollars(OPENING)+' or less.'
-    : tape.length === 1 ? 'Slide to add a retry. Does it charge you twice?'
-    : copies ? 'The reply got lost. Try switching off the retry key.'
+    : tape.length === 1 ? 'Slide to try again.'
+    : copies ? 'Pull out the retry key.'
     : short ? count(short,'attempt')+' failed. The wallet ran low.'
-    : 'Each try moves money. Turn the retry key back on.'
-  $('#total-label').textContent = 'Total paid'
-  $('#ledger').innerHTML = (won ? 'Share solution' : 'Open ledger')+' <span>↗</span>'
+    : 'Put the key back.'
+  $('#ledger').textContent = won ? 'Share solution' : 'Open ledger'
+  // Said once, with the final numbers, however long the press takes to show them.
+  $('#said').textContent = heading+' '+dollars(total)+' paid, '+dollars(result.balance)+' left.'
   $('#ledger').onclick = won ? () => showShare(true) : showLedger
   if (goal) {
     $('#inspect').onclick = showLedger
@@ -109,7 +108,17 @@ function recompute(focus) {
       status.textContent = labels[event.status]
     }
   }
-  player.update(result, focus)
+  player.pose(tape[0].key !== '_',true,true)
+  player.update(result, focus, rerun)
+}
+
+const powerPath = () => 'power/t'+(machine.reuse ? 'A' : '_')+Math.min(machine.amount,OPENING)+',5'
+
+// The switch on the slip and the key on the machine are the same thing.
+function turnKey(isIn) {
+  machine.reuse = isIn
+  $('#retry').setAttribute('aria-checked',String(isIn))
+  recompute(undefined,true)
 }
 
 function renderMachine() {
@@ -118,18 +127,14 @@ function renderMachine() {
       <p id="notice" hidden>Enter $0.01 to $999.99, with up to two decimal places.</p>
     </div>
     <div class="field">
-      <div class="line"><label for="tries">Attempts</label><output for="tries"></output></div>
+      <div class="line"><label for="tries">Tries</label><output for="tries"></output></div>
       <input class="range" id="tries" type="range" min="1" max="${MAX_TRIES}" value="${machine.count}">
     </div>
     <div class="line retry">
-      <label for="retry">Reuse retry key</label>
-      <button class="switch" role="switch" id="retry" aria-checked="${machine.reuse}" aria-label="Reuse retry key"></button>
+      <label for="retry">Retry key</label>
+      <button class="switch" role="switch" id="retry" aria-checked="${machine.reuse}" aria-label="Retry key"></button>
     </div>`
-  $('#retry').onclick = e => {
-    machine.reuse = !machine.reuse
-    e.currentTarget.setAttribute('aria-checked',String(machine.reuse))
-    recompute(1)
-  }
+  $('#retry').onclick = () => turnKey(!machine.reuse)
   $('#amount').oninput = () => recompute()
   function updateTries(focus) {
     machine.count = Number($('#tries').value)
@@ -143,9 +148,9 @@ function renderMachine() {
 
 function renderEditor() {
   inputs.innerHTML = (goal?.date ? `<div class="date">
-    <button id="previous" aria-label="Previous puzzle" ${dayCode === '2000-01-01' ? 'disabled':''}>←</button>
+    <button id="previous" aria-label="Previous puzzle" ${dayCode === '2000-01-01' ? 'disabled':''}>‹</button>
     <span class="day">${dayCode}</span>
-    <button id="next" aria-label="Next puzzle" ${dayCode === day() ? 'disabled':''}>→</button></div>` : '') +
+    <button id="next" aria-label="Next puzzle" ${dayCode === day() ? 'disabled':''}>›</button></div>` : '') +
     tape.map(({ amount, key },i) => `<div class="row">
       ${goal ? '<b>'+dollars(amount)+'</b>' : amountBox(amount,'amount'+i,'Amount '+(i+1))}
       <div role="group" aria-label="Key for attempt ${i+1}" class="keys">
@@ -192,7 +197,7 @@ async function openMonths(code, tools) {
   const asked = location.hash
   try {
     const { renderMonths } = await import('./months-screen.js')
-    if (location.hash === asked) renderMonths(code, tools)
+    if (location.hash === asked) { renderMonths(code, tools); dress(); land() }
   } catch (error) {
     console.error(error)
     if (location.hash === asked) $('#month-stage').innerHTML = '<p role="status">The calendar didn’t load. Reload the page to try again.</p>'
@@ -204,6 +209,8 @@ const machineViews = [...Object.keys(experiments),'spending']
 let leaveView
 function route() {
   dialog.close()
+  $('#thing').hidden = true
+  $('#shelf').hidden = true
   leaveView?.()
   leaveView = undefined
   const [view, a, b] = location.hash.slice(1).split('/')
@@ -215,13 +222,16 @@ function route() {
     highlightMode()
     player.sync()
     window.scrollTo(0,0)
+    present(view)
     if (view === 'spending') return renderSpending(a,b,{ share:showShare, saveTest, java })
     const leave = experiments[view](a, { show, share:showShare, saveTest, java })
     if (view === 'power') leaveView = leave
+    dress()
     return
   }
   if (view === 'trials') {
     document.body.dataset.mode = mode = 'trials'
+    document.title = 'Trials · FinanceFlow'
     highlightMode()
     player.sync()
     $('#share').disabled = false
@@ -230,6 +240,7 @@ function route() {
   }
   if (view === 'race') {
     document.body.dataset.mode = mode = 'race'
+    document.title = 'Race · FinanceFlow'
     highlightMode()
     player.sync()
     $('#share').disabled = false
@@ -242,6 +253,9 @@ function route() {
   $('#share').onclick = () => showShare()
   if (view === 'agent') {
     document.body.dataset.mode = mode = 'agent'
+    document.title = 'Agent · FinanceFlow'
+    player.hold(false)
+    player.pose(true,true,false)
     highlightMode()
     return agentDesk({ key:a, show, player, share:showShare })
   }
@@ -265,10 +279,70 @@ function route() {
     }
   }
   document.body.dataset.mode = mode
-  $('#ticket').textContent = goal ? 'Set the keys' : mode === 'compose' ? 'Your requests' : 'Transfer slip'
+  $('#ticket').textContent = goal ? 'Set the keys' : mode === 'compose' ? 'Your requests' : ''
+  document.title = (goal ? 'Puzzle' : mode === 'compose' ? 'Composer' : 'The Retry Machine')+' · FinanceFlow'
+  // A run written by hand can only go shopping. The others start from the slip.
+  $('#shelf').hidden = !!goal
+  for (const link of $('#shelf').children) link.hidden = mode !== 'machine' && link.dataset.view !== 'spending'
+  player.hold(mode === 'machine')
   if (mode === 'machine') renderMachine()
   else renderEditor()
   if (view === 'puzzle' && !goal) $('#hint').textContent = 'That puzzle can’t be solved under the bank’s rules today. Here’s the machine instead.'
+}
+
+// The thing from the shelf stands beside its experiment. It's also the way back.
+function present(view) {
+  const thing = $('#thing')
+  thing.innerHTML = picture(view)+'<span>'+nameOf(view)+'</span>'
+  thing.ariaLabel = nameOf(view)+'. Back to the machine'
+  thing.hidden = false
+  document.title = nameOf(view)+' · The Retry Machine'
+}
+function dress() {
+  for (const link of document.querySelectorAll('.next-experiment:not(:has(img))')) link.insertAdjacentHTML('afterbegin',picture(link.hash.slice(1)))
+}
+
+// Opening an experiment carries its thing from the shelf to its new place, and back again.
+const still = matchMedia('(prefers-reduced-motion: reduce)')
+let shown = '', left = { top:0 }, landing = ''
+// Focus goes along to the new headline, once it's there. New Year's calendar loads a moment later.
+function land() {
+  const heading = landing && $('#'+landing+'-stage h1')
+  if (!heading) return
+  landing = ''
+  heading.tabIndex = -1
+  heading.focus({ preventScroll:true })
+}
+function travel() {
+  landing = ''
+  const to = location.hash.slice(1).split('/')[0], from = shown, home = !machineViews.includes(to)
+  const place = view => $('#shelf [data-view="'+view+'"]')
+  const opener = document.activeElement?.closest?.('#shelf a, #thing, .next-experiment')
+  shown = to
+  if (!home && !machineViews.includes(from)) left = { top:scrollY }
+  function arrive() {
+    route()
+    if (home && machineViews.includes(from) && mode === 'machine') {
+      scrollTo(0,left.top)
+      if (opener) place(from)?.focus({ preventScroll:true })
+    } else if (opener && !home) {
+      landing = to
+      land()
+    }
+  }
+  const start = machineViews.includes(from) ? $('#thing') : place(to)
+  if (from === to || !document.startViewTransition || still.matches || document.hidden || !(machineViews.includes(from) || !home)) return arrive()
+  // Only the thing that moves gets the shared name, once on each side.
+  const carry = start?.querySelector('img')
+  if (carry && carry.getBoundingClientRect().top < innerHeight) carry.style.viewTransitionName = 'thing'
+  const change = document.startViewTransition(() => {
+    if (carry) carry.style.viewTransitionName = ''
+    arrive()
+    const end = (home ? place(from) : $('#thing'))?.querySelector('img')
+    if (end) end.style.viewTransitionName = 'thing'
+    change.finished.finally(() => { if (end) end.style.viewTransitionName = '' })
+  })
+  change.ready.catch(() => {})
 }
 
 function highlightMode() {
@@ -303,12 +377,15 @@ function showLedger() {
         <span>${dollars(wallet)}</span><span>${dollars(till)}</span>
       </button>`).join('')}
     <div class="legend">${[...new Set(result.events.map(e=>e.status))].map(status=>`<p><b>${labels[status]}.</b> ${details[status]}</p>`).join('')}</div>
-    <div class="buttons"><button id="edit">Edit requests ↗</button><button id="test">Save JUnit test ↓</button></div>
-    <p class="description">Your browser runs the <a target="_blank" rel="noopener" href="${java}">Java transfer methods</a> one request at a time with fictional accounts in memory. Receipt numbers are local. The test checks this run against Spring and PostgreSQL.</p>
-    <details><summary>Run the test</summary><p>In a clean FinanceFlow clone, run <code>git switch --detach ${source.revision}</code>. Put PressPostgresTest.java in the <a href="${testFolder}" target="_blank" rel="noopener">service test folder</a>. With Docker and Java ${source.java}, run <code>mvn -Dtest=PressPostgresTest test</code> in backend/transaction-service.</p></details>`)
+    <div class="buttons"><button id="edit">Edit requests</button><button id="test">Save JUnit test</button></div>`)
   for (const row of dialog.querySelectorAll('[data-step]')) row.onclick = () => { player.seek(+row.dataset.step); dialog.close() }
   $('#edit').onclick = () => { dialog.close(); location.hash = 'compose/'+encode(tape) }
   $('#test').onclick = () => saveTest(result)
+}
+
+function showHow() {
+  show('How it works', `<p class="description">Your browser runs the <a class="java" target="_blank" rel="noopener" href="${java}">Java transfer methods</a> one request at a time with fictional accounts in memory. Receipt numbers are local. The JUnit test in the ledger checks this run against Spring and PostgreSQL.</p>
+    <details><summary>Run the test</summary><p>In a clean FinanceFlow clone, run <code>git switch --detach ${source.revision}</code>. Put PressPostgresTest.java in the <a href="${testFolder}" target="_blank" rel="noopener">service test folder</a>. With Docker and Java ${source.java}, run <code>mvn -Dtest=PressPostgresTest test</code> in backend/transaction-service.</p></details>`)
 }
 
 function saveTest(...runs) {
@@ -328,7 +405,7 @@ function showShare(solution = false, custom = '') {
   show(mode === 'trials' ? 'Share Transfer Trials' : original ? 'Share recording' : solution ? 'Share solution' : unsolved ? 'Share puzzle' : 'Share this run', `
     <p class="description">${mode === 'race' ? 'This opens the same scenario. Save the trace for the exact times and receipt IDs from this build.' : original ? 'This opens the original proposal. Your edits and confirmation stay here.' : unsolved ? 'This link contains the puzzle without a solution.' : 'The link includes your amounts and keys. Anyone with it can rerun the transfers.'}</p>
     <input id="url" aria-label="Share link" readonly>
-    <button class="primary" id="copy">Copy link <span>↗</span></button>
+    <button class="primary" id="copy">Copy link</button>
     ${goal && solution ? '<button id="challenge">Share without my solution</button>' : ''}
     ${mode === 'compose' && !custom ? '<button id="challenge">Turn this run into a puzzle</button><p id="reason" aria-live="polite"></p>' : ''}
     <details><summary>Embed this on a site</summary><p>Copy the interactive version for a lesson or post.</p>
@@ -369,10 +446,22 @@ function showShare(solution = false, custom = '') {
 }
 
 try {
-  $('.java').href = java
-  player = transport()
+  $('#shelf').innerHTML = Object.entries(shelf).map(([view, { id, name, ask, to }]) =>
+    `<a id="${id}" data-view="${view}" href="#${to}" aria-label="${name}. ${ask}" title="${ask}" draggable="false">${picture(view)}<span>${name}</span></a>`).join('')
+  $('#how').onclick = showHow
+  player = transport({
+    onKey: turnKey,
+    // The press is dark. Give it a moment, then show what a power cut does to this payment.
+    onPlug: () => setTimeout(() => { if (mode === 'machine') location.hash = powerPath() },still.matches ? 0 : 650),
+    onTill: cents => {
+      if (!result) return
+      const text = dollars(cents ?? result.total)
+      if (!$('#ledger').disabled && $('#total').textContent !== text) $('#total').textContent = text
+    }
+  })
+  shown = location.hash.slice(1).split('/')[0]
   route()
-  addEventListener('hashchange',route)
+  addEventListener('hashchange',travel)
 } catch (error) {
   console.error(error)
   $('#headline').textContent = 'The press stopped.'

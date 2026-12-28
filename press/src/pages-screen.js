@@ -1,4 +1,5 @@
 import './pages.css'
+import { how } from './how.js'
 import { dollars, parseAmount, labels, OPENING } from './tape.js'
 import { HISTORY, SIZES, WHEN, explain, headline, readPages, readStatement } from './pages.js'
 import source from '../engine/target/source.json' with { type: 'json' }
@@ -44,7 +45,6 @@ export function renderPages(code, { share, saveTest, java }) {
     </div>`
   $('#pages-stage').innerHTML = `
     <section>
-      <div class="eyebrow">Statement pages · One retry</div>
       <div aria-live="polite" aria-atomic="true">
         <h1 id="pages-paid"></h1>
         <p id="pages-reason"></p>
@@ -61,9 +61,7 @@ export function renderPages(code, { share, saveTest, java }) {
           <tbody></tbody>
         </table>
       </div>
-      <p class="pages-start">Checking starts at ${dollars(OPENING)} and pays ${HISTORY.map(([note,cents]) => note+' '+dollars(cents)).join(', ')}.
-        Jo tries to pay the Cafe with key A and gets no reply.</p>
-      <a class="next-experiment" href="#cache">Can Jo check the Dashboard instead? →</a>
+      <a class="next-experiment" href="#cache">Can Jo check the Dashboard instead?</a>
     </section>
     <div class="paper-shadow">
       <section class="paper" aria-label="Statement settings">
@@ -75,11 +73,10 @@ export function renderPages(code, { share, saveTest, java }) {
           <span class="money">$<input id="p-amount" inputmode="decimal" autocomplete="off"
             aria-describedby="pages-error" value="${dollars(settings.amount).slice(1)}"></span></div>
         <p id="pages-error" class="error" hidden>Enter $0.01 to $999.99 with up to two decimals.</p>
-        <button id="share-pages" class="primary">Share this run <span>↗</span></button>
-        <div class="buttons"><a href="${java}" target="_blank" rel="noopener">Java transfer ↗</a>
-          <a href="${listSource}" target="_blank" rel="noopener">Java history ↗</a>
-          <button id="pages-test">Save JUnit test ↓</button></div>
-        <div class="paper-note">Fictional accounts · Local replay</div>
+        ${how(`<p>Checking starts at ${dollars(OPENING)} and pays ${HISTORY.map(([note,cents]) => note+' '+dollars(cents)).join(', ')}.
+        Jo tries to pay the Cafe with key A and gets no reply.</p>`, `<a href="${java}" target="_blank" rel="noopener">Java transfer</a>
+          <a href="${listSource}" target="_blank" rel="noopener">Java history</a>
+          <button id="pages-test">Save JUnit test</button>`)}
       </section>
     </div>`
 
@@ -91,7 +88,7 @@ export function renderPages(code, { share, saveTest, java }) {
     }
     const invalid = settings.amount === null
     $('#pages-error').hidden = !invalid
-    $('#share').disabled = $('#share-pages').disabled = $('#pages-test').disabled = invalid
+    $('#share').disabled = $('#pages-test').disabled = invalid
     if (invalid) {
       $('#pages-paid').textContent = 'Check the amount.'
       $('#pages-reason').textContent = 'Showing the last valid run.'
@@ -125,7 +122,7 @@ export function renderPages(code, { share, saveTest, java }) {
     input.removeAttribute('aria-invalid')
     update()
   }
-  $('#share').onclick = $('#share-pages').onclick = () => share(false,run.path)
+  $('#share').onclick = () => share(false,run.path)
   $('#pages-test').onclick = () => saveTest(run)
   update()
 }

@@ -24,25 +24,25 @@ details { margin-bottom: 0 }
 details p { margin-top: 10px; overflow-wrap: anywhere }
 summary { cursor: pointer; color: var(--ink); font-weight: 700 }
 .ledger { color: #535244; border-bottom: 1px dashed #afaa98 }
-.grid { display: grid; align-items: center; grid-template-columns: 10% 20% 29% 21% 20%; width: 100%; min-height: 42px; font: 500 13px var(--mono); text-align: left; letter-spacing: -.04em }
+.grid { display: grid; align-items: center; grid-template-columns: 10% 20% 29% 21% 20%; width: 100%; min-height: 42px; font: 500 13px var(--figures); font-variant-numeric:tabular-nums; text-align: left; letter-spacing: -.04em }
 .grid span:nth-last-child(-n+2) { text-align: right }
 .ledger-entry { border-bottom: 1px solid var(--faint) }
 .ledger-entry:hover, .keys button:hover { background-color: #ffe695 }
-#url { width: 100%; font: 500 14px var(--mono); margin: 2px 0 16px; background: #eeeade; padding: 12px }
+#url { width: 100%; font: 500 14px var(--figures); font-variant-numeric:tabular-nums; margin: 2px 0 16px; background: #eeeade; padding: 12px }
 #challenge { margin-top: 12px }
 #reason { font-size: 14px }
-#embed { display: block; width: 100%; margin-top: 10px; resize: vertical; font: 500 13px var(--mono); background: #eeeade; padding: 10px; border: 0 }
+#embed { display: block; width: 100%; margin-top: 10px; resize: vertical; background: #eeeade; padding: 10px; border: 0 }
 #still { position: absolute; inset: 46% 7% auto; height: 25%; border: 10px solid var(--sheet); background: repeating-linear-gradient(90deg,#232321 0 6%,#494944 6% 7%); border-radius: 16px; box-shadow: 0 12px 0 #c5ac6f,0 15px 30px #641e0040 }
 .flat-machine { position: absolute; inset: -85% 34% -30%; background: #fa5724; padding: 5% 2%; border-radius: 10%; box-shadow: inset -6px -8px 0 #af3515 }
-.flat-machine strong { display: block; padding: 8%; text-align: center; font: 500 clamp(12px,2.6vw,32px) var(--mono); color: #e1f176; background: var(--ink); border-radius: 6px }
-.slip, #still b { position: absolute; inset: 12% auto 12% var(--x); width: 20%; display: grid; place-content: center; background: var(--sheet); font: 500 clamp(12px,2.5vw,28px) var(--mono) }
+.flat-machine strong { display: block; padding: 8%; text-align: center; font: 500 clamp(12px,2.6vw,32px) var(--figures); font-variant-numeric:tabular-nums; color: #e1f176; background: var(--ink); border-radius: 6px }
+.slip, #still b { position: absolute; inset: 12% auto 12% var(--x); width: 20%; display: grid; place-content: center; background: var(--sheet); font: 500 clamp(12px,2.5vw,28px) var(--figures); font-variant-numeric:tabular-nums }
 #still b { left: 76%; background: #90e6a9; color: #114831 }
 @media (min-width: 1600px) {
   body { padding: 0 64px }
 }
 @media (min-width: 921px) and (max-height: 820px) {
   main { padding: 22px 0 }
-  .workbench { max-height: 52svh }
+  .workbench { max-height: 50svh }
   .paper { --pad: 26px }
   .field, .retry { padding: 17px 0 }
 }
@@ -65,7 +65,6 @@ summary { cursor: pointer; color: var(--ink); font-weight: 700 }
   .field { padding: 17px 0 }
   .line { font-size: 16px }
   .timeline { gap: 3px }
-  #now { font-size: 11px; min-width: 85px }
 }
 @media (max-width: 780px) {
   body { padding: 0 5vw 30px; max-width: 620px }
@@ -78,10 +77,8 @@ summary { cursor: pointer; color: var(--ink); font-weight: 700 }
   .intro { padding-top: 24px }
   h1, h1.compact { margin: 6px 0 7px; font-size: min(9.35vw,56px) }
   h1.compact { font-size: min(8.3vw,50px) }
-  .eyebrow { font-size: 11px }
-  .eyebrow::before { width: 24px; height: 10px }
   #hint { font-size: 15px; line-height: 1.3 }
-  .workbench { width: 110%; margin: 2% -5% 0; aspect-ratio: 1.76 }
+  .workbench { width: 110%; margin: 2% -5% 0; aspect-ratio: 1.76; max-height: none }
   .transport { margin-top: -6px; gap: 6px }
   .transport button { width: 38px; height: 38px }
   .timeline button { height: 44px }
@@ -89,7 +86,6 @@ summary { cursor: pointer; color: var(--ink); font-weight: 700 }
   .paper { --pad: 23px }
   .ticket-header { padding-bottom: 12px }
   h2 { font-size: 24px }
-  .barcode { height: 20px }
   .field, .retry { padding: 12px 0 }
   .money { font-size: 18px; padding: 7px 10px }
   .range { margin-top: 2px }
@@ -104,7 +100,6 @@ summary { cursor: pointer; color: var(--ink); font-weight: 700 }
 @media (max-width: 375px) {
   .paper { --pad: 16px }
   nav a { font-size: 13px }
-  .star { width: 14px }
   .row .kbtn { width: 25px }
   .row .money { padding: 5px 2px }
   .status { font-size: 11px; min-width: 60px }

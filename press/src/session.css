@@ -20,7 +20,7 @@
   mask:radial-gradient(circle at 0 50%,transparent 7px,#000 7.5px) left/51% 100% no-repeat,radial-gradient(circle at 100% 50%,transparent 7px,#000 7.5px) right/51% 100% no-repeat }
 .holder h3 { display:flex; align-items:center; gap:6px; margin:0; font-size:clamp(15px,1.2vw,19px); font-weight:800; letter-spacing:-.04em }
 .holder .token { font:800 clamp(34px,3.6vw,56px)/1.05 'DM Sans Variable',Arial,sans-serif; letter-spacing:-.06em }
-.holder p { font:500 clamp(12px,1vw,15px) var(--mono); letter-spacing:-.03em; color:#5d5a4e }
+.holder p { font:500 clamp(12px,1vw,15px) var(--figures); font-variant-numeric:tabular-nums; letter-spacing:-.03em; color:#5d5a4e }
 .holder p.token { color:var(--ink) }
 .holder.keeper { background:var(--sun) }
 .holder.keeper p:not(.token) { color:#4d4522 }
@@ -29,8 +29,8 @@
 .holder.empty { background:#d2d0c4 }
 .holder.acting h3 { text-decoration:underline; text-decoration-thickness:3px; text-underline-offset:4px }
 .holder strong { position:absolute; top:11px; right:12px; padding:0 5px; border:2px solid; border-radius:4px; color:#b13a12;
-  font:500 11px/1.5 var(--mono); text-transform:uppercase; transform:rotate(-4deg) }
-.session-lanes { margin:18px 6px 0 0; font:500 12px var(--mono) }
+  font:500 11px/1.5 var(--figures); font-variant-numeric:tabular-nums; transform:rotate(-4deg) }
+.session-lanes { margin:18px 6px 0 0; font:500 12px var(--figures); font-variant-numeric:tabular-nums }
 .session-lanes .lane { display:flex; align-items:center; gap:14px; height:34px }
 .session-lanes .lane-name { width:20px; font-size:17px; display:grid; place-items:center }
 .session-lanes .rail { position:relative; flex:1; height:100%; margin-right:14px }
@@ -40,13 +40,13 @@
 .session-lanes .hours span:not(.lane-name) { position:absolute; transform:translateX(-50%); color:#d2d0c4 }
 .session-lanes .band { position:absolute; top:12px; height:10px; border-radius:5px; background:#5f9c75 }
 .session-lanes .mark { position:absolute; top:6px; width:22px; height:22px; transform:translateX(-50%); display:grid; place-content:center;
-  border-radius:50%; background:var(--mint); color:var(--ink); font:700 13px var(--mono); transition:transform .16s }
+  border-radius:50%; background:var(--mint); color:var(--ink); font:700 13px var(--figures); font-variant-numeric:tabular-nums; transition:transform .16s }
 .session-lanes .mark:is(.lost,.refused,.overlap) { background:var(--orange) }
 .session-lanes .mark:is(.idle,.out) { background:#d2d0c4 }
 .session-lanes .mark.chosen { outline:3px solid var(--sheet); outline-offset:1px; transform:translateX(-50%) scale(1.12); z-index:1 }
-.session-board table { margin-top:10px; width:100%; font:500 clamp(14px,1.1vw,17px) var(--mono); border-collapse:collapse; letter-spacing:-.02em }
+.session-board table { margin-top:10px; width:100%; font:500 clamp(14px,1.1vw,17px) var(--figures); font-variant-numeric:tabular-nums; border-collapse:collapse; letter-spacing:-.02em }
 .session-board :is(th,td) { font-weight:500; text-align:left; padding:0 .4em; height:38px; border-bottom:1px dashed #fffdf34d }
-.session-board thead :is(th,td) { height:28px; font-size:.85em; color:#d2d0c4; text-transform:uppercase }
+.session-board thead :is(th,td) { height:28px; font-size:.85em; color:#d2d0c4; }
 .session-board :is(th,td):last-child { text-align:right }
 .session-board tbody td:first-child { color:#d2d0c4 }
 .session-board th button { display:flex; align-items:center; gap:8px; width:100%; min-height:36px; text-align:left; color:var(--mint); font-weight:500; text-decoration:underline; text-decoration-color:#96edb566; text-underline-offset:4px }
@@ -57,7 +57,6 @@
 .session-board td[data-kind=kicked] { color:var(--orange) }
 .session-board td[data-kind=paid] { color:var(--mint) }
 .session-board td[data-kind=idle] { color:#d2d0c4 }
-.session-start { margin-top:22px; font-weight:600; letter-spacing:-.02em }
 #session-reset { background:var(--sun); padding:11px; border-radius:6px; font-size:14px }
 .examples { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:14px }
 .examples button { min-height:44px; border:1.5px solid var(--ink); border-radius:6px; font-size:15px; letter-spacing:-.02em }
@@ -65,7 +64,7 @@
 .session-steps { list-style:none; margin:10px 0 0; padding:0 }
 .session-steps li { display:grid; grid-template-columns:1fr auto; gap:6px 10px; align-items:center; padding:9px 0; border-bottom:1px dashed #1c1b1640 }
 .session-steps .when { display:flex; align-items:center; justify-content:space-between }
-.session-steps output { font:600 17px var(--mono); letter-spacing:-.03em }
+.session-steps output { font:600 17px var(--figures); font-variant-numeric:tabular-nums; letter-spacing:-.03em }
 .session-steps .when button { width:44px; height:40px; border-radius:6px; background:var(--sun); font-size:22px; line-height:1 }
 .session-steps .when button:disabled { background:#e6e2d4; color:#8e8a7c; opacity:1 }
 .session-steps .keys button { width:52px; height:40px; border-radius:5px; font-size:19px; display:grid; place-content:center }
@@ -80,11 +79,9 @@
 #session-stage .choice { padding:3px; gap:3px; margin-top:9px }
 #session-stage .choice button { flex:1; min-height:44px; border-radius:5px; font-size:15px; letter-spacing:-.02em }
 #session-stage .choice [aria-pressed=true] { background:var(--ink); color:var(--sheet) }
-#session-stage .primary { margin-top:12px }
 #session-stage .buttons { flex-wrap:wrap; column-gap:16px }
 #session-stage .buttons button { min-height:40px }
 #session-stage .buttons a { font-size:14px; font-weight:700; padding:8px 0 }
-#session-stage .paper-note { margin:0 }
 @media (max-width:1200px) { .holder strong { position:static; display:inline-block; transform:none } }
 @media (max-width:1000px) {
   #session-stage { grid-template-columns:minmax(0,1fr) 348px; gap:3vw }
@@ -109,7 +106,6 @@
   .session-board table { margin-top:4px; font-size:min(3.2vw,14px); letter-spacing:-.04em }
   .session-board :is(th,td) { padding:0 .2em; height:44px }
   .session-board th button { min-height:44px; gap:5px }
-  .session-start { font-size:14px; margin-top:14px }
   .session-steps :is(.when button,.keys button,select,.lose) { height:44px }
   #session-stage .buttons button { min-height:44px }
 }

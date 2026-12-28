@@ -11,7 +11,7 @@ test('move a payment across New Year in two time zones and replay a shared run',
   await page.goto('/')
   await expect(page.locator('#month-end')).toBeVisible()
   expect(loaded.some(url => url.includes('months-screen'))).toBe(false)
-  await page.getByRole('link', { name:'Which month did I pay in?' }).click()
+  await page.getByRole('link', { name:/^Midnight/ }).click()
   await expect(page).toHaveURL(/#month\/America\.Toronto,u,x,32\.36$/)
   const title = page.locator('#month-title'), reason = page.locator('#month-reason')
   const screen = name => page.getByRole('region', { name, exact:true })
@@ -125,13 +125,14 @@ test('move a payment across New Year in two time zones and replay a shared run',
   await expect(title).toHaveText('Paid in January. Counted in December.')
 
   const pending = page.waitForEvent('download')
+  await page.locator('.how > summary:visible').click()
   await page.locator('#month-test').click()
   const download = await pending
   expect(download.suggestedFilename()).toBe('PressMonthPostgresTest.java')
   const java = await readFile(await download.path(), 'utf8')
   expect(java).toContain('open(0);')
   expect(java).toContain('pay("2026-12-31T23:00:00Z", 6000, 44000, 6000);')
-  await page.locator('#share-month').click()
+  await page.locator('#share').click()
   const url = await page.locator('#url').inputValue()
   expect(url).toBe(page.url())
   expect(url).toContain('#month/Asia.Tokyo,u,x,80.81')
@@ -156,7 +157,7 @@ test('move a payment across New Year in two time zones and replay a shared run',
 test('a calendar that can’t load says so and leaves the machine working', async ({ page }) => {
   await page.route('**/months-screen*.js', route => route.abort())
   await page.goto('/#month')
-  await expect(page.getByRole('status')).toHaveText('The calendar didn’t load. Reload the page to try again.')
+  await expect(page.locator('#month-stage [role=status]')).toHaveText('The calendar didn’t load. Reload the page to try again.')
   await page.getByRole('link', { name:'Machine', exact:true }).click()
   await expect(page.locator('#ledger')).toBeEnabled()
   await expect(page.locator('#share')).toBeEnabled()

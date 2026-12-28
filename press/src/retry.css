@@ -1,15 +1,13 @@
-#edit-retry { display:none; padding:11px 13px; border-radius:7px; font-size:14px; font-weight:750; text-decoration:none; background:var(--sun) }
-body[data-mode=machine] #edit-retry { display:block }
-body[data-mode=machine] .ticket-header:has(#edit-retry:not([hidden])) .barcode { display:none }
+#reset-retry { background:var(--sun); min-height:44px; padding:0 12px; border-radius:6px; font-size:14px }
 #retry-stage { display:grid; grid-template-columns:minmax(0,1fr) clamp(355px,32vw,450px); gap:6vw; align-items:center; min-height:88svh; padding:32px 0 }
 #retry-title { font-size:clamp(46px,6.3vw,98px) }
 #retry-reason { max-width:36em; min-height:2.8em; font-size:clamp(17px,1.45vw,23px); line-height:1.35; font-weight:550; letter-spacing:-.025em }
 .stubs { display:grid; grid-template-columns:1fr 1fr; margin-top:28px; background:var(--ink); padding:12px 12px 0; border-radius:16px 16px 0 0 }
 .stubs section { display:grid; gap:5px; background:var(--sheet); padding:clamp(17px,2vw,32px); border-radius:9px }
-.stubs .micro { font-size:clamp(11px,1vw,14px); text-transform:uppercase; letter-spacing:.03em }
+.stubs .micro { font-size:clamp(11px,1vw,14px); letter-spacing:.03em }
 .stubs strong { font-size:clamp(36px,4.1vw,66px); letter-spacing:-.07em; line-height:1.25 }
 .stubs b { font-size:clamp(14px,1.32vw,21px); letter-spacing:-.03em }
-.stubs span { border-top:1px solid #1c1b1644; margin-top:14px; padding-top:14px; font:500 clamp(13px,1.16vw,18px) var(--mono) }
+.stubs span { border-top:1px solid #1c1b1644; margin-top:14px; padding-top:14px; font:500 clamp(13px,1.16vw,18px) var(--figures); font-variant-numeric:tabular-nums }
 #retry-stub { border-left:2px dashed var(--ink); background:#a6ecc1 }
 #retry-stub:is([data-result=conflict],[data-result=short]) { background:#ff9674 }
 #retry-stub[data-result=paid] { background:var(--sun) }
@@ -22,8 +20,7 @@ body[data-mode=machine] .ticket-header:has(#edit-retry:not([hidden])) .barcode {
 #retry-stage .money { flex:1; background:var(--sheet); padding:5px 9px; font-size:17px }
 #penny { background:var(--sun) }
 #share-retry { margin-top:16px }
-#retry-stage .paper-note { margin:0 }
-.retry-table { width:100%; margin-top:20px; font:500 clamp(11px,3.1vw,15px) var(--mono); border-collapse:collapse; text-align:right }
+.retry-table { width:100%; margin-top:20px; font:500 clamp(11px,3.1vw,15px) var(--figures); font-variant-numeric:tabular-nums; border-collapse:collapse; text-align:right }
 .retry-table th:first-child { text-align:left }
 .retry-table :is(th,td) { padding:12px 0; border-bottom:1px solid var(--faint) }
 @media (max-width:1040px) {
@@ -47,5 +44,4 @@ body[data-mode=machine] .ticket-header:has(#edit-retry:not([hidden])) .barcode {
   .stubs b, .stubs span, .retry-sum, .retry-sum button, #retry-stage .buttons button { font-size:13px }
   .stubs .micro { font-size:10px }
   #retry-stage .keys button { font-size:13px }
-  #edit-retry { padding-inline:7px }
 }

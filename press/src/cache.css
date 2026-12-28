@@ -10,7 +10,7 @@
   border-radius:22px; box-shadow:0 6px #a35b1b
 }
 .cache-verdict { display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin-bottom:14px;
-  font:500 clamp(13px,1.1vw,17px) var(--mono); text-transform:uppercase; color:#d2d0c4 }
+  font:500 clamp(13px,1.1vw,17px) var(--figures); font-variant-numeric:tabular-nums; color:#d2d0c4 }
 .cache-verdict strong { font:800 clamp(26px,2.9vw,46px) 'DM Sans Variable',Arial,sans-serif; letter-spacing:-.05em; text-transform:none; color:var(--mint) }
 .cache-verdict [data-kind=match]::before { content:'✓ '; font-size:.7em }
 .cache-verdict [data-kind=differs] { color:var(--orange) }
@@ -19,21 +19,21 @@
 .dash-card { position:relative; padding:12px 14px 34px; border-radius:8px; background:var(--sheet); color:var(--ink); min-width:0 }
 .dash-card.behind { background:repeating-linear-gradient(135deg,#ffe2d4 0 8px,#fff1e8 8px 16px) }
 .dash-card h3 { font-size:clamp(18px,1.6vw,24px); font-weight:800; letter-spacing:-.04em }
-.dash-card h3 span { display:block; font:500 12px var(--mono); letter-spacing:0; color:#5d5a4e; text-transform:uppercase }
+.dash-card h3 span { display:block; font:500 12px var(--figures); font-variant-numeric:tabular-nums; letter-spacing:0; color:#5d5a4e; }
 .dash-card p { display:flex; flex-wrap:wrap; justify-content:space-between; gap:0 .5em; margin-top:6px;
-  padding-top:6px; border-top:1px dashed #1c1b1640; font:500 clamp(12px,1vw,15px) var(--mono); letter-spacing:-.03em }
+  padding-top:6px; border-top:1px dashed #1c1b1640; font:500 clamp(12px,1vw,15px) var(--figures); font-variant-numeric:tabular-nums; letter-spacing:-.03em }
 .dash-card p span { color:#5d5a4e }
 .dash-card p b { font-weight:600 }
 .dash-card .dash-total b { font:800 clamp(22px,2.1vw,32px) 'DM Sans Variable',Arial,sans-serif; letter-spacing:-.05em }
 .dash-card .dash-live { background:#96edb575; margin-inline:-6px; padding-inline:6px; border-radius:4px }
 .dash-card em, .dash-card strong {
   position:absolute; bottom:9px; padding:0 5px; border:2px solid; border-radius:4px;
-  font:500 11px/1.5 var(--mono); font-style:normal; text-transform:uppercase
+  font:500 11px/1.5 var(--figures); font-variant-numeric:tabular-nums; font-style:normal;
 }
 .dash-card em { left:12px }
 .dash-card strong { bottom:auto; top:10px; right:10px; color:#b13a12; transform:rotate(-4deg) }
 .dash-card i, .cache-track i { font-style:normal }
-.cache-track { position:relative; margin:18px 10px 4px; font:500 12px var(--mono) }
+.cache-track { position:relative; margin:18px 10px 4px; font:500 12px var(--figures); font-variant-numeric:tabular-nums }
 .cache-track .lane { position:relative }
 .cache-track .marks { height:30px }
 .cache-track .bands { height:26px }
@@ -51,9 +51,9 @@
 .cache-track .mark.skipped { text-decoration:line-through }
 .cache-track .mark.look { background:var(--sun); min-width:22px; text-align:center }
 .cache-track .mark:is(.repeat,.skipped,.short,.refused) { background:#d2d0c4 }
-.cache-board table { margin-top:12px; width:100%; font:500 clamp(14px,1.15vw,18px) var(--mono); border-collapse:collapse }
+.cache-board table { margin-top:12px; width:100%; font:500 clamp(14px,1.15vw,18px) var(--figures); font-variant-numeric:tabular-nums; border-collapse:collapse }
 .cache-board :is(th,td) { font-weight:500; text-align:left; padding:.5em .5em; border-bottom:1px dashed #fffdf34d }
-.cache-board thead { font-size:.85em; color:#d2d0c4; text-transform:uppercase }
+.cache-board thead { font-size:.85em; color:#d2d0c4; }
 .cache-board :is(th,td):last-child { text-align:right }
 .cache-board tbody td:first-child { color:#d2d0c4 }
 .cache-board th[scope=row] { color:var(--mint) }
@@ -61,13 +61,12 @@
 .cache-board td[data-kind] { color:var(--sheet) }
 .cache-board td:is([data-kind=short],[data-kind=refused]) { color:var(--orange) }
 .cache-board td[data-kind=skipped] { color:#d2d0c4 }
-.cache-start { margin-top:22px; font-weight:600; letter-spacing:-.02em }
 .cache-start + .cache-start { margin-top:10px }
 #cache-reset { background:var(--sun); padding:11px; border-radius:6px; font-size:14px }
 .cache-steps { margin-top:14px }
 .cache-step { gap:8px; padding:4px 0; border-bottom:1px dashed #1c1b1640 }
 .cache-step span { flex:1; font-weight:650; font-size:17px; letter-spacing:-.03em }
-.cache-step output { min-width:3.2em; text-align:center; font:600 17px var(--mono) }
+.cache-step output { min-width:3.2em; text-align:center; font:600 17px var(--figures); font-variant-numeric:tabular-nums }
 .cache-step button { width:44px; height:44px; border-radius:6px; background:var(--sun); font-size:22px; font-weight:700; line-height:1 }
 .cache-step button:disabled { background:#e6e2d4; color:#8e8a7c; cursor:default }
 #cache-stage .field > p { font-weight:650; font-size:17px; letter-spacing:-.03em }
@@ -76,8 +75,6 @@
 #cache-stage .choice [aria-pressed=true] { background:var(--ink); color:var(--sheet) }
 #cache-stage .buttons { flex-wrap:wrap; column-gap:16px }
 #cache-stage .buttons a { font-size:14px; font-weight:700; padding:8px 0 }
-#cache-stage .primary { margin-top:18px }
-#cache-stage .paper-note { margin:0 }
 @media (max-width:1000px) {
   #cache-stage { grid-template-columns:minmax(0,1fr) 348px; gap:3vw }
   .cache-board :is(th,td) { padding:.5em .2em }
@@ -112,12 +109,10 @@
   .cache-track .band { padding:0 4px }
   .cache-board table { margin-top:6px; font-size:min(3.25vw,15px); letter-spacing:-.025em }
   .cache-board :is(th,td) { padding:.43em .25em }
-  .cache-start { font-size:14px; margin-top:14px }
   .cache-steps { margin-top:8px }
   .cache-step { padding:2px 0 }
   .cache-step span, .cache-step output { font-size:16px }
   #cache-stage .choice { margin-top:7px }
-  #cache-stage .primary { margin-top:12px }
 }
 @media (max-width:380px) {
   #cache-stage h2 { font-size:21px }

@@ -1,4 +1,5 @@
 import './offers.css'
+import { how } from './how.js'
 import { dollars } from './tape.js'
 import { ANSWERS, EXAMPLES, MAX_OFFERS, MAX_STEPS, OPENINGS, PRICE, TOP_UP, TTL, clock, explain, headline, outcome, readOffers, trackOffers } from './offers.js'
 import { offersJunit } from './offers-export.js'
@@ -55,7 +56,6 @@ export function renderOffers(code, { share, java }) {
   const past = []
   $('#confirm-stage').innerHTML = `
     <section>
-      <div class="eyebrow">Second thoughts · AI offer</div>
       <h1 id="offers-title" aria-live="polite"></h1>
       <p id="offers-reason" aria-live="polite"></p>
       <p class="offers-how">The AI can only make an offer. You answer for Jo. Tap Yes or No.</p>
@@ -70,7 +70,7 @@ export function renderOffers(code, { share, java }) {
         <div class="bank-side" role="region" aria-label="The bank"><h2>The bank</h2>
           <div class="wire"></div><div class="totals"></div><div class="till"></div></div>
       </div>
-      <p class="offers-start">No model runs here, so every offer is the same. FinanceFlow has no screen for this yet. The buttons stand in for its confirm and reject calls.</p>
+      <p class="honest">FinanceFlow has no screen for this yet.</p>
     </section>
     <div class="paper-shadow">
       <section class="paper" aria-label="What happened">
@@ -80,12 +80,10 @@ export function renderOffers(code, { share, java }) {
         <div class="offer-foot"><p class="offer-note"></p><button id="offers-clear">Start over</button></div>
         <div class="field"><p id="opening-label">Checking starts with</p>
           <div role="group" aria-labelledby="opening-label" class="keys choice" id="offers-opening">${OPENINGS.map(cents => `<button value="${cents}">${dollars(cents)}</button>`).join('')}</div></div>
-        <button id="share-offers" class="primary">Share this run <span>↗</span></button>
-        <div class="buttons"><a href="${blob(facts.confirmStart, facts.confirmEnd)}" target="_blank" rel="noopener">Java yes ↗</a>
-          <a href="${blob(facts.rejectStart, facts.rejectEnd)}" target="_blank" rel="noopener">Java no ↗</a>
-          <a href="${java}" target="_blank" rel="noopener">Java transfer ↗</a>
-          <button id="offers-test">Save JUnit test ↓</button></div>
-        <div class="paper-note">Fictional accounts · Local replay</div>
+        ${how(`<p>No model runs here, so every offer is the same. The buttons stand in for its confirm and reject calls.</p>`, `<a href="${blob(facts.confirmStart, facts.confirmEnd)}" target="_blank" rel="noopener">Java yes</a>
+          <a href="${blob(facts.rejectStart, facts.rejectEnd)}" target="_blank" rel="noopener">Java no</a>
+          <a href="${java}" target="_blank" rel="noopener">Java transfer</a>
+          <button id="offers-test">Save JUnit test</button>`)}
       </section>
     </div>`
 
@@ -148,7 +146,7 @@ export function renderOffers(code, { share, java }) {
     if ($('#offers-undo').disabled) $('.offer-steps [aria-pressed=true]').focus({ preventScroll:true })
   }
   $('#share').disabled = false
-  $('#share').onclick = $('#share-offers').onclick = () => share(false, run.path)
+  $('#share').onclick = () => share(false, run.path)
   $('#offers-test').onclick = () => download(run)
   choose(answer)
   update()

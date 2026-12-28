@@ -10,7 +10,7 @@
   border-radius:22px; box-shadow:0 6px #a35b1b
 }
 .retry-reply { display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin-bottom:14px;
-  font:500 clamp(13px,1.1vw,17px) var(--mono); text-transform:uppercase; color:#d2d0c4 }
+  font:500 clamp(13px,1.1vw,17px) var(--figures); font-variant-numeric:tabular-nums; color:#d2d0c4 }
 .retry-reply strong { font:800 clamp(26px,2.9vw,46px) 'DM Sans Variable',Arial,sans-serif; letter-spacing:-.05em; text-transform:none; color:var(--mint) }
 .retry-reply [data-kind=missing], .retry-reply [data-kind=short], .retry-reply [data-kind=refused] { color:var(--orange) }
 .retry-reply [data-kind=missing]::before { content:'✕ '; font-size:.7em }
@@ -24,19 +24,18 @@
 .closed-balances strong { display:block; font-size:clamp(28px,3vw,48px); line-height:1.1; letter-spacing:-.06em }
 .stamp {
   display:block; width:fit-content; margin-top:4px; padding:0 6px; border:2px solid; border-radius:4px;
-  font:500 12px/1.5 var(--mono); text-transform:uppercase; transform:rotate(-4deg)
+  font:500 12px/1.5 var(--figures); font-variant-numeric:tabular-nums; transform:rotate(-4deg)
 }
 #sam-checking.is-closed { background:repeating-linear-gradient(135deg,#ff8759 0 9px,#f37a4c 9px 18px) }
-.closed-board table { margin-top:14px; width:100%; font:500 clamp(14px,1.23vw,20px) var(--mono); border-collapse:collapse }
+.closed-board table { margin-top:14px; width:100%; font:500 clamp(14px,1.23vw,20px) var(--figures); font-variant-numeric:tabular-nums; border-collapse:collapse }
 .closed-board :is(th,td) { font-weight:500; text-align:left; padding:.6em .5em; border-bottom:1px dashed #fffdf34d }
-.closed-board thead { font-size:.85em; color:#d2d0c4; text-transform:uppercase }
+.closed-board thead { font-size:.85em; color:#d2d0c4; }
 .closed-board :is(th,td):nth-last-child(-n+2) { text-align:right }
 .closed-board th[scope=row] { color:var(--mint) }
 .closed-board .sam { background:#ff875921 }
 .closed-board .sam th { color:var(--orange) }
 .closed-board td[data-kind] { color:var(--sheet) }
 .closed-board td[data-kind=missing], .closed-board td[data-kind=short], .closed-board td[data-kind=refused], .closed-board td[data-kind=open] { color:var(--orange) }
-.closed-start { margin-top:22px; font-weight:600; letter-spacing:-.02em }
 #closed-reset { background:var(--sun); padding:11px; border-radius:6px; font-size:14px }
 #closed-stage .field > p { font-weight:650; font-size:17px; letter-spacing:-.03em }
 #closed-stage .choice { padding:3px; gap:3px; margin-top:12px }
@@ -44,8 +43,6 @@
 #closed-stage .choice [aria-pressed=true] { background:var(--ink); color:var(--sheet) }
 #closed-stage .buttons { flex-wrap:wrap; column-gap:16px }
 #closed-stage .buttons a { font-size:14px; font-weight:700; padding:8px 0 }
-#closed-stage .primary { margin-top:18px }
-#closed-stage .paper-note { margin:0 }
 @media (max-width:1000px) {
   #closed-stage { grid-template-columns:minmax(0,1fr) 348px; gap:3vw }
   .closed-board :is(th,td) { padding:.6em .2em }
@@ -67,9 +64,7 @@
   .stamp { font-size:10px; padding:0 4px }
   .closed-board table { margin-top:6px; font-size:min(3.25vw,15px); letter-spacing:-.025em }
   .closed-board :is(th,td) { padding:.43em .25em }
-  .closed-start { font-size:14px; margin-top:14px }
   #closed-stage .choice { margin-top:7px }
-  #closed-stage .primary { margin-top:12px }
 }
 @media (max-width:380px) {
   #closed-stage h2 { font-size:21px }

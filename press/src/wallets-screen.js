@@ -1,4 +1,5 @@
 import './wallets.css'
+import { how } from './how.js'
 import { dollars, labels, parseAmount, OPENING } from './tape.js'
 import { readWallets, twoWallets } from './wallets.js'
 
@@ -32,7 +33,6 @@ export function renderWallets(code, { share, saveTest, java }) {
       aria-describedby="wallet-error" value="${dollars(settings[id]).slice(1)}"></span></div>`
   $('#wallets-stage').innerHTML = `
     <section>
-      <div class="eyebrow">Two wallets · Three tries</div>
       <div aria-live="polite" aria-atomic="true">
         <h1 id="jo-paid"></h1>
         <p id="wallet-reason"></p>
@@ -46,9 +46,7 @@ export function renderWallets(code, { share, saveTest, java }) {
           <tbody></tbody>
         </table>
       </div>
-      <p class="wallet-start">Jo starts at $0. Sam starts at ${dollars(OPENING)}. Sam’s key A is separate from Jo’s.
-        In FinanceFlow’s app, paying again after a no starts a new payment with a new key.</p>
-      <a class="next-experiment" href="#closed">What if Sam closes the account before Jo retries? →</a>
+      <a class="next-experiment" href="#closed">What if Sam closes the account before Jo retries?</a>
     </section>
     <div class="paper-shadow">
       <section class="paper" aria-label="Payment settings">
@@ -66,10 +64,9 @@ export function renderWallets(code, { share, saveTest, java }) {
           <label for="jo-key">Use key A for Jo’s tries</label>
           <button class="switch" id="jo-key" role="switch" aria-label="Use key A for Jo’s tries"></button>
         </div>
-        <button id="share-wallets" class="primary">Share this run <span>↗</span></button>
-        <div class="buttons"><a href="${java}" target="_blank" rel="noopener">Java transfers ↗</a>
-          <button id="wallet-test">Save JUnit test ↓</button></div>
-        <div class="paper-note">Fictional accounts · Local replay</div>
+        ${how(`<p>Jo starts at $0. Sam starts at ${dollars(OPENING)}. Sam’s key A is separate from Jo’s.
+        In FinanceFlow’s app, paying again after a no starts a new payment with a new key.</p>`, `<a href="${java}" target="_blank" rel="noopener">Java transfers</a>
+          <button id="wallet-test">Save JUnit test</button>`)}
       </section>
     </div>`
 
@@ -79,7 +76,7 @@ export function renderWallets(code, { share, saveTest, java }) {
     $('#jo-key').ariaChecked = String(settings.reuse)
     const invalid = settings.amount === null || settings.funding === null
     $('#wallet-error').hidden = !invalid
-    $('#share').disabled = $('#share-wallets').disabled = $('#wallet-test').disabled = invalid
+    $('#share').disabled = $('#wallet-test').disabled = invalid
     if (invalid) {
       $('#jo-paid').textContent = 'Check the amount.'
       $('#wallet-reason').textContent = 'Showing the last valid run.'
@@ -112,7 +109,7 @@ export function renderWallets(code, { share, saveTest, java }) {
     }
     update()
   }
-  $('#share').onclick = $('#share-wallets').onclick = () => share(false,run.path)
+  $('#share').onclick = () => share(false,run.path)
   $('#wallet-test').onclick = () => saveTest(run)
   update()
 }

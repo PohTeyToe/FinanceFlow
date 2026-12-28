@@ -17,8 +17,8 @@ test('move Dashboard reads around a cached summary and replay a shared run', asy
   const earlier = name => page.getByRole('button',{ name:new RegExp('^'+name+' earlier') })
   const rule = page.getByRole('group',{ name:'Jo retries…' })
   const key = page.getByRole('group',{ name:'The retry uses…' })
-  await expect(page.locator('#cache-stage .eyebrow')).toHaveText('Cached total · Before Dec 25, 2026')
-  await expect(page.locator('.cache-start').last()).toContainText('Today a reload adds up Total Balance from the live accounts.')
+  await expect(page.locator('#cache-stage .honest')).toHaveText('This is the Dashboard from before December 25, 2026.')
+  await expect(page.locator('#cache-stage .how')).toContainText('Today a reload adds up Total Balance from the live accounts.')
   await expect(heading).toHaveText('Jo paid the Cafe twice.')
   await expect(reason).toHaveText('The Dashboard at 1:30 still shows the $500 Redis saved at 0:00, so Jo retries. The retry is a second payment. No payment clears the entry. It lasts 3 minutes.')
   await expect(verdict).toHaveText('1 of 3')
@@ -68,7 +68,7 @@ test('move Dashboard reads around a cached summary and replay a shared run', asy
 
   const amount = page.locator('#k-amount')
   await amount.fill('0.001')
-  for (const id of ['share','share-cache','cache-test']) await expect(page.locator('#'+id)).toBeDisabled()
+  for (const id of ['share','cache-test']) await expect(page.locator('#'+id)).toBeDisabled()
   await expect(amount).toHaveAttribute('aria-invalid','true')
   await expect(heading).toHaveText('Check the amount.')
   await amount.fill('300')
@@ -76,6 +76,7 @@ test('move Dashboard reads around a cached summary and replay a shared run', asy
   await expect(reason).toContainText('fails for low funds')
 
   const pending = page.waitForEvent('download')
+  await page.locator('.how > summary:visible').click()
   await page.locator('#cache-test').click()
   const download = await pending
   expect(download.suggestedFilename()).toBe('PressCachePostgresTest.java')
@@ -84,7 +85,7 @@ test('move Dashboard reads around a cached summary and replay a shared run', asy
   expect(java).toContain('TTL_SECONDS = 180;')
   expect(java).toContain('dashboard(false, 20000, 30000, 20000);')
   expect(java).toContain('// 4:00 Jo retries, no key: low funds, no new rows')
-  await page.locator('#share-cache').click()
+  await page.locator('#share').click()
   const url = await page.locator('#url').inputValue()
   expect(url).toBe(page.url())
   expect(url).toContain('#cache/_30000,0.2.6.8.9,0')

@@ -28,7 +28,6 @@ export function raceTrack(key, share, show) {
   const url = 'https://github.com/PohTeyToe/FinanceFlow/blob/'+source.revision+'/press/tests/PressRacePostgresTest.java'
   $('#race-stage').innerHTML = `
     <section class="finish">
-      <div class="eyebrow">PostgreSQL · Photo finish</div>
       <h1 class="compact">${title}</h1>
       <p class="race-tip">${explain[race.mode]}</p>
       <div class="track">
@@ -44,11 +43,11 @@ export function raceTrack(key, share, show) {
         <input type="range" id="race-time" min="0" max="${end}" aria-label="Elapsed call time">
         <span id="returned"></span></div>
       </div>
-      <p class="race-caption">Recorded with fictional accounts · Slowed down · Select a lane to freeze its return.</p>
+      <p class="race-caption">Recorded on PostgreSQL with made-up accounts and slowed down. Tap a lane to freeze it.</p>
     </section>
     <div class="paper-shadow">
       <section class="paper">
-        <div class="ticket-header"><h2>Race report</h2><span class="barcode"></span></div>
+        <div class="ticket-header"><h2>Race report</h2></div>
         <div class="scenes race-modes">${races.map(r=>`<a href="#race/${r.mode}" ${r.mode===race.mode?'aria-current="page"':''}>${names[r.mode]}</a>`).join('')}</div>
         <div class="race-stats">
           <div class="line"><span>Per request</span><b>${dollars(race.amount)}</b></div>
@@ -57,9 +56,9 @@ export function raceTrack(key, share, show) {
           <div class="line"><span>Ledger entries</span><b>${race.rows}</b></div>
         </div>
         <div id="lane-detail" aria-live="polite"></div>
-        <button class="primary" id="inspect-race">Inspect the run <span>↗</span></button>
-        <div class="buttons"><a href="${url}" target="_blank" rel="noopener">Source ↗</a>
-          <button id="save-race">Save trace ↓</button></div>
+        <button class="primary" id="inspect-race">Inspect the run</button>
+        <div class="buttons"><a href="${url}" target="_blank" rel="noopener">Source</a>
+          <button id="save-race">Save trace</button></div>
       </section>
     </div>`
   const nodes = [...document.querySelectorAll('.runner')]

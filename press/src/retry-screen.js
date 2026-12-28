@@ -1,4 +1,5 @@
 import './retry.css'
+import { how } from './how.js'
 import { compare, readRetry } from './retry.js'
 import { dollars, OPENING, parseAmount } from './tape.js'
 
@@ -31,7 +32,6 @@ export function renderRetry(code, { show, share, saveTest, java }) {
   const stage = $('#retry-stage')
   stage.innerHTML = `
     <section class="retry-readout">
-      <div class="eyebrow">Edit a retry · Two requests</div>
       <div aria-live="polite" aria-atomic="true">
         <h1 id="retry-title"></h1>
         <p id="retry-reason"></p>
@@ -42,11 +42,11 @@ export function renderRetry(code, { show, share, saveTest, java }) {
         <section id="retry-stub"><div class="micro" id="retry-label"></div>
           <strong id="retry-paid"></strong><b id="retry-route"></b><span id="retry-ref"></span></section>
       </div>
-      <div class="line retry-sum"><span id="retry-total"></span><button id="balances">Balances ↗</button></div>
+      <div class="line retry-sum"><span id="retry-total"></span><button id="balances">Balances</button></div>
     </section>
     <div class="paper-shadow">
       <section class="paper" aria-label="Second request">
-        <div class="ticket-header"><h2>Second request</h2><span class="barcode"></span></div>
+        <div class="ticket-header"><h2>Second request</h2><button id="reset-retry">Reset</button></div>
         ${choices('note',['Lunch','Dinner'])}
         ${choices('from',['Checking','Savings'])}
         ${choices('to',['Cafe','Market'])}
@@ -55,9 +55,7 @@ export function renderRetry(code, { show, share, saveTest, java }) {
           <button id="penny">+1¢</button></div></div>
         <p id="retry-error" class="error" role="alert" hidden>Enter $0.01 to $999.99 with at most two decimal places.</p>
         ${choices('key',['A','B'])}
-        <button class="primary" id="share-retry">Share this retry <span>↗</span></button>
-        <div class="buttons"><button id="reset-retry">Match first request</button><button id="retry-test">Save JUnit test ↓</button></div>
-        <div class="paper-note">Fictional accounts · <a href="${java}" target="_blank" rel="noopener">Java source</a></div>
+        ${how(`<p>Checking and Savings start at ${dollars(OPENING)} each. Every edit runs both requests again.</p>`, `<a href="${java}" target="_blank" rel="noopener">Java transfer</a><button id="retry-test">Save JUnit test</button>`)}
       </section>
     </div>`
   const amount = $('#retry-amount')
@@ -70,7 +68,7 @@ export function renderRetry(code, { show, share, saveTest, java }) {
     amount.setAttribute('aria-invalid',String(invalid))
     $('#retry-error').hidden = !invalid
     $('#penny').disabled = invalid || retry.amount === 99999
-    for (const id of ['share','share-retry','retry-test','balances']) $('#'+id).disabled = invalid
+    for (const id of ['share','retry-test','balances']) $('#'+id).disabled = invalid
     if (invalid) {
       $('#retry-title').textContent = 'Check the amount.'
       $('#retry-reason').textContent = 'The receipts below show the last valid pair of requests.'
@@ -99,7 +97,7 @@ export function renderRetry(code, { show, share, saveTest, java }) {
   amount.oninput = update
   $('#penny').onclick = () => setAmount(retry.amount+1)
   $('#reset-retry').onclick = () => { Object.assign(retry,first); setAmount(first.amount) }
-  $('#share').onclick = $('#share-retry').onclick = () => share(false,run.path)
+  $('#share').onclick = () => share(false,run.path)
   $('#retry-test').onclick = () => saveTest(run)
   $('#balances').onclick = () => {
     const [a,b] = run.events
@@ -108,7 +106,7 @@ export function renderRetry(code, { show, share, saveTest, java }) {
       <tbody>${[['Checking','wallet',OPENING],['Savings','savings',OPENING],['Cafe','till',0],['Market','market',0]]
         .map(([name,field,start]) => `<tr><th>${name}</th><td>${dollars(start)}</td>
           <td>${dollars(a[field])}</td><td>${dollars(b[field])}</td></tr>`).join('')}</tbody></table>
-      <p class="description">Each edit runs both requests again in memory. A payment adds a debit and a credit. A copy or refusal adds neither.</p>`)
+      <p class="description">A payment adds a debit and a credit. A copy or refusal adds neither.</p>`)
   }
   setAmount(retry.amount)
 }

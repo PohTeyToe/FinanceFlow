@@ -1,4 +1,5 @@
 import './months.css'
+import { how } from './how.js'
 import { dollars } from './tape.js'
 import { CITIES, DECEMBER, EXAMPLES, JANUARY, LAST, MIDNIGHT, MONTHS, NAMES, RETRIES, SERVERS, STEPS, cityOf, date, explain, headline, listed, meaning, offsetOf, place, readMonths, stepsOf, time, trackMonths, withRetry } from './months.js'
 import { monthsJunit } from './months-export.js'
@@ -68,7 +69,6 @@ export function renderMonths(code, { share, java }) {
       <div role="group" aria-labelledby="${id}-label" class="keys choice" id="${id}">${Object.entries(options).map(([value, text]) => `<button value="${value}">${text}</button>`).join('')}</div>${hint}</div>`
   $('#month-stage').innerHTML = `
     <section>
-      <div class="eyebrow">Month end · Dec 31, 2026</div>
       <h1 id="month-title" aria-live="polite"></h1>
       <p id="month-reason" aria-live="polite"></p>
       <div class="month-board">
@@ -83,10 +83,7 @@ export function renderMonths(code, { share, java }) {
         <p class="meaning"></p>
         <div class="screens"></div>
       </div>
-      <p class="month-start">FinanceFlow stores the exact moment of every payment, and that part is right. The month depends on whose midnight you use.
-        The Dashboard files payments by UTC midnight, and the server’s clock decides which month is “this month”.
-        The chart uses the server’s clock. FinanceFlow’s Docker setup runs it on UTC.</p>
-      <a class="next-experiment" href="#spending">What counts as spending at all? →</a>
+      <a class="next-experiment" href="#spending">What counts as spending at all?</a>
     </section>
     <div class="paper-shadow">
       <section class="paper" aria-label="Clocks and retry">
@@ -98,12 +95,12 @@ export function renderMonths(code, { share, java }) {
         ${group('month-server', 'The server’s clock runs on…', SERVERS)}
         ${group('month-retry', 'The first reply is lost. Jo retries…', RETRIES,
           '<p class="hint">Key A was on the first payment. Using it again tells the bank this is the same one.</p>')}
-        <button id="share-month" class="primary">Share this run <span>↗</span></button>
-        <div class="buttons"><a href="${blob(facts.service, facts.summaryStart, facts.summaryEnd)}" target="_blank" rel="noopener">Java month ↗</a>
-          <a href="${blob(facts.repository, facts.sqlStart, facts.sqlEnd)}" target="_blank" rel="noopener">Chart SQL ↗</a>
-          <a href="${java}" target="_blank" rel="noopener">Java transfer ↗</a>
-          <button id="month-test">Save JUnit test ↓</button></div>
-        <div class="paper-note">Fictional accounts · Local replay</div>
+        ${how(`<p>FinanceFlow stores the exact moment of every payment, and that part is right. The month depends on whose midnight you use.
+        The Dashboard files payments by UTC midnight, and the server’s clock decides which month is “this month”.
+        The chart uses the server’s clock. FinanceFlow’s Docker setup runs it on UTC.</p>`, `<a href="${blob(facts.service, facts.summaryStart, facts.summaryEnd)}" target="_blank" rel="noopener">Java month</a>
+          <a href="${blob(facts.repository, facts.sqlStart, facts.sqlEnd)}" target="_blank" rel="noopener">Chart SQL</a>
+          <a href="${java}" target="_blank" rel="noopener">Java transfer</a>
+          <button id="month-test">Save JUnit test</button>`)}
       </section>
     </div>`
 
@@ -168,7 +165,7 @@ export function renderMonths(code, { share, java }) {
   for (const b of $('#month-stage .examples').children) b.onclick = () => change(readMonths(EXAMPLES[b.textContent]))
   $('.month-now').onclick = () => $('#month-title').scrollIntoView({ block:'start' })
   $('#share').disabled = false
-  $('#share').onclick = $('#share-month').onclick = () => share(false, run.path)
+  $('#share').onclick = () => share(false, run.path)
   $('#month-test').onclick = () => download(run)
   update()
 }

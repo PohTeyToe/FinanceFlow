@@ -6,7 +6,7 @@ test('answer the assistant’s offers, lose the bank’s reply and replay a shar
   page.on('pageerror', error => errors.push(error.message))
   await page.emulateMedia({ reducedMotion:'reduce' })
   await page.goto('/')
-  await page.getByRole('link', { name:'Can I take back a yes to the AI?' }).click()
+  await page.getByRole('link', { name:/^Offer/ }).click()
   await expect(page).toHaveURL(/#confirm\/500,y1x,n1$/)
   const title = page.locator('#offers-title'), reason = page.locator('#offers-reason')
   const bank = page.getByRole('region', { name:'The bank' }), app = page.getByRole('region', { name:'Jo’s app' })
@@ -66,7 +66,7 @@ test('answer the assistant’s offers, lose the bank’s reply and replay a shar
   await expect(results.nth(1)).toHaveText('Paid $60')
   await button('$40').click()
 
-  await page.getByRole('button', { name:'Share this run' }).click()
+  await page.locator('#share').click()
   const url = await page.locator('#url').inputValue()
   expect(url).toMatch(/#confirm\/40,y1,m,y1,a,y2$/)
   await expect(page.locator('#embed')).toHaveValue(new RegExp(url.replace(/[?]/g, '\\?')))
@@ -77,7 +77,8 @@ test('answer the assistant’s offers, lose the bank’s reply and replay a shar
   await shared.close()
 
   const saved = page.waitForEvent('download')
-  await button('Save JUnit test ↓').click()
+  await page.locator('.how > summary:visible').click()
+  await button('Save JUnit test').click()
   const file = await saved
   expect(file.suggestedFilename()).toBe('PressConfirmPostgresTest.java')
   expect(await readFile(await file.path(), 'utf8')).toContain('// confirm/40,y1,m,y1,a,y2')

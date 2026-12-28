@@ -14,11 +14,15 @@ Give the visitor the controls to a working miniature bank. One switch should ans
 
 ## Voice and design
 
-Playful, mechanical, exact. A curious visitor is leaning over a brightly lit tabletop at a science museum. They should be able to touch the machine before reading a word. Use bold ink on warm yellow, orange enamel, ivory paper and green notes. Each stroke of the press explains one result. The receipt must still explain it with motion off.
+Playful, mechanical, exact. A curious visitor is leaning over a brightly lit tabletop at a science museum. They should be able to touch the machine before reading a word. Use bold ink on warm yellow, orange enamel, ivory paper and green notes. Each stroke of the press explains one result. The visitor's hand causes it: the key, the plug and the belt are real controls, and the slip has a plain button for each. The receipt must still explain it with motion off.
+
+## Words
+
+At most 40 on the first screen at 1440 by 900, not counting amounts. `tests/machine.spec.js` counts them. One line of small print per screen, with the method and its limits behind How it works. Never drop a limit, move it there. If a screen shows something FinanceFlow doesn't do, say so next to it.
 
 ## What to avoid
 
-A wall of telemetry, decorative machinery with no connection to the ledger, a sales page, an account signup. No invented traffic or timers pretending to be bank latency.
+Small labels above headlines, capitals or typewriter type as decoration, arrows after links, anything that moves while nobody touches it. A wall of telemetry, decorative machinery with no connection to the ledger, a sales page, an account signup. No invented traffic or timers pretending to be bank latency.
 
 ## Access
 

@@ -20,22 +20,19 @@
   background:repeating-linear-gradient(116deg,var(--ink) 0 3px,transparent 3px 6px)
 }
 .balances strong { display:block; font-size:clamp(33px,3.6vw,58px); line-height:1.1; letter-spacing:-.06em }
-.wallet-board table { margin-top:14px; width:100%; font:500 clamp(14px,1.23vw,20px) var(--mono); border-collapse:collapse }
+.wallet-board table { margin-top:14px; width:100%; font:500 clamp(14px,1.23vw,20px) var(--figures); font-variant-numeric:tabular-nums; border-collapse:collapse }
 .wallet-board :is(th,td) { font-weight:500; text-align:left; padding:.6em .5em; border-bottom:1px dashed #fffdf34d }
-.wallet-board thead { font-size:.85em; color:#d2d0c4; text-transform:uppercase }
+.wallet-board thead { font-size:.85em; color:#d2d0c4; }
 .wallet-board :is(th,td):nth-last-child(-n+2) { text-align:right }
 .wallet-board th[scope=row] { color:var(--mint) }
 .wallet-board .incoming { background:#ff875921 }
 .wallet-board .incoming th { color:var(--orange) }
-.wallet-start { margin-top:22px; font-weight:600; letter-spacing:-.02em }
 #wallet-reset { background:var(--sun); padding:11px; border-radius:6px; font-size:14px }
 #when { font-weight:650; font-size:17px; letter-spacing:-.03em }
 #timing { padding:3px; gap:3px; margin-top:12px }
 #timing button { flex:1; min-height:44px; border-radius:5px; font-size:15px }
 #timing [aria-pressed=true] { background:var(--ink); color:var(--sheet) }
 #wallets-stage .buttons a { font-size:14px; font-weight:700 }
-#wallets-stage .paper-note { margin:0 }
-.next-experiment { display:inline-block; margin-top:10px; padding:10px 0; font-weight:750; letter-spacing:-.02em }
 #jo-key { cursor:pointer }
 @media (max-width:1000px) {
   #wallets-stage { grid-template-columns:minmax(0,1fr) 348px; gap:3vw }
@@ -55,7 +52,6 @@
   .balances strong { font-size:28px }
   .wallet-board table { margin-top:6px; font-size:min(3.25vw,15px); letter-spacing:-.025em }
   .wallet-board :is(th,td) { padding:.43em .25em }
-  .wallet-start { font-size:14px; margin-top:14px }
   #timing { margin-top:7px }
 }
 @media (max-width:380px) {
