@@ -138,6 +138,7 @@ export class View {
         c.fillStyle = ink.red; c.fillRect(0, 0, s, s);
         c.fillStyle = ink.darkRed; c.fillRect(0, s - b, s, b); c.fillRect(s - b, 0, b, s);
         c.fillRect(0, s * .2, s, s * .035); c.fillRect(0, s * .78, s, s * .035);
+        c.fillStyle = ink.brick; c.fillRect(0, s * .235, s - b, s * .545); // a long amount is small, so it stands on the darker red
         c.fillStyle = ink.cream; c.textAlign = 'center'; c.textBaseline = 'middle';
         let size = s * .47;
         do c.font = `800 ${size}px Archivo, "DM Sans", sans-serif`; while (c.measureText(label).width > s * .86 && (size *= .92) > 6);

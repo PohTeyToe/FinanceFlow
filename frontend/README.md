@@ -22,6 +22,9 @@ A tug carries one crate across the harbour. The film goes through three rounds: 
 `src/harbour/payment.ts` holds the one idea behind the page. A payment is made when somebody presses Send. It owns its key, amount, accounts and state (ready, sent, lost, refused, settled) until it is finished. Headline, button, counter, balances, crate and the text for screen readers are only read from it. The film's payments are other objects with a ledger of their own, so they can't reach a visitor's.
 
 - However often somebody presses, it stays the same payment with the same key. After it is finished, only **New payment** starts another one. Going Forward to the form doesn't.
+- A press only pays from a form that was opened in this tab after the last payment had ended, no matter which tab, reload or sign-in that one came from. The form carries the journal's revision from the moment it was opened. The page checks it, and the queue checks it again under the lock that all tabs share.
+- The press itself writes the payment into the journal. Only the request follows, two frames later, so a page that closes in between leaves a key to ask about. A payment is called unsent only if its request never left. Otherwise a missing answer stays unknown.
+- The page works out new balances only for a payment it sent itself. For one it found, from another tab, a reload or a sign-in, the piers show what the bank last said.
 - Between the press and the answer the balance pales, a question mark stands beside it and the counter says **? payments**. That is what the sender knows, although the bank may have the money.
 - In the sample the harbour is the network (`src/demo/wire.ts`): the request reaches the sample bank when the crate has crossed, and the answer comes back with the tug or the light. **Stop the money** and **Stop the reply** hold up either.
 - In the normal build there is no film and no fog to put up. The far pier stays in fog until the bank has answered.

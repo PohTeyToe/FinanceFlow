@@ -452,4 +452,58 @@ describe('one payment on the first page', () => {
     expect(document.documentElement.dataset.own).toBe('elsewhere');
     expect(headline()).toBe('$40 arrived.You paid once.');
   });
+
+  test('signing in again after the bank was paid shows its balance, not another subtraction', async () => {
+    await openApp(bank, '/dashboard');
+    await ownAmount('40');
+    const release = holdAnswer();
+    await hammer(1);
+    await openApp(bank, '/dashboard');
+    const near = () => document.querySelector('.purse.near')!.textContent;
+    await waitFor(() => expect(near()).toContain('$5,380.50'));
+    await release();
+    await screen.findByText(/Your \$40.00 transfer went through/);
+    await wait(500);
+    expect(near()).toContain('$5,380.50');
+  });
+
+  test('when the saved data is gone before the reply, the page doesn’t claim that no money moved', async () => {
+    await openApp(bank, '/dashboard');
+    await ownAmount('27.5');
+    const release = holdAnswer();
+    await hammer(1);
+    expect(bank.made('Robin')).toBe(1);
+    localStorage.clear();
+    await release();
+    await wait(3000);
+    expect(screen.queryByText(/No money moved|wasn’t (sent|made)|Nothing was sent/)).toBeNull();
+    expect(headline()).toBe('No reply from the bank.Did the $27.50 go?');
+    expect(document.querySelector('.count')!.textContent).toBe('1 press · ? payments');
+  });
+
+  test('a press is written down before anything is sent', async () => {
+    await openApp(bank, '/dashboard');
+    await ownAmount('27.5');
+    act(() => { send().click(); });
+    expect(outstanding()).toMatchObject([{ userId: 'id-Robin', action: 'transfer', amount: 27.5, accountId: CHECKING, toAccountId: SAVINGS }]);
+    expect(bank.keys).toHaveLength(0);
+    const [{ key }] = outstanding();
+    await wait(500);
+    expect(bank.keys).toEqual([key]);
+    expect(outstanding()).toEqual([]);
+  });
+
+  test.each([0, 1])('with %i accounts nobody else’s money stands on the piers', async (count) => {
+    const handle = bank.handle;
+    bank.handle = (path, ...rest) => {
+      const reply = handle(path, ...rest);
+      return path === '/accounts' ? { ...reply, data: (reply.data as unknown[]).slice(0, count) } : reply;
+    };
+    await openApp(bank, '/dashboard');
+    await screen.findByRole('button', { name: /first account|second account/ });
+    const piers = [...document.querySelectorAll('.purse')].map(purse => purse.textContent);
+    expect(piers[0]).toContain(count ? '$5,420.50' : '');
+    expect(piers.join()).not.toMatch(/You|Sam|\$1,000/);
+    expect(piers[1]).toBe('');
+  });
 });

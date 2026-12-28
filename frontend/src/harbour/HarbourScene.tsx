@@ -114,6 +114,8 @@ export default function HarbourScene({ harbour, piers, mine, disabled, slip, tot
   // stays where it is, but a payment somebody sends still gets where it is going.
   const picture = (act: () => void) => { act(); if (!moving) stand(); };
   const stand = () => {
+    // Never stop between two payments, with one still written on the quay and the other already coming in.
+    if (harbour.turning) harbour.settle(() => !harbour.turning, 1);
     if (calm || !harbour.filming) harbour.settle(() => harbour.resting);
     view?.draw(harbour);
   };
@@ -124,7 +126,7 @@ export default function HarbourScene({ harbour, piers, mine, disabled, slip, tot
     stand();
   });
 
-  const { pay, told, record } = harbour, { words, presses, payments, state } = told;
+  const { told, record } = harbour, { pay, words, presses, payments, state } = told;
   const known = payments !== undefined, film = harbour.filming;
   useHarbourRoot(!place || place.short ? 'short' : place.tall ? 'tall' : 'wide', pay.kind !== 'yours' ? undefined : mine ? 'mine' : 'elsewhere');
   const from = useRef(0), pulled = useRef(false);

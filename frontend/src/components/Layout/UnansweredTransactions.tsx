@@ -8,7 +8,7 @@ import { useAccounts } from '../../hooks/useAccounts';
 import { useAuth } from '../../hooks/useAuth';
 import { PaymentContext, useRefreshBalances } from '../../hooks/useTransactions';
 import {
-  details, paymentLabel, readJournal, storageKey, transact, withdrawWaiting, type Decision, type Payment,
+  details, jot, paymentLabel, readJournal, storageKey, transact, withdrawWaiting, type Decision, type Payment,
 } from '../../services/unansweredTransactions';
 
 export default function PaymentsProvider({ children }: { children: ReactNode }) {
@@ -119,7 +119,8 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
   // Another tab can sign this person out too.
   useEffect(() => withdrawWaiting, []);
 
-  const send = (request: MoneyRequest, key?: string) => {
+  const note = (request: MoneyRequest, key: string, revision: string) => jot(userId, request, key, revision);
+  const send = (request: MoneyRequest, key?: string, revision = journal.revision) => {
     if (key && (sent || queued)) learn(key, { state: 'unsent' });
     if (sent || queued) return;
     setOnline(navigator.onLine);
@@ -133,17 +134,19 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
     // The first snapshot under the lock precedes any write by this click.
     // Report a competing payment separately from its eventual bank decision.
     let first = true;
+    const submission = { request, revision, key, asked: false };
     transact(userId, (next, decision) => {
-      if (first && (next.revision !== journal.revision || next.open.some(entry => entry.userId === userId))) {
+      if (first && (next.revision !== revision || next.open.some(entry => entry.userId === userId && entry.key !== key))) {
         setSuperseded(payment);
       }
       first = false;
       publish(next, decision);
-    }, { request, revision: journal.revision, key })
+    }, submission)
       .catch(() => setProblem(payment))
       .finally(() => {
-        // Not in the journal and never answered: another payment came first, or this browser couldn't write it down.
-        if (key) learn(key, { state: readJournal().open.some(entry => entry.key === key) ? 'lost' : 'unsent' });
+        // Only a request that never left can be called unsent. Once the bank was asked, a missing answer stays unknown,
+        // even if somebody has cleared what this browser had saved about it.
+        if (key) learn(key, { state: submission.asked || readJournal().open.some(entry => entry.key === key) ? 'lost' : 'unsent' });
         window.clearTimeout(wait);
         setWaitingForTab(false);
         setQueued(undefined);
@@ -188,7 +191,7 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
       activeRequestKey: online && !problem && !sent?.unreachable ? sent?.key : undefined,
       pending, pendingNotice, waitingToSend: !!queued && !sent,
       preparing: !!queued && !sent && !waitingForTab && online,
-      revision: journal.revision, send, receipt, dismiss, draft: answer?.draft, notice, check, fates,
+      revision: journal.revision, send, note, receipt, dismiss, draft: answer?.draft, notice, check, fates,
     }}>
       {damaged && (
         <Alert severity="warning" sx={{ mb: 2 }} onClose={() => setDamaged(false)}>

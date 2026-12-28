@@ -175,6 +175,19 @@ let withdrawals = 0;
 export const withdrawWaiting = () => { withdrawals++; };
 
 /**
+ * Writes a payment down with the press itself, before anything is sent. If the page is gone a moment later, the next one
+ * finds the key and asks the bank about it. `revision` is the last payment that had ended when this one was drawn up.
+ */
+export function jot(userId: string, request: MoneyRequest, key: string, revision: string) {
+  const journal = readJournal();
+  if (journal.damaged !== undefined || journal.revision !== revision || journal.open.some(entry => entry.userId === userId)) return;
+  const toAccountId = request.action === 'transfer' ? request.data.toAccountId : undefined;
+  try {
+    storage().setItem(storageKey, JSON.stringify({ ...journal, open: [...journal.open, { userId, ...details(request), toAccountId, key }] }));
+  } catch { /* Sending writes it down again, and says so if that fails too. */ }
+}
+
+/**
  * Checking never sends the original again. Read storage inside the lock, even if the caller
  * saw an empty list. A click that finds earlier work can only settle it, never start a second payment.
  */
@@ -182,7 +195,7 @@ export function transact(
   userId: string,
   publish: Publish,
   /** A payment made on the first page brings its own key. */
-  submission?: { request: MoneyRequest; revision: string; key?: string },
+  submission?: { request: MoneyRequest; revision: string; key?: string; asked?: boolean },
 ): Promise<void> {
   const clicked = withdrawals;
   return exclusive(async () => {
@@ -199,6 +212,10 @@ export function transact(
       publish(journal);
     }
     const pending = journal.open.filter((sent) => sent.userId === userId);
+    // Written down with its own press and not sent yet: this is that payment, not an earlier one.
+    if (pending.length === 1 && pending[0].key === submission?.key && clicked === withdrawals && submission.revision === journal.revision) {
+      journal.open.splice(journal.open.indexOf(pending.pop()!), 1);
+    }
     let original: MoneyRequest | undefined;
     if (!pending.length && submission && clicked === withdrawals && submission.revision === journal.revision) {
       original = submission.request;
@@ -212,6 +229,7 @@ export function transact(
       journal = { revision: journal.revision, open: [...journal.open, sent] };
       // No write, no send. In particular this must finish before the tab can be closed mid-request.
       save(journal, publish);
+      submission.asked = true;
     }
     for (const sent of pending) {
       if (!stillSignedIn()) return;

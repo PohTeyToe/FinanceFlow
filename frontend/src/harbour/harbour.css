@@ -157,12 +157,11 @@
 }
 .bank .slip h2 { font: 760 27px/1.05 Archivo, 'DM Sans', sans-serif; letter-spacing: -.015em; padding-right: 60px; }
 .slip h2:focus { outline: none; }
-.slip label { display: grid; align-content: start; gap: 3px; font-weight: 640; font-size: 14.5px; }
+.slip label { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: center; font-weight: 640; font-size: 14.5px; }
 .slip :is(select, input, textarea) {
   font: 560 16px/1.3 Archivo, 'DM Sans', sans-serif; color: inherit; background: #fff; border: 1.5px solid #35727f; border-radius: 6px; padding: 8px 10px; width: 100%; min-height: 42px; resize: none;
 }
-.slip .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.slip .pair > * { min-width: 0; }
+.slip .pair { display: grid; gap: inherit; }
 .cash { position: relative; display: block; }
 .cash i { position: absolute; left: 11px; top: 50%; translate: 0 -50%; font-style: normal; font-size: 16px; }
 .slip .cash input { padding-left: 23px; }
@@ -170,20 +169,25 @@
 .slip .chip { justify-self: start; min-height: 42px; padding: 0 14px; border-radius: 8px; background: #0d2c40; color: #f6efdb; font-size: 15px; font-weight: 640; }
 .slip .chip:hover { background: #1d5368; }
 .slip .verdict { line-height: 1.35; }
+.slip .again { min-height: 28px; text-decoration: underline; text-underline-offset: 3px; font-weight: 640; }
 .slip .shut { position: absolute; right: 14px; top: 12px; min-height: 40px; padding: 0 8px; text-decoration: underline; text-underline-offset: 3px; font-size: 15px; font-weight: 600; }
 .tall .slip { left: 0; right: 0; top: calc(var(--u) * 158); width: auto; padding: 12px calc(var(--u) * 22) 10px; gap: 7px; max-height: calc(var(--floor) - var(--u) * 312); font-size: 15px; }
-.bank .tall .slip h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.tall .slip label { font-size: 13px; gap: 1px; }
+.bank :is(.tall, .short) .slip h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .tall .slip :is(select, input, textarea) { padding-block: 5px; min-height: 36px; }
 .tall .slip .chip { min-height: 38px; }
 .tall .slip .verdict { min-height: 0; font-size: 14px; }
-.tall .slip .shut { top: 4px; right: calc(var(--u) * 14); }
+:is(.tall, .short) .slip .shut { top: auto; bottom: 0; min-height: 30px; }
+.tall .slip .shut { right: calc(var(--u) * 14); }
 .tall.slipped .what { display: none; }
 .tall .slip textarea { min-height: 0; }
-.short .slip { right: 8px; top: 8px; width: 292px; max-height: calc(100% - 50px); padding: 10px 16px; gap: 7px; z-index: 4; }
+/* Below the header: its menu keeps working while the form is open. */
+.short .slip { right: 8px; top: 58px; width: 292px; padding: 6px 14px 7px; gap: 4px; max-height: none; z-index: 4; }
+.short .slip :is(select, input) { padding-block: 3px; min-height: 31px; }
+.short .slip .verdict { font-size: 14px; }
 .short.slipped .say { font-size: calc(var(--u) * 23); }
 @media (max-height: 700px) and (orientation: portrait) {
-  .tall .slip { gap: 5px; padding-block: 8px; max-height: calc(var(--floor) - var(--u) * 268); }
+  .tall .slip :is(select, input) { padding-block: 3px; min-height: 31px; }
+  .tall .slip { gap: 4px; padding-block: 7px 8px; max-height: calc(var(--floor) - var(--u) * 268); }
 }
 .harbour.empty { display: grid; place-items: center; }
 /* The bank's notices lie in the sky, under the headline. */

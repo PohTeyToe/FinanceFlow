@@ -38,7 +38,7 @@ export class Payment {
   get unfinished() { return this.state === 'sent' || this.state === 'lost'; }
   /** Payments made, or undefined while nobody on the near side can know. */
   get payments(): number | undefined { return this.unfinished ? undefined : +(this.state === 'settled'); }
-  /** What both accounts hold, as far as the near side knows. */
+  /** What both accounts hold, worked out from what they held before this page sent the payment. Only for one with `here`. */
   get balances(): [number, number] {
     const { from, to, state, receipt, proof } = this;
     if (state !== 'settled') return [from.balance, to.balance];

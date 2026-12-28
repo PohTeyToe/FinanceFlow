@@ -901,3 +901,72 @@ for (const event of ['pageshow', 'visibilitychange']) {
     await owner.verify(owner.checking, 4960, 1)
   })
 }
+
+/* ---- the first page in two tabs ---- */
+const press = page => page.locator('.send')
+// On an empty quay Send opens the form.
+const fresh = async (page, amount) => {
+  await page.goto(site + '/dashboard')
+  await press(page).click()
+  await page.locator('.slip input').fill(amount)
+}
+async function pair(page, request) {
+  page.setDefaultTimeout(7000)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const owner = await person(request)
+  await page.goto(site + '/login')
+  await owner.login(page)
+  await expect(page.locator('.purse.near')).toContainText('$5,000.00')
+  return owner
+}
+
+test('a form that was open before another tab paid never pays, however often somebody presses', async ({ page, request, context }) => {
+  const owner = await pair(page, request)
+  const other = await context.newPage()
+  for (const tab of [page, other]) await fresh(tab, '27.5')
+  const keys = new Set()
+  context.on('request', req => { if (req.url() === transfer) keys.add(req.headers()['idempotency-key']) })
+  await page.route(transfer, async route => {
+    const reply = await route.fetch()
+    await new Promise(resolve => setTimeout(resolve, 3700))
+    await route.fulfill({ response: reply })
+  })
+  await press(page).click()
+  await other.waitForTimeout(600)
+  for (let i = 0; i < 34; i++) {
+    await press(other).click()
+    await other.waitForTimeout(140)
+  }
+  await expect(page.locator('.say')).toContainText('You paid once.')
+  await expect(other.locator('.count')).toContainText('1 payment')
+  expect(keys.size).toBe(1)
+  await owner.verify(owner.checking, 4972.5, 1)
+  await owner.verify(owner.savings, 27.5, 1)
+  // A form opened after that is a new one.
+  await button(other, 'New payment').click()
+  await other.locator('.slip input').fill('10')
+  await press(other).click()
+  await expect(other.locator('.purse.near')).toContainText('$4,962.50')
+  await owner.verify(owner.checking, 4962.5, 2)
+})
+
+test('a tab opened after the bank was paid shows what the bank says, before and after the reply', async ({ page, request, context }) => {
+  await pair(page, request)
+  await fresh(page, '40')
+  const slow = await hold(page, transfer)
+  await press(page).click()
+  await slow.arrived
+  const other = await context.newPage()
+  await other.goto(site + '/dashboard')
+  const holds = async () => {
+    await expect(other.locator('.purse.near')).toContainText('$4,960.00')
+    await expect(other.locator('.purse.far')).toContainText('$40.00')
+    await expect(other.locator('.office')).toContainText('$5,000.00')
+  }
+  await holds()
+  slow.release()
+  await expect(other.locator('.count')).toContainText('1 payment')
+  await other.waitForTimeout(500)
+  await holds()
+  await expect(page.locator('.purse.near')).toContainText('$4,960.00')
+})

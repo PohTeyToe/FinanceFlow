@@ -746,8 +746,22 @@ test('reloading in the fog retrieves the decision without posting again', async 
   expect(await ledger(page)).toEqual(once)
 })
 
+// Storage reaches another tab with a delay. This one hears nothing until hear(), so it can still queue a payment of its own.
+const deaf = async context => {
+  const page = await context.newPage()
+  await page.addInitScript(() => {
+    let held = true
+    window.addEventListener('storage', event => { if (held) event.stopImmediatePropagation() }, true)
+    window.hear = () => {
+      held = false
+      window.dispatchEvent(new StorageEvent('storage', { key: 'harbour.unansweredTransfers' }))
+    }
+  })
+  return page
+}
+
 test('two tabs starting the example from the same revision only move $40 once', async ({ page, context }) => {
-  const other = await context.newPage()
+  const other = await deaf(context)
   for (const tab of [page, other]) {
     await tab.goto(url)
     await expect(tab.locator('.send')).toBeEnabled()
@@ -759,6 +773,7 @@ test('two tabs starting the example from the same revision only move $40 once', 
     await example(tab)
     await expect(tab.getByText(/Waiting for the other tab/)).toBeVisible()
   }
+  await other.evaluate(() => window.hear())
   await page.evaluate(() => window.releaseBoth())
   await expect(page.locator('.proof-row')).toHaveCount(2, { timeout: 11000 })
   // Storage reaches the other tab with a delay. Then it asks about the same payment itself and shows the receipt.
@@ -817,7 +832,7 @@ test('the receipt waits for a matching credit before it says once', async ({ pag
 })
 
 test('a different transfer waiting in another tab explains why it was not sent', async ({ page, context }) => {
-  const other = await context.newPage()
+  const other = await deaf(context)
   await page.goto(url)
   await other.goto(url)
   await manualTransfer(other)
@@ -829,6 +844,7 @@ test('a different transfer waiting in another tab explains why it was not sent',
   await example(page)
   await button(other, 'Confirm Transfer').click()
   await expect(other.getByText(/Waiting for the other tab before sending your \$25.00 transfer/)).toBeVisible()
+  await other.evaluate(() => window.hear())
   await page.evaluate(() => window.releaseBoth())
   await expect(other.getByText('This tab didn’t send your $25.00 transfer because another payment came first.'))
     .toBeVisible({ timeout: 10000 })
@@ -1233,4 +1249,119 @@ test('the header stays where it is while the accounts come in', async ({ page })
   await expect(count(page)).toContainText('1 press')
   // The font may move it by a pixel when it arrives. The page may not.
   expect(await page.evaluate(() => Math.max(...window.places) - Math.min(...window.places))).toBeLessThan(2)
+})
+
+/* ---- payments this page didn't start itself ---- */
+for (const amount of ['300', '40']) {
+  test('a form that was open before another tab paid never pays: $' + amount, async ({ page, context }) => {
+    const other = await context.newPage()
+    await other.goto(url)
+    await button(other, 'Other amount').click()
+    await other.locator('.slip input').fill(amount)
+    await sendWithLostNews(page)
+    await expect(say(page)).toContainText('No reply from the bank.', { timeout: 8000 })
+    await send(page).click()
+    await other.waitForTimeout(600)
+    for (let i = 0; i < 12; i++) {
+      await send(other).click()
+      await other.waitForTimeout(140)
+    }
+    await settled(page)
+    await settled(other)
+    await other.waitForTimeout(1500)
+    expect(await ledger(other)).toEqual(once)
+    // Opened again, it is a new form.
+    await button(other, 'New payment').click()
+    await other.locator('.slip input').fill('25')
+    await send(other).click()
+    await settled(other)
+    await expect(near(other)).toContainText('$9,912.83')
+    expect((await ledger(other)).entries).toHaveLength(4)
+  })
+}
+
+test('a form this tab couldn’t follow says that another payment came first, and starts again only by hand', async ({ page }) => {
+  await page.goto(url + '#/dashboard?see=send')
+  await page.locator('.slip input').fill('25')
+  // The other tab began and finished before this one could look.
+  await page.evaluate(() => {
+    localStorage.setItem('harbour.unansweredTransfers', JSON.stringify({ revision: 'later', open: [], result: { key: 'elsewhere', made: true } }))
+    window.dispatchEvent(new StorageEvent('storage', { key: 'harbour.unansweredTransfers' }))
+  })
+  await expect(page.locator('.slip')).toContainText('Another payment came first.')
+  for (let i = 0; i < 5; i++) await send(page).click()
+  await page.waitForTimeout(1500)
+  expect((await ledger(page)).entries).toEqual([])
+  await button(page, 'Start again').click()
+  await send(page).click()
+  await settled(page)
+  expect((await ledger(page)).entries).toEqual([['TRANSFER_OUT', 25], ['TRANSFER_IN', 25]])
+})
+
+test('a tab opened between the payment and its reply shows what the bank says, not another subtraction', async ({ page, context }) => {
+  await sendWithLostNews(page)
+  await expect(say(page)).toContainText('No reply from the bank.', { timeout: 8000 })
+  await expect.poll(() => ledger(page)).toEqual({ ...once, pending: 1 })
+  const other = await context.newPage()
+  await other.goto(url)
+  const holds = async () => {
+    await expect(near(other)).toContainText('$9,937.83')
+    await expect(other.locator('.purse.far')).toContainText('$7,455.96')
+    await expect(other.locator('.office')).toContainText('$16,126.51')
+  }
+  await holds()
+  await send(page).click()
+  await settled(page)
+  await settled(other)
+  await other.waitForTimeout(500)
+  await holds()
+})
+
+test('a reload in the moment of the press finds the payment written down, and nothing was sent', async ({ page }) => {
+  await page.goto(url + '#/dashboard?see=send')
+  await expect(page.locator('.slip')).toBeVisible()
+  await page.evaluate(() => {
+    document.querySelector('.send').click()
+    sessionStorage.setItem('written', localStorage.getItem('harbour.unansweredTransfers') ?? '')
+    location.reload()
+  })
+  await expect(page.getByText(/wasn’t made. No money moved/)).toBeVisible({ timeout: 10000 })
+  expect(JSON.parse(await page.evaluate(() => sessionStorage.getItem('written'))).open).toMatchObject([{ action: 'transfer', amount: 40 }])
+  expect(await ledger(page)).toMatchObject({ entries: [], balances: [9977.83, 7415.96], pending: 0 })
+})
+
+test('with less motion, money that is let through arrives', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto(url + '#/dashboard?see=send')
+  await page.locator('.fog.out').click()
+  await send(page).click()
+  await expect(say(page)).toContainText('No reply from the bank.')
+  await page.locator('.fog.out').click()
+  await settled(page)
+  expect(await ledger(page)).toEqual(once)
+})
+
+test('no part of the form lies on another, and Menu stays a menu while it is open', async ({ page }) => {
+  for (const [width, height] of [[320, 568], [390, 664], [390, 844], [667, 375], [844, 390], [1024, 768], [1440, 900]]) {
+    await page.setViewportSize({ width, height })
+    await page.goto('about:blank')
+    await page.goto(url + '#/dashboard?see=send')
+    await expect(page.locator('.slip')).toBeVisible()
+    // What a finger hits, near every corner and in the middle.
+    expect(await page.evaluate(() => [...document.querySelectorAll('.slip select, .slip input, .slip .shut, .mast button, .fog.back')].flatMap(part => {
+      const box = part.getBoundingClientRect()
+      return box.width ? [[.03, .1], [.97, .1], [.5, .5], [.03, .9], [.97, .9]].filter(([x, y]) => {
+        const hit = document.elementFromPoint(box.left + box.width * x, box.top + box.height * y)
+        return hit && !part.contains(hit) && !hit.contains(part)
+      }).map(([x, y]) => `${part.className || part.tagName} at ${x} ${y}`) : []
+    })), 'at ' + width).toEqual([])
+    const to = await page.locator('.slip select').nth(1).boundingBox()
+    await page.mouse.click(to.x + to.width - 6, to.y + 3)
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.slip')).toBeVisible()
+    if (width <= 960) {
+      await button(page, 'Menu').click()
+      await expect(page.getByRole('menuitem', { name: 'Transfer', exact: true })).toBeVisible()
+    }
+  }
 })

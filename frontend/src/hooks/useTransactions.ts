@@ -51,7 +51,10 @@ interface Payments {
   draft?: MoneyRequest;
   notice: string;
   revision: string;
-  send: (request: MoneyRequest, key?: string) => void;
+  /** `revision` is the last payment that had ended when this one was drawn up. If another has ended since, nothing is sent. */
+  send: (request: MoneyRequest, key?: string, revision?: string) => void;
+  /** Writes a payment down before it is sent. */
+  note: (request: MoneyRequest, key: string, revision: string) => void;
   /** What became of each payment this page has seen, by its key. */
   fates: Record<string, Fate>;
   receipt?: Transaction;

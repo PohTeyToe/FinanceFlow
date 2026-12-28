@@ -12,6 +12,7 @@ export const rounds: Round[] = ['reply', 'ten', 'money'];
 
 /** What somebody on the near side knows. The page shows nothing else. */
 export interface Told {
+  pay: Payment;
   words: [string, string];
   presses: number;
   payments?: number;
@@ -185,7 +186,7 @@ export class Harbour {
       f.at = .5;
       if (this.phase === way) f.at = clamp(Math.max(f.at, this.tug.s + this.tug.v ** 2 / (2 * this.accel(way)) + .01), 0, .86);
       this.freed = false;
-    }
+    } else if (this.phase === way) this.held = 0; // nothing holds the tug any more
     this.changed();
   }
   hold(p: number) { this.pull.held = true; this.pull.want = clamp(p); this.touch(); this.changed(); }
@@ -357,12 +358,14 @@ export class Harbour {
   }
 
   /* ---- what the near side knows ---- */
+  /** One payment is still on screen while the next crate comes in. */
+  get turning() { return !!this.past && this.phase === 'load' && this.pt < .24; }
   get told(): Told {
     const { pay } = this;
     // A payment stays as it ended, word for word and number for number, until the next crate appears.
-    if (this.past && this.phase === 'load' && this.pt < .24) return this.past;
+    if (this.turning) return this.past!;
     return {
-      words: this.words, presses: pay.presses, payments: pay.payments, value: pay.amount,
+      pay, words: this.words, presses: pay.presses, payments: pay.payments, value: pay.amount,
       state: this.barred ? 'barred' : pay.unfinished ? 'waiting' : pay.state === 'settled' ? 'sent' : 'idle',
     };
   }

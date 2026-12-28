@@ -219,3 +219,23 @@ test('what if an AI sends it: first who that is, and Send only rattles the barri
   h.leave();
   expect([h.pay.kind, h.record]).toEqual(['film', { presses: 1, payments: 1 }]);
 });
+
+test('let through again, money that was stopped sails on, without a picture in between too', () => {
+  for (const way of ['out', 'back'] as const) {
+    const h = film(), { pay, bank } = visit(h);
+    h.cut(way);
+    h.settle(() => h.resting);
+    expect(pay.state).toBe('lost');
+    h.cut(way);
+    h.settle(() => h.resting);
+    expect([pay.state, bank.moved]).toEqual(['settled', 1]);
+  }
+});
+
+test('what is told belongs to one payment, also while the next crate comes in', () => {
+  const h = film(), { pay } = visit(h, 27.5);
+  until(h, () => { expect(h.told.value).toBe(h.told.pay.amount); return h.turning; });
+  expect([h.pay.kind, h.told.pay, h.told.value]).toEqual(['film', pay, 27.5]);
+  h.settle(() => !h.turning, 1);
+  expect([h.told.pay, h.told.value]).toEqual([h.pay, 40]);
+});
