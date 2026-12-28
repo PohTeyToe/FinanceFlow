@@ -72,7 +72,7 @@ export default function NotePanel({ harbour, close }: { harbour: Harbour; close:
     <div className="more">
       {found && (page === 'try' ? <><button onClick={() => setPage('why')}>Why?</button><button onClick={() => setPage('write')}>Write your own</button></>
           : <button onClick={() => setPage('try')}><Icon name="previous" size={15} />The note</button>)}
-      <button onClick={close}>Close</button>
+      {found && <button onClick={close}>Close</button>}
     </div>
   </section>;
 }

@@ -206,7 +206,7 @@ test('what if an AI sends it: first who that is, and Send only rattles the barri
   const h = film(), { pay } = visit(h);
   until(h, () => pay.finished);
   h.imagine(checking, savings, 900, false);
-  expect([h.landed, h.told.words[0]]).toEqual([false, 'Your AI reads']);
+  expect([h.landed, h.told.words[0]]).toEqual([false, 'Your AI can read']);
   until(h, () => h.phase === 'stopped');
   for (let i = 0; i < 6; i++) { h.press(); run(h, .2, () => honest(h)); }
   expect([h.told.presses, h.told.payments, h.told.state]).toEqual([0, 0, 'barred']);

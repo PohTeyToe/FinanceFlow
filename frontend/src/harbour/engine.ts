@@ -369,7 +369,7 @@ export class Harbour {
   private get words(): [string, string] {
     const { pay } = this, sum = dollars(pay.amount);
     if (this.barred) {
-      if (this.phase === 'intro') return ['Your AI reads', 'your bank notes.'];
+      if (this.phase === 'intro') return ['Your AI can read', 'your payments.'];
       return this.phase === 'stopped' ? ['The bank', 'says no.'] : ['One note tells it:', `send ${sum}.`];
     }
     switch (pay.state) {
@@ -381,7 +381,7 @@ export class Harbour {
       case 'lost': return ['No reply from the bank.', `Did the ${sum} go?`];
       case 'refused': return ['It wasn’t sent.', 'No money moved.'];
       case 'settled':
-        if (pay.kind === 'whatif') return [`${sum} arrived,`, 'because you said so.'];
+        if (pay.kind === 'whatif') return [`${sum} arrived,`, 'as you said.'];
         if (pay.presses > 2) return [(count[pay.presses] ?? pay.presses) + ' presses.', 'One payment.'];
         if (pay.missing) return ['No money leaves', 'until it arrives.'];
         if (pay.found) return ['It was there all along.', 'You paid once.'];

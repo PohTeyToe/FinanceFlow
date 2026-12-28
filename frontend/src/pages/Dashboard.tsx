@@ -114,7 +114,8 @@ function FirstPage({ accounts, total, latest, monthly }: { accounts: Account[]; 
     armed.current = false;
     harbour.take(payment);
     harbour.press();
-    send({ action: 'transfer', data: { fromAccountId: payFrom.id, toAccountId: payTo.id, amount: value } }, payment.key);
+    // The button answers first. The request follows two frames later, and this payment stays the only one meanwhile.
+    window.setTimeout(() => send({ action: 'transfer', data: { fromAccountId: payFrom.id, toAccountId: payTo.id, amount: value } }, payment.key), 34);
   }
   function press() {
     const mine = harbour.yours;
