@@ -48,7 +48,9 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
         <AuthProvider>
-          <Router>
+          {/* Page changes apply at once. As transitions they land after the signed-out
+              redirect, which sends the next person to the last one's page. */}
+          <Router useTransitions={false}>
             <Routes>
               {/* Public Routes */}
               <Route path="/login" element={<Login />} />
