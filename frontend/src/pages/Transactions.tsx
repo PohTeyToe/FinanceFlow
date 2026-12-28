@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/BankArt';
 import { money } from '../bank/format';
@@ -65,8 +65,9 @@ export default function Transactions() {
   const [showFilters, setShowFilters] = useState(!!filters.accountId);
   const [action, setAction] = useState<'deposit' | 'withdraw' | null>(null);
   const { pending, revision, dismiss, draft } = usePayments();
-  // Invalidate a dialog prepared before a send or a decision in another tab.
-  useEffect(() => {
+  // Invalidate a dialog prepared before a send or a decision in another tab. Before
+  // the page is shown, or the first click on it could be undone.
+  useLayoutEffect(() => {
     setAction(draft && draft.action !== 'transfer' ? draft.action : null);
   }, [pending, revision, draft]);
 
