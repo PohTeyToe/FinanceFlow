@@ -36,13 +36,14 @@ test('route the same debit to yourself or the Cafe, then share and export the re
   await fits()
 
   const pending = page.waitForEvent('download')
+  await page.locator('.how > summary:visible').click()
   await page.locator('#spending-test').click()
   const file = await pending
   const java = await readFile(await file.path(),'utf8')
   expect(java).toContain('send(3999, "C", 0, 2, null, "paid", 3, null, 1, 6, 1, 46000, 3999);')
   expect(java).toContain('checkSpending(46000);')
   expect(java).toContain('r.user_id <> a.user_id')
-  await page.locator('#share-statement').click()
+  await page.locator('#share').click()
   await expect(page.locator('#dialog-title')).toHaveText('Share this run')
   const url = await page.locator('#url').inputValue()
   expect(url).toBe(page.url())
@@ -54,7 +55,7 @@ test('route the same debit to yourself or the Cafe, then share and export the re
   await other.close()
   await page.getByRole('button',{name:'Close'}).click()
   await row(1).getByRole('textbox').fill('0.001')
-  for (const id of ['share','share-statement','spending-test','add-request']) {
+  for (const id of ['share','spending-test','add-request']) {
     await expect(page.locator('#'+id)).toBeDisabled()
   }
   await row(1).getByRole('textbox').fill('999.99')

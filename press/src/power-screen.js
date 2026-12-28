@@ -1,4 +1,5 @@
 import './power.css'
+import { how } from './how.js'
 import { OPENING, dollars, parseAmount } from './tape.js'
 import { EXAMPLES, MAX_CUTS, label, powerCuts, readPower, story } from './power.js'
 import { powerJunit } from './power-export.js'
@@ -25,7 +26,6 @@ export function renderPower(code, { share, java }) {
       <div role="group" aria-labelledby="${id}-label" class="keys choice" id="${id}">${Object.entries(options).map(([value, name]) => `<button value="${value}">${name}</button>`).join('')}</div></div>`
   $('#power-stage').innerHTML = `
     <section>
-      <div class="eyebrow"><span id="power-count"></span></div>
       <h1 id="power-title"></h1>
       <p id="power-reason"></p>
       <p class="power-how"></p>
@@ -36,11 +36,10 @@ export function renderPower(code, { share, java }) {
           <div class="cord" aria-hidden="true"><i class="hot"></i><i class="dead"></i><span class="plug">${plug}</span></div>
           <ol></ol>
         </div>
-        <div class="power-actions"><button id="power-live"></button><button id="power-next">Jo tries again →</button></div>
+        <div class="power-actions"><button id="power-live"></button><button id="power-next">Jo tries again</button></div>
         <div class="power-totals" role="group" aria-label="What the bank has after this try">
           <p>Jo <b></b></p><p>Cafe <b></b></p><p class="sum">Together <b></b></p></div>
       </div>
-      <p class="power-start">Jo starts at ${dollars(OPENING)} and the Cafe at $0. When the power comes back, the bank has only what it saved.</p>
     </section>
     <div class="paper-shadow">
       <section class="paper" aria-label="Settings">
@@ -53,10 +52,8 @@ export function renderPower(code, { share, java }) {
         <div class="line field"><label for="power-amount">Jo pays the Cafe</label>
           <span class="money">$<input id="power-amount" inputmode="decimal" autocomplete="off" aria-describedby="power-error"></span></div>
         <p id="power-error" class="error" hidden>Enter $0.01 to ${dollars(OPENING)} with up to two decimals.</p>
-        <button id="share-power" class="primary">Share this run <span>↗</span></button>
-        <div class="buttons"><a href="${java}" target="_blank" rel="noopener">Java transfer ↗</a>
-          <button id="power-test">Save JUnit test ↓</button></div>
-        <div class="paper-note">Fictional accounts · Local replay</div>
+        ${how(`<p>Jo starts at ${dollars(OPENING)} and the Cafe at $0. When the power comes back, the bank has only what it saved.</p>`, `<a href="${java}" target="_blank" rel="noopener">Java transfer</a>
+          <button id="power-test">Save JUnit test</button>`)}
       </section>
     </div>`
   const amount = $('#power-amount'), page = $('.power-page'), list = $('.power-page ol')
@@ -67,7 +64,7 @@ export function renderPower(code, { share, java }) {
     amount.setAttribute('aria-invalid', String(invalid))
     $('#power-error').hidden = !invalid
     // With a bad amount the board shows the last valid run and takes no taps.
-    $('#share').disabled = $('#share-power').disabled = $('#power-test').disabled = $('.power-board').inert = invalid
+    $('#share').disabled = $('#power-test').disabled = $('.power-board').inert = invalid
     if (!invalid) {
       run = powerCuts(settings)
       settings.cuts = run.settings.cuts
@@ -89,7 +86,6 @@ export function renderPower(code, { share, java }) {
     const title = invalid ? 'Check the amount.' : live ? 'Power’s on.' : told.title
     const reason = invalid ? 'Showing the last valid run.' : live ? 'Pull the plug whenever you like.' : told.reason
     const most = !live && t.cut === null && run.settings.cuts.length === MAX_CUTS
-    write($('#power-count'), 'Power cut · Try '+t.number+' of '+(live ? t.number : run.tries.length))
     write($('#power-title'), title)
     write($('#power-reason'), reason)
     write($('.power-how'), live ? 'This is slowed down. A real payment takes milliseconds.'
@@ -220,7 +216,7 @@ export function renderPower(code, { share, java }) {
     const cents = parseAmount(amount.value)
     change({ amount:cents !== null && cents <= OPENING ? cents : null })
   }
-  $('#share').onclick = $('#share-power').onclick = () => { change({}); share(false, run.path) }
+  $('#share').onclick = () => { change({}); share(false, run.path) }
   $('#power-test').onclick = () => { change({}); download(run) }
   update(0)
   return stop

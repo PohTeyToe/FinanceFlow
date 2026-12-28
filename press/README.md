@@ -4,7 +4,9 @@
 
 A payment succeeds and the reply gets lost. What should the app do next?
 
-The machine starts with a fictional $500 wallet. Send the same $60 request six times. Reuse its key and the till gets $60. Switch the key off and the till gets $360. Tap any segment under the machine to stop there. Drag the machine to turn it.
+The machine starts with a fictional $500 wallet. Send the same $60 request six times with its retry key and the till gets $60. Pull the blue key out of the machine and it sends them again: the till gets $360. Drag along the belt to run the payments back and forth, or tap a segment under the machine to stop there. Pull the plug to cut the power halfway through a payment.
+
+The things on the shelf open the experiments below and keep your amount where they can. Each one stands next to its experiment and leads back to the machine. **How it works** on every slip holds the method, the limits, the Java source and **Save JUnit test**.
 
 ## Take a run with you
 
@@ -163,7 +165,7 @@ Edit amounts and keys, or add a request to retry the last one. A copy, a conflic
 
 ### What can you change on a retry?
 
-Open [Edit a retry](https://pohteytoe.github.io/FinanceFlow/#retry) or choose it on the transfer slip for any amount the wallet can pay. The first request pays the Cafe from Checking with key A. Change Lunch to Dinner and read the returned note. Try one cent more, switch recipients or pay from Savings. Then try key B.
+Open [Edit a retry](https://pohteytoe.github.io/FinanceFlow/#retry) or choose **Edit** on the shelf for any amount the wallet can pay. The first request pays the Cafe from Checking with key A. Change Lunch to Dinner and read the returned note. Try one cent more, switch recipients or pay from Savings. Then try key B.
 
 Both source accounts start at $500. Each edit reruns the pair in memory. **Balances** shows all four accounts after each call. Share the pair as a link or iframe, or save the generated JUnit test to compare both receipts, notes, ledger counts and balances with Spring and PostgreSQL. The [test instructions below](#inspect-a-recorded-proposal) apply to this download too.
 
@@ -207,7 +209,7 @@ Open the ledger to see the debit and credit after each request. A receipt number
 
 [Race](https://pohteytoe.github.io/FinanceFlow/#race) plays a fresh recording from each build. [The test](tests/PressRacePostgresTest.java) releases threads together against Spring and PostgreSQL, times the service calls with a monotonic clock, and checks overlapping intervals, receipt references, matched debits and credits, and the two balances. The finish order is when the Java methods returned. It says nothing about production latency or the exact instant of database commit. The downloaded JSON contains nanoseconds relative to the first call and amounts in cents. A shared link selects the scenario on the current build.
 
-[The build](engine/prepare.mjs) copies `deposit`, `withdraw`, `transfer`, `settle` and everything they call from [TransactionService](../backend/transaction-service/src/main/java/com/financeflow/transaction/service/TransactionService.java). TeaVM compiles those methods, the request and result classes, entities, and exceptions into JavaScript. The Java source link on the slip opens the exact revision used for the build.
+[The build](engine/prepare.mjs) copies `deposit`, `withdraw`, `transfer`, `settle` and everything they call from [TransactionService](../backend/transaction-service/src/main/java/com/financeflow/transaction/service/TransactionService.java). TeaVM compiles those methods, the request and result classes, entities, and exceptions into JavaScript. The Java link behind How it works opens the exact revision used for the build.
 
 [The adapter](engine/Machine.java.in) supplies USD accounts, in-memory repositories, saved refusals, comparable local IDs and sequential receipt numbers. Two wallets and Closed account have two callers. The other serial experiments have one. Statement pages orders Checking's rows newest first in JavaScript; [the build](engine/prepare.mjs) stops if the history query's order or paging changes. Cached total models the summary's Redis entry in JavaScript; [the build](engine/cache-guard.mjs) reads its lifetime from RedisConfig. Closed account also compiles `deactivateAccount` from AccountService. Timed out models the gateway's circuit breaker and time limit in JavaScript. Signed out compiles `login`, `refreshToken` and `logout` from AuthService with numbered tokens and [a clock the timeline sets](engine/auth/Instant.java). Power cut runs each transfer on a copy and [keeps only the writes that were saved](engine/Power.java). Second thoughts compiles the assistant's proposal methods and its policy with an in-memory store. Month end compiles analytics-service's monthly methods into [a file of its own](engine/months/Months.java.in). Like the repository, the adapter’s locked lookups skip a closed account. The adapter prefixes keys with a local caller ID. The PostgreSQL tests exercise the service’s actual SHA-256 key scoping. The machine, composer and statement accept 1 to 10 requests of $0.01 to $999.99. Each edit recomputes the sequence. Only Race replays previously timed transfers. Only Agent desk uses recorded model responses. Nothing connects to a bank.
 
@@ -224,7 +226,7 @@ bash tests/postgres.sh
 npm run dev
 ```
 
-Rebuild the engine after a service change. To check a release on Linux run
+Rebuild the engine after a service change. After a change to `src/things.js`, `src/kit.js` or `src/model.js`, run `npm run pictures` to redraw the shelf pictures and the link preview in `public/`, and commit them. To check a release on Linux run
 
 ```sh
 npx playwright install --with-deps --only-shell chromium

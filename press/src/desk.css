@@ -1,8 +1,6 @@
 body[data-mode=agent] { --sun: #bcb3fe; background: var(--sun); box-shadow: 0 0 0 100vmax var(--sun) }
 body[data-mode=agent] .paper-shadow { filter: drop-shadow(0 20px 20px #43327140) }
 nav a { gap: 0 }
-nav .star { margin-right: 6px }
-.long { margin-left: .24em }
 #decision { padding-block: 30px }
 #decision .buttons { padding: 5px 0 0 }
 #decision .paper-note { margin-top: 6px }
@@ -27,11 +25,9 @@ nav .star { margin-right: 6px }
 .evidence p { margin-bottom: 10px }
 @media(max-width: 1060px) {
   nav a { padding: 0 12px }
-  .long { display: none }
 }
 @media(max-width: 780px) {
   nav a { font-size: 13px; padding: 0 7px }
-  nav .star { display: none }
   #message { font-size: 16px }
 }
 @media(max-width: 360px) {

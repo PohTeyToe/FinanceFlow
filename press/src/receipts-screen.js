@@ -1,4 +1,5 @@
 import './receipts.css'
+import { how } from './how.js'
 import { dollars, labels, OPENING, parseAmount } from './tape.js'
 import { checkReceipt, readReceipts } from './receipts.js'
 
@@ -20,7 +21,6 @@ export function renderReceipts(code, { share, saveTest, java }) {
   let run
   $('#receipts-stage').innerHTML = `
     <section>
-      <div class="eyebrow">Balance check · ${dollars(OPENING)} start</div>
       <div aria-live="polite" aria-atomic="true">
         <h1 id="receipt-gap"></h1>
         <p id="receipt-why"></p>
@@ -50,10 +50,8 @@ export function renderReceipts(code, { share, saveTest, java }) {
           <p id="price-error" class="error" role="alert" hidden>Enter $0.01 to $999.99 with up to two decimals.</p>
           <p id="purchase-result" role="status"></p>
         </div>
-        <button class="primary" id="share-receipts">Share this run <span>↗</span></button>
-        <div class="buttons"><a href="${java}" target="_blank" rel="noopener">Java transfers ↗</a>
-          <button id="receipt-test">Save JUnit test ↓</button></div>
-        <div class="paper-note">Fictional accounts · Local replay</div>
+        ${how(`<p>The wallet starts at ${dollars(OPENING)}. Every edit runs all four requests again.</p>`, `<a href="${java}" target="_blank" rel="noopener">Java transfers</a>
+          <button id="receipt-test">Save JUnit test</button>`)}
       </section>
     </div>`
 
@@ -62,7 +60,7 @@ export function renderReceipts(code, { share, saveTest, java }) {
     for (const button of choices) button.ariaPressed = String(button.value === settings.retry)
     const invalid = Object.values(settings).includes(null)
     $('#price-error').hidden = !invalid
-    $('#share').disabled = $('#share-receipts').disabled = $('#receipt-test').disabled = invalid
+    $('#share').disabled = $('#receipt-test').disabled = invalid
     if (invalid) {
       $('#receipt-gap').textContent = 'Check the amount.'
       $('#receipt-why').textContent = 'Showing the last valid run.'
@@ -111,7 +109,7 @@ export function renderReceipts(code, { share, saveTest, java }) {
   $('#try-copy').onclick = () => { fill('C',run.events[2].receiptBalance); update() }
   $('#try-wallet').onclick = () => { fill('C',run.events[2].wallet); update() }
   $('#receipt-reset').onclick = () => load(readReceipts())
-  $('#share').onclick = $('#share-receipts').onclick = () => share(false,run.path)
+  $('#share').onclick = () => share(false,run.path)
   $('#receipt-test').onclick = () => saveTest(run)
   load(settings)
 }

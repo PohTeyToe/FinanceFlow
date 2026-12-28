@@ -5,7 +5,7 @@ body[data-mode=race] { --sun: #88e3bc; background: var(--sun); box-shadow: 0 0 0
 .race-tip { font-size:18px; font-weight:500; letter-spacing:-.03em }
 .track { color:#fff6d6; background:#183c36; border-radius:16px; padding:12px 22px; margin-top:24px; box-shadow:0 6px 0 #0e2924 }
 .clock { padding:6px 0 14px; border-bottom:1px dashed #6b8d7e }
-.clock span+span, .race-controls, .runner { font:500 14px var(--mono); font-variant-numeric:tabular-nums }
+.clock span+span, .race-controls, .runner { font:500 14px var(--figures); font-variant-numeric:tabular-nums; font-variant-numeric:tabular-nums }
 .runner { display:grid; gap:14px; grid-template-columns:24px 54px 1fr 30px; align-items:center; color:inherit; text-align:center; width:100%; min-height:39px; border-bottom:1px solid #31554c }
 .runner:hover, .runner[aria-pressed=true] { background:#265448 }
 .runner b { border-radius:5px; background:#f5f3c7; color:#112e26; padding:3px }
@@ -22,20 +22,18 @@ body[data-mode=race] { --sun: #88e3bc; background: var(--sun); box-shadow: 0 0 0
 .race-caption { font-size:14px; margin-top:20px }
 .race-stats { border-block:1px dashed #b9b6a9; padding:12px 0 }
 .race-stats .line { padding:9px 0; font-size:16px }
-.race-stats b, #lane-detail strong { font:500 15px var(--mono); letter-spacing:-.055em }
+.race-stats b, #lane-detail strong { font:500 15px var(--figures); font-variant-numeric:tabular-nums; letter-spacing:-.055em }
 #lane-detail { padding:20px 0 }
 #lane-detail p { margin:10px 0 4px; font-size:15px }
 #lane-detail code { font-size:12px; overflow-wrap:anywhere }
-.returns { width:100%; border-collapse:collapse; font:500 13px var(--mono) }
+.returns { width:100%; border-collapse:collapse; font:500 13px var(--figures); font-variant-numeric:tabular-nums }
 .returns td, .returns th { text-align:right; padding:7px 0; border-bottom:1px solid #dfdacb }
 .returns :is(td,th):first-child { text-align:left }
 @media(max-width:1180px) {
   nav a { padding-inline:11px }
-  .long { display:none }
 }
 @media(max-width:960px) {
   nav a { padding-inline:8px }
-  nav .star { display:none }
 }
 @media(max-width:850px) {
   nav a { font-size:13px; padding-inline:6px }

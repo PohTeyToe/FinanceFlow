@@ -8,15 +8,15 @@
   margin-top:24px; border-radius:20px; background:var(--ink); color:var(--sheet);
   padding:clamp(16px,1.8vw,32px); padding-bottom:8px; box-shadow:0 6px #ae5c14
 }
-.counter-head { display:flex; justify-content:space-between; padding-bottom:14px; font:500 15px var(--mono); color:var(--sun); text-transform:uppercase }
+.counter-head { display:flex; justify-content:space-between; padding-bottom:14px; font:500 15px var(--figures); font-variant-numeric:tabular-nums; color:var(--sun); }
 .operation { border-top:1px dashed #fffdf366; display:grid; grid-template-columns:1.1fr 2.45fr 1fr; gap:10px; align-items:center; padding:22px 0 }
 .operation h2 { font-size:clamp(18px,1.65vw,26px); letter-spacing:-.04em; margin-bottom:5px }
-.operation span { font:500 clamp(12px,1vw,16px) var(--mono); color:#ddd9c8; white-space:nowrap }
+.operation span { font:500 clamp(12px,1vw,16px) var(--figures); font-variant-numeric:tabular-nums; color:#ddd9c8; white-space:nowrap }
 .operation strong { color:#96edb5; text-align:right; font-size:clamp(25px,2.5vw,42px); letter-spacing:-.055em; font-variant-numeric:tabular-nums }
 .operation ol { display:grid; grid-template-columns:repeat(5,1fr); gap:4px; padding:0; margin:0; list-style:none }
 .operation li {
   display:grid; place-items:center; height:58px; padding:0 2px 5px; background:var(--sheet); color:var(--ink);
-  text-align:center; font:500 clamp(12px,1.08vw,17px)/1.12 var(--mono); letter-spacing:-.05em;
+  text-align:center; font:500 clamp(12px,1.08vw,17px)/1.12 var(--figures); font-variant-numeric:tabular-nums; letter-spacing:-.05em;
   mask:linear-gradient(black,black) top/100% calc(100% - 5px) no-repeat,
     conic-gradient(from -45deg at bottom,black 90deg,transparent 0) bottom/10px 6px repeat-x
 }
@@ -29,12 +29,10 @@
 #compare-stage .keys { padding:3px }
 #compare-stage .keys button { border-radius:5px; padding:0 14px; min-width:54px; font-size:16px }
 #compare-stage [aria-pressed=true] { background:var(--ink); color:var(--sheet) }
-.compare-note { font-size:16px; letter-spacing:-.02em; font-weight:550; margin:16px 0 }
 .step-controls { display:flex; gap:8px; margin:18px 0 4px }
 .step-controls button { background:#eeeade; border:2px solid; border-radius:9px; box-shadow:0 3px var(--ink); height:54px; font-size:26px; min-width:54px }
 #compare-next { flex:1; background:#ff7545; font-size:19px; letter-spacing:-.035em; font-weight:850 }
 #compare-stage .buttons a { display:flex; align-items:center; font-size:14px; font-weight:700 }
-#compare-stage .paper-note { margin:0 }
 @media (max-width:1240px) {
   #compare-stage { gap:3vw }
   .operation { grid-template-columns:1fr auto; padding:12px 0 }
@@ -61,7 +59,6 @@
   .step-controls { margin-top:12px }
   #compare-stage .field { padding:8px 0 }
   #compare-stage .paper { --pad:16px }
-  .compare-note { font-size:14px; margin:10px 0 }
 }
 @media (max-width:370px) {
   .operation h2 { font-size:15px }

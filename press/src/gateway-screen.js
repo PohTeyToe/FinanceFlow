@@ -1,4 +1,5 @@
 import './gateway.css'
+import { how } from './how.js'
 import { OPENING, dollars } from './tape.js'
 import { APPS, END, EXAMPLES, LAST, MAX_OTHERS, MAX_TAPS, PRICE, SAYS, TIMEOUT, bands, clock, explain, frameAt, headline, idle, paid, readGateway, summary, timedOut } from './gateway.js'
 import { gatewayJunit } from './gateway-export.js'
@@ -97,7 +98,6 @@ export function renderGateway(code, { share, java }) {
   let settings = readGateway(code), run, events, chosen, now
   $('#gateway-stage').innerHTML = `
     <section>
-      <div class="eyebrow">Timed out · ${TIMEOUT} seconds at the gateway</div>
       <h1 id="gateway-title" aria-live="polite"></h1>
       <p id="gateway-reason" aria-live="polite"></p>
       <div class="gateway-board">
@@ -108,10 +108,6 @@ export function renderGateway(code, { share, java }) {
           <thead><tr><th>Tap</th><th>Jo’s app</th><th>The bank</th></tr></thead><tbody></tbody>
         </table>
       </div>
-      <p class="gateway-start">Jo has ${dollars(OPENING)} in Checking and pays the Cafe ${dollars(PRICE)}. Something slow holds the Cafe’s account, so payments wait.
-        The gateway gives each one ${TIMEOUT} seconds, then answers with an error. When it has ${limits.minimum} answers and half or more timed out, it shuts for ${limits.wait} seconds. Other customers count too. Then it tests the bank with ${limits.trial} calls, and each timeout makes room for one more.</p>
-      <p class="gateway-start">FinanceFlow’s app sends a payment once. If no answer comes back, it asks the bank what happened. Asking can’t move money.
-        The bank returns the receipt, or cancels the payment for good. If the question gets no answer either, Jo reads “${SAYS.silent}” Jo can’t start another payment until the bank answers.</p>
     </section>
     <div class="paper-shadow">
       <section class="paper" aria-label="Gateway settings">
@@ -127,13 +123,14 @@ export function renderGateway(code, { share, java }) {
         <div class="gateway-key"><p id="gateway-key-label">When no answer comes, the app…</p>
           <div role="group" aria-labelledby="gateway-key-label" aria-describedby="gateway-key-note" class="keys choice" id="gateway-key">${Object.entries(APPS).map(([value, text]) => `<button value="${value}">${text}</button>`).join('')}</div></div>
         <p id="gateway-key-note" aria-live="polite"></p>
-        <button id="share-gateway" class="primary">Share this run <span>↗</span></button>
-        <div class="buttons"><a href="${breakerSource}" target="_blank" rel="noopener">Gateway limits ↗</a>
-          <a href="${fallbackSource}" target="_blank" rel="noopener">Error reply ↗</a>
-          <a href="${appSource}" target="_blank" rel="noopener">App code ↗</a>
-          <a href="${java}" target="_blank" rel="noopener">Java transfer ↗</a>
-          <button id="gateway-test">Save JUnit test ↓</button></div>
-        <div class="paper-note">Fictional accounts · Local replay</div>
+        ${how(`<p>Jo has ${dollars(OPENING)} in Checking and pays the Cafe ${dollars(PRICE)}. Something slow holds the Cafe’s account, so payments wait.
+        The gateway gives each one ${TIMEOUT} seconds, then answers with an error. When it has ${limits.minimum} answers and half or more timed out, it shuts for ${limits.wait} seconds. Other customers count too. Then it tests the bank with ${limits.trial} calls, and each timeout makes room for one more.</p>
+          <p>FinanceFlow’s app sends a payment once. If no answer comes back, it asks the bank what happened. Asking can’t move money.
+        The bank returns the receipt, or cancels the payment for good. If the question gets no answer either, Jo reads “${SAYS.silent}” Jo can’t start another payment until the bank answers.</p>`, `<a href="${breakerSource}" target="_blank" rel="noopener">Gateway limits</a>
+          <a href="${fallbackSource}" target="_blank" rel="noopener">Error reply</a>
+          <a href="${appSource}" target="_blank" rel="noopener">App code</a>
+          <a href="${java}" target="_blank" rel="noopener">Java transfer</a>
+          <button id="gateway-test">Save JUnit test</button>`)}
       </section>
     </div>`
 
@@ -238,7 +235,7 @@ export function renderGateway(code, { share, java }) {
     if ($('#gateway-remove').disabled) $('#gateway-add').focus()
   }
   $('#share').disabled = false
-  $('#share').onclick = $('#share-gateway').onclick = () => share(false, run.path)
+  $('#share').onclick = () => share(false, run.path)
   $('#gateway-test').onclick = () => download(run)
   load(code)
 }

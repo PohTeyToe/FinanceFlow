@@ -1,4 +1,5 @@
 import './session.css'
+import { how } from './how.js'
 import { dollars } from './tape.js'
 import { ACTIONS, DEVICES, EXAMPLES, LAST, MAX_STEPS, PRICE, clock, explain, headline, kicked, notable, readSession, trackSession } from './session.js'
 import { sessionJunit } from './session-export.js'
@@ -70,7 +71,6 @@ export function renderSession(code, { share, java }) {
   let settings = readSession(code), run, chosen
   $('#session-stage').innerHTML = `
     <section>
-      <div class="eyebrow">Signed out · One refresh token</div>
       <h1 id="session-title" aria-live="polite"></h1>
       <p id="session-reason" aria-live="polite"></p>
       <div class="session-board">
@@ -81,8 +81,6 @@ export function renderSession(code, { share, java }) {
           <tbody></tbody>
         </table>
       </div>
-      <p class="session-start">Jo signs in on the laptop at ${clock(0)}. An access token works for ${auth.accessMinutes} minutes.
-        After that the app trades its refresh token for a new pair, and the old one is gone. Tap a step to see who holds what.</p>
     </section>
     <div class="paper-shadow">
       <section class="paper" aria-label="Session steps">
@@ -94,12 +92,11 @@ export function renderSession(code, { share, java }) {
           <div role="group" aria-labelledby="overlap-label" class="keys choice" id="session-share">
             <button value="1">Today</button><button value="0">Before</button></div>
           <p class="overlap-note"></p></div>
-        <button id="share-session" class="primary">Share this run <span>↗</span></button>
-        <div class="buttons"><a href="${refreshSource}" target="_blank" rel="noopener">Java refresh ↗</a>
-          <a href="${clientSource}" target="_blank" rel="noopener">App code ↗</a>
-          <a href="${java}" target="_blank" rel="noopener">Java transfer ↗</a>
-          <button id="session-test">Save JUnit test ↓</button></div>
-        <div class="paper-note">Fictional accounts · Local replay</div>
+        ${how(`<p>Jo signs in on the laptop at ${clock(0)}. An access token works for ${auth.accessMinutes} minutes.
+        After that the app trades its refresh token for a new pair, and the old one is gone. Tap a step to see who holds what.</p>`, `<a href="${refreshSource}" target="_blank" rel="noopener">Java refresh</a>
+          <a href="${clientSource}" target="_blank" rel="noopener">App code</a>
+          <a href="${java}" target="_blank" rel="noopener">Java transfer</a>
+          <button id="session-test">Save JUnit test</button>`)}
       </section>
     </div>`
 
@@ -185,7 +182,7 @@ export function renderSession(code, { share, java }) {
     if ($('#session-remove').disabled) $('#session-add').focus()
   }
   $('#share').disabled = false
-  $('#share').onclick = $('#share-session').onclick = () => share(false, run.path)
+  $('#share').onclick = () => share(false, run.path)
   $('#session-test').onclick = () => download(run)
   rows()
   update()

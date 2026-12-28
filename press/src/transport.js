@@ -32,12 +32,18 @@ function flatView(result,index,t) {
   still.style.setProperty('--x', (4 + 53 * t)+'%')
 }
 
-export function transport() {
+const PACE = 1100
+
+// `hands` says what the key and the plug mean on this page, and hears the till while a run plays.
+export function transport({ onKey, onPlug, onTill }) {
   const timeline = $('.timeline')
   const play = $('#play')
   const canvas = $('#model')
-  let paint, result, index, phase, lastTime, frame
-  let paused = motion.matches
+  let press, paint, result, index, phase, lastTime, frame, glide = 0, pace = PACE
+  let playing = false, touched = false, keyIn = true, plugged = true
+  // The visitor stopped the press, so an edit shows its result without starting it again.
+  let held = motion.matches
+  const count = () => result.events.length
   function draw() {
     if (!result) return
     paint?.(result,index,phase)
@@ -48,48 +54,71 @@ export function transport() {
     }
     const label = (index+1)+' · '+labels[result.events[index].status]
     if ($('#now').textContent !== label) $('#now').textContent = label
+    // The total climbs with the pile when the key comes out. At rest it's always the whole run.
+    onTill(playing && pace < PACE ? result.events[phase >= .4 ? index : index-1]?.till ?? 0 : null)
+  }
+  // Moves the run by whole tries. Returns false once it hits the end it was heading for.
+  function move(by) {
+    const before = index+phase, at = Math.max(0,Math.min(count(),before+by))
+    index = Math.min(count()-1,Math.floor(at))
+    phase = at-index
+    if (Math.floor(at-.34) > Math.floor(before-.34)) tick(result.events[index].status)
+    return by < 0 ? at > 0 : at < count()
   }
   function advance(time) {
-    if (lastTime && time - lastTime < 1000/40) {
-      frame = requestAnimationFrame(advance)
-      return
-    }
-    const delta = Math.min(100, time - (lastTime || time)) / 1600
+    const delta = Math.min(pace < PACE ? 1000 : 100, time-(lastTime ?? time))
     lastTime = time
-    if (phase < .34 && phase + delta >= .34) tick(result.events[index].status)
-    phase += delta
-    if (phase >= 1) {
-      phase = 0
-      index = (index+1) % result.events.length
+    if (glide) {
+      glide *= Math.exp(-delta/260)
+      if (!move(glide*delta/1000) || Math.abs(glide) < .05) glide = 0
+    } else if (playing) {
+      const before = index+phase
+      playing = move(delta/pace)
+      // The first copy is out, so the key has just done its job. Point at it.
+      if (before < 2 && index+phase >= 2 && !touched && keyIn && result.events[0].key !== '_') press?.nudge()
     }
-    draw()
-    frame = requestAnimationFrame(advance)
+    if (playing || glide) { draw(); frame = requestAnimationFrame(advance) } else sync()
   }
   function sync() {
     cancelAnimationFrame(frame)
-    play.ariaLabel = play.title = paused ? 'Play' : 'Pause'
-    play.innerHTML = icon(paused ? 'M4 2 22 12 4 22Z' : 'M3 2H10V22H3ZM14 2H21V22H14Z')
-    lastTime = 0
+    play.ariaLabel = play.title = playing ? 'Pause' : 'Play'
+    play.innerHTML = icon(playing ? 'M3 2H10V22H3ZM14 2H21V22H14Z' : 'M4 2 22 12 4 22Z')
+    lastTime = undefined
     if ($('main').hidden || !result) return
-    if (!paused && paint && !document.hidden && !$('#details').open) frame = requestAnimationFrame(advance)
+    if ((playing || glide) && paint && !document.hidden && !$('#details').open) frame = requestAnimationFrame(advance)
     draw()
+  }
+  function start(speed = PACE) {
+    pace = speed
+    index = phase = glide = 0
+    held = false
+    playing = true
+    sync()
   }
   function seek(i) {
     index = i
     phase = .73
-    paused = true
+    glide = 0
+    held = true
+    playing = false
     sync()
   }
-  function update(next, focus) {
+  // `rerun` plays the whole run at once, fast: the key just came out, so show what that did.
+  function update(next, focus, rerun) {
     result = next
-    index = Math.min(focus ?? 0, result.events.length - 1)
-    phase = paused ? .73 : .55
     timeline.replaceChildren(...result.events.map((event,i) => {
       const step = document.createElement('button')
       step.title = step.ariaLabel = 'Attempt ' + (i+1) + ', ' + labels[event.status] + ', ' + dollars(event.amount)
       step.onclick = () => seek(i)
       return step
     }))
+    if (rerun && !motion.matches) return start(Math.max(280,Math.min(PACE-1,2600/count())))
+    pace = PACE
+    // A press that isn't running shows the whole run, or the one try being edited.
+    index = Math.min(focus ?? (held ? count()-1 : 0), count()-1)
+    phase = !held ? 0 : focus === undefined ? 1 : .73
+    glide = 0
+    playing = !held
     sync()
   }
   function sound(on) {
@@ -104,19 +133,54 @@ export function transport() {
     sound($('#sound').ariaPressed !== 'true')
     tick(result.events[index].status)
   }
-  play.onclick = () => { paused = !paused; sync() }
-  motion.onchange = () => { paused = motion.matches; sync() }
+  play.onclick = () => {
+    if (!playing && index+phase >= count()) return start()
+    playing = !playing
+    held = !playing
+    pace = PACE
+    glide = 0
+    sync()
+  }
+  motion.onchange = () => { held = motion.matches; if (held) playing = false; sync() }
   document.addEventListener('visibilitychange',sync)
   $('#details').addEventListener('close',sync)
   function fallback() {
     canvas.hidden = true
+    press = undefined
     paint = flatView
     sync()
   }
   canvas.addEventListener('webglcontextlost', fallback)
+  // Set from the slip or a link. A key the visitor just pulled is already where it belongs.
+  function pose(key, plug, animate) {
+    keyIn = key
+    plugged = plug
+    press?.set('key',key,animate)
+    press?.set('plug',plug,animate)
+  }
+  const settle = () => press?.settle()
+  function hold(on) { hands = on; press?.hold(on) }
+  let hands = true
   import('./model.js').then(({ makePress }) => {
-    paint = makePress(canvas, () => seek((index+1)%result.events.length))
+    press = makePress(canvas, {
+      onTap: () => seek((index+1)%count()),
+      onKey: isIn => { touched = true; keyIn = isIn; onKey(isIn) },
+      onPlug: isIn => {
+        plugged = isIn
+        if (!isIn) {
+          playing = false
+          glide = 0
+          sync()
+        }
+        onPlug(isIn)
+      },
+      onScrub: by => { touched = held = true; playing = false; glide = 0; move(by); sync() },
+      onLetGo: speed => { glide = motion.matches ? 0 : speed; sync() }
+    })
+    paint = press.paint
+    press.hold(hands)
+    pose(keyIn,plugged,false)
     sync()
-  }).catch(fallback)
-  return { update, sync, seek }
+  }).catch(error => { console.error(error); fallback() })
+  return { update, sync, seek, pose, settle, hold }
 }

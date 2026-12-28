@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- You can work the machine by hand now. Pull out the retry key and watch the pile grow, drag the belt to run payments back and forth, or pull the plug and see what a power cut does to that payment. Ten things on a shelf replace the list of questions, and each one comes along to its experiment. The first screen went from 94 words to 40, and how each experiment works sits behind one link. On a computer without a graphics chip the machine draws a lighter picture, so it keeps up with your hand. Shared links show a picture of the machine (#103).
 - Every experiment runs the bank's new retry rules. Deposits and withdrawals take a key too, a refusal is final, and a retry gets its receipt even after the account closes. In Timed out, the app asks the bank what happened instead of paying again. Second thoughts shows a refused offer, and Signed out compares today's app with the one before (#97).
 - Power cut lets you pull the plug on any line of a payment, up to three times. A cut before the save loses nothing, a cut after it pays without an answer, and a bank that saved line by line would lose the money. Share the run or replay it against a PostgreSQL server that really crashes (#90).
 - Second thoughts' examples work again after you visit Signed out (#92).

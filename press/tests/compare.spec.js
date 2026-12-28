@@ -6,7 +6,7 @@ test('retry three operations, switch the key off and reproduce all three wallets
   page.on('pageerror', error => errors.push(error.message))
   await page.emulateMedia({ reducedMotion:'reduce' })
   await page.goto('/')
-  await page.getByRole('link',{name:/Retry deposits/}).click()
+  await page.getByRole('link',{name:/^Cash/}).click()
   const wallets = page.locator('.operation strong')
   const tries = page.locator('.operation ol')
   const next = page.locator('#compare-next')
@@ -23,7 +23,7 @@ test('retry three operations, switch the key off and reproduce all three wallets
   await page.getByRole('button',{name:'Off',exact:true}).press('Enter')
   await expect(wallets).toHaveText(['$100','$100','$1100'])
   await expect(tries.nth(0).locator('li')).toHaveText(['#1','#2','Low funds'])
-  await page.locator('#compare-share').click()
+  await page.locator('#share').click()
   const url = await page.locator('#url').inputValue()
   expect(url).toBe(page.url())
   expect(url).toContain('#compare/_20000,3')
@@ -34,6 +34,7 @@ test('retry three operations, switch the key off and reproduce all three wallets
   await page.reload()
   await expect(page.getByRole('button',{name:'Off',exact:true})).toHaveAttribute('aria-pressed','true')
   const file = page.waitForEvent('download')
+  await page.locator('.how > summary:visible').click()
   await page.locator('#compare-test').click()
   const java = await readFile(await (await file).path(),'utf8')
   expect(java).toContain('send(20000, null, 0, 1, null, "short", 0, null, null, 4, 10000, 40000);')
@@ -41,7 +42,7 @@ test('retry three operations, switch the key off and reproduce all three wallets
   expect(java).toContain('cash(true, 20000, null, "paid", 3, 110000, 3, 110000);')
   await amount.fill('0.001')
   await expect(amount).toHaveAttribute('aria-invalid','true')
-  for (const id of ['share','compare-share','compare-test','compare-next','compare-back']) {
+  for (const id of ['share','compare-test','compare-next','compare-back']) {
     await expect(page.locator('#'+id)).toBeDisabled()
   }
   await amount.fill('999.99')

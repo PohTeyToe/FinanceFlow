@@ -1,4 +1,5 @@
 import './compare.css'
+import { how } from './how.js'
 import { dollars, labels, OPENING, parseAmount } from './tape.js'
 import { compareOperations, LIMIT, readComparison } from './compare.js'
 
@@ -33,7 +34,6 @@ export function renderComparison(code, { share, saveTest, java }) {
   let runs
   $('#compare-stage').innerHTML = `
     <section aria-live="polite" aria-atomic="true">
-      <div class="eyebrow">Compare retries · ${dollars(OPENING)} per wallet</div>
       <h1>What repeats?</h1>
       <p id="compare-why"></p>
       <div class="counter">
@@ -43,10 +43,10 @@ export function renderComparison(code, { share, saveTest, java }) {
     </section>
     <div class="paper-shadow">
       <section class="paper" aria-label="Compare settings">
-        <div class="ticket-header"><h2>Three wallets</h2><button id="compare-reset">Reset</button></div>
+        <div class="ticket-header"><h2>Try again</h2><button id="compare-reset">Reset</button></div>
         <div class="step-controls">
           <button id="compare-back" aria-label="One fewer attempt">−</button>
-          <button id="compare-next">Retry all three ↻</button>
+          <button id="compare-next">Retry all three</button>
         </div>
         <label class="line field">Amount per try
           <span class="money"><span aria-hidden="true">$</span><input id="compare-amount" inputmode="decimal" autocomplete="off" aria-describedby="compare-error"></span>
@@ -57,11 +57,8 @@ export function renderComparison(code, { share, saveTest, java }) {
             <button value="A">Reuse A</button><button value="_">Off</button>
           </div>
         </div>
-        <p class="compare-note">FinanceFlow’s app always sends a key. Each wallet numbers its own receipts.</p>
-        <button id="compare-share" class="primary">Share this run <span>↗</span></button>
-        <div class="buttons"><a href="${java}" target="_blank" rel="noopener">Java source ↗</a>
-          <button id="compare-test">Save JUnit test ↓</button></div>
-        <div class="paper-note">Fictional accounts · Local replay</div>
+        ${how(`<p>Each wallet starts at ${dollars(OPENING)} and numbers its own receipts. FinanceFlow’s app always sends a key.</p>`, `<a href="${java}" target="_blank" rel="noopener">Java source</a>
+          <button id="compare-test">Save JUnit test</button>`)}
       </section>
     </div>`
 
@@ -72,10 +69,10 @@ export function renderComparison(code, { share, saveTest, java }) {
     const atLimit = settings.count === LIMIT
     amount.setAttribute('aria-invalid',String(invalid))
     $('#compare-error').hidden = !invalid
-    $('#share').disabled = $('#compare-share').disabled = $('#compare-test').disabled = invalid
+    $('#share').disabled = $('#compare-test').disabled = invalid
     $('#compare-back').disabled = invalid || settings.count === 1
     $('#compare-next').disabled = invalid || atLimit
-    $('#compare-next').textContent = atLimit ? 'All '+LIMIT+' tries used' : 'Retry all three ↻'
+    $('#compare-next').textContent = atLimit ? 'All '+LIMIT+' tries used' : 'Retry all three'
     for (const button of keys) {
       button.disabled = invalid
       button.ariaPressed = String((button.value === 'A') === settings.reuse)
@@ -99,7 +96,7 @@ export function renderComparison(code, { share, saveTest, java }) {
   $('#compare-back').onclick = () => { settings.count--; update() }
   $('#compare-next').onclick = () => { settings.count++; update() }
   $('#compare-reset').onclick = () => { settings = readComparison(); load() }
-  $('#share').onclick = $('#compare-share').onclick = () => share(false,runs[0].path)
+  $('#share').onclick = () => share(false,runs[0].path)
   $('#compare-test').onclick = () => saveTest(...runs)
   load()
 }

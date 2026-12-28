@@ -1,4 +1,5 @@
 import './spending.css'
+import { how } from './how.js'
 import { dollars, MAX_TRIES, OPENING, parseAmount } from './tape.js'
 import { readSpending, trackSpending } from './spending.js'
 import monthly from '../engine/target/monthly.json' with { type:'json' }
@@ -38,7 +39,6 @@ export function renderSpending(code, recipients, { share, saveTest, java }) {
   const query = 'https://github.com/PohTeyToe/FinanceFlow/blob/'+source.revision+'/'+monthly.repository
   stage.innerHTML = `
     <section class="statement">
-      <div class="eyebrow">Spending · ${dollars(OPENING)} start</div>
       <div aria-live="polite" aria-atomic="true">
         <h1 id="spent"></h1>
         <p id="spend-reason"></p>
@@ -49,7 +49,7 @@ export function renderSpending(code, recipients, { share, saveTest, java }) {
         <div class="buckets">${parts.map(name => `<div>${name}<strong></strong></div>`).join('')}</div>
         <div class="line"><span>Still yours</span><strong id="owned"></strong></div>
       </div>
-      <p class="spend-tip">${dollars(OPENING)} starts in Checking. Switch a recipient to see how much stays yours.</p>
+      <p class="spend-tip">Switch a recipient to see how much stays yours.</p>
     </section>
     <div class="paper-shadow">
       <section class="paper" aria-label="Transfer requests">
@@ -57,16 +57,14 @@ export function renderSpending(code, recipients, { share, saveTest, java }) {
         <div class="spend-fields micro"><span>Amount</span><span>Key</span><span>Send to</span></div>
         <div id="spend-requests"></div>
         <div class="buttons"><button id="undo-request">− Last</button><button id="add-request">+ Request</button></div>
-        <button class="primary" id="share-statement">Share statement <span>↗</span></button>
-        <div class="buttons"><a href="${query}" target="_blank" rel="noopener">Analytics SQL ↗</a><button id="spending-test">Save JUnit test ↓</button></div>
-        <div class="paper-note">Fictional accounts · <a href="${java}" target="_blank" rel="noopener">Java transfers</a></div>
+        ${how(`<p>${dollars(OPENING)} starts in Checking.</p>`, `<a href="${query}" target="_blank" rel="noopener">Analytics SQL</a><a href="${java}" target="_blank" rel="noopener">Java transfers</a><button id="spending-test">Save JUnit test</button>`)}
       </section>
     </div>`
 
   const rows = $('#spend-requests')
   function update() {
     const invalid = tape.some(r => r.amount === null)
-    for (const id of ['share','share-statement','spending-test']) $('#'+id).disabled = invalid
+    for (const id of ['share','spending-test']) $('#'+id).disabled = invalid
     $('#add-request').disabled = invalid || tape.length === MAX_TRIES
     $('#undo-request').disabled = tape.length === 1
     if (!invalid) {
@@ -107,7 +105,7 @@ export function renderSpending(code, recipients, { share, saveTest, java }) {
     renderRows()
     rows.lastElementChild.querySelector('input').select()
   }
-  $('#share').onclick = $('#share-statement').onclick = () => share(false,run.path)
+  $('#share').onclick = () => share(false,run.path)
   $('#spending-test').onclick = () => saveTest(run)
   renderRows()
 }

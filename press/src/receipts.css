@@ -19,10 +19,10 @@
   box-shadow:0 2px #96edb5,0 4px var(--ink),0 6px #96edb5
 }
 .readouts strong { display:block; font-size:clamp(33px,4vw,62px); letter-spacing:-.065em; line-height:1.16 }
-.balance-case table { width:100%; margin-top:20px; border-collapse:collapse; font:500 clamp(14px,1.2vw,19px) var(--mono) }
+.balance-case table { width:100%; margin-top:20px; border-collapse:collapse; font:500 clamp(14px,1.2vw,19px) var(--figures); font-variant-numeric:tabular-nums }
 .balance-case :is(th,td) { padding:.65em .45em; text-align:left; font-weight:500; border-bottom:1px dashed #fffdf347 }
 .balance-case :is(th,td):nth-last-child(-n+2) { text-align:right }
-.balance-case thead { font-size:.85em; color:#d2d0c4; text-transform:uppercase }
+.balance-case thead { font-size:.85em; color:#d2d0c4; }
 .balance-case tbody tr:nth-child(3) { background:#ff865633; color:#ffb18a }
 .balance-case td:last-child { color:#96edb5 }
 #receipt-reset { background:var(--sun); border-radius:6px; padding:12px; font-size:14px }
@@ -35,7 +35,6 @@
 .purchase { border-top:2px dashed #afaa98; padding-bottom:18px }
 .purchase .buttons { padding:2px 0 }
 #receipts-stage .buttons a { display:flex; align-items:center; font-weight:700; font-size:14px }
-#receipts-stage .paper-note { margin-top:0 }
 #receipts-stage input[aria-invalid=true] { color:var(--red) }
 #purchase-result { font-size:clamp(19px,1.6vw,24px); letter-spacing:-.04em; font-weight:800 }
 @media (max-width:1050px) {

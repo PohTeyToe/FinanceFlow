@@ -30,7 +30,7 @@
 .cal-rail .moved { background:repeating-linear-gradient(135deg,var(--orange) 0 6px,transparent 6px 12px) }
 /* The month names keep the top of each strip, the markers the rest. */
 .cal-rail b { position:absolute; top:37px; width:24px; height:24px; transform:translate(-50%,-50%); display:grid; place-content:center;
-  border-radius:50%; border:2px solid var(--ink); font:700 13px/1 var(--mono); color:var(--ink); background:var(--mint) }
+  border-radius:50%; border:2px solid var(--ink); font:700 13px/1 var(--figures); font-variant-numeric:tabular-nums; color:var(--ink); background:var(--mint) }
 .cal-rail b:is(.upper,.lower) { width:18px; height:18px; font-size:11px }
 .cal-rail b.upper { top:29px }
 .cal-rail b.lower { top:46px }
@@ -38,18 +38,18 @@
 .cal-rail b.copy { background:#d2d0c4 }
 .cal-rail b.eye { top:37px; width:0; height:36px; border:0; border-left:2px dotted var(--ink); border-radius:0; background:none; opacity:.75 }
 .cal-row.hours .cal-rail { height:18px }
-.hours span { position:absolute; transform:translateX(-50%); font:500 12px var(--mono); letter-spacing:-.04em; color:#d2d0c4; white-space:nowrap }
+.hours span { position:absolute; transform:translateX(-50%); font:500 12px var(--figures); font-variant-numeric:tabular-nums; letter-spacing:-.04em; color:#d2d0c4; white-space:nowrap }
 .legend { display:flex; flex-wrap:wrap; gap:4px 18px; list-style:none; margin:8px 0 0; padding:0; font-size:13px; font-weight:600; letter-spacing:-.02em; color:#e6e3d6 }
 .legend li { display:flex; align-items:center; gap:6px }
 .legend :is(b,i) { flex:none; width:18px; height:18px; box-sizing:border-box; border-radius:50% }
-.legend b { display:grid; place-content:center; font:700 11px/1 var(--mono); color:var(--ink); background:var(--mint) }
+.legend b { display:grid; place-content:center; font:700 11px/1 var(--figures); font-variant-numeric:tabular-nums; color:var(--ink); background:var(--mint) }
 .legend li:nth-child(2) b { background:#d2d0c4 }
 .legend .moved { border-radius:4px; background:repeating-linear-gradient(135deg,var(--orange) 0 4px,var(--sheet) 4px 8px) }
 .legend .eye { width:0; border-radius:0; border-left:2px dotted var(--sheet) }
 .slides { margin-top:12px; border-top:1px dashed #fffdf34d; padding-top:8px }
 .slide { position:relative; display:grid; grid-template-columns:var(--side) 44px minmax(0,1fr) 44px; align-items:center; column-gap:8px; min-height:50px; letter-spacing:-.03em }
 .slide label { grid-area:1/1; align-self:end; font-weight:750; font-size:15px; line-height:1.2 }
-.slide output { grid-area:2/1; align-self:start; font:600 16px/1.2 var(--mono); letter-spacing:-.05em; color:var(--mint); white-space:nowrap }
+.slide output { grid-area:2/1; align-self:start; font:600 16px/1.2 var(--figures); font-variant-numeric:tabular-nums; letter-spacing:-.05em; color:var(--mint); white-space:nowrap }
 .slide output small { font-size:12px; font-weight:500; color:#d2d0c4 }
 /* Beside the step's name, where there is room for it. */
 .slide output em { position:absolute; left:76px; top:9px; font-style:normal; color:var(--orange) }
@@ -64,23 +64,22 @@
 .screens { display:grid; grid-template-columns:1.12fr 1fr 1fr; gap:10px; margin-top:10px }
 .screen { display:flex; flex-direction:column; min-width:0; min-height:176px; padding:12px 14px; border-radius:9px; background:var(--sheet); color:var(--ink) }
 .screen.off { box-shadow:inset 0 0 0 3px var(--orange) }
-.screen h3 { margin:0; font:500 12px var(--mono); letter-spacing:-.03em; color:#5d5a4e }
+.screen h3 { margin:0; font:500 12px var(--figures); font-variant-numeric:tabular-nums; letter-spacing:-.03em; color:#5d5a4e }
 .screen .verdict { margin-top:auto; padding-top:8px; font-size:14px; line-height:1.25; font-weight:650; letter-spacing:-.03em; color:#156445 }
 .screen .verdict:first-letter { font-weight:800 }
 .screen.off .verdict { color:#a8330f }
 .screen:first-child .verdict { color:#5d5a4e }
 .listed, .bars { list-style:none; margin:8px 0 0; padding:0 }
 .listed li { display:flex; justify-content:space-between; gap:6px; padding:6px 0; border-bottom:1px dashed #1c1b1640; font-weight:700; letter-spacing:-.03em }
-.listed small { display:block; font:500 11.5px var(--mono); letter-spacing:-.06em; color:#5d5a4e }
-.listed b { font:600 14px var(--mono); letter-spacing:-.05em; color:#ad3617 }
+.listed small { display:block; font:500 11.5px var(--figures); font-variant-numeric:tabular-nums; letter-spacing:-.06em; color:#5d5a4e }
+.listed b { font:600 14px var(--figures); font-variant-numeric:tabular-nums; letter-spacing:-.05em; color:#ad3617 }
 .figure { margin-top:10px; font-weight:600; font-size:14px; letter-spacing:-.03em }
 .figure b { display:block; font-size:clamp(27px,2.4vw,38px); line-height:1.15; font-weight:850; letter-spacing:-.065em }
-.figure em { font:500 12px var(--mono); letter-spacing:-.05em }
+.figure em { font:500 12px var(--figures); font-variant-numeric:tabular-nums; letter-spacing:-.05em }
 .bars { flex:1; display:flex; align-items:flex-end; justify-content:center; gap:16px }
-.bars li { display:grid; justify-items:center; align-content:end; width:62px; height:96px; font:600 13px var(--mono); letter-spacing:-.04em }
+.bars li { display:grid; justify-items:center; align-content:end; width:62px; height:96px; font:600 13px var(--figures); font-variant-numeric:tabular-nums; letter-spacing:-.04em }
 .bars i { width:36px; min-height:2px; order:1; background:var(--ink); border-radius:4px 4px 0 0 }
 .bars span { order:2; font-weight:500; font-size:12px; border-top:2px solid var(--ink); width:100%; text-align:center; padding-top:2px }
-.month-start { margin-top:22px; max-width:52em; font-weight:600; letter-spacing:-.02em }
 #month-stage .field { padding:14px 0 }
 #month-stage .field > p { font-weight:650; font-size:16px; letter-spacing:-.03em }
 #month-zone { min-width:0; flex:1; max-width:220px; height:44px; padding:0 10px; border-radius:7px; background:#eeeade; font-weight:650; font-size:17px; letter-spacing:-.03em }
@@ -90,11 +89,9 @@
 #month-stage .choice [aria-pressed=true] { background:var(--ink); color:var(--sheet) }
 #month-stage .field .hint { margin-top:8px; font-weight:500; font-size:14px; line-height:1.35; letter-spacing:-.02em; color:#5d5a4e }
 .month-now { display:none }
-#month-stage .primary { margin-top:16px }
 #month-stage .buttons { flex-wrap:wrap; column-gap:16px }
 #month-stage .buttons a { font-size:14px; font-weight:700; padding:8px 0 }
 #month-stage .buttons button { min-height:40px }
-#month-stage .paper-note { margin:0 }
 @media (max-width:1100px) {
   #month-stage { grid-template-columns:minmax(0,1fr) 320px; gap:2.4vw }
   #month-title { font-size:clamp(36px,4.7vw,52px) }
@@ -142,7 +139,6 @@
   .screens { gap:7px }
   .screen { padding:10px; min-height:158px }
   .screen .verdict { font-size:13px }
-  .month-start { font-size:14px; margin-top:14px }
   #month-stage .buttons button { min-height:44px }
   #month-stage .choice button { font-size:15px }
 }

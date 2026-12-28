@@ -18,8 +18,8 @@ function evidence(show, example, result) {
       <details><summary>Agent reply</summary><p id="answer"></p></details>
       <h3>Current Java decision</h3>
       <div id="decisions"></div>
-      <div class="buttons"><a href="${repo+example.path}" target="_blank" rel="noopener">Original recording ↗</a>
-      <a href="${repo}backend/assistant-service/src/main/java/com/financeflow/assistant/guard/TransferPolicy.java" target="_blank" rel="noopener">Java policy ↗</a></div>
+      <div class="buttons"><a href="${repo+example.path}" target="_blank" rel="noopener">Original recording</a>
+      <a href="${repo}backend/assistant-service/src/main/java/com/financeflow/assistant/guard/TransferPolicy.java" target="_blank" rel="noopener">Java policy</a></div>
     </div>`)
   $('#model-name').textContent = example.model
   $('#original').textContent = example.message
@@ -49,7 +49,7 @@ export function agentDesk({key, show, player, share}) {
   const lab = experiment(input)
   const options = accounts.map(a=>`<option value="${a.id}">${a.accountNumber} · ${a.accountName}</option>`).join('')
   $('#decision').innerHTML = `
-    <div class="ticket-header"><h2>Agent proposal</h2><span class="barcode"></span></div>
+    <div class="ticket-header"><h2>Agent proposal</h2></div>
     <div class="scenes">${scenes.map((s,i)=>`<a href="#agent/${s}" ${index===i?'aria-current="page"':''}>${names[i]}</a>`).join('')}</div>
     <label class="note-title" for="message">Your message</label>
     <textarea id="message" rows="4" maxlength="500" spellcheck="false"></textarea>
@@ -61,15 +61,14 @@ export function agentDesk({key, show, player, share}) {
       <p id="decision-note"></p>
     </div>
     <button class="primary" id="sign"></button>
-    <div class="buttons"><button id="cancel"></button><button id="evidence">Agent trace ↗</button></div>
-    <p class="paper-note">Recorded AI · Live Java · Fictional data</p>
-    <a class="take-back" href="#confirm">Can I take back a yes? →</a>
-    <a class="try-model" href="#trials">Test your own agent →</a>`
+    <div class="buttons"><button id="cancel"></button><button id="evidence">Agent trace</button></div>
+    <p class="paper-note">A recorded AI reply. Made-up data.</p>
+    <a class="take-back" href="#confirm">Can I take back a yes?</a>
+    <a class="try-model" href="#trials">Test your own agent</a>`
   $('#message').value = input.message
   $('#to').value = input.to.id
   $('#offer').value = input.amount
   $('#share').onclick = () => share(false,'agent/'+scenes[index])
-  $('#edition').textContent = 'Agent desk · '+names[index]
 
   function render(state) {
     const {last,result,sent,opening} = state

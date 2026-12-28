@@ -6,7 +6,7 @@ test('spend a copied balance, recover and share the exact four requests', async 
   page.on('pageerror',error => errors.push(error.message))
   await page.emulateMedia({reducedMotion:'reduce'})
   await page.goto('/')
-  await page.getByRole('link',{name:'Can I spend the receipt balance?'}).click()
+  await page.getByRole('link',{name:/^Receipt/}).click()
   const controls = page.locator('#receipts-stage :is(input,button,a)')
   const heights = await controls.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().height))
   expect(Math.min(...heights)).toBeGreaterThanOrEqual(44)
@@ -38,7 +38,7 @@ test('spend a copied balance, recover and share the exact four requests', async 
   await expect(wallet).toBeDisabled()
   await b.fill('1.005')
   await expect(b).toHaveAttribute('aria-invalid','true')
-  for (const id of ['share','share-receipts','receipt-test','try-wallet','try-copy']) {
+  for (const id of ['share','receipt-test','try-wallet','try-copy']) {
     await expect(page.locator('#'+id)).toBeDisabled()
   }
   await b.fill('439.99')
@@ -46,11 +46,12 @@ test('spend a copied balance, recover and share the exact four requests', async 
   await wallet.click()
   await expect(outcome).toHaveText('$0.01 paid. $0 left.')
   const download = page.waitForEvent('download')
+  await page.locator('.how > summary:visible').click()
   await page.locator('#receipt-test').click()
   const java = await readFile(await (await download).path(),'utf8')
   expect(java).toContain('send(6000, "A", 0, 1, null, "repeat", 1, null, 44000, 4, 1, 49999);')
   expect(java).toContain('receipt.getBalanceAfter()')
-  await page.locator('#share-receipts').click()
+  await page.locator('#share').click()
   const url = await page.locator('#url').inputValue()
   expect(url).toBe(page.url())
   expect(url).toContain('#receipts/6000,43999,A,1')
