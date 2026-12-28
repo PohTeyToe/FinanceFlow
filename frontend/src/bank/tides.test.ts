@@ -64,9 +64,10 @@ test('playback pauses at separated jumps without skipping or reversing a day', (
   const stops = restDays(tide);
   expect(stops).toEqual([10, 37, 70]);
   expect(restDays(tide.slice(0, 10))).toEqual([]);
+  expect(duration).toBe(10_500);
   const times = Array.from({ length: duration }, (_, ms) => playbackDay(ms, stops));
   expect([...new Set(times)]).toEqual(Array.from({ length: 89 }, (_, i) => i));
-  for (const i of stops) expect(times.filter(day => day === i).length).toBeGreaterThan(850);
+  for (const i of stops) expect(times.filter(day => day === i).length).toBeGreaterThan(1400);
   expect(playbackDay(duration, stops)).toBe(89);
   expect(playbackDay(duration, [])).toBe(89);
 });

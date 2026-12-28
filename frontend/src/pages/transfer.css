@@ -137,6 +137,11 @@
 }
 .transfer-amount { margin: 0; }
 .complete h1 { font-size: clamp(32px, 3.2vw, 46px); margin: 0 auto 15px; }
+.complete h1:has(svg) { display: flex; align-items: center; justify-content: center; gap: .28em; }
+.complete h1 svg {
+  width: .87em; height: .87em; padding: .14em; stroke-width: 3;
+  border-radius: 50%; color: var(--panel); background: var(--teal);
+}
 .complete p { margin: 0 auto; font-size: 18px; }
 .passage {
   position: relative; isolation: isolate; background: linear-gradient(var(--sky),var(--horizon) 65%);
@@ -151,12 +156,23 @@
 .pier:nth-child(2) { right: 0; }
 .pier::before { content: ''; position: absolute; height: 29px; top: 14px; width: 100%; background: repeating-linear-gradient(90deg,#573c31 0 10px, transparent 10px 35px); }
 .pier::after { content: ''; position: absolute; inset: -11px 6px -4px; background: repeating-linear-gradient(-90deg, #643b2e 0 9px, transparent 9px 33px); }
-.carrier { position: absolute; width: 19%; left: var(--start, 24%); bottom: 14px; }
-.sailing .carrier { left: var(--mid, 40.5%); animation: sail 1.1s ease-out both; }
-.fog .carrier { left: var(--mid, 40.5%); }
-.arrived .carrier { left: var(--end, 57%); animation: arrive .65s ease-out both; }
-@keyframes sail { from { left: var(--start, 24%); } to { left: var(--mid, 40.5%); } }
-@keyframes arrive { from { left: var(--mid, 40.5%); } to { left: var(--end, 57%); } }
+.carrier {
+  /* Keep the mast below the signs and berth the bow alongside the right pier. */
+  --width: min(19%, 138px);
+  --mid: calc(50% - var(--width) * .5);
+  --end: calc(75% - var(--width) * .68);
+  position: absolute; width: var(--width); left: var(--start, 24%); bottom: 14px;
+}
+.sailing .carrier { left: var(--mid); animation: sail 1.1s ease-out both; }
+.fog .carrier { left: var(--mid); }
+.arrived .carrier { left: var(--end); animation: arrive .65s ease-out both; }
+@keyframes sail { from { left: var(--start, 24%); } }
+@keyframes arrive { from { left: var(--mid); } }
+[data-example="fog"] .carrier { transform-origin: 50% 83%; animation: rock 2.25s ease-in-out 2; }
+@keyframes rock {
+  25% { transform: translateY(-3px) rotate(-2.5deg); }
+  75% { transform: translateY(2px) rotate(2deg); }
+}
 .mist {
   position: absolute; inset: -105% 0 0;
   background: radial-gradient(ellipse at 50% 74%, #ebfaf6bb 15%,#f3faf6f2 45%, #f5faf699 70%, transparent);
@@ -193,7 +209,8 @@
   .docks { height: 78px; }
   .pier { bottom: 31px; height: 13px; width: 25%; }
   .pier::before { top: 8px; height: 20px; }
-  .carrier { --start: 23%; --mid: 36.5%; --end: 51%; width: 27%; bottom: 11px; }
+  .carrier { --start: 23%; --width: min(27%, 112px); bottom: 11px; }
+  .outcome .complete h1:has(svg) { font-size: min(7.2vw, 29px); }
 }
 .account-name.placeholder::before { content: "Select account"; color: var(--muted); }
 
@@ -210,10 +227,12 @@
 .complete .MuiAlert-action .MuiButton-root { background: #12384b; color: white; padding-inline: 22px; }
 .complete .MuiAlert-action .MuiButton-root:hover { background: #00594f; }
 .complete .MuiAlert-action button:focus-visible { outline-color: #12384b; }
-.complete .checking-ledger { padding-top: 14px; font-size: 15px; color: var(--muted); }
-.complete:has(.checking-ledger) h1, .complete .checking-ledger { margin-top: auto; }
+.complete .checking-ledger {
+  display: flex; flex-direction: column; align-items: center;
+  margin-top: 10px; font-size: 15px; color: var(--muted);
+}
 .checking-ledger button[aria-disabled=true] { cursor: progress; text-decoration: none; }
-.checking-ledger button { color: var(--teal); text-decoration: underline; }
+.checking-ledger button { min-height: 34px; color: var(--teal); text-decoration: underline; }
 .proof { margin-top: 12px; font-size: 16px; }
 .ticket .proof h2 {
   font: 750 15px/1.5 'DM Sans', sans-serif; color: var(--teal); letter-spacing: normal;

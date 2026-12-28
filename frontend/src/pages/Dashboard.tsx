@@ -103,7 +103,7 @@ export default function Dashboard() {
             payments.send({ action: 'transfer', data: { fromAccountId: from.id, toAccountId: to.id, amount: 40 } });
             navigate('/transfer');
           }}>
-          Send $40 with a slow bank
+          Send $40. What if the reply is late?
         </button>}
       </div>
       {accounts?.length && loaded ? <BalanceTide tide={tide} playback={playback} /> :
@@ -120,7 +120,7 @@ export default function Dashboard() {
       <section>
         <div className="ledger-title"><h2>Accounts today</h2>
           <button onClick={() => navigate('/accounts')}>View all <Icon name="next" size={17} /></button></div>
-        {!accountsError && owed > 0 && <p className="debt-note">We subtract <strong>{formatCurrency(owed / 100)}</strong> in debt.</p>}
+        {!accountsError && owed > 0 && <p className="debt-note">Your total includes <strong>{formatCurrency(owed / 100)}</strong> of debt.</p>}
         {accountsError ? <ErrorAlert message="Failed to load accounts" onRetry={() => refetch()} /> :
           !accounts ? <Skeleton height={200} /> :
           empty ? <p className="empty">No accounts yet</p> :

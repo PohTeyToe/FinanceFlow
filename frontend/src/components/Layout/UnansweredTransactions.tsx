@@ -135,6 +135,7 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
   const successScreen = receipt?.transactionType === 'TRANSFER_OUT' && pathname === '/transfer';
   const restoredDialog = pathname === '/transactions' && answer?.draft && answer.draft.action !== 'transfer';
   const made = receipt || answer?.made;
+  const second = made && superseded && answer?.action === superseded.action && answer.amount === superseded.amount;
   const pending = sent ?? queued;
   const payment = pending ?? problem ?? answer;
   const label = payment ? paymentLabel(payment) : '';
@@ -178,7 +179,8 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
       )}
       {superseded && !queued && (
         <Alert severity="info" sx={{ mb: 2 }} onClose={() => setSuperseded(undefined)}>
-          This tab didn’t send your {paymentLabel(superseded)} because another payment came first.
+          {second ? `This tab didn’t send a second ${paymentLabel(superseded)}.`
+            : `This tab didn’t send your ${paymentLabel(superseded)} because another payment came first.`}
         </Alert>
       )}
       {pathname !== '/transfer' && pendingNotice}

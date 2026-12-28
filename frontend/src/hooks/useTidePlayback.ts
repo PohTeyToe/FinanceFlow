@@ -77,7 +77,7 @@ export default function useTidePlayback(tide: Tide, ready: boolean) {
     };
   }, [playing, ready, stops]);
 
-  const event = playing && stops.includes(index) ? tide[index].event : undefined;
+  const event = mode !== 'idle' && stops.includes(index) ? tide[index].event : undefined;
   const hint = showHint && !playing && index === last;
   return { index, select, playing, reduced, toggle, paused: mode === 'paused', event, hint, drag,
     active: shortcut ?? (index === last ? 'Today' : undefined) };

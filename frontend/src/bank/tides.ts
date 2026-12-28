@@ -76,10 +76,10 @@ export function restDays(tide: Tide) {
   return stops.sort((a, b) => a - b);
 }
 
-export const duration = 9000;
+export const duration = 10_500;
 export function playbackDay(elapsed: number, stops: number[]) {
   if (elapsed >= duration) return days - 1;
-  const rest = 850;
+  const rest = 1350;
   const step = (duration - rest * stops.length) / (days - 1);
   for (const i of stops) {
     if (elapsed < i * step) break;

@@ -89,13 +89,15 @@ function TransferReceipt({ receipt, accounts }: { receipt: Transaction; accounts
   useEffect(() => { heading.current?.focus({ preventScroll: true }); }, []);
   const amount = money(receipt.amount);
   const verified = demo && data;
-  const title = checking ? 'Checking both accounts…'
-    : verified ? 'Your ' + amount.replace(/\.00$/, '') + ' moved once.' : 'Transfer Successful!';
+  // The bank's receipt confirms the transfer. Looking up both entries only
+  // establishes the count and the two running balances.
+  const title = demo ? 'Your ' + amount.replace(/\.00$/, '') + (verified ? ' moved once.' : ' arrived.')
+    : 'Transfer Successful!';
   return <section className="crossing outcome">
     <div className="ticket">
       <div className="ticket-body complete" role="status">
-        <h1 ref={heading} tabIndex={-1}>{title}</h1>
-        {!verified && !checking && <p>{amount} has been transferred{from && to ? ` from ${from.accountName} to ${to.accountName}` : ''}.</p>}
+        <h1 ref={heading} tabIndex={-1}>{verified && <Icon name="check" />}{title}</h1>
+        {!demo && <p>{amount} has been transferred{from && to ? ` from ${from.accountName} to ${to.accountName}` : ''}.</p>}
         {data ? <div className="proof">
           {!demo && <h2><Icon name="check" size={19}/>Moved once</h2>}
           {data.map(({ row, before, after }, i) => <div className="proof-row" key={row.id}>
@@ -106,19 +108,20 @@ function TransferReceipt({ receipt, accounts }: { receipt: Transaction; accounts
               <Icon name="next" size={16} /><span className="sr-only">After </span>{money(after)}
             </span>
           </div>)}
-        </div> : isFetched && <p className="checking-ledger">
-          We can’t see both entries yet. <button aria-disabled={checking} onClick={async event => {
+        </div> : (checking || isFetched) && <p className="checking-ledger">
+          <span>{checking ? 'Checking both accounts…' : 'We can’t see both entries yet.'}</span>
+          {isFetched && <button aria-disabled={checking} onClick={async event => {
             if (checking) return;
             const button = event.currentTarget;
             const result = await refetch();
             if (result.data && document.activeElement === button) heading.current?.focus({ preventScroll: true });
-          }}>Check entries</button>
+          }}>Check entries</button>}
         </p>}
       </div>
       <Passage from={from} to={to} phase="arrived" />
       <div className="ticket-foot">
         <Link to="/transactions">View transactions</Link>
-        <button className="solid" onClick={dismiss}>Make Another Transfer</button>
+        {!checking && <button className="solid" onClick={dismiss}>Make Another Transfer</button>}
       </div>
     </div>
   </section>;
@@ -151,7 +154,7 @@ function PendingTransfer({ example }: { example?: { phase: 'ready' | 'sailing' |
   if (!pending) return null;
 
   const action = { transfer: 'Transfer', deposit: 'Deposit', withdraw: 'Withdrawal' }[pending.action];
-  return <section className="crossing outcome">
+  return <section className="crossing outcome" data-example={example?.phase}>
     <div className="ticket">
       <div className="ticket-body complete" role="status">
         <h1 ref={heading} tabIndex={-1}>{example?.title ?? action + ' of ' + money(pending.amount)}</h1>

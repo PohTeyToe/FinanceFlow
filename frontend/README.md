@@ -16,7 +16,7 @@ Serve the contents of `dist-demo/` directly. The Vercel settings build it for [t
 
 ## Try a late reply
 
-Choose **Send $40 with a slow bank** on the demo dashboard to move $40 of made-up money. The sample bank records the transfer, drops its reply, then takes a few seconds to answer the app’s usual check. The fog lifts when the answer arrives. The receipt says **Your $40 moved once** only after the ledger shows one matching debit and one matching credit. The before and after balances come from those entries.
+Choose **Send $40. What if the reply is late?** on the demo dashboard to move $40 of made-up money. The sample bank records the transfer, drops its reply, then takes a few seconds to answer the app’s usual check. The fog lifts when the answer arrives. Confirmation stays on screen while the app checks both accounts. The receipt says **Your $40 moved once** only after the ledger shows one matching debit and one matching credit. The before and after balances come from those entries.
 
 To try a longer outage, enter a transfer yourself and select **Pretend the bank’s answer gets lost** on the confirmation step. The demo drops the original reply and the immediate check. **Check now** asks for the existing decision with the same key. Neither checking the decision nor reading the ledger sends a new transfer.
 
@@ -26,6 +26,6 @@ The demo and the disposable gateway in the payment workflow run the same asserti
 
 The tide uses daily closing balances in the visitor’s time zone. Transactions filters match the local dates shown on the entries. The API filters whole UTC days, so the app requests overlapping dates and trims them locally. Monthly analytics use the bank’s reporting period.
 
-The chart reads every page between two account snapshots. It rejects missing, duplicate or shifting entries and changed balances. Only completed entries affect the history of currently open accounts, starting on each account’s opening day. The water and line share one signed scale. Zero is at the bottom for nonnegative balances and at the top for accounts entirely in debt. The first visit plays 90 days in nine seconds, pausing for up to three of the largest daily changes. Touch the boat or press a key to stop. Hidden tabs pause and reduced motion opens on today. Use arrow keys for days, Page Up or Page Down for weeks, and Home or End for the first or last day.
+The chart reads every page between two account snapshots. It rejects missing, duplicate or shifting entries and changed balances. Only completed entries affect the history of currently open accounts, starting on each account’s opening day. The water and line share one signed scale. Zero is at the bottom for nonnegative balances and at the top for accounts entirely in debt. The first visit plays 90 days in ten and a half seconds, pausing for up to three of the largest daily changes. Touch the boat or press a key to stop. Hidden tabs pause and reduced motion opens on today. Use arrow keys for days, Page Up or Page Down for weeks, and Home or End for the first or last day.
 
 The harbour illustrations adapt the project's guard-demo artwork. DM Sans and Fraunces are served locally with the OFL licenses in `public/`.

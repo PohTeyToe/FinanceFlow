@@ -25,7 +25,7 @@ jobs:
       - run: npm run build:demo
       - name: Check the live bundle excludes demo accounts, adapter and controls
         run: |
-          for pattern in 'maya.okafor@example.com' 'harbour.bank.v2' 'Send $40 with a slow bank' 'The bank isn’t answering.' 'Demo · made-up money' '.try-lost' '.demo-label' '.simulate'; do
+          for pattern in 'maya.okafor@example.com' 'harbour.bank.v2' 'Send $40. What if the reply is late?' 'The bank isn’t answering.' 'Demo · made-up money' '.try-lost' '.demo-label' '.simulate'; do
             grep -rFq "$pattern" dist-demo/assets || exit 1
             if grep -rFq "$pattern" dist/assets; then exit 1; fi
           done
