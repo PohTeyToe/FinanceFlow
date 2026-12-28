@@ -211,6 +211,8 @@
 .complete .MuiAlert-action .MuiButton-root:hover { background: #00594f; }
 .complete .MuiAlert-action button:focus-visible { outline-color: #12384b; }
 .complete .checking-ledger { padding-top: 14px; font-size: 15px; color: var(--muted); }
+.complete:has(.checking-ledger) h1, .complete .checking-ledger { margin-top: auto; }
+.checking-ledger button[aria-disabled=true] { cursor: progress; text-decoration: none; }
 .checking-ledger button { color: var(--teal); text-decoration: underline; }
 .proof { margin-top: 12px; font-size: 16px; }
 .ticket .proof h2 {

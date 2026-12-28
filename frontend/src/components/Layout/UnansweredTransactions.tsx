@@ -19,6 +19,7 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
   const [damaged, setDamaged] = useState(journal.damaged !== undefined);
   const [answer, setAnswer] = useState<Decision>();
   const [queued, setQueued] = useState<Payment>();
+  const [superseded, setSuperseded] = useState<Payment>();
   const [waitingForTab, setWaitingForTab] = useState(false);
   const [problem, setProblem] = useState<Payment>();
   const [online, setOnline] = useState(navigator.onLine);
@@ -109,10 +110,20 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
     setProblem(undefined);
     setAnswer(undefined);
     const payment = { ...details(request), toAccountId: request.action === 'transfer' ? request.data.toAccountId : undefined };
+    setSuperseded(undefined);
     setQueued(payment);
     // Avoid announcing another tab for the ordinary asynchronous lock acquisition.
     const wait = window.setTimeout(() => setWaitingForTab(true), 200);
-    transact(userId, publish, { request, revision: journal.revision })
+    // The first snapshot under the lock precedes any write by this click.
+    // Report a competing payment separately from its eventual bank decision.
+    let first = true;
+    transact(userId, (next, decision) => {
+      if (first && (next.revision !== journal.revision || next.open.some(entry => entry.userId === userId))) {
+        setSuperseded(payment);
+      }
+      first = false;
+      publish(next, decision);
+    }, { request, revision: journal.revision })
       .catch(() => setProblem(payment))
       .finally(() => {
         window.clearTimeout(wait);
@@ -157,11 +168,17 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
     <PaymentContext.Provider value={{
       activeRequestKey: online && !problem && !sent?.unreachable ? sent?.key : undefined,
       pending, pendingNotice, waitingToSend: !!queued && !sent,
+      preparing: !!queued && !sent && !waitingForTab && online,
       revision: journal.revision, send, receipt, dismiss, draft: answer?.draft, notice,
     }}>
       {damaged && (
         <Alert severity="warning" sx={{ mb: 2 }} onClose={() => setDamaged(false)}>
           We couldn’t read some saved payments. Check recent transactions before paying again.
+        </Alert>
+      )}
+      {superseded && !queued && (
+        <Alert severity="info" sx={{ mb: 2 }} onClose={() => setSuperseded(undefined)}>
+          This tab didn’t send your {paymentLabel(superseded)} because another payment came first.
         </Alert>
       )}
       {pathname !== '/transfer' && pendingNotice}

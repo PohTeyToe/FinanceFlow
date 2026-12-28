@@ -50,9 +50,10 @@ export default function Dashboard() {
   const tide = useMemo(() => history(account ? [account] : accounts ?? [], loaded?.entries ?? [], new Date()),
     [account, accounts, loaded]);
   const empty = accounts?.length === 0;
-  const playback = useTidePlayback(!!loaded && !!accounts?.length);
+  const playback = useTidePlayback(tide, !!loaded && !!accounts?.length);
   const { index, select } = playback;
   const live = index === days - 1 || !loaded || !accounts?.length;
+  const owed = accounts?.reduce((sum, a) => sum + Math.max(0, -Math.round(a.balance * 100)), 0) ?? 0;
   const totalBalance = accounts?.reduce((sum, account) => sum + account.balance, 0) || 0;
   const { date, balance: close } = tide[live ? days - 1 : index];
   const balance = live ? account?.balance ?? totalBalance : close;
@@ -70,7 +71,7 @@ export default function Dashboard() {
       <Harbor />
       <div className="headline">
         <h1 className="sr-only">Welcome back, {user?.firstName}</h1>
-        {!empty && !feed.error && <p className="tide-intro">The tide follows your balance over 90 days.</p>}
+        {!empty && !feed.error && <p className="tide-intro">90 days · More water means more money.</p>}
         <div className="balance-label">
           {accounts?.length ? <label><b>{account?.accountName || 'Total balance'}</b> <Icon name="down" size={17} />
             <select aria-label="Balance for" value={account?.id ?? ''} onChange={e => { select(days - 1); setSelected(e.target.value); }}>
@@ -96,13 +97,13 @@ export default function Dashboard() {
           </button>
         </div>}
         {import.meta.env.MODE === 'demo' && payments && from && to && <button className="try-lost"
-          aria-description="Move $40 of made-up money and see what happens when the answer is late."
+          aria-description={`Move $40 of made-up money from ${from.accountName} to ${to.accountName}.`}
           disabled={!!payments.pending} onClick={() => {
             armLoss('late');
             payments.send({ action: 'transfer', data: { fromAccountId: from.id, toAccountId: to.id, amount: 40 } });
             navigate('/transfer');
           }}>
-          What if the bank answers late?
+          Send $40 with a slow bank
         </button>}
       </div>
       {accounts?.length && loaded ? <BalanceTide tide={tide} playback={playback} /> :
@@ -119,6 +120,7 @@ export default function Dashboard() {
       <section>
         <div className="ledger-title"><h2>Accounts today</h2>
           <button onClick={() => navigate('/accounts')}>View all <Icon name="next" size={17} /></button></div>
+        {!accountsError && owed > 0 && <p className="debt-note">We subtract <strong>{formatCurrency(owed / 100)}</strong> in debt.</p>}
         {accountsError ? <ErrorAlert message="Failed to load accounts" onRetry={() => refetch()} /> :
           !accounts ? <Skeleton height={200} /> :
           empty ? <p className="empty">No accounts yet</p> :

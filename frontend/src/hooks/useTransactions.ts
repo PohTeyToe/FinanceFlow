@@ -46,6 +46,7 @@ interface Payments {
   activeRequestKey?: string;
   pendingNotice?: ReactNode;
   waitingToSend?: boolean;
+  preparing?: boolean;
   draft?: MoneyRequest;
   notice: string;
   revision: string;

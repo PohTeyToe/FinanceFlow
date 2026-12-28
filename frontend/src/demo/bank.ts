@@ -120,7 +120,7 @@ export const adapter: AxiosAdapter = async config => {
     lateCheck = '';
     showExample({ key, phase: 'fog' });
   }
-  await wait(transfer ? 1150 : delayed ? 3200 : 90);
+  await wait(transfer ? 1150 : delayed ? 4500 : 90);
   if (lost === 'late') lateCheck = key;
   checkGeneration();
   if (lost || !navigator.onLine) throw offline();

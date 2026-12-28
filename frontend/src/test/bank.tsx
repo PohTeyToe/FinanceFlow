@@ -38,6 +38,7 @@ Object.defineProperty(navigator, 'locks', {
 
 type Receipt = {
   id: string;
+  createdAt: string;
   transactionType: string;
   status: string;
   amount: number;
@@ -97,7 +98,7 @@ export function openBank() {
             return;
           }
           me.made.set(key, {
-            id: key, accountId: fromAccountId ?? accountId, recipientAccountId: toAccountId,
+            id: key, createdAt: new Date().toISOString(), accountId: fromAccountId ?? accountId, recipientAccountId: toAccountId,
             amount, status: 'COMPLETED', transactionType: deposit ? 'DEPOSIT' : toAccountId ? 'TRANSFER_OUT' : 'WITHDRAWAL',
           });
           me.checking += deposit ? amount : -amount;

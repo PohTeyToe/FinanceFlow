@@ -335,6 +335,33 @@ async function hold(page, url, drop = false) {
   return { arrived: arrived.promise, release: release.resolve }
 }
 
+test('the receipt announces both ledger reads and keeps keyboard focus during a recheck', async ({ page, request }) => {
+  const owner = await start(page, request, 390)
+  const send = await prepare(page)
+  const history = url => url.pathname === '/api/transactions' && url.searchParams.has('endDate')
+  // Lose the initial lookup and its automatic retry. The bank's decision
+  // and both entries remain intact.
+  await page.route(history, route => route.abort('connectionreset'), { times: 2 })
+  await send.click()
+  const checking = page.getByRole('heading', { name: 'Checking both accounts…' })
+  await expect(checking).toBeVisible()
+  await expect(page.getByText(/Successful|Moved once/)).toHaveCount(0)
+  const check = button(page, 'Check entries')
+  await expect(check).toBeVisible()
+  const read = await hold(page, history)
+  await check.press('Enter')
+  expect((await read.arrived).status()).toBe(200)
+  await expect(check).toBeFocused()
+  await expect(check).toHaveAttribute('aria-disabled', 'true')
+  await expect(checking).toBeVisible()
+  await expect(page.getByText(/Successful|Moved once/)).toHaveCount(0)
+  read.release()
+  await expect(page.getByRole('heading', { name: 'Transfer Successful!' })).toBeFocused()
+  await expect(page.getByText('Moved once')).toBeVisible()
+  await owner.verify(owner.checking, 4960, 1)
+  await owner.verify(owner.savings, 40, 1)
+})
+
 test('Robin returns to a paid transfer after Sam signs in', async ({ page, request, context }) => {
   const robin = await start(page, request, 1280)
   const sam = await person(request, 'Sam')

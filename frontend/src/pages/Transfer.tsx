@@ -3,7 +3,7 @@ import { MenuItem, Select, TextField } from '@mui/material';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAccounts } from '../hooks/useAccounts';
 import { usePayments } from '../hooks/useTransactions';
-import { armLoss, useExample } from '../demo/loss';
+import { armLoss, startingExample, useExample } from '../demo/loss';
 import tug from '../art/tug.svg';
 import { ErrorAlert } from '../components/common';
 import { Harbor, Icon, Shoreline, Stamp } from '../components/BankArt';
@@ -72,23 +72,30 @@ function TransferReceipt({ receipt, accounts }: { receipt: Transaction; accounts
   const heading = useRef<HTMLHeadingElement>(null);
   const from = accounts?.find(a => a.id === receipt.accountId);
   const to = accounts?.find(a => a.id === receipt.recipientAccountId);
-  const { data, isFetching, refetch } = useQuery({
+  const posted = new Date(receipt.createdAt);
+  const { data, isFetching, isFetched, refetch } = useQuery({
     queryKey: ['transactions', 'receipt', receipt.id],
+    enabled: Number.isFinite(posted.getTime()),
     queryFn: async () => {
-      const date = new Date(receipt.createdAt).toISOString().slice(0, 10);
-      return matchTransfer(receipt, await completeLedger({ startDate: date, endDate: date })) ?? null;
+      const date = posted.toISOString().slice(0, 10);
+      const rows = await completeLedger({ startDate: date, endDate: date });
+      // Give the simulated verification a readable beat. Live receipts
+      // use the actual lookup time, including on a manual check.
+      if (demo) await new Promise(resolve => setTimeout(resolve, 1300));
+      return matchTransfer(receipt, rows) ?? null;
     },
   });
+  const checking = !data && isFetching;
   useEffect(() => { heading.current?.focus({ preventScroll: true }); }, []);
   const amount = money(receipt.amount);
   const verified = demo && data;
-  const title = verified ? 'Your ' + amount.replace(/\.00$/, '') + ' moved once.'
-    : demo && isFetching ? 'Checking both entries…' : 'Transfer Successful!';
+  const title = checking ? 'Checking both accounts…'
+    : verified ? 'Your ' + amount.replace(/\.00$/, '') + ' moved once.' : 'Transfer Successful!';
   return <section className="crossing outcome">
     <div className="ticket">
       <div className="ticket-body complete" role="status">
         <h1 ref={heading} tabIndex={-1}>{title}</h1>
-        {!verified && !(demo && isFetching) && <p>{amount} has been transferred{from && to ? ` from ${from.accountName} to ${to.accountName}` : ''}.</p>}
+        {!verified && !checking && <p>{amount} has been transferred{from && to ? ` from ${from.accountName} to ${to.accountName}` : ''}.</p>}
         {data ? <div className="proof">
           {!demo && <h2><Icon name="check" size={19}/>Moved once</h2>}
           {data.map(({ row, before, after }, i) => <div className="proof-row" key={row.id}>
@@ -99,8 +106,13 @@ function TransferReceipt({ receipt, accounts }: { receipt: Transaction; accounts
               <Icon name="next" size={16} /><span className="sr-only">After </span>{money(after)}
             </span>
           </div>)}
-        </div> : !isFetching && <p className="checking-ledger">
-          We can’t see both entries yet. <button onClick={() => refetch()}>Check entries</button>
+        </div> : isFetched && <p className="checking-ledger">
+          We can’t see both entries yet. <button aria-disabled={checking} onClick={async event => {
+            if (checking) return;
+            const button = event.currentTarget;
+            const result = await refetch();
+            if (result.data && document.activeElement === button) heading.current?.focus({ preventScroll: true });
+          }}>Check entries</button>
         </p>}
       </div>
       <Passage from={from} to={to} phase="arrived" />
@@ -119,15 +131,19 @@ export default function Transfer() {
 }
 
 function DemoPending() {
-  const { activeRequestKey } = usePayments();
+  const { activeRequestKey, preparing } = usePayments();
   const example = useExample();
+  // The adapter consumes the example flag just before React receives the
+  // new journal key. Keep the original intent across those two updates.
+  const [startedHere] = useState(startingExample);
+  if (preparing && startedHere) return <PendingTransfer example={{ phase: 'ready', title: 'Sending $40…' }} />;
   if (!example || example.key !== activeRequestKey) return <PendingTransfer />;
   const fog = example.phase === 'fog';
   return <PendingTransfer example={{ phase: example.phase, title: fog ? 'The bank isn’t answering.' : 'Sending $40…',
-    message: fog ? 'We won’t send it again.' : undefined }} />;
+    message: fog ? 'We don’t know yet if your $40 arrived. We’re checking, and we won’t send it twice.' : undefined }} />;
 }
 
-function PendingTransfer({ example }: { example?: { phase: 'sailing' | 'fog'; title: string; message?: string } }) {
+function PendingTransfer({ example }: { example?: { phase: 'ready' | 'sailing' | 'fog'; title: string; message?: string } }) {
   const { pending, pendingNotice, waitingToSend } = usePayments();
   const { data: accounts } = useAccounts(false);
   const heading = useRef<HTMLHeadingElement>(null);
