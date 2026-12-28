@@ -30,7 +30,7 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
   // Made and refused are final. Only a receipt may still join the first.
   const learn = useCallback((key: string, fate: Fate) => setFates(known => {
     const old = known[key];
-    if (old && ['made', 'refused', 'unsent'].includes(old.state) && !(fate.state === 'made' && fate.receipt && !old.receipt)) return known;
+    if (old && ['made', 'refused', 'unsent', 'outrun'].includes(old.state) && !(fate.state === 'made' && fate.receipt && !old.receipt)) return known;
     return { ...known, [key]: fate };
   }), []);
   const refresh = useRefreshBalances();
@@ -68,7 +68,8 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
       setAnswer(decision);
       setProblem(undefined);
     }
-    if (decision && !decision.draft) {
+    // Any payment that ended may have moved money, also one this tab only hears of now.
+    if (decision ? !decision.draft : previous.revision !== next.revision && !repeated) {
       if (document.hidden) refreshOnReturn.current = true;
       else refresh();
     }
@@ -120,7 +121,7 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
 
   const send: Payments['send'] = (request, more) => {
     const submission: Submission = { request, revision: journal.revision, ...more }, { key, revision } = submission;
-    if (key && (sent || queued)) learn(key, { state: 'unsent' });
+    if (key && (sent || queued)) learn(key, { state: 'outrun' });
     if (sent || queued) return;
     setOnline(navigator.onLine);
     setProblem(undefined);
@@ -136,6 +137,7 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
     transact(userId, (next, decision) => {
       if (first && (next.revision !== revision || next.open.some(entry => entry.userId === userId))) {
         setSuperseded(payment);
+        if (key) learn(key, { state: 'outrun' });
       }
       first = false;
       publish(next, decision);
@@ -189,7 +191,7 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
       activeRequestKey: online && !problem && !sent?.unreachable ? sent?.key : undefined,
       pending, pendingNotice, waitingToSend: !!queued && !sent,
       preparing: !!queued && !sent && !waitingForTab && online,
-      revision: journal.revision, send, receipt, dismiss, draft: answer?.draft, notice, check, fates,
+      revision: journal.revision, paid: !!journal.result?.made && journal.result.action === 'transfer', send, receipt, dismiss, draft: answer?.draft, notice, check, fates,
     }}>
       {damaged && (
         <Alert severity="warning" sx={{ mb: 2 }} onClose={() => setDamaged(false)}>
@@ -197,7 +199,7 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
         </Alert>
       )}
       {superseded && !queued && (
-        <Alert severity="info" sx={{ mb: 2 }} onClose={() => setSuperseded(undefined)}>
+        <Alert severity="info" sx={{ mb: 2 }} className="outrun" onClose={() => setSuperseded(undefined)}>
           {second ? `This tab didn’t send a second ${paymentLabel(superseded)}.`
             : `This tab didn’t send your ${paymentLabel(superseded)} because another payment came first.`}
         </Alert>

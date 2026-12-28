@@ -3,6 +3,10 @@ package com.financeflow.account.repository;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -67,6 +71,27 @@ class AccountRepositoryTest {
                 "SELECT balance FROM accounts WHERE id = ?", BigDecimal.class, id);
         assertThat(balance).isEqualByComparingTo("150.00");
         assertThat(accountRepository.findById(id).orElseThrow().getAccountName()).isEqualTo("Renamed");
+    }
+
+    @Test
+    void accountsKeepTheirOrderWhenABalanceChanges() {
+        UUID owner = UUID.randomUUID();
+        Instant opened = Instant.parse("2026-01-01T00:00:00Z");
+        List<UUID> oldestFirst = new ArrayList<>();
+        // Written newest first, so neither the order of writing nor the ids give the right answer by chance.
+        for (int day = 5; day > 0; day--) {
+            UUID id = persistAccount(owner, new BigDecimal("40.00")).getId();
+            jdbcTemplate.update("UPDATE accounts SET created_at = ? WHERE id = ?",
+                    Timestamp.from(opened.plusSeconds(day * 86_400L)), id);
+            oldestFirst.add(0, id);
+        }
+
+        for (UUID paid : oldestFirst) {
+            jdbcTemplate.update("UPDATE accounts SET balance = balance - 10 WHERE id = ?", paid);
+            entityManager.clear();
+            assertThat(accountRepository.findByUserIdAndIsActiveTrueOrderByCreatedAtAscIdAsc(owner))
+                    .extracting(Account::getId).containsExactlyElementsOf(oldestFirst);
+        }
     }
 
     @Test

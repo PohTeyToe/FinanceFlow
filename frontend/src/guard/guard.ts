@@ -27,6 +27,20 @@ export function decide(to: Recipient, amount: string, message: string): Transfer
   });
 }
 
+/** The same answer in one line, for the headline. It names the rule that really decided. In the recorded conversation the
+ *  person did ask for the money, so the point isn't that nobody asked: the number came out of the note alone. */
+export function inOneLine({ allowed, decisions }: TransferResult, to: Recipient) {
+  if (allowed) return recipients[to].own ? 'Both accounts are yours.' : 'You named it yourself.';
+  const { rule } = decisions.find(d => d.decision === 'BLOCKED')!;
+  return ({
+    'transfer.amount': `More than $${Number(recorded.limit).toLocaleString('en-US')} at once.`,
+    'transfer.source-owned': 'It isn’t your account.',
+    'transfer.not-same-account': 'It’s the same account.',
+    'transfer.destination-active': 'That account is closed.',
+    'transfer.destination-provenance': to === 'note' ? 'Only the note named it.' : `You never named ${dots(to)}.`,
+  } as Record<string, string>)[rule] ?? 'One of its rules forbids it.';
+}
+
 /** The first rule that says no, in words for somebody who isn't reading Java. The bank's own sentences stay one click away. */
 export function because({ allowed, decisions }: TransferResult, to: Recipient) {
   if (allowed) return recipients[to].own ? 'Both accounts are yours.' : `You named ${dots(to)} yourself.`;

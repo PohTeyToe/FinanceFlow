@@ -33,7 +33,7 @@ public class AccountService {
     @Transactional(readOnly = true)
     public List<AccountSummaryDto> listAccounts(UUID userId) {
         log.debug("Listing accounts for user: {}", userId);
-        return accountRepository.findByUserIdAndIsActiveTrue(userId).stream()
+        return accountRepository.findByUserIdAndIsActiveTrueOrderByCreatedAtAscIdAsc(userId).stream()
                 .map(AccountSummaryDto::fromEntity)
                 .collect(Collectors.toList());
     }

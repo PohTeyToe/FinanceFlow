@@ -51,6 +51,8 @@ export interface Payments {
   draft?: MoneyRequest;
   notice: string;
   revision: string;
+  /** The last thing this browser heard from the bank was a transfer that went through. */
+  paid: boolean;
   /** The first page says more about a payment. If another one has ended since `revision`, nothing is sent. */
   send: (request: MoneyRequest, more?: Omit<Submission, 'request' | 'asked'>) => void;
   /** What became of each payment this page has seen, by its key. */

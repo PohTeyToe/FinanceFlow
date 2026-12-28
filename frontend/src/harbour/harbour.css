@@ -15,7 +15,10 @@
   position: relative; height: 100svh; min-height: 330px; overflow: hidden; background: #1b4a60; color: #f6efdb;
   font-family: Archivo, 'DM Sans', sans-serif; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
 }
-.harbour > canvas { position: absolute; left: 0; top: 0; pointer-events: none; }
+.harbour > canvas, .airs canvas { position: absolute; left: 0; top: 0; pointer-events: none; }
+/* Evening, night, first light: each is painted once and only fades over the one before. */
+.airs canvas { opacity: 0; transition: opacity 1.2s; }
+.airs .now { opacity: 1; }
 [data-harbour] .bank :focus-visible { outline: 3px solid #ffdc63; outline-offset: 3px; }
 .words { position: absolute; pointer-events: none; }
 .say { font-weight: 780; line-height: 1; letter-spacing: -.018em; }
@@ -50,6 +53,7 @@
 }
 .purse.near i { left: 0; right: auto; }
 @keyframes side { 0% { transform: translateY(25%); opacity: 0; } 14%, 72% { transform: none; opacity: 1; } 100% { transform: translateY(-30%); opacity: 0; } }
+.purse i.hand { background: #ffdc63; color: #0d2c40; font-size: 1em; font-weight: 700; padding: .25em .6em; white-space: nowrap; animation-duration: 2.4s; }
 .harbour .box { position: absolute; cursor: grab; touch-action: none; }
 .harbour .box[hidden] { display: none; }
 /* Two small arrows say that the crate comes apart, and two short words that there is more behind a pier. */
@@ -80,9 +84,10 @@
 .send:hover .face { background: #fffaf0; }
 .send.barred .face { background: #b9d3c9; }
 .send.down .face { transform: translateY(-1px); transition-duration: .03s; background: #ffdc63; }
-.send .ripple { position: absolute; inset: -10px 0 0; border: 4px solid #f6efdb; border-radius: 14px; animation: ripple .45s ease-out both; pointer-events: none; }
-/* Only scale and opacity: a changing size would lay the page out again in every frame. */
-@keyframes ripple { to { transform: scale(1.1, 1.42); opacity: 0; } }
+.send .ripple { position: absolute; inset: -10px 0 0; border: 4px solid #f6efdb; border-radius: 14px; animation: ripple .45s ease-out both; pointer-events: none; transform-origin: 50% 100%; }
+/* Only scale and opacity: a changing size would lay the page out again in every frame. It grows from its foot, so it never
+   runs over the counter below. */
+@keyframes ripple { to { transform: scale(1.09, var(--up, 1.12)); opacity: 0; } }
 .send .mark { width: .95em; height: .95em; flex: none; fill: none; stroke: currentColor; stroke-width: 4.6; stroke-linecap: round; stroke-linejoin: round; will-change: transform; }
 .mark > * { visibility: hidden; }
 .mark circle { stroke-dasharray: 46 24; }
@@ -182,11 +187,11 @@
 .tall .slip textarea { min-height: 0; }
 /* Below the header: its menu keeps working while the form is open. */
 .short .slip { right: 8px; top: 58px; width: 292px; padding: 6px 14px 7px; gap: 4px; max-height: none; }
-.short .slip :is(select, input) { padding-block: 3px; min-height: 31px; }
+.short .slip :is(select, input) { padding-block: 3px; height: 31px; min-height: 0; }
 .short .slip .verdict { font-size: 14px; }
 .short.slipped .say { font-size: calc(var(--u) * 23); }
 @media (max-height: 700px) and (orientation: portrait) {
-  .tall .slip :is(select, input) { padding-block: 3px; min-height: 31px; }
+  .tall .slip :is(select, input) { padding-block: 3px; height: 31px; min-height: 0; }
   .tall .slip { gap: 4px; padding-block: 7px 8px; max-height: calc(var(--floor) - var(--u) * 268); }
 }
 .harbour.empty { display: grid; place-items: center; }
@@ -198,7 +203,7 @@
 [data-harbour=tall] .bank main:has(.slip) > .MuiAlert-root { left: 10px; right: 10px; top: 58px; padding: 5px 10px; font-size: 13px; line-height: 1.25; }
 [data-harbour=short] .bank main:has(.slip) > .MuiAlert-root { left: 8px; right: 308px; top: 58px; }
 [data-harbour=account] .bank main > .MuiAlert-root { position: fixed; top: auto; bottom: 18px; }
-[data-own=mine] .bank main > .MuiAlert-standardSuccess { display: none; }
+[data-own=mine] .bank main > :is(.MuiAlert-standardSuccess, .outrun) { display: none; }
 [data-own=mine] .bank main > .MuiAlert-standardWarning:not(.asks) { display: none; }
 
 /* ---- ways in ---- */
@@ -219,7 +224,9 @@
 .wide .ask { right: calc(var(--u) * 56); top: calc(var(--u) * 248); }
 .tall .ask { right: calc(var(--u) * 16); top: calc(var(--u) * 196); min-height: 38px; }
 .short .ask { right: 14px; top: 62px; min-height: 36px; }
-.send.long .face { font-size: .82em; }
+.send.long .face { font-size: .82em; white-space: nowrap; }
+:is(.wide, .short) .send.long .face { font-size: .74em; }
+:is(.wide, .short) .send.longer .face { font-size: .62em; }
 
 /* ---- what if an AI sends it ---- */
 .ai { position: absolute; pointer-events: none; animation: hello .45s cubic-bezier(.2, 1.5, .5, 1) both; transform-origin: 50% 100%; }
@@ -228,11 +235,15 @@
 .scene { position: absolute; z-index: 1; display: grid; gap: 12px; justify-items: start; align-content: start; font-size: 16px; }
 .scene:focus { outline: none; }
 .paper { margin: 0; background: #f6efdb; color: #0d2c40; clip-path: polygon(0 0, calc(100% - 20px) 0, 100% 20px, 100% 100%, 0 100%); transform: rotate(-1deg); }
-blockquote.paper { padding: .6em 1.2em .65em .75em; border-top: 6px solid #e8432b; font-size: clamp(20px, calc(var(--u) * 27), 32px); font-weight: 680; line-height: 1.16; letter-spacing: -.01em; animation: hello .3s ease-out both; }
+blockquote.paper { padding: .6em 1.2em .65em .75em; border-top: 6px solid #e8432b; font-size: clamp(20px, calc(var(--u) * 27), 32px); font-weight: 680; line-height: 1.16; letter-spacing: -.01em; text-wrap: balance; animation: hello .3s ease-out both; }
 .tries { display: flex; flex-wrap: wrap; gap: 8px; }
 .tries button { min-height: 44px; padding: 0 15px; border-radius: 10px; background: #0a2333; color: #f6efdb; font-size: 16px; font-weight: 660; white-space: nowrap; }
 .tries button:hover { background: #1d5368; }
 .tries button[aria-pressed=true] { background: #ffdc63; color: #0d2c40; }
+.brief { display: none; }
+/* Somebody chose where the money goes, so the note is no longer what happens. */
+.paper { transition: opacity .3s, transform .3s; transform-origin: 0 100%; }
+.paper.aside { opacity: .45; transform: rotate(-3deg) scale(.72); }
 .scene .verdict { line-height: 1.35; text-shadow: none; }
 .scene q { quotes: '“' '”'; }
 .scene .more { display: flex; flex-wrap: wrap; gap: 0 18px; }
@@ -248,21 +259,39 @@ blockquote.paper { padding: .6em 1.2em .65em .75em; border-top: 6px solid #e8432
 .written select { max-width: 15em; }
 .written textarea { width: 100%; border: 2px solid #35727f; padding: 6px 9px; }
 .written :focus-visible { outline: 3px solid #0d2c40; outline-offset: 2px; }
-.wide .scene { right: calc(var(--u) * 46); top: calc(var(--u) * 122); width: clamp(330px, calc(var(--u) * 480), 540px); }
+/* The headline says what the bank decided and why, so it gets the whole width and the note lies under it. */
+.wide.whatif .say { font-size: calc(var(--u) * 64); }
+.tall.whatif .say { font-size: calc(var(--u) * 31); }
+.short.whatif .say { font-size: calc(var(--u) * 24); }
+.wide .scene { right: calc(var(--u) * 46); top: calc(var(--u) * 246); width: clamp(330px, calc(var(--u) * 480), 540px); }
 .tall .scene { left: calc(var(--u) * 16); right: calc(var(--u) * 16); top: calc(var(--u) * 176); gap: 8px; font-size: 14.5px; }
-.tall blockquote.paper { font-size: calc(var(--u) * 20.5); }
-.tall .tries { gap: 6px; }
-.tall .tries button { min-height: 38px; padding: 0 11px; font-size: 15px; }
-.short .scene { right: 12px; top: 56px; width: 392px; gap: 6px; font-size: 13.5px; }
-.short blockquote.paper { font-size: 17px; }
+/* On a phone the harbour keeps the room: the note above it, the things to try right over the quay. */
+:is(.tall, .short) .tries button > span:not(.brief) { display: none; }
+:is(.tall, .short) .scene .brief { display: inline; }
+.tall .scene { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; align-content: start; height: calc(var(--floor) - var(--u) * 176 - 8px); pointer-events: none; }
+.tall .scene > * { pointer-events: auto; }
+.tall .scene .paper { width: 100%; }
+.tall .paper.aside { transform-origin: 100% 100%; }
+:is(.tall, .short) .scene[data-page=try] .more { background: #0a2333; border-radius: 10px; padding: 0 12px; }
+.tall .scene .more { margin-left: auto; }
+.tall .scene:not([data-page=try]) { gap: 0; }
+.tall .scene:not([data-page=try]) :is(.verdict, .more) { width: 100%; background: #0a2333; padding: 8px 12px; }
+.tall .scene:not([data-page=try]) .more { padding-top: 0; }
+.short .scene .verdict { max-width: 250px; }
+.tall blockquote.paper { font-size: calc(var(--u) * 19); padding: .45em 1em .5em .7em; }
+.tall .tries { position: absolute; left: 0; right: 0; bottom: 0; flex-wrap: nowrap; gap: 6px; }
+.tall .tries button { flex: 1 1 auto; min-height: 40px; padding: 0 6px; font-size: 14.5px; }
+.short .scene { right: 12px; top: calc(var(--u) * 110); width: 392px; gap: 5px; font-size: 13.5px; }
+.short blockquote.paper { max-width: 310px; font-size: 14.5px; padding: .35em 1.2em .4em .7em; border-top-width: 4px; }
 .short .tries { gap: 5px; }
 .short .tries button { min-height: 34px; padding: 0 9px; font-size: 13px; }
 .short .scene .more button { min-height: 28px; font-size: 13px; }
 .wide.slipped .say { font-size: calc(var(--u) * 55); }
 @media (max-height: 700px) and (orientation: portrait) {
   .tall .scene { gap: 5px; top: calc(var(--u) * 168); }
-  .tall blockquote.paper { font-size: 17.5px; padding-block: .4em .45em; }
-  .tall .tries button { min-height: 34px; font-size: 14px; padding: 0 9px; }
+  .tall .ripple { --up: 1; }
+  .tall blockquote.paper { padding-block: .4em .45em; }
+  .tall .tries button { min-height: 36px; font-size: 14px; }
   .tall .scene .more button { min-height: 27px; }
 }
 @media (max-width: 370px) { .tall .office b { display: none; } }

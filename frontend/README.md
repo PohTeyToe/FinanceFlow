@@ -17,7 +17,7 @@ Serve the contents of `dist-demo/` directly. The Vercel settings build it for [t
 
 ## The first page
 
-A tug carries one crate across the harbour. The film goes through three rounds: no reply comes and the light finds the crate, somebody presses ten times, and the money itself is stuck in fog. It shows two people of its own, You and Sam, and no balance.
+A tug carries one crate across the harbour. The film goes through three payments, each in its own light. Dinner with Sam ($40, evening): no reply comes, and the light finds the crate. A taxi ($18, night): somebody presses ten times. The rent ($1,600, first light): the money itself is stuck in fog. It has people of its own and shows no balance. The first press of a visitor pays what the button says from their own sample accounts, and a small sign at their pier says so.
 
 `src/harbour/payment.ts` holds the one idea behind the page. A payment is made when somebody presses Send. It owns its key, amount, accounts and state (ready, sent, lost, refused, settled) until it is finished. Headline, button, counter, balances, crate and the text for screen readers are only read from it. The film's payments are other objects with a ledger of their own, so they can't reach a visitor's.
 
@@ -26,7 +26,7 @@ A tug carries one crate across the harbour. The film goes through three rounds: 
 - The press takes the shared lock, writes the payment into the journal and sends it two frames later, all in one turn, so no other tab can settle the key in between. A page that closes in that moment leaves either nothing or a key to ask about. A payment is called unsent only if its request never left. Otherwise a missing answer stays unknown.
 - The page works out new balances only for a payment it sent itself, and only until the accounts have been read again. For one it found, from another tab, a reload or a sign-in, the piers show what the bank last said.
 - Between the press and the answer the balance pales, a question mark stands beside it and the counter says **? payments**. That is what the sender knows, although the bank may have the money.
-- In the sample the harbour is the network (`src/demo/wire.ts`): the request reaches the sample bank when the crate has crossed, and the answer comes back with the tug or the light. **Stop the money** and **Stop the reply** hold up either.
+- In the sample the harbour is the network (`src/demo/wire.ts`): the request reaches the sample bank when the crate has crossed, and the answer comes back with the tug or the light. **Delay the money** and **Lose the reply** hold up either.
 - In the normal build there is no film and no fog to put up. The far pier stays in fog until the bank has answered.
 - About twenty seconds after a visitor's payment is done, the film starts its own example again. What they did stays in the line under the headline.
 
@@ -35,7 +35,7 @@ What is open is part of the address, so Back and reload work:
 | Address | What it shows |
 | --- | --- |
 | `/dashboard` | The harbour |
-| `/dashboard?see=note` | What if an AI sends it? The $900 from a recorded conversation, with three things to try or your own words. The bank's rule decides again each time |
+| `/dashboard?see=note` | What if an AI sends it? A $12 refund comes in with a note on it, the AI reads it, and it wants to send $900, as in a recorded conversation. There are three things to try or your own words. The bank's rule decides again each time |
 | `/dashboard?see=send` | Another amount between your own accounts. Only while a form opened on this page is there. After a reload or from another page, the address goes back to the harbour |
 | `/dashboard?see=all`, or an account id | 90 days of tide, what came and went, and the last 30 days |
 
@@ -47,7 +47,7 @@ People who ask for less motion get one still picture per press.
 
 ## Try a late reply
 
-Choose **Other amount** on the first page, press **Stop the reply**, then Send. The sample bank records the transfer when the crate lands, and its reply waits in the fog until you press Send again or let it through. Leave for the **Transfer** page instead and the reply is dropped: the app asks the bank about the same key and gets its answer a few seconds later. There the receipt says **Your $40 moved once** only after the ledger shows one matching debit and one matching credit. The before and after balances come from those entries.
+Choose **Other amount** on the first page, press **Lose the reply**, then Send. The sample bank records the transfer when the crate lands, and its reply waits in the fog until you press Send again or let it through. Leave for the **Transfer** page instead and the reply is dropped: the app asks the bank about the same key and gets its answer a few seconds later. There the receipt says **Your $40 moved once** only after the ledger shows one matching debit and one matching credit. The before and after balances come from those entries.
 
 To try a longer outage, enter a transfer yourself and select **Pretend the bank’s answer gets lost** on the confirmation step. The demo drops the original reply and the immediate check. **Check now** asks for the existing decision with the same key. Neither checking the decision nor reading the ledger sends a new transfer.
 

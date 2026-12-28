@@ -82,7 +82,7 @@ class AccountServiceTest {
                     .isActive(true)
                     .build();
 
-            when(accountRepository.findByUserIdAndIsActiveTrue(userId))
+            when(accountRepository.findByUserIdAndIsActiveTrueOrderByCreatedAtAscIdAsc(userId))
                     .thenReturn(List.of(testAccount, savingsAccount));
 
             List<AccountSummaryDto> result = accountService.listAccounts(userId);
@@ -96,7 +96,7 @@ class AccountServiceTest {
         @Test
         @DisplayName("Should return empty list when user has no accounts")
         void shouldReturnEmptyList() {
-            when(accountRepository.findByUserIdAndIsActiveTrue(userId))
+            when(accountRepository.findByUserIdAndIsActiveTrueOrderByCreatedAtAscIdAsc(userId))
                     .thenReturn(List.of());
 
             List<AccountSummaryDto> result = accountService.listAccounts(userId);

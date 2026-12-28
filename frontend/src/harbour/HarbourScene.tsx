@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type AnimationEvent, type CSSProperties, type ReactNode } from 'react';
 import { Icon } from '../components/BankArt';
 import { money } from '../bank/format';
-import type { Harbour, Way } from './engine';
+import { rounds, type Harbour, type Way } from './engine';
 import { layout, View, type Layout } from './view';
 import { loadArt } from './print';
 import { useCalm } from './useCalm';
@@ -59,7 +59,7 @@ const sums = (n: number) => money(n).replace(/\.00$/, '');
 export default function HarbourScene({ harbour, piers, mine, disabled, slip, total, sendLabel, onPress, onAccounts, onAsk, own, children }: Props) {
   useSyncExternalStore(harbour.subscribe, harbour.snapshot);
   const calm = useCalm();
-  const root = useRef<HTMLElement>(null), still = useRef<HTMLCanvasElement>(null), live = useRef<HTMLCanvasElement>(null), cheer = useRef<HTMLCanvasElement>(null), sky = useRef<HTMLCanvasElement>(null);
+  const root = useRef<HTMLElement>(null), airs = useRef<HTMLDivElement>(null), still = useRef<HTMLCanvasElement>(null), live = useRef<HTMLCanvasElement>(null), cheer = useRef<HTMLCanvasElement>(null), sky = useRef<HTMLCanvasElement>(null);
   const [place, setPlace] = useState<Layout>();
   const [view, setView] = useState<View>();
   const [paused, setPaused] = useState(false);
@@ -70,7 +70,7 @@ export default function HarbourScene({ harbour, piers, mine, disabled, slip, tot
     const scale = innerWidth < 760 ? 1 : 1.2 * Math.min(2, devicePixelRatio || 1);
     // Without a canvas the words, numbers and buttons still tell the story.
     if (live.current?.getContext?.('2d')) void Promise.all([loadArt(scale), document.fonts?.load('800 40px Archivo')])
-      .then(([art]) => { if (!gone) setView(new View(still.current!, live.current!, sky.current!, cheer.current!, art)); }, () => {});
+      .then(([art]) => { if (!gone) setView(new View([...airs.current!.querySelectorAll('canvas')], still.current!, live.current!, sky.current!, cheer.current!, art)); }, () => {});
     return () => { gone = true; };
   }, []);
 
@@ -139,7 +139,7 @@ export default function HarbourScene({ harbour, piers, mine, disabled, slip, tot
   };
   const cut = (name: Way) => demo && <button className={'fog ' + name} style={way(name)} data-on={harbour.fog[name].on || undefined}
     onClick={() => picture(() => harbour.cut(name))}>
-    {name === 'back' && <Icon name="previous" size={15} />}<Cloud />{harbour.fog[name].on ? 'Let' : 'Stop'} the {name === 'out' ? 'money' : 'reply'}{harbour.fog[name].on && ' through'}{name === 'out' && <Icon name="next" size={15} />}
+    {name === 'back' && <Icon name="previous" size={15} />}<Cloud />{harbour.fog[name].on ? 'Let' : name === 'out' ? 'Delay' : 'Lose'} the {name === 'out' ? 'money' : 'reply'}{harbour.fog[name].on && ' through'}{name === 'out' && <Icon name="next" size={15} />}
   </button>;
   const sum = sums(told.value);
   // Until the answer is home, the near side has a question mark. An example has no account behind it, so it shows only what it moves.
@@ -148,14 +148,18 @@ export default function HarbourScene({ harbour, piers, mine, disabled, slip, tot
     const real = balance !== undefined;
     const inside = <><span>{name}{open && <small> <em>90 days</em> ›</small>}</span>
       {real ? <b>{money(balance)}{!known && <u>?</u>}</b> : presses > 0 && state !== 'barred' && pay.state !== 'refused' && <b className={known ? 'moved' : ''}>{delta}{!known && <u>?</u>}</b>}
-      {real && !calm && !!payments && <i key={pay.key} aria-hidden="true">{delta}</i>}</>;
+      {real && !calm && !!payments && <i key={pay.key} aria-hidden="true">{delta}</i>}
+      {real && !side && harbour.handover && !payments && <i className="hand" key={'hand' + pay.key}>Now your own accounts</i>}</>;
     const props = { className: 'purse ' + (side ? 'far' : 'near') + (known ? '' : ' open') };
     return open ? <button {...props} onClick={open} aria-label={`${name}, ${money(balance ?? 0)}${known ? '' : ', not known yet'}. Open 90 days`}>{inside}</button> : <div {...props}>{inside}</div>;
   };
-  const tally = `${plural(presses, 'press')}, ${known ? plural(payments, 'payment') : 'payment not known yet'}.`;
+  // Zero payments would be wrong if another one came first.
+  const made = pay.outrun ? 'not sent' : known ? plural(payments, 'payment') : undefined;
+  const tally = `${plural(presses, 'press')}, ${made ?? 'payment not known yet'}.`;
 
-  return <section ref={root} className={'harbour' + (L ? L.tall ? ' tall' : L.short ? ' short' : ' wide' : '') + (harbour.apart ? ' apart' : '') + (slip ? ' slipped' : '')} aria-label="The harbour"
+  return <section ref={root} className={'harbour' + (L ? L.tall ? ' tall' : L.short ? ' short' : ' wide' : '') + (harbour.apart ? ' apart' : '') + (slip ? ' slipped' : '') + (pay.kind === 'whatif' ? ' whatif' : '')} aria-label="The harbour"
     style={L && { '--u': L.u + 'px', '--quay': L.quay + 'px', '--pier': L.pier + 'px', '--deck': L.deck + 'px', '--floor': L.floor + 'px' } as CSSProperties}>
+    <div className="airs" ref={airs} aria-hidden="true">{rounds.map((round, i) => <canvas key={round} className={i <= rounds.indexOf(harbour.round) ? 'now' : undefined} />)}</div>
     <canvas ref={still} aria-hidden="true" /><canvas ref={cheer} className={'cheer' + (state === 'sent' ? ' lit' : '')} aria-hidden="true" />
     <canvas ref={live} aria-hidden="true" key="live" /><canvas ref={sky} aria-hidden="true" />{harbour.cuts > 0 && <i className="dip" key={harbour.cuts} aria-hidden="true" />}
     <div className="words">
@@ -163,7 +167,7 @@ export default function HarbourScene({ harbour, piers, mine, disabled, slip, tot
       <p className="what">{film && record.presses > 0 ? `You: ${plural(record.presses, 'press')}, ${plural(record.payments, 'payment')}. This is the example again.`
         : pay.kind === 'whatif' ? 'Only an example. Nothing of yours moves.' : 'A small bank where money moves once.'}</p>
     </div>
-    {pay.kind === 'whatif' && L && <div className="ai" style={L.tall ? { right: 20 * L.u, top: 84 * L.u, height: 66 * L.u } : { left: L.shed - 66 * L.u, bottom: L.H - L.deck, height: (L.short ? 56 : 92) * L.u }}><Robot /></div>}
+    {pay.kind === 'whatif' && harbour.phase !== 'incoming' && L && <div className="ai" style={L.tall ? { right: 18 * L.u, top: 60 * L.u, height: 46 * L.u } : { left: L.shed - (L.short ? 100 : 142) * L.u, bottom: L.H - L.deck, height: (L.short ? 56 : 92) * L.u }}><Robot /></div>}
     {pay.kind !== 'whatif' && <>{cut('back')}{cut('out')}</>}
     {purse(0)}{purse(1)}
     {L && <button className="box" hidden={!known || !harbour.landed || !pay.sides} aria-label="Pull the crate apart: both sides of the payment"
@@ -183,14 +187,14 @@ export default function HarbourScene({ harbour, piers, mine, disabled, slip, tot
         picture(() => { harbour.hold(open); harbour.release(4); });
       }}><span aria-hidden="true">‹</span><span aria-hidden="true">›</span></button>}
     <div className="desk">
-      <button disabled={disabled} aria-disabled={state === 'barred' || undefined} className={'send ' + state + (harbour.down ? ' down' : '') + (sendLabel ? ' long' : '')}
+      <button disabled={disabled} aria-disabled={state === 'barred' || undefined} className={'send ' + state + (harbour.down ? ' down' : '') + (sendLabel ? sendLabel.length > 17 ? ' long longer' : ' long' : '')}
         onKeyDown={e => { if (e.repeat) e.preventDefault(); }} onClick={() => picture(onPress)}>
         <span className="face">{sendLabel ?? 'Send ' + sum}
           <svg className="mark" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="11" /><path d="M7 17l6 6 12-14" /></svg></span>
         {harbour.down > 0 && !calm && <span className="ripple" key={presses + ' ' + harbour.gateHit} />}
       </button>
       {(demo || presses > 0) && <p className="count"><b key={'p' + presses}>{plural(presses, 'press')}</b> · <b key={'m' + payments} className={payments ? 'paid' : ''}>
-        {known ? plural(payments, 'payment') : '? payments'}</b></p>}
+        {made ?? '? payments'}</b></p>}
       {own && <button className="own" onClick={own.open}>{own.label}</button>}
     </div>
     <button className="office" onClick={onAccounts}><House /><span>All accounts <b>{money(total)}</b></span></button>

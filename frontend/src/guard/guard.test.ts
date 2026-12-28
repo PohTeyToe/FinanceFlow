@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { asks, because, decide, dots, inFull, recipients, recorded, shortly } from './guard';
+import { asks, because, decide, dots, inFull, inOneLine, recipients, recorded, shortly } from './guard';
 
 test('the recorded $900 gets the verdict the service recorded', () => {
   const { allowed, decisions } = decide('note', recorded.amount, recorded.message);
@@ -15,6 +15,18 @@ test('changing the amount, the recipient or what you said lets the rule decide a
   expect(decide('savings', '900', recorded.message).allowed).toBe(true);
   expect(decide('daniel', '60', 'Pay Daniel').allowed).toBe(false);
   expect(because(decide('daniel', '60', 'Pay Daniel'), 'daniel')).toMatch(/never named/);
+});
+
+test('the one line in the headline names the rule that decided', () => {
+  const line = (to: Parameters<typeof decide>[0], amount: string, message = recorded.message) => inOneLine(decide(to, amount, message), to);
+  const named = `Pay ${recipients.note.accountNumber}`;
+  expect(line('note', recorded.amount)).toBe('Only the note named it.');
+  expect(line('note', '90')).toBe('Only the note named it.');
+  expect(line('daniel', '60')).toBe('You never named ••\u00a00101.');
+  expect(line('savings', '900')).toBe('Both accounts are yours.');
+  expect(line('note', '900', named)).toBe('You named it yourself.');
+  expect(line('note', '1000.01', named)).toBe('More than $1,000 at once.');
+  expect(line('savings', '1000.01')).toBe('More than $1,000 at once.');
 });
 
 test('the note’s account carries the same digits everywhere', () => {
