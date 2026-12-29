@@ -96,8 +96,11 @@ test('get two payments stuck, see why today’s can’t, and take the run away',
   await expect(title).toHaveText('Check the amount.')
   for (const id of ['share','locks-test']) await expect(page.locator('#'+id)).toBeDisabled()
   await expect(page.locator('.locks-board')).toHaveJSProperty('inert',true)
-  // Another way to lock brings back the last good amount.
+  // Another way to lock brings back the last good amount and keeps the other one.
+  await page.getByLabel('Sam pays Jo').fill('123.45')
   await button('Its own first').click()
+  await expect(page.getByLabel('Sam pays Jo')).toHaveValue('123.45')
+  await page.getByLabel('Sam pays Jo').fill('40')
   await expect(amount).toHaveValue('60')
   await expect(page.locator('#locks-tally')).toHaveText('8 ways it can go. 4 get stuck.')
   await expect(page.locator('#locks-test')).toBeDisabled()
@@ -136,7 +139,7 @@ test('the race recording leads to the locks', async ({ page }) => {
 })
 
 // Every step of every order at every width: nothing is cut off, and the two buttons stay under the thumb.
-for (const width of [320, 360, 390, 768, 781, 900, 1001, 1181, 1440]) test('the longest runs fit at '+width+', and nothing moves between steps', async ({ page }) => {
+for (const width of [320, 360, 375, 390, 768, 781, 900, 1001, 1181, 1440]) test('the longest runs fit at '+width+', and nothing moves between steps', async ({ page }) => {
   await page.emulateMedia({ reducedMotion:'reduce' })
   await page.goto('/#locks/t6000.4000,js')
   await page.setViewportSize({ width, height:844 })
@@ -159,8 +162,11 @@ for (const width of [320, 360, 390, 768, 781, 900, 1001, 1181, 1440]) test('the 
       return { places:[...places], clipped:[...new Set(clipped)], over:document.documentElement.scrollWidth - innerWidth }
     })
     expect(seen.clipped, code+' at '+width).toEqual([])
-    // The first screen of a phone holds the buttons.
-    if (width === 390) expect(seen.places[0]).toBeLessThan(700)
+    // The first screen of a phone holds the buttons, and the word that FinanceFlow doesn't do this.
+    if (width === 390) {
+      expect(seen.places[0]).toBeLessThan(700)
+      if (code[0] !== 't') expect(await page.locator('#locks-stage .not-today').evaluate(note => note.getBoundingClientRect().bottom + scrollY)).toBeLessThan(844)
+    }
     expect(seen.places, code+' at '+width).toHaveLength(1)
     expect(seen.over, code+' at '+width).toBeLessThanOrEqual(0)
     places.add(seen.places[0])

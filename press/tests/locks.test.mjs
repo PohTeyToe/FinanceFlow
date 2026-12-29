@@ -138,5 +138,5 @@ test('the build stops when PostgreSQL or FinanceFlow would treat a waiting payme
   // The order of the locks is Power cut's to check.
   assert.throws(() => checkLocks({ ...files, service:files.service.replace('if (fromId.compareTo(toId) < 0)', 'if (true)') }), /Review the Power cut model/)
   checkLocks({ ...files, schema:files.schema+'\n-- no deadlock_timeout here' })
-  checkLocks(inCode(handler, 'Unexpected error: ', 'Something broke: '))
+  checkLocks(inCode(handler, 'Unexpected error: ', 'Something broke; see the stack trace: '))
 })

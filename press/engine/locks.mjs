@@ -13,7 +13,7 @@ export function checkLocks(files) {
   if (odd.length) stop('How long a payment waits, or what happens then, in '+odd.map(file => file.path).join(', '))
   // A cancelled payment falls through to the last handler.
   const handler = uncomment(code.find(file => file.path.endsWith('/exception/GlobalExceptionHandler.java'))?.text ?? '').replace(/\s+/g, '')
-  if (!/@ExceptionHandler\(Exception\.class\)publicResponseEntity<Map<String,Object>>handleGenericException\(Exceptionex\)\{(log\.[^;]*;)*returnbuildErrorResponse\(HttpStatus\.INTERNAL_SERVER_ERROR,"[^"]*"\);\}/.test(handler)
+  if (!/@ExceptionHandler\(Exception\.class\)publicResponseEntity<Map<String,Object>>handleGenericException\(Exceptionex\)\{(log\.\w+\(("[^"]*"|[^";])*\);)*returnbuildErrorResponse\(HttpStatus\.INTERNAL_SERVER_ERROR,"[^"]*"\);\}/.test(handler)
       || /ExceptionHandler\((Runtime|Persistence|Hibernate|NestedRuntime|TransactionSystem|Transient)/.test(handler)) stop('The answer to a cancelled payment')
 }
 

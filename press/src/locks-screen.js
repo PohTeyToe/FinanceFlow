@@ -33,13 +33,13 @@ export function renderLocks(code, { share, java }) {
         <div class="locks-payments">${both(who => `<section data-payment="${who}" aria-label="${people[who]}’s payment"><h2></h2><ol></ol></section>`)}</div>
         <div class="locks-moves">${both(who => `<button data-move="${who}"></button>`)}<button id="locks-second" hidden>One second later</button><button id="locks-again">Start over</button></div>
         <div class="locks-tape" role="group" aria-label="Steps so far"></div>
+        <p class="not-today" hidden></p>
       </div>
     </section>
     <div class="paper-shadow">
       <section class="paper" aria-label="Settings">
         <div class="ticket-header"><h2>Try another</h2></div>
         <div class="examples" role="group" aria-label="Examples">${Object.keys(EXAMPLES).map(name => `<button>${name}</button>`).join('')}</div>
-        <p class="not-today" hidden></p>
         <details class="ways"><summary id="locks-tally"></summary>
           <p>One tile for each. Orange is Jo’s step, blue is Sam’s. ✕ goes wrong.</p>
           <div class="locks-orders" role="group" aria-labelledby="locks-tally"></div></details>
@@ -160,9 +160,9 @@ export function renderLocks(code, { share, java }) {
   }
   // Another way to lock starts from the beginning, since the old steps mean something else there.
   for (const b of $('#locks-order').children) b.onclick = () => {
-    // A half-typed amount goes back to the last good one.
+    // An amount that can't be paid goes back to the last good one.
     if (b.value !== settings.order) {
-      settings = { ...run.settings, order:b.value, tape:'' }
+      settings = { order:b.value, jo:settings.jo ?? run.settings.jo, sam:settings.sam ?? run.settings.sam, tape:'' }
       fill()
     }
     update()

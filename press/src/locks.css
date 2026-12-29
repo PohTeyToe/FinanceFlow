@@ -52,9 +52,12 @@
 .locks-moves :is(#locks-second,#locks-again) { grid-column:1 / -1; background:var(--sheet) }
 .locks-tape { display:flex; gap:5px; margin-top:12px }
 .locks-tape button { flex:0 1 84px; min-width:0; min-height:44px; border-radius:7px; font-size:15px; letter-spacing:-.03em; background:#fffdf31c; border-bottom:5px solid transparent }
+/* The word is longer than the names. */
+.locks-tape button:first-child { min-width:max-content }
+.locks-board .not-today { margin-top:12px; color:var(--sun) }
 .locks-tape .j { border-color:var(--jo) }
 .locks-tape .s { border-color:var(--sam) }
-.locks-tape button:hover { background:#fffdf333 }
+.locks-tape button:hover:not([aria-pressed=true]) { background:#fffdf333 }
 .locks-tape [aria-pressed=true] { background:var(--sheet); color:var(--ink) }
 
 #locks-stage .examples { grid-template-columns:repeat(3,minmax(0,1fr)) }
@@ -112,6 +115,7 @@
   .locks-moves { margin-top:8px }
   .locks-moves button { min-height:56px }
   .locks-tape { gap:3px; margin-top:8px }
+  .locks-board .not-today { margin-top:8px; font-size:14px; line-height:1.2 }
 }
 @media (max-width:370px) {
   .locks-accounts > div { padding:8px; column-gap:6px }
