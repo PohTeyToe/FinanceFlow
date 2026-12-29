@@ -139,6 +139,8 @@ test('the longest runs fit, and nothing moves between steps', async ({ page }) =
         return { places:[...places], clipped:[...new Set(clipped)], over:document.documentElement.scrollWidth - innerWidth }
       })
       expect(seen.clipped, code+' at '+width).toEqual([])
+      // The first screen of a phone holds the buttons.
+      if (width === 390) expect(seen.places[0]).toBeLessThan(700)
       expect(seen.places, code+' at '+width).toHaveLength(1)
       expect(seen.over, code+' at '+width).toBeLessThanOrEqual(0)
     }

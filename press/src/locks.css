@@ -88,8 +88,10 @@
   .locks-payments h2 { font-size:18px }
   .locks-moves button { font-size:17px }
   .locks-accounts svg { width:32px }
-  .locks-accounts p { font-size:15px }
-  .locks-accounts b { font-size:23px }
+  .locks-accounts p { display:block; font-size:15px; line-height:1.15 }
+  .locks-accounts b { display:block; font-size:25px }
+  .locks-accounts svg { grid-row:1 }
+  .locks-accounts span { grid-column:1 / -1; margin-top:5px }
   .locks-tape button { font-size:13px }
 }
 @media (max-width:780px) {
@@ -98,7 +100,6 @@
   #locks-reason { min-height:5.36em; font-size:15px }
   .locks-board { margin-top:8px; padding:10px; border-radius:14px; box-shadow:0 4px #a35b1b }
   .locks-accounts > div { padding:8px 10px; column-gap:8px }
-  .locks-accounts svg { width:30px }
   .locks-accounts span { font-size:13px }
   .locks-sum { margin:5px 0 7px; font-size:14px }
   .locks-payments li { min-height:40px; font-size:14px; gap:6px; grid-template-columns:18px minmax(0,1fr) auto }

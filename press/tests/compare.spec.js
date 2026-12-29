@@ -66,6 +66,6 @@ test('retry three operations, switch the key off and reproduce all three wallets
   // Both read as a no, not as a receipt.
   for (const no of await tries.nth(1).locator('li').all()) await expect(no).toHaveCSS('background-color', 'rgb(255, 150, 116)')
   await page.goBack()
-  await expect(page.locator('#ledger')).toBeVisible()
+  await expect(page.locator('#retry-title')).toBeVisible()
   expect(errors).toEqual([])
 })
