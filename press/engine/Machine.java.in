@@ -11,7 +11,7 @@ import com.financeflow.transaction.dto.*;
 import com.financeflow.transaction.exception.*;
 import com.financeflow.transaction.model.*;
 
-/** Browser adapter. USD accounts, strictly serial requests. Only Closed account closes one. */
+/** Browser adapter. USD accounts, one request at a time. Only Locks stops one halfway, and only Closed account closes one. */
 public class Machine {
     static final UUID OWNER = new UUID(0, 1);
     private static final UUID SAM = new UUID(0, 2);
@@ -28,6 +28,7 @@ public class Machine {
     private final Machine entityManager = this;
     private final Machine log = this;
     private Power power; // Power cut only: notes each write
+    private Crossing crossing; // Locks only: stops a transfer before each step
 
     private enum Layout { PAIR, RETRY, SPENDING, CLOSING }
 
@@ -55,6 +56,7 @@ public class Machine {
 
     // Like the repository queries: the locked lookups skip closed accounts.
     private Optional<Account> findByIdWithLock(UUID id) {
+        if (crossing != null) crossing.ask(this, id);
         return find(id).filter(Account::getIsActive);
     }
 
@@ -95,7 +97,10 @@ public class Machine {
     private String generateReferenceNumber() { return Integer.toString(++references); }
     private void info(String message, Object... args) {}
     private void warn(String message, Object... args) {}
-    private void save(Account account) {} // Accounts are held by reference.
+    // Accounts are held by reference.
+    private void save(Account account) {
+        if (crossing != null) crossing.save();
+    }
 
     private Transaction save(Transaction tx) {
         tx.setId(new UUID(0, rows.size() + 1L));
@@ -305,6 +310,24 @@ public class Machine {
     @JSExport
     public static String interrupt(int openingCents, int amount, String key, boolean together, String cuts) {
         return Power.run(openingCents, amount, key, together, cuts);
+    }
+
+    // Locks: Jo and Sam pay each other. Each step starts from what was saved so far.
+    static Machine crossing(Crossing crossing, int joCents, int samCents, int receipts) {
+        Machine m = cafe(joCents);
+        m.till.setBalance(BigDecimal.valueOf(samCents, 2));
+        m.references = receipts;
+        m.crossing = crossing;
+        return m;
+    }
+
+    String cross(boolean fromJo, int amount) {
+        return attempt(fromJo ? wallet : till, fromJo ? till : wallet, amount, "A", null);
+    }
+
+    @JSExport
+    public static String cross(int openingCents, int joCents, int samCents, String order, String tape) {
+        return Crossing.run(openingCents, joCents, samCents, order, tape);
     }
 
     String pay(String entry) {

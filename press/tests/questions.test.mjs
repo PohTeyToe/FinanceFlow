@@ -4,6 +4,7 @@ import { questions } from '../src/questions.js'
 import { shelf } from '../src/shelf.js'
 import { dollars } from '../src/tape.js'
 import { powerCuts, readPower } from '../src/power.js'
+import { crossing, everyOrder, readLocks, steps } from '../src/locks.js'
 import { compareOperations, readComparison } from '../src/compare.js'
 import { checkReceipt, readReceipts } from '../src/receipts.js'
 import { readWallets, twoWallets } from '../src/wallets.js'
@@ -24,6 +25,14 @@ const settled = {
     const run = powerCuts(readPower(code)), [first] = run.tries
     assert.equal(first.lines.filter(l => l.write && l.state === 'lost').length, 4)
     return { path:run.path, answer:yes(first.after.cafe) }
+  },
+  locks(code) {
+    const run = crossing(readLocks(code)), { settings, moments } = run
+    // Both go for Jo's account first, and the other one waits in this run.
+    assert.deepEqual(['j','s'].map(who => steps(settings, who).slice(0, 2)), [['Lock Jo’s account','Lock Sam’s account'], ['Lock Jo’s account','Lock Sam’s account']])
+    assert.ok(run.finished && moments.some(m => m.event === 'w'))
+    // Not just in this run. In no order do they get stuck.
+    return { path:run.path, answer:yes(everyOrder(settings).some(other => other.stuck)) }
   },
   compare(code) {
     const runs = compareOperations(readComparison(code)), names = { transfer:'Transfer', withdraw:'Withdrawal', deposit:'Deposit' }

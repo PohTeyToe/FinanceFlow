@@ -252,7 +252,7 @@ test('nothing below the headline moves between tries', async ({ page }) => {
 test('examples work after visiting every other experiment', async ({ page }) => {
   await page.emulateMedia({ reducedMotion:'reduce' })
   await page.goto('/#receipts')
-  const examples = { session:'Lost phone', gateway:'Paid twice', confirm:'Money later', month:'Empty month', power:'After the save' }
+  const examples = { session:'Lost phone', gateway:'Paid twice', confirm:'Money later', month:'Empty month', power:'After the save', locks:'Stuck' }
   for (const round of [1, 2]) for (const [view, name] of Object.entries(examples)) {
     await page.evaluate(hash => { location.hash = hash }, view)
     // Asked once. The second visit goes straight to the run.

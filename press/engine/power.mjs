@@ -22,7 +22,7 @@ export function powerFiles() {
 
 const stop = what => { throw Error(what+' changed. Review the Power cut model.') }
 const squeeze = text => text.replace(/\s+/g, '')
-const uncomment = text => text.replace(/\/\*[\s\S]*?\*\/|(^|\s)(\/\/|#|--).*$/gm, '$1')
+export const uncomment = text => text.replace(/\/\*[\s\S]*?\*\/|(^|\s)(\/\/|#|--).*$/gm, '$1')
 
 export function checkPower({ service, compose, code, settings, schema }) {
   const start = service.indexOf('\n    public TransactionDto transfer('), end = service.indexOf('    /**\n     * Stores keys as sha256(')

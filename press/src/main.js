@@ -22,6 +22,7 @@ import { renderSession } from './session-screen.js'
 import { renderGateway } from './gateway-screen.js'
 import { renderOffers } from './offers-screen.js'
 import { renderPower } from './power-screen.js'
+import { renderLocks } from './locks-screen.js'
 import { original, retryPath } from './retry.js'
 import { shelf, nameOf, picture } from './shelf.js'
 import { questions } from './questions.js'
@@ -213,7 +214,7 @@ async function openMonths(code, tools) {
   }
 }
 
-const experiments = { spending:(code, tools) => { const [tape, recipients] = code.split('/'); renderSpending(tape,recipients,tools) }, compare:renderComparison, receipts:renderReceipts, wallets:renderWallets, retry:renderRetry, closed:renderClosed, pages:renderPages, cache:renderCache, session:renderSession, gateway:renderGateway, confirm:renderOffers, month:openMonths, power:renderPower }
+const experiments = { spending:(code, tools) => { const [tape, recipients] = code.split('/'); renderSpending(tape,recipients,tools) }, compare:renderComparison, receipts:renderReceipts, wallets:renderWallets, retry:renderRetry, closed:renderClosed, pages:renderPages, cache:renderCache, session:renderSession, gateway:renderGateway, confirm:renderOffers, month:openMonths, power:renderPower, locks:renderLocks }
 const machineViews = Object.keys(experiments)
 let leaveView
 function route() {
@@ -402,7 +403,7 @@ function dress(view) {
 
 // Opening an experiment carries its thing from the shelf to its new place, and back again.
 const still = matchMedia('(prefers-reduced-motion: reduce)')
-let shown = '', left = { top:0 }, landing = ''
+let shown = '', left = { top:0 }, landing = '', opened = ''
 // Focus goes along to the new headline, once it's there. New Year's calendar loads a moment later.
 function land() {
   const heading = landing && $('#'+landing+'-stage h1')
@@ -417,6 +418,7 @@ function travel() {
   const place = view => $('#shelf [data-view="'+view+'"]')
   const opener = document.activeElement?.closest?.('#shelf a, #thing, .next-experiment')
   shown = to
+  if (place(to)) opened = to
   fromShelf = taken === location.hash
   taken = ''
   if (!home && !machineViews.includes(from)) left = { top:scrollY }
@@ -424,7 +426,8 @@ function travel() {
     route()
     if (home && machineViews.includes(from) && mode === 'machine') {
       scrollTo(0,left.top)
-      if (opener) place(from)?.focus({ preventScroll:true })
+      // Some experiments open from another one. Those go back to the last thing taken off the shelf.
+      if (opener) (place(from) ?? place(opened) ?? $('#shelf a')).focus({ preventScroll:true })
     } else if (opener && !home) {
       landing = to
       if (to !== 'month' || document.body.classList.contains('asking')) land()
@@ -524,6 +527,7 @@ function showShare(solution = false, custom = '') {
   if (mode === 'confirm') $('#detail-body .description').textContent = 'Replay every yes and no, what happened to the bank’s answers and the starting balance.'
   if (mode === 'month') $('#detail-body .description').textContent = 'Replay the city, the server’s clock, the retry and the time of every step.'
   if (mode === 'power') $('#detail-body .description').textContent = 'Replay the amount, the key, how the bank saves and every power cut.'
+  if (mode === 'locks') $('#detail-body .description').textContent = 'Replay both amounts, how the bank locks and whose payment took each step.'
   if (mode === 'spending') $('#detail-body .description').textContent = 'The link includes every amount, retry key and recipient. Anyone can replay the statement.'
   if (mode === 'retry') $('#detail-body .description').textContent = 'This link repeats both requests with the same fictional accounts, amounts, keys and notes.'
   if (mode === 'trials') $('#detail-body .description').textContent = 'Send the exercise. Your answers and imported files stay on this device.'

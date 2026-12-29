@@ -18,6 +18,20 @@ export function buildThing(name, parent) {
       p.rotation.set(.35,0,2.2)
       cable(root,[[.72,1.98,.93],[1.15,2.3,.9],[1.5,1.7,.5],[1.35,.5,0],[.4,.12,.1],[-.4,.12,.9],[.7,.12,1.5]],.13,ink)
     },
+    locks() {
+      // Two padlocks, each shut through the other one's shackle.
+      const padlock = (color, dark, x, y, z, turn, lean) => {
+        const lock = group(root,x,y,z)
+        lock.rotation.set(0,turn,lean)
+        block(lock,color,0,0,0,1.35,1.15,.62,.13)
+        for (const side of [-1,1]) drum(lock,steel,side*.4,.8,0,.115,.56)
+        part(lock,new T.TorusGeometry(.4,.115,20,40,pi),steel,0,1.08,0)
+        drum(lock,dark,0,.12,.315,.17,.03,'z')
+        box(lock,dark,0,-.13,.315,.13,.36,.03,.01)
+      }
+      padlock(orange,ink,-.62,.62,.15,.5,-.42)
+      padlock(blue,ink,.72,.62,-.1,-.35,.42)
+    },
     compare() {
       const pig = group(root,0,1.05,0)
       pig.rotation.y = .55
@@ -175,4 +189,4 @@ export function buildThing(name, parent) {
   make[name]()
   return root
 }
-export const things = ['power','compare','receipts','wallets','gateway','confirm','session','month','spending','retry','closed','pages','cache']
+export const things = ['power','locks','compare','receipts','wallets','gateway','confirm','session','month','spending','retry','closed','pages','cache']

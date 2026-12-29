@@ -1,0 +1,130 @@
+#locks-stage {
+  display:grid; grid-template-columns:minmax(0,1fr) clamp(345px,29vw,440px);
+  gap:4vw; align-items:start; min-height:88svh; padding:32px 0
+}
+#locks-title { font-size:clamp(44px,4.9vw,84px); margin-top:8px }
+#locks-reason { min-height:2.68em; max-width:36em; font-size:clamp(17px,1.45vw,22px); line-height:1.34; letter-spacing:-.03em; font-weight:550 }
+.locks-board, .locks-orders, .locks-tape { --jo:#ff8759; --sam:#8fbcff }
+.locks-board {
+  margin-top:16px; background:var(--ink); color:var(--sheet);
+  padding:clamp(16px,1.6vw,26px); border-radius:22px; box-shadow:0 6px #a35b1b
+}
+.locks-board :focus-visible { outline-color:var(--sun) }
+.locks-board[inert] > *, .locks-orders[inert] { opacity:.55 }
+
+.locks-accounts, .locks-payments, .locks-moves { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px }
+.locks-accounts > div { display:grid; grid-template-columns:auto minmax(0,1fr); column-gap:16px; align-items:center; padding:14px 18px; border-radius:12px; background:#fffdf31c; min-height:calc(1.2*clamp(44px,4.4vw,68px) + 28px) }
+.locks-accounts svg { grid-row:1 / span 2; width:clamp(44px,4.4vw,68px); overflow:visible; fill:#8d8a7c }
+.locks-accounts .shackle { fill:none; stroke:#c9c5b5; stroke-width:6.5; transform-origin:30px 24px; transform:translateY(-6px) rotate(24deg); transition:transform .22s cubic-bezier(.3,1.7,.5,1) }
+.locks-accounts .hole { stroke:var(--ink); stroke-width:5; stroke-linecap:round }
+.locks-accounts [data-holder]:not([data-holder='']) .shackle { transform:none }
+[data-holder=j] { box-shadow:inset 0 0 0 3px var(--jo) }
+[data-holder=s] { box-shadow:inset 0 0 0 3px var(--sam) }
+[data-holder=j] rect { fill:var(--jo) }
+[data-holder=s] rect { fill:var(--sam) }
+.locks-accounts > .no-lock { grid-template-columns:minmax(0,1fr) }
+.no-lock svg { display:none }
+.locks-accounts p { display:flex; align-items:baseline; justify-content:space-between; gap:8px; font-size:20px; font-weight:750; letter-spacing:-.04em }
+.locks-accounts b { font-size:clamp(28px,2.9vw,46px); line-height:1.05; font-weight:850; letter-spacing:-.065em }
+.locks-accounts span { font-size:16px; font-weight:600; letter-spacing:-.025em }
+.locks-sum { margin:8px 0 12px; text-align:center; font-size:16px; font-weight:650; letter-spacing:-.03em }
+.locks-sum b { padding:1px 9px 2px; border-radius:6px }
+.locks-sum.is-off b { background:var(--sun); color:var(--ink) }
+
+.locks-payments section { padding:14px 16px 10px; border-radius:12px; background:var(--sheet); color:var(--ink); border-top:8px solid var(--jo) }
+.locks-payments [data-payment=s] { border-color:var(--sam) }
+.locks-payments h2 { font-size:22px }
+.locks-payments ol { list-style:none; margin:8px 0 0; padding:0 }
+.locks-payments li { display:grid; grid-template-columns:22px minmax(0,1fr) auto; align-items:center; gap:8px; min-height:38px; border-top:1px solid var(--faint); font-size:17px; font-weight:650; letter-spacing:-.035em; line-height:1.15 }
+.locks-payments li::before { content:''; width:20px; height:20px; border:2px solid #a3a197; border-radius:50%; display:grid; place-content:center; font-size:13px; font-weight:900; line-height:1; letter-spacing:0 }
+.locks-payments i { font-style:normal }
+.locks-payments [data-state=done]::before { content:'✓'; background:#96edb5; border-color:#156445; color:#0d5f42 }
+.locks-payments [data-state=waiting]::before { content:'…'; background:var(--sun); border-color:var(--ink) }
+.locks-payments [data-state=undone]::before { content:'✕'; border-color:#ad3617; color:#ad3617 }
+.locks-payments [data-state=undone] span { text-decoration:line-through; text-decoration-color:#d9481a; text-decoration-thickness:2px }
+.locks-payments [data-state=next]::before { border-color:var(--ink) }
+.locks-payments [data-state=later] { color:#6d695c }
+.locks-moves { margin-top:12px }
+.locks-moves button { min-height:60px; padding:0 10px; border-radius:11px; font-size:20px; font-weight:850; letter-spacing:-.045em; background:var(--jo); color:var(--ink) }
+.locks-moves [data-move=s] { background:var(--sam) }
+.locks-moves button:hover:not([aria-disabled=true]) { filter:brightness(1.12) }
+.locks-moves [aria-disabled=true] { background:#fffdf31c; color:#d6d3c7; cursor:default }
+.locks-moves :is(#locks-second,#locks-again) { grid-column:1 / -1; background:var(--sheet) }
+.locks-tape { display:flex; gap:5px; margin-top:12px }
+.locks-tape button { flex:0 1 84px; min-width:0; min-height:44px; border-radius:7px; font-size:15px; letter-spacing:-.03em; background:#fffdf31c; border-bottom:5px solid transparent }
+/* The word is longer than the names. */
+.locks-tape button:first-child { min-width:max-content }
+.locks-board .not-today { margin-top:12px; color:var(--sun) }
+.locks-tape .j { border-color:var(--jo) }
+.locks-tape .s { border-color:var(--sam) }
+.locks-tape button:hover:not([aria-pressed=true]) { background:#fffdf333 }
+.locks-tape [aria-pressed=true] { background:var(--sheet); color:var(--ink) }
+
+#locks-stage .examples { grid-template-columns:repeat(3,minmax(0,1fr)) }
+#locks-tally { gap:10px; font-weight:750; line-height:1.2 }
+.ways { padding-bottom:0 }
+.ways[open] { padding-bottom:14px }
+.locks-orders { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; margin-top:10px }
+.locks-orders button { display:flex; align-items:center; justify-content:center; gap:2px; min-height:44px; padding:0 6px; border:1.5px solid #b9b5a6; border-radius:7px }
+.locks-orders button:hover { background:#ffe695 }
+.locks-orders i { flex:1; max-width:11px; height:18px; border-radius:2px; background:var(--jo) }
+.locks-orders .s { background:#5b93e8; height:10px }
+.locks-orders .bad { border-color:#d9481a; background:#ffe3d8 }
+.locks-orders .bad::after { content:'✕'; margin-left:3px; color:#ad3617; font-size:12px; font-weight:900 }
+.locks-orders [aria-pressed=true] { box-shadow:0 0 0 2.5px var(--ink); border-color:var(--ink) }
+#locks-stage .field { padding:14px 0 }
+#locks-stage .field > p { font-weight:650; font-size:16px; letter-spacing:-.03em }
+#locks-stage .choice { padding:3px; gap:3px; margin-top:8px }
+#locks-stage .choice button { flex:1; min-height:44px; border-radius:5px; font-size:15px; letter-spacing:-.03em }
+#locks-stage .choice [aria-pressed=true] { background:var(--ink); color:var(--sheet) }
+#locks-stage .buttons a { font-size:14px; font-weight:700; padding:8px 0 }
+#locks-stage .buttons button { min-height:44px }
+
+@media (max-width:1180px) {
+  #locks-reason { min-height:4.02em }
+  .locks-payments li { font-size:15px }
+  .locks-accounts > div { column-gap:10px; padding:10px 12px }
+  .locks-accounts span { font-size:14px; line-height:1.2; min-height:2.4em }
+}
+@media (max-width:1000px) {
+  #locks-title { font-size:4.6vw }
+  #locks-stage { grid-template-columns:minmax(0,1fr) 320px; gap:2.4vw }
+  .locks-accounts, .locks-payments, .locks-moves { gap:8px }
+  .locks-payments section { padding:10px 10px 6px }
+  .locks-payments h2 { font-size:18px }
+  .locks-payments i { display:none }
+  .locks-moves button { font-size:17px }
+  .locks-accounts p { display:block; font-size:15px; line-height:1.15 }
+  .locks-accounts b { display:block; font-size:25px }
+  .locks-accounts > div { min-height:0 }
+  .locks-accounts svg { grid-row:1; width:32px }
+  .locks-accounts span { grid-column:1 / -1; margin-top:5px }
+  .locks-tape button { font-size:13px }
+}
+@media (max-width:780px) {
+  #locks-stage { display:block; padding:14px 0 }
+  #locks-title { font-size:min(8.5vw,50px) }
+  #locks-reason { min-height:5.36em; font-size:15px }
+  .locks-board { margin-top:8px; padding:10px; border-radius:14px; box-shadow:0 4px #a35b1b }
+  .locks-accounts > div { padding:8px 10px; column-gap:8px }
+  .locks-accounts span { font-size:13px }
+  .locks-sum { margin:5px 0 7px; font-size:14px }
+  .locks-payments h2 { font-size:16px }
+  .locks-payments li { min-height:40px; font-size:14px; gap:6px; grid-template-columns:18px minmax(0,1fr) auto }
+  .locks-payments li::before { width:18px; height:18px; font-size:11px }
+  .locks-moves { margin-top:8px }
+  .locks-moves button { min-height:56px }
+  .locks-tape { gap:3px; margin-top:8px }
+  .locks-board .not-today { margin-top:8px; font-size:14px; line-height:1.2 }
+}
+@media (max-width:370px) {
+  .locks-accounts > div { padding:8px; column-gap:6px }
+  .locks-accounts svg { width:26px }
+  .locks-accounts b { font-size:20px }
+  .locks-payments section { padding:10px 8px 6px }
+  .locks-payments h2 { font-size:min(14px,4vw); letter-spacing:-.05em }
+  .locks-payments li { font-size:13px; gap:5px }
+  .locks-tape { gap:2px }
+  .locks-tape button { padding:0; font-size:12px; letter-spacing:-.05em }
+  .locks-tape button:first-child { flex:none }
+}

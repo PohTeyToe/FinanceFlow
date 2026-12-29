@@ -43,6 +43,7 @@ export function renderRetry(code, { show, share, saveTest, java }) {
           <strong id="retry-paid"></strong><b id="retry-route"></b><span id="retry-ref"></span></section>
       </div>
       <div class="line retry-sum"><span id="retry-total"></span><button id="balances">Balances</button></div>
+      <a class="next-experiment" href="#compare">Do deposits and withdrawals take a key too?</a>
     </section>
     <div class="paper-shadow">
       <section class="paper" aria-label="Second request">
