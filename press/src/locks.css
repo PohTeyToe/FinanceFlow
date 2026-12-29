@@ -119,6 +119,6 @@
   .locks-payments section { padding:10px 8px 6px }
   .locks-payments h2 { font-size:15px }
   .locks-tape { gap:2px }
-  .locks-tape button { padding:0; font-size:11px; letter-spacing:-.05em }
-  .locks-tape button:first-child { flex-shrink:0 }
+  .locks-tape button { padding:0; font-size:12px; letter-spacing:-.05em }
+  .locks-tape button:first-child { flex:none }
 }
