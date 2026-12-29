@@ -1,18 +1,11 @@
 import type { ReactNode } from 'react';
-import { vi } from 'vitest';
 import { AxiosError, type AxiosResponse, type InternalAxiosRequestConfig } from 'axios';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import api from '../services/api';
 
-// jsdom has no layout, so it can't scroll and there is nothing to measure
+// jsdom has no layout, so it can't scroll
 Element.prototype.scrollIntoView = () => {};
-vi.stubGlobal('scrollTo', () => {});
-vi.stubGlobal('ResizeObserver', class {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-});
 
 export const CHECKING = '11111111-1111-1111-1111-111111111111';
 export const SAVINGS = '22222222-2222-2222-2222-222222222222';

@@ -2,12 +2,12 @@ import { storage, ownerKey, storageEventKey } from '../../services/storageKeys';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Alert, Button } from '@mui/material';
 import { useLocation } from 'react-router-dom';
-import type { Fate } from '../../harbour/payment';
+import type { MoneyRequest } from '../../types';
 import { useAccounts } from '../../hooks/useAccounts';
 import { useAuth } from '../../hooks/useAuth';
-import { PaymentContext, useRefreshBalances, type Payments } from '../../hooks/useTransactions';
+import { PaymentContext, useRefreshBalances } from '../../hooks/useTransactions';
 import {
-  details, paymentLabel, readJournal, storageKey, transact, withdrawWaiting, type Decision, type Payment, type Submission,
+  details, paymentLabel, readJournal, storageKey, transact, withdrawWaiting, type Decision, type Payment,
 } from '../../services/unansweredTransactions';
 
 export default function PaymentsProvider({ children }: { children: ReactNode }) {
@@ -25,20 +25,12 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
   const [online, setOnline] = useState(navigator.onLine);
   const [checking, setChecking] = useState(false);
   const checkInProgress = useRef(false);
-  const answered = useRef<string>();
-  const [fates, setFates] = useState<Record<string, Fate>>({});
-  // Made and refused are final. Only a receipt may still join the first.
-  const learn = useCallback((key: string, fate: Fate) => setFates(known => {
-    const old = known[key];
-    if (old && ['made', 'refused', 'unsent', 'outrun'].includes(old.state) && !(fate.state === 'made' && fate.receipt && !old.receipt)) return known;
-    return { ...known, [key]: fate };
-  }), []);
   const refresh = useRefreshBalances();
   const refreshOnReturn = useRef(false);
   const sent = journal.open.find((entry) => entry.userId === userId);
   // Read the cache on other screens. A reload can lose the account name while a payment is open.
   const { data: accounts } = useAccounts(sent && online && !document.hidden ? 'missing' : false);
-  const dismiss = useCallback(() => setAnswer(undefined), []);
+  const dismiss = () => setAnswer(undefined);
 
   // Keep the new notice below the fixed header, including when a dialog returns focus
   // or a transfer form unmounts on a small screen.
@@ -48,8 +40,6 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
 
   const publish = useCallback((next: ReturnType<typeof readJournal>, decision?: Decision) => {
     if (userId !== storage().getItem(ownerKey)) return;
-    if (next.result) learn(next.result.key, { state: next.result.made ? 'made' : 'refused', receipt: decision?.receipt });
-    for (const { key, unreachable, ...entry } of next.open) if (entry.userId === userId) learn(key, { state: unreachable ? 'lost' : 'waiting' });
     const previous = latest.current;
     latest.current = next;
     setJournal(next);
@@ -60,20 +50,15 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
     if (retired && next.result && previous.revision !== next.revision) {
       decision = decision ? { ...decision, toAccountId: retired.toAccountId } : { ...retired, ...next.result };
     }
-    // Storage reaches other tabs with a delay. One of them can settle a payment again that this tab has just
-    // answered: the same key, the same result, only a new revision. The receipt on screen still stands.
-    const repeated = !decision && next.result?.key === answered.current && !!answered.current;
-    if (decision) answered.current = next.result?.key;
-    if (decision || next.open.some((entry) => entry.userId === userId) || (previous.revision !== next.revision && !repeated)) {
+    if (decision || next.open.some((entry) => entry.userId === userId) || previous.revision !== next.revision) {
       setAnswer(decision);
       setProblem(undefined);
     }
-    // Any payment that ended may have moved money, also one this tab only hears of now.
-    if (decision ? !decision.draft : previous.revision !== next.revision && !repeated) {
+    if (decision && !decision.draft) {
       if (document.hidden) refreshOnReturn.current = true;
       else refresh();
     }
-  }, [userId, refresh, learn]);
+  }, [userId, refresh]);
 
   const check = useCallback(() => {
     const current = readJournal();
@@ -119,14 +104,12 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
   // Another tab can sign this person out too.
   useEffect(() => withdrawWaiting, []);
 
-  const send: Payments['send'] = (request, more) => {
-    const submission: Submission = { request, revision: journal.revision, ...more }, { key, revision } = submission;
-    if (key && (sent || queued)) learn(key, { state: 'outrun' });
+  const send = (request: MoneyRequest) => {
     if (sent || queued) return;
     setOnline(navigator.onLine);
     setProblem(undefined);
     setAnswer(undefined);
-    const payment = { ...details(request), toAccountId: request.action === 'transfer' ? request.data.toAccountId : undefined, key };
+    const payment = { ...details(request), toAccountId: request.action === 'transfer' ? request.data.toAccountId : undefined };
     setSuperseded(undefined);
     setQueued(payment);
     // Avoid announcing another tab for the ordinary asynchronous lock acquisition.
@@ -135,18 +118,14 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
     // Report a competing payment separately from its eventual bank decision.
     let first = true;
     transact(userId, (next, decision) => {
-      if (first && (next.revision !== revision || next.open.some(entry => entry.userId === userId))) {
+      if (first && (next.revision !== journal.revision || next.open.some(entry => entry.userId === userId))) {
         setSuperseded(payment);
-        if (key) learn(key, { state: 'outrun' });
       }
       first = false;
       publish(next, decision);
-    }, submission)
+    }, { request, revision: journal.revision })
       .catch(() => setProblem(payment))
       .finally(() => {
-        // Only a request that never left can be called unsent. Once the bank was asked, a missing answer stays unknown,
-        // even if somebody has cleared what this browser had saved about it.
-        if (key) learn(key, { state: submission.asked || readJournal().open.some(entry => entry.key === key) ? 'lost' : 'unsent' });
         window.clearTimeout(wait);
         setWaitingForTab(false);
         setQueued(undefined);
@@ -178,7 +157,7 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
   }
 
   const pendingNotice = pending && (
-    <Alert severity="warning" sx={{ mb: 2 }} className={sent?.unreachable ? 'asks' : undefined} action={
+    <Alert severity="warning" sx={{ mb: 2 }} action={
       sent && (sent.unreachable || problem) && online && !checking &&
       <Button color="inherit" size="small" sx={{ whiteSpace: 'nowrap' }} onClick={check}>Check now</Button>
     }>
@@ -191,7 +170,7 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
       activeRequestKey: online && !problem && !sent?.unreachable ? sent?.key : undefined,
       pending, pendingNotice, waitingToSend: !!queued && !sent,
       preparing: !!queued && !sent && !waitingForTab && online,
-      revision: journal.revision, paid: !!journal.result?.made && journal.result.action === 'transfer', send, receipt, dismiss, draft: answer?.draft, notice, check, fates,
+      revision: journal.revision, send, receipt, dismiss, draft: answer?.draft, notice,
     }}>
       {damaged && (
         <Alert severity="warning" sx={{ mb: 2 }} onClose={() => setDamaged(false)}>
@@ -199,7 +178,7 @@ export default function PaymentsProvider({ children }: { children: ReactNode }) 
         </Alert>
       )}
       {superseded && !queued && (
-        <Alert severity="info" sx={{ mb: 2 }} className="outrun" onClose={() => setSuperseded(undefined)}>
+        <Alert severity="info" sx={{ mb: 2 }} onClose={() => setSuperseded(undefined)}>
           {second ? `This tab didn’t send a second ${paymentLabel(superseded)}.`
             : `This tab didn’t send your ${paymentLabel(superseded)} because another payment came first.`}
         </Alert>

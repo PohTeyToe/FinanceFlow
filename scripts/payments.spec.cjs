@@ -49,11 +49,6 @@ async function person(request, firstName = 'Robin') {
     const history = await request.get(api + '/transactions?accountId=' + id, { headers })
     expect((await history.json()).totalElements).toBe(count)
   }
-  /** The accounts in the order the bank lists them. */
-  async function listed() {
-    const accounts = await request.get(api + '/accounts', { headers })
-    return (await accounts.json()).map(account => account.id)
-  }
   async function login(page, landing = 'Welcome back, ' + firstName) {
     await page.locator('input[name=email]').fill(email)
     await page.locator('input[name=password]').fill(password)
@@ -73,7 +68,7 @@ async function person(request, firstName = 'Robin') {
     const session = await request.post(api + '/auth/login', { data: { email, password } })
     headers.Authorization = 'Bearer ' + (await session.json()).accessToken
   }
-  return { id: user.id, checking, savings, verify, listed, login, close, drain, expiresIn, renew }
+  return { id: user.id, checking, savings, verify, login, close, drain, expiresIn, renew }
 }
 
 async function navigate(page, name) {
@@ -906,128 +901,3 @@ for (const event of ['pageshow', 'visibilitychange']) {
     await owner.verify(owner.checking, 4960, 1)
   })
 }
-
-/* ---- the first page in two tabs ---- */
-const press = page => page.locator('.send')
-// On an empty quay Send opens the form.
-const fresh = async (page, amount) => {
-  await page.goto(site + '/dashboard')
-  await press(page).click()
-  await page.locator('.slip input').fill(amount)
-}
-async function pair(page, request) {
-  page.setDefaultTimeout(7000)
-  await page.setViewportSize({ width: 1440, height: 900 })
-  const owner = await person(request)
-  await page.goto(site + '/login')
-  await owner.login(page)
-  await expect(page.locator('.purse.near')).toContainText('$5,000.00')
-  return owner
-}
-
-test('a form that was open before another tab paid never pays, however often somebody presses', async ({ page, request, context }) => {
-  const owner = await pair(page, request)
-  const other = await context.newPage()
-  for (const tab of [page, other]) await fresh(tab, '27.5')
-  const keys = new Set()
-  context.on('request', req => { if (req.url() === transfer) keys.add(req.headers()['idempotency-key']) })
-  await page.route(transfer, async route => {
-    const reply = await route.fetch()
-    await new Promise(resolve => setTimeout(resolve, 3700))
-    await route.fulfill({ response: reply })
-  })
-  await press(page).click()
-  await other.waitForTimeout(600)
-  for (let i = 0; i < 34; i++) {
-    await press(other).click()
-    await other.waitForTimeout(140)
-  }
-  await expect(page.locator('.say')).toContainText('You paid once.')
-  await expect(other.locator('.count')).toContainText('1 payment')
-  expect(keys.size).toBe(1)
-  await owner.verify(owner.checking, 4972.5, 1)
-  await owner.verify(owner.savings, 27.5, 1)
-  // A form opened after that is a new one.
-  await button(other, 'New payment').click()
-  await other.locator('.slip input').fill('10')
-  await press(other).click()
-  await expect(other.locator('.purse.near')).toContainText('$4,962.50')
-  await owner.verify(owner.checking, 4962.5, 2)
-})
-
-test('a tab opened after the bank was paid shows what the bank says, before and after the reply', async ({ page, request, context }) => {
-  await pair(page, request)
-  await fresh(page, '40')
-  const slow = await hold(page, transfer)
-  await press(page).click()
-  await slow.arrived
-  const other = await context.newPage()
-  await other.goto(site + '/dashboard')
-  const holds = async () => {
-    await expect(other.locator('.purse.near')).toContainText('$4,960.00')
-    await expect(other.locator('.purse.far')).toContainText('$40.00')
-    await expect(other.locator('.office')).toContainText('$5,000.00')
-  }
-  await holds()
-  slow.release()
-  await expect(other.locator('.count')).toContainText('1 payment')
-  await other.waitForTimeout(500)
-  await holds()
-  await expect(page.locator('.purse.near')).toContainText('$4,960.00')
-})
-
-test('a form out of the browser’s history never comes to life', async ({ page, request, context }) => {
-  const owner = await pair(page, request)
-  const formless = async () => {
-    await expect(press(page)).toBeVisible()
-    await page.waitForTimeout(500)
-    await expect(page.locator('.slip')).toHaveCount(0)
-    await expect(page).not.toHaveURL(/see=/)
-    // Here Send only opens a new form.
-    await press(page).click()
-    await expect(page.locator('.slip')).toBeVisible()
-  }
-  await fresh(page, '40')
-  await press(page).click()
-  await expect(page.locator('.count')).toContainText('1 payment')
-  await page.reload()
-  await expect(press(page)).toBeVisible()
-  await page.goForward()
-  await formless()
-  await owner.verify(owner.checking, 4960, 1)
-  // A payment changes both rows, and the list keeps its order all the same.
-  expect(await owner.listed()).toEqual([owner.checking, owner.savings])
-  // That form is left for another page, and another tab pays meanwhile.
-  await button(page, 'Accounts').click()
-  await expect(page).toHaveURL(/accounts$/)
-  const other = await context.newPage()
-  await fresh(other, '10')
-  await press(other).click()
-  await expect(other.locator('.count')).toContainText('1 payment')
-  await page.goBack()
-  await formless()
-  await owner.verify(owner.checking, 4950, 2)
-})
-
-test('the first page says that a transfer from the Transfer page came first', async ({ page, request, context }) => {
-  // It hears of the other payment too late, as when both are pressed at the same moment.
-  await page.addInitScript(() => window.addEventListener('storage', event => event.stopImmediatePropagation(), true))
-  const owner = await pair(page, request)
-  const other = await context.newPage()
-  other.setDefaultTimeout(7000)
-  await other.goto(site + '/transfer')
-  const confirm = await prepare(other)
-  await fresh(page, '27.5')
-  const slow = await hold(other, transfer)
-  await confirm.click()
-  await slow.arrived
-  await press(page).click()
-  await page.waitForTimeout(500)
-  slow.release()
-  await expect(page.locator('.say')).toContainText('Another came first.')
-  await expect(page.locator('.say')).toContainText('This one wasn’t sent.')
-  await expect(page.locator('.count')).toContainText('not sent')
-  await expect(page.locator('main')).not.toContainText(/No money moved|0 payments/)
-  await expect(page.locator('.purse.near')).toContainText('$4,960.00')
-  await owner.verify(owner.checking, 4960, 1)
-})

@@ -77,24 +77,17 @@ export function restDays(tide: Tide) {
 }
 
 export const duration = 10_500;
-const today = 1300, start = 800, home = 1300, rest = 1150;
-/** The film of the tide: it opens on today, runs back through the days, and comes home again. */
 export function playbackDay(elapsed: number, stops: number[]) {
-  const last = days - 1;
-  let time = elapsed - today;
-  if (time < 0 || elapsed >= duration) return last;
-  const step = (duration - today - start - home - rest * stops.length) / last;
-  for (const i of [...stops].reverse()) {
-    if (time < (last - i) * step) break;
-    if (time < (last - i) * step + rest) return i;
-    time -= rest;
+  if (elapsed >= duration) return days - 1;
+  const rest = 1350;
+  const step = (duration - rest * stops.length) / (days - 1);
+  for (const i of stops) {
+    if (elapsed < i * step) break;
+    if (elapsed < i * step + rest) return i;
+    elapsed -= rest;
   }
-  if (time < last * step) return Math.max(0, last - Math.floor(time / step));
-  const u = Math.min(1, Math.max(0, time - last * step - start) / home);
-  return Math.round(last * u * u * (3 - 2 * u));
+  return Math.min(days - 1, Math.floor(elapsed / step));
 }
-/** The day an entry shows on this device. */
-export const localDay = (value: string) => calendar()(new Date(value));
 
 export const position = (index: number) => 100 * index / (days - 1);
 

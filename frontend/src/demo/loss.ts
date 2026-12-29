@@ -1,7 +1,9 @@
 import { useSyncExternalStore } from 'react';
 
-let armed = false;
-export function armLoss(lose: boolean) { armed = lose; }
+type Loss = boolean | 'late';
+let armed: Loss = false;
+export function armLoss(lose: Loss) { armed = lose; }
+export const startingExample = () => armed === 'late';
 export function takeLoss() {
   const lost = armed;
   armed = false;
