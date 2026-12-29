@@ -142,7 +142,7 @@ for (const width of [320, 360, 390, 768, 781, 900, 1001, 1181, 1440]) test('the 
   await page.setViewportSize({ width, height:844 })
   await page.locator('#locks-tally').click()
   const places = new Set()
-  for (const code of ['t6000.4000,jsjjss', 'o49999.12345,jsjsbsjss', 'o49999.12345,sjsjbsjjj', 'o6000.4000,jssjbjjjs', 'n49999.12345,jssjsj', 'n49999.12345,sjssjj', 'n49999.12345,jjsjss']) {
+  for (const code of ['t6000.4000,jsjjss', 'o49999.12345,jsjsbsjss', 'o49999.12345,sjsjbsjjj', 'o6000.4000,jssjbsjjj', 'n49999.12345,jssjsj', 'n49999.12345,sjssjj', 'n49999.12345,jjsjss']) {
     await page.evaluate(hash => { location.hash = hash }, 'locks/'+code)
     await expect(page).toHaveURL(new RegExp(code.replace('.', '\\.')+'$'))
     // Read every step in one go. The page paints at once.
