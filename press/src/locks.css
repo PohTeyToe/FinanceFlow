@@ -106,6 +106,7 @@
   .locks-accounts > div { padding:8px 10px; column-gap:8px }
   .locks-accounts span { font-size:13px }
   .locks-sum { margin:5px 0 7px; font-size:14px }
+  .locks-payments h2 { font-size:16px }
   .locks-payments li { min-height:40px; font-size:14px; gap:6px; grid-template-columns:18px minmax(0,1fr) auto }
   .locks-payments li::before { width:18px; height:18px; font-size:11px }
   .locks-moves { margin-top:8px }
@@ -117,7 +118,8 @@
   .locks-accounts svg { width:26px }
   .locks-accounts b { font-size:20px }
   .locks-payments section { padding:10px 8px 6px }
-  .locks-payments h2 { font-size:15px }
+  .locks-payments h2 { font-size:14px; letter-spacing:-.05em }
+  .locks-payments li { font-size:13px; gap:5px }
   .locks-tape { gap:2px }
   .locks-tape button { padding:0; font-size:12px; letter-spacing:-.05em }
   .locks-tape button:first-child { flex:none }
