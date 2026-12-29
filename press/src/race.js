@@ -44,6 +44,7 @@ export function raceTrack(key, share, show) {
         <span id="returned"></span></div>
       </div>
       <p class="race-caption">Recorded on PostgreSQL with made-up accounts and slowed down. Tap a lane to freeze it.</p>
+      ${race.mode==='cross' ? '<a class="next-experiment" href="#locks">Can two payments get stuck?</a>' : ''}
     </section>
     <div class="paper-shadow">
       <section class="paper">

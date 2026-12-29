@@ -1,13 +1,14 @@
 import { test, expect } from '@playwright/test'
-import { showRun } from './open.js'
+import { showMe, showRun } from './open.js'
 import { readFile } from 'node:fs/promises'
 
 test('retry three operations, switch the key off and reproduce all three wallets', async ({page,context}) => {
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
   await page.emulateMedia({ reducedMotion:'reduce' })
-  await page.goto('/')
-  await page.getByRole('link',{name:/^Cash/}).click()
+  await page.goto('/#retry')
+  await showMe(page)
+  await page.getByRole('link',{name:'Do deposits and withdrawals take a key too?'}).click()
   await showRun(page)
   const wallets = page.locator('.operation strong')
   const tries = page.locator('.operation ol')
