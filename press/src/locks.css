@@ -89,6 +89,7 @@
   .locks-accounts, .locks-payments, .locks-moves { gap:8px }
   .locks-payments section { padding:10px 10px 6px }
   .locks-payments h2 { font-size:18px }
+  .locks-payments i { display:none }
   .locks-moves button { font-size:17px }
   .locks-accounts p { display:block; font-size:15px; line-height:1.15 }
   .locks-accounts b { display:block; font-size:25px }
@@ -106,15 +107,18 @@
   .locks-accounts span { font-size:13px }
   .locks-sum { margin:5px 0 7px; font-size:14px }
   .locks-payments li { min-height:40px; font-size:14px; gap:6px; grid-template-columns:18px minmax(0,1fr) auto }
-  .locks-payments i { display:none }
   .locks-payments li::before { width:18px; height:18px; font-size:11px }
   .locks-moves { margin-top:8px }
   .locks-moves button { min-height:56px }
   .locks-tape { gap:3px; margin-top:8px }
 }
 @media (max-width:370px) {
-  .locks-accounts b { font-size:21px }
+  .locks-accounts > div { padding:8px; column-gap:6px }
+  .locks-accounts svg { width:26px }
+  .locks-accounts b { font-size:20px }
+  .locks-payments section { padding:10px 8px 6px }
+  .locks-payments h2 { font-size:15px }
   .locks-tape { gap:2px }
-  .locks-tape button { padding:0; font-size:12px; letter-spacing:-.05em }
+  .locks-tape button { padding:0; font-size:11px; letter-spacing:-.05em }
   .locks-tape button:first-child { flex-shrink:0 }
 }
