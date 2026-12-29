@@ -45,7 +45,7 @@ export function crossing({ order, jo, sam, tape }) {
   if (cancel > 0) {
     const before = moments.slice(0, cancel), steps = before.slice(1).map(m => m.who).join('')+moments[cancel].who
     moments = [...before, deadlock(before.at(-1), moments[cancel].who), ...(after === undefined ? [] : play(steps+after).slice(cancel))]
-  } else if (after) moments = play(letters+after)
+  } else if (after !== undefined) return crossing({ order, jo, sam, tape:letters+after })
   const steps = moments.slice(1).map(m => m.event === 'c' ? 'b' : m.who).join(''), end = moments.at(-1)
   const finished = !!(end.j.ref && end.s.ref), stuck = moments.some(m => m.event === 'd')
   const right = { j:OPENING - jo + sam, s:OPENING + jo - sam }
