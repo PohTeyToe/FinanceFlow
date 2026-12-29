@@ -118,7 +118,7 @@
   .locks-accounts svg { width:26px }
   .locks-accounts b { font-size:20px }
   .locks-payments section { padding:10px 8px 6px }
-  .locks-payments h2 { font-size:14px; letter-spacing:-.05em }
+  .locks-payments h2 { font-size:min(14px,4vw); letter-spacing:-.05em }
   .locks-payments li { font-size:13px; gap:5px }
   .locks-tape { gap:2px }
   .locks-tape button { padding:0; font-size:12px; letter-spacing:-.05em }
