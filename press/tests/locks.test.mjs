@@ -40,8 +40,8 @@ test('with its own account first, each holds what the other needs', () => {
 
 test('without locks a payment can vanish, or money can', () => {
   for (const [tape, balances, title] of [
-    ['jsjsjs', [54000, 46000], 'Jo’s $60 payment is gone.'], ['jjsssj', [44000, 56000], 'Sam’s $40 payment is gone.'],
-    ['jsssjj', [44000, 52000], '$40 is missing.'], ['jjsjss', [54000, 52000], '$60 came out of nowhere.'],
+    ['jsjsjs', [54000, 46000], 'Jo’s payment is gone.'], ['jjsssj', [44000, 56000], 'Sam’s payment is gone.'],
+    ['jsssjj', [44000, 52000], '$40 is missing.'], ['jjsjss', [54000, 52000], '$60 from nowhere.'],
     ['jjjsss', [48000, 52000], 'Both paid. Lucky.']
   ]) {
     const run = play('n6000.4000,'+tape)
@@ -86,8 +86,8 @@ test('any steps leave a state that adds up, and a link opens the same run', () =
       for (const [claim, holds] of [
         [/ waits\.$/, m.event === 'w'], [/got stuck/, m.event === 'c'], [/Nothing was paid/, !m.j.ref && !m.s.ref],
         [/Both paid/, m.j.ref && m.s.ref], [/goes on/, m[other]?.done > 0], [/is next/, m[other]?.done === 0],
-        [/has both\./, m.holder.j === m.who && m.holder.s === m.who], [/read both\./, m[m.who]?.done === 2],
-        [/is missing|out of nowhere/, m.saved.j + m.saved.s !== 2 * OPENING], [/payment is gone/, run.wrong && m.saved.j + m.saved.s === 2 * OPENING]
+        [/has both locks/, m.holder.j === m.who && m.holder.s === m.who], [/read both\./, m[m.who]?.done === 2],
+        [/is missing|from nowhere/, m.saved.j + m.saved.s !== 2 * OPENING], [/payment is gone/, run.wrong && m.saved.j + m.saved.s === 2 * OPENING]
       ]) if (claim.test(title) || claim.test(reason)) assert.ok(holds, code+' at '+i+': '+text)
     }
   }

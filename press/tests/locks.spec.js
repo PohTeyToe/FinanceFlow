@@ -31,7 +31,7 @@ test('get two payments stuck, see why today’s can’t, and take the run away',
   await jo.press('Enter')
   await expect(locks).toHaveText(['Jo has the lock','Unlocked'])
   await sam.click()
-  await expect(title).toHaveText('Sam’s payment waits.')
+  await expect(title).toHaveText('Sam waits.')
   await expect(locks.first()).toHaveText('Jo has the lock, Sam waits')
   await expect(sam).toHaveText('Sam waits')
   await expect(sam).toHaveAttribute('aria-disabled','true')
@@ -63,7 +63,7 @@ test('get two payments stuck, see why today’s can’t, and take the run away',
   // Back to an earlier step and on from there with the other one.
   await tape.nth(1).click()
   await expect(tape.nth(1)).toBeFocused()
-  await expect(title).toHaveText('Jo’s payment has Jo’s account.')
+  await expect(title).toHaveText('Jo has one lock.')
   await jo.click()
   await expect(page).toHaveURL(/#locks\/o6000\.4000,jj$/)
   await expect(tape).toHaveCount(3)
@@ -71,7 +71,7 @@ test('get two payments stuck, see why today’s can’t, and take the run away',
   // Without locks the money itself goes wrong.
   await button('No locks').click()
   await expect(page.locator('#locks-stage .not-today')).toHaveText('FinanceFlow never does this.')
-  await expect(title).toHaveText('Jo’s $60 payment is gone.')
+  await expect(title).toHaveText('Jo’s payment is gone.')
   await expect(locks).toHaveText(['No lock','No lock'])
   await orders.and(page.getByRole('button', { name:'Jo, Sam, Sam, Sam, Jo, Jo. Goes wrong' })).click()
   await expect(title).toHaveText('$40 is missing.')
@@ -116,33 +116,30 @@ test('the race recording leads to the locks', async ({ page }) => {
 })
 
 // Every step of every order at every width: nothing is cut off, and the two buttons stay under the thumb.
-test('the longest runs fit, and nothing moves between steps', async ({ page }) => {
-  test.setTimeout(90000)
+for (const width of [320, 360, 390, 768, 781, 900, 1001, 1181, 1440]) test('the longest runs fit at '+width+', and nothing moves between steps', async ({ page }) => {
   await page.emulateMedia({ reducedMotion:'reduce' })
   await page.goto('/#locks/t6000.4000,js')
-  for (const width of [320, 360, 390, 768, 781, 900, 1001, 1181, 1440]) {
-    await page.setViewportSize({ width, height:844 })
-    for (const code of ['t6000.4000,jsjjss', 'o49999.12345,jsjssjss', 'o49999.12345,sjsjsjjj', 'n49999.12345,jssjsj', 'n49999.12345,sjssjj', 'n49999.12345,jjsjss']) {
-      await page.evaluate(hash => { location.hash = hash }, 'locks/'+code)
-      await expect(page).toHaveURL(new RegExp(code.replace('.', '\\.')+'$'))
-      // Read every step in one go. The page paints at once.
-      const seen = await page.evaluate(() => {
-        const tape = document.querySelector('.locks-tape'), places = new Set(), clipped = []
-        for (let i = 0; i < tape.children.length; i++) {
-          tape.children[i].click()
-          places.add(Math.round(document.querySelector('.locks-moves').getBoundingClientRect().top + scrollY))
-          for (const e of document.querySelectorAll('.locks-accounts > div, .locks-accounts p, .locks-payments section, .locks-payments li, .locks-moves button, .locks-tape button, .locks-orders button')) {
-            const box = e.getBoundingClientRect()
-            if (box.width && (e.scrollWidth > e.clientWidth + 1 || [...e.children].some(part => !part.matches('.sr') && part.getBoundingClientRect().right > box.right + 1))) clipped.push(e.textContent.trim())
-          }
+  await page.setViewportSize({ width, height:844 })
+  for (const code of ['t6000.4000,jsjjss', 'o49999.12345,jsjssjss', 'o49999.12345,sjsjsjjj', 'n49999.12345,jssjsj', 'n49999.12345,sjssjj', 'n49999.12345,jjsjss']) {
+    await page.evaluate(hash => { location.hash = hash }, 'locks/'+code)
+    await expect(page).toHaveURL(new RegExp(code.replace('.', '\\.')+'$'))
+    // Read every step in one go. The page paints at once.
+    const seen = await page.evaluate(() => {
+      const tape = document.querySelector('.locks-tape'), places = new Set(), clipped = []
+      for (let i = 0; i < tape.children.length; i++) {
+        tape.children[i].click()
+        places.add(Math.round(document.querySelector('.locks-moves').getBoundingClientRect().top + scrollY))
+        for (const e of document.querySelectorAll('.locks-accounts > div, .locks-accounts p, .locks-payments section, .locks-payments li, .locks-moves button, .locks-tape button, .locks-orders button')) {
+          const box = e.getBoundingClientRect()
+          if (box.width && (e.scrollWidth > e.clientWidth + 1 || [...e.children].some(part => !part.matches('.sr') && part.getBoundingClientRect().right > box.right + 1))) clipped.push(e.textContent.trim())
         }
-        return { places:[...places], clipped:[...new Set(clipped)], over:document.documentElement.scrollWidth - innerWidth }
-      })
-      expect(seen.clipped, code+' at '+width).toEqual([])
-      // The first screen of a phone holds the buttons.
-      if (width === 390) expect(seen.places[0]).toBeLessThan(700)
-      expect(seen.places, code+' at '+width).toHaveLength(1)
-      expect(seen.over, code+' at '+width).toBeLessThanOrEqual(0)
-    }
+      }
+      return { places:[...places], clipped:[...new Set(clipped)], over:document.documentElement.scrollWidth - innerWidth }
+    })
+    expect(seen.clipped, code+' at '+width).toEqual([])
+    // The first screen of a phone holds the buttons.
+    if (width === 390) expect(seen.places[0]).toBeLessThan(700)
+    expect(seen.places, code+' at '+width).toHaveLength(1)
+    expect(seen.over, code+' at '+width).toBeLessThanOrEqual(0)
   }
 })

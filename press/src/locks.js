@@ -72,14 +72,14 @@ export function story(run, index) {
   const { who } = m, other = who === 'j' ? 's' : 'j', name = names[who], rival = names[other]
   if (m.j.ref && m.s.ref) return ending(run, m, who, other, amounts)
   if (m.event === 'c') return { title:'They got stuck.', reason:'Each payment held the account the other one needed. After a second the database noticed and cancelled '+name+'’s, so '+name+' gets an error. Nothing was paid.' }
-  if (m.event === 'w') return { title:name+'’s payment waits.', reason:rival+'’s payment has '+names[m[who].waits]+'’s account locked until it saves.' }
+  if (m.event === 'w') return { title:name+' waits.', reason:rival+'’s payment has '+names[m[who].waits]+'’s account locked until it saves.' }
   if (m.event === 'p') return { title:name+' paid.', reason:order === 'n' ? 'It wrote both balances. '+rival+'’s payment '+(m[other].done ? 'still goes by what it read before.' : 'hasn’t read anything yet.')
     : m[other].done ? 'Saving opened both locks, so '+rival+'’s payment goes on.' : 'Saving opened both locks. '+rival+'’s payment is next.' }
   const both = m[who].done === 2, account = names[order === 'o' ? who : 'j']
-  if (order === 'n') return both ? { title:name+'’s payment read both.', reason:'Next it writes down what they should be, whatever happens in between.' }
-    : { title:name+'’s payment read '+dollars(m[who].read.j)+'.', reason:'That’s Jo’s balance right now. Nothing stops '+rival+'’s payment from changing it.' }
-  return both ? { title:name+'’s payment has both.', reason:'Now it can move the money. Nobody else can change either account.' }
-    : { title:name+'’s payment has '+account+'’s account.', reason:'It needs '+names[account === 'Jo' ? 's' : 'j']+'’s too before it can move any money.' }
+  if (order === 'n') return both ? { title:name+' read both.', reason:'Next it writes down what they should be, whatever happens in between.' }
+    : { title:name+' read one balance.', reason:'Jo’s, and it says '+dollars(m[who].read.j)+'. Nothing stops '+rival+'’s payment from changing it.' }
+  return both ? { title:name+' has both locks.', reason:'Now it can move the money. Nobody else can change either account.' }
+    : { title:name+' has one lock.', reason:name+'’s payment has '+account+'’s account. It needs '+names[account === 'Jo' ? 's' : 'j']+'’s too before it can move any money.' }
 }
 
 // Both payments went through. `last` saved last, and without locks that's whose numbers stand.
@@ -93,9 +93,9 @@ function ending({ settings, stuck, moments }, m, last, first, amounts) {
   // Which of the two accounts it read before the first payment was saved.
   const stale = { j:m[last].read.j === OPENING, s:m[last].read.s === OPENING }
   if (!stale.j && !stale.s) return { title:'Both paid. Lucky.', reason:name+'’s payment read the balances after '+rival+'’s was saved. One moment earlier and money goes wrong.' }
-  if (stale.j && stale.s) return { title:rival+'’s '+amounts[first]+' payment is gone.', reason:name+'’s payment read both balances before '+rival+'’s was saved. It saved last and wrote over them. '+rival+' still has a receipt.' }
+  if (stale.j && stale.s) return { title:rival+'’s payment is gone.', reason:name+'’s payment read both balances before '+rival+'’s was saved. It saved last and wrote over them. '+rival+' still has a receipt.' }
   const off = total - 2 * OPENING
-  return { title:off < 0 ? dollars(-off)+' is missing.' : dollars(off)+' came out of nowhere.',
+  return { title:off < 0 ? dollars(-off)+' is missing.' : dollars(off)+' from nowhere.',
     reason:name+'’s payment read Jo’s balance before '+rival+'’s was saved, and Sam’s after. '
       +(off < 0 ? 'So the '+dollars(-off)+' left Sam and never reached Jo.' : 'So Sam got '+dollars(off)+' that never left Jo.') }
 }
