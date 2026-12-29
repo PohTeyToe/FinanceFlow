@@ -2,12 +2,11 @@ import { useRef, type PointerEvent, type CSSProperties } from 'react';
 import { dayLabel, position, scale, days, type Tide } from '../bank/tides';
 import type useTidePlayback from '../hooks/useTidePlayback';
 import { money } from '../bank/format';
-import { Icon } from './BankArt';
-import { tugPicture } from '../harbour/print';
+import { Icon, Shoreline } from './BankArt';
+import tug from '../art/tug.svg';
 import './tide.css';
 
 const last = days - 1;
-const tug = tugPicture();
 export default function BalanceTide({ tide, playback }: {
   tide: Tide; playback: ReturnType<typeof useTidePlayback>;
 }) {
@@ -34,7 +33,7 @@ export default function BalanceTide({ tide, playback }: {
     '--x': position(index) + '%', '--level': height(balance) + '%', '--dot': y(balance) + '%',
   } as CSSProperties}>
     <div className="basin" aria-hidden="true">
-      <div className="water" />
+      <div className="sand" /><div className="finds" /><div className="water" />
     </div>
     <div className="tide-track" role="slider" tabIndex={0}
       aria-label="Daily balance · 90 days" aria-valuemin={0} aria-valuemax={last} aria-valuenow={index}
@@ -91,8 +90,8 @@ export default function BalanceTide({ tide, playback }: {
         </span>}
         <div className="trace" aria-hidden="true">
           <svg viewBox="0 0 100 100" preserveAspectRatio="none">
-            <polygon points={'0,100 ' + trace + ' 100,100'} fill="#6fa3a3" opacity=".35" />
-            <polyline points={trace} vectorEffect="non-scaling-stroke" fill="none" stroke="#f6efdb" strokeWidth="2.5" strokeLinejoin="round" />
+            <polygon points={'0,100 ' + trace + ' 100,100'} fill="#a4efce" opacity=".18" />
+            <polyline points={trace} vectorEffect="non-scaling-stroke" fill="none" stroke="#fff7ce" strokeWidth="2.5" strokeLinejoin="round" />
           </svg>
           <i />
           {[0, 22, 44, 67, last].map(i => <span key={i} style={{ left: position(i) + '%' }}>
@@ -108,5 +107,6 @@ export default function BalanceTide({ tide, playback }: {
       {stops.map(([title, i]) => <button key={title} aria-pressed={playback.active === title}
         onClick={() => select(i, title)}>{title}</button>)}
     </div>
+    <Shoreline />
   </div>;
 }

@@ -15,7 +15,7 @@ export interface Pending {
   unreachable?: boolean;
 }
 
-export type Payment = Pick<Pending, 'action' | 'accountId' | 'amount' | 'toAccountId' | 'unreachable'> & { key?: string };
+export type Payment = Pick<Pending, 'action' | 'accountId' | 'amount' | 'toAccountId' | 'unreachable'>;
 
 export function details({ action, data }: MoneyRequest): Payment {
   return { action, amount: data.amount, accountId: action === 'transfer' ? data.fromAccountId : data.accountId };
@@ -39,7 +39,7 @@ interface Journal {
   revision: string;
   open: Pending[];
   // A returning tab can match this to its last pending key, even after missing a storage event.
-  result?: { key: string; made: boolean; reason?: string; action?: Action };
+  result?: { key: string; made: boolean; reason?: string };
   damaged?: string;
 }
 
@@ -91,8 +91,7 @@ export function readJournal(value = storage().getItem(storageKey)): Journal {
     if (result !== undefined) {
       if (nonblank(result?.key) && typeof result.made === 'boolean'
           && (result.reason === undefined || typeof result.reason === 'string')) {
-        journal.result = { key: result.key, made: result.made, reason: result.reason,
-          ...(result.action in nouns && { action: result.action }) };
+        journal.result = { key: result.key, made: result.made, reason: result.reason };
       } else journal.damaged = value;
     }
   } catch {
@@ -175,18 +174,6 @@ let withdrawals = 0;
 /** Signing out withdraws clicks that still wait for the lock. Nothing was saved, so nobody would hear of them. */
 export const withdrawWaiting = () => { withdrawals++; };
 
-export interface Submission {
-  request: MoneyRequest;
-  /** The last payment that had ended when this one was drawn up. */
-  revision: string;
-  /** A payment made on the first page brings its own key. */
-  key?: string;
-  /** Lets the page answer the press first. The payment is written down by then, and the lock is held. */
-  pause?: () => Promise<void>;
-  /** The request has left. */
-  asked?: boolean;
-}
-
 /**
  * Checking never sends the original again. Read storage inside the lock, even if the caller
  * saw an empty list. A click that finds earlier work can only settle it, never start a second payment.
@@ -194,7 +181,7 @@ export interface Submission {
 export function transact(
   userId: string,
   publish: Publish,
-  submission?: Submission,
+  submission?: { request: MoneyRequest; revision: string },
 ): Promise<void> {
   const clicked = withdrawals;
   return exclusive(async () => {
@@ -218,14 +205,11 @@ export function transact(
       const sent: Pending = {
         userId, key: newKey(), ...details(original),
         toAccountId: action === 'transfer' ? data.toAccountId : undefined,
-        ...(submission.key && { key: submission.key }),
       };
       pending.push(sent);
       journal = { revision: journal.revision, open: [...journal.open, sent] };
       // No write, no send. In particular this must finish before the tab can be closed mid-request.
       save(journal, publish);
-      await submission.pause?.();
-      submission.asked = true;
     }
     for (const sent of pending) {
       if (!stillSignedIn()) return;
@@ -242,7 +226,7 @@ export function transact(
       journal = {
         revision: newKey(),
         open: journal.open.filter((entry) => entry.key !== sent.key || entry.userId !== userId),
-        result: { key: sent.key, made: !!decision.receipt, reason: decision.reason, action: sent.action },
+        result: { key: sent.key, made: !!decision.receipt, reason: decision.reason },
       };
       save(journal, publish, decision);
     }

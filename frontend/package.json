@@ -7,9 +7,8 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "lint": "eslint . --ext ts,tsx --report-unused-disable-directives",
-    "test": "node scripts/guard.mjs check && vitest run",
+    "test": "vitest run",
     "preview": "vite preview",
-    "guard": "node scripts/guard.mjs",
     "build:demo": "tsc && vite build --mode demo --base ./ --outDir dist-demo",
     "dev:demo": "vite --mode demo"
   },

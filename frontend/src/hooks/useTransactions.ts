@@ -2,8 +2,7 @@ import { createContext, useContext, useCallback, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import transactionService from '../services/transactionService';
 import { localLedger } from '../bank/snapshot';
-import type { Payment, Submission } from '../services/unansweredTransactions';
-import type { Fate } from '../harbour/payment';
+import type { Payment } from '../services/unansweredTransactions';
 import type { MoneyRequest, Transaction, TransactionFilters } from '../types';
 
 export function useTransactions(filters?: TransactionFilters) {
@@ -42,7 +41,7 @@ export function useRefreshBalances() {
   }, [queryClient]);
 }
 
-export interface Payments {
+interface Payments {
   pending?: Payment;
   activeRequestKey?: string;
   pendingNotice?: ReactNode;
@@ -51,15 +50,8 @@ export interface Payments {
   draft?: MoneyRequest;
   notice: string;
   revision: string;
-  /** The last thing this browser heard from the bank was a transfer that went through. */
-  paid: boolean;
-  /** The first page says more about a payment. If another one has ended since `revision`, nothing is sent. */
-  send: (request: MoneyRequest, more?: Omit<Submission, 'request' | 'asked'>) => void;
-  /** What became of each payment this page has seen, by its key. */
-  fates: Record<string, Fate>;
+  send: (request: MoneyRequest) => void;
   receipt?: Transaction;
-  /** Ask the bank about the payment that is still open. Never sends money. */
-  check: () => void;
   dismiss: () => void;
 }
 

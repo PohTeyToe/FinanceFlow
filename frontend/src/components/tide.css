@@ -1,39 +1,151 @@
-/* Ninety days of water in the harbour's inks. The level is the balance. */
-.tide { position: relative; overflow-x: clip; height: calc(var(--depth) + var(--table)); }
-.basin, .water, .tide-track, .rail, .trace, .float { position: absolute; }
-.basin { height: var(--depth); inset: 0 0 auto; background: #2c6677; overflow: hidden; }
-.basin::before { content: ''; position: absolute; inset: 0; background: linear-gradient(#22566b 33%, #2c6677 33% 70%, #3d7c86 70%); }
-.water { width: 100%; bottom: 0; height: var(--level); background: #17475d; box-shadow: inset 0 3px #6fa3a3; }
-.water::after { content: ''; position: absolute; inset: 34% 0 0; background: #134056; }
-.tide::before { content: ''; position: absolute; inset: var(--depth) 0 0; background: #10384d; }
+.overview {
+  --depth: clamp(128px, 11vw, 190px);
+  --sky-height: clamp(337px, 165px + 16vw, 461px);
+  --table: 126px;
+  --inset: 18%;
+  --boat: clamp(126px, 12.5vw, 208px);
+  --figure: clamp(68px,6.15vw,104px);
+  overflow: clip;
+  height: calc(var(--depth) + var(--sky-height) + var(--table));
+}
+.overview .harbor {
+  bottom: var(--table);
+  height: calc(var(--depth) * 2.58);
+}
+.headline { text-align: center; position: relative; padding-top: clamp(5px,.65vw,15px); }
+.tide-intro { font-size: 16px; font-weight: 500; }
+.balance-label { display: flex; justify-content: center; align-items: center; gap: 6px; min-height: 38px; font-size: 18px; font-weight: 650; }
+.balance-label label { position: relative; display: flex; gap: 6px; align-items: center; min-height: 38px; max-width: 48vw; }
+.balance-label label:has(select:focus-visible) { outline: 3px solid var(--teal); outline-offset: 2px; }
+.balance-label label:hover { text-decoration: underline; text-underline-offset: 4px; }
+.balance-label label svg { flex-shrink: 0; }
+.balance-label select { cursor: pointer; position: absolute; width: 100%; height: 100%; inset: 0; opacity: 0; font: inherit; }
+.balance-label label > b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: inherit; }
+.balance {
+  font: 585 var(--figure)/1.1 Fraunces, Georgia, serif;
+  min-height: calc(var(--figure) * 1.1);
+  display: grid; place-items: center;
+  margin: 0 auto 19px;
+  letter-spacing: -.035em;
+}
+.balance.compact { font-size: min(5.6vw, 68px); }
+.overview.no-accounts { --table: 0px; }
+.tide-fallback {
+  position: absolute; inset: auto 0 0; height: var(--table); display: grid; place-items: center;
+  background: linear-gradient(#087988, #06354a); color: white; font-weight: 650;
+}
+.tide-fallback > div { max-width: 94%; }
+.dark .tide-fallback { background: linear-gradient(#045160, #102c3e); }
+.tide { position: absolute; inset: auto 0 0; height: calc(var(--depth) + var(--table)); }
+.tide::before { content: ''; position: absolute; inset: var(--depth) 0 0; background: linear-gradient(#087988, #064358 56%, #06354a); }
+.basin, .sand, .water, .tide-track, .rail, .trace, .float, .finds { position: absolute; }
+.basin { height: var(--depth); inset: 0 0 auto; }
+.sand { inset: 0; background: url(../art/shore.svg) center / 100% 114% no-repeat; }
+.finds { width: min(56%, 750px); height: 67%; left: 24%; top: 4%; background: url(../art/finds.svg) center top / contain no-repeat; }
+.water { width: 100%; bottom: 0; height: var(--level); background: url(../art/water.svg) center / 100% 100% no-repeat; }
+.dark :is(.water,.finds,.sand) { filter: brightness(.66) saturate(.88); }
+.dark .tide::before { background: linear-gradient(#045160, #073549 60%, #102c3e); }
 .tide-track { inset: 0 0 56px; touch-action: pan-y; cursor: ew-resize; user-select: none; }
-.tide-track:focus-visible { outline-color: #ffdc63; outline-offset: -4px; }
+.tide-track:focus-visible { outline-color: #ffde73; outline-offset: -4px; }
 .rail { inset: 0 var(--inset) auto; height: var(--depth); }
-.guide { position: absolute; left: var(--x); height: var(--level); bottom: 0; border-left: 1px dashed #d3e2dcb3; pointer-events: none; }
-.float { left: var(--x); bottom: var(--level); width: var(--boat); transform: translate(-50%, 4.7%); touch-action: pan-y; }
+.guide {
+  position: absolute; left: var(--x); height: var(--level); bottom: 0;
+  border-left: 1px dashed #fffbe5b3; pointer-events: none;
+}
+.float { left: var(--x); bottom: var(--level); width: var(--boat); transform: translate(-53%, 16%); touch-action: pan-y; }
 .float img { width: 100%; display: block; -webkit-user-drag: none; cursor: grab; }
 .tide-track:active img { cursor: grabbing; }
 .tide-caption {
-  position: absolute; left: var(--x); top: calc(100% - var(--level) + 16px); transform: translateX(-50%);
-  white-space: nowrap; pointer-events: none; font-size: 15px; font-weight: 640; background: #0a2333; color: #f6efdb; padding: 3px 10px; border-radius: 99px;
+  position: absolute; left: var(--x); top: calc(100% - var(--level) + 16px);
+  transform: translateX(-50%); white-space: nowrap; pointer-events: none;
+  font-size: 14px; font-weight: 650; background: #073d50; color: #fffdf5;
+  padding: 3px 9px; border-radius: 7px;
 }
-.tide-caption.above { top: auto; bottom: calc(var(--level) + var(--boat) * .72); }
+.tide-caption.above { top: auto; bottom: calc(var(--level) + var(--boat) * .55); }
 .trace { top: calc(100% + 4px); width: 100%; height: 39px; }
 .trace svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.trace i { position: absolute; left: var(--x); top: var(--dot); border-radius: 50%; background: #ffdc63; border: 2px solid #0a2333; outline: 2px solid #f6efdb; width: 13px; height: 13px; transform: translate(-50%, -50%); }
-.trace span { position: absolute; top: calc(100% + 5px); transform: translateX(-50%); color: #d3e2dc; white-space: nowrap; font-size: 13px; font-weight: 600; }
-.tide-controls { position: absolute; width: 100%; bottom: 14px; display: flex; justify-content: center; align-items: center; font-size: 15px; gap: 4px; }
+.trace i { position: absolute; left: var(--x); top: var(--dot); border-radius: 50%; background: #ffe182; border: 2px solid #102f43; outline: 2px solid white; width: 13px; height: 13px; transform: translate(-50%, -50%); }
+.trace span { position: absolute; top: calc(100% + 5px); transform: translateX(-50%); color: #fffef0; white-space: nowrap; font-size: 13px; font-weight: 600; }
+.tide-controls { position: absolute; width: 100%; bottom: 16px; display: flex; justify-content: center; align-items: center; color: #fffef0; font-size: 14px; gap: 4px; }
 .tide-controls button { min-height: 39px; border-radius: 99px; padding: 0 15px; }
 .tide-controls .playback { min-width: 132px; gap: 6px; }
-.playing :is(.float, .guide, .trace i) { transition: left 67ms linear; }
-.tide-controls button:hover { background: #1d5368; }
-.tide-controls button[aria-pressed=true] { background: #f6efdb; color: #0d2c40; }
-@media (max-width: 760px) {
+.playing :is(.float,.guide,.trace i) { transition: left 67ms linear; }
+.tide-controls button:hover { background: #ffffff30; }
+.tide-controls button[aria-pressed=true] { background: #fff3c5; color: #122f41; }
+.tide-controls :focus-visible { outline-color: #ffe682; }
+.tide .shoreline { height: 19px; }
+@media(max-width:760px) {
+  .overview { --sky-height: 331px; --depth: 104px; --table: 118px; --boat: 97px; }
+  .overview .harbor { height: 224px; }
+  .overview .east { background-position: right -60px top; }
+  .headline { padding-top: 4px; }
+  .tide-intro { font-size: clamp(12px,3.5vw,15px); }
+  .balance-label { font-size: 15px; gap: 4px; }
+  .balance { --figure: clamp(45px,14.1vw,70px); margin-bottom: 15px; }
+  .balance.compact { font-size: 8.1vw; }
+
+  .finds { width: 48%; left: 45%; top: 9%; }
+  .tide-caption { font-size: 12px; padding: 3px 7px; }
   .trace { height: 34px; }
   .trace span { font-size: 11px; }
   .trace span:nth-last-child(2), .trace span:nth-last-child(4) { display: none; }
+  .tide-controls .playback { min-width: 102px; gap: 4px; }
   .tide-controls { font-size: 13px; gap: 1px; }
-  .tide-controls .playback { min-width: 98px; gap: 4px; }
   .tide-controls button { padding: 0 9px; }
+  .tide .shoreline { height: 16px; }
 }
-@media (max-width: 374px) { .tide-controls { font-size: 12px; } .tide-controls button { padding: 0 6px; } }
+@media(max-width:374px) {
+  .tide-controls { font-size: 12px; }
+  .tide-controls button { padding: 0 6px; }
+}
+
+/* Keep the controls in view on a laptop with browser chrome above the page. */
+@media(min-width:761px) and (max-height:900px) {
+  .overview {
+    --sky-height: clamp(312px, 45svh, clamp(337px, 165px + 16vw, 414px));
+    --depth: clamp(104px, 16svh, min(11vw, 162px));
+    --boat: clamp(122px, 19svh, 12.5vw);
+    --figure: clamp(60px, 9.5svh, 6.15vw);
+  }
+}
+@media(min-width:761px) and (max-height:800px) {
+  .headline { padding-top: 0; }
+  .balance { margin-bottom: 10px; }
+  .overview { --table: 116px; }
+  .trace { height: 32px; }
+  .tide-controls { bottom: 13px; }
+}
+@media(max-width:760px) and (max-height:755px) {
+  .overview { --sky-height: 290px; --depth: 84px; --table: 112px; }
+  .overview .harbor { height: 194px; }
+  .balance { --figure: clamp(45px,14.1vw,58px); margin-bottom: 10px; }
+  .trace { height: 30px; }
+  .tide-controls { bottom: 13px; }
+  .overview + .ledgers { margin-top: 5px; }
+}
+@media(max-width:760px) and (max-height:665px) {
+  .overview { --sky-height: 275px; --depth: 72px; --table: 107px; --boat: 86px; }
+  .balance { --figure: 46px; margin-bottom: 6px; }
+  .tide-caption { font-size: 11px; padding: 2px 6px; }
+}
+@media(max-width:760px) and (min-height:560px) and (max-height:630px) {
+  .bank:has(.dashboard) .mast .wrap { height: 48px; padding-top: 0; }
+  .overview { --sky-height: 253px; --depth: 62px; --table: 101px; }
+  .overview .harbor { height: 153px; }
+  .headline { padding-top: 0; }
+  .balance-label, .balance-label label { min-height: 32px; }
+  .trace { height: 23px; }
+  .overview + .ledgers .ledger-title button { min-height: 31px; }
+}
+/* On very short screens put Pause in the sky, above the moving balance. */
+@media(min-width:761px) and (max-height:650px), (max-width:760px) and (max-height:559px) {
+  .tide-controls .playback {
+    position: absolute; bottom: calc(var(--sky-height) + var(--depth) + var(--table) - 62px);
+    left: 5%; min-width: 0; background: #06354a;
+  }
+}
+@media(max-width:760px) and (max-height:559px) {
+  .overview { --sky-height: 336px; }
+  .headline { padding-top: 49px; }
+  .tide-controls .playback { left: 50%; transform: translateX(-50%); }
+}

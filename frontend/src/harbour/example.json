@@ -1,6 +1,0 @@
-[
-  { "id": "e0000000-0000-4000-8000-000000000001", "accountNumber": "", "accountType": "CHECKING", "accountName": "You", "balance": 5000 },
-  { "id": "e0000000-0000-4000-8000-000000000002", "accountNumber": "", "accountType": "CHECKING", "accountName": "Sam", "balance": 1000 },
-  { "id": "e0000000-0000-4000-8000-000000000003", "accountNumber": "", "accountType": "CHECKING", "accountName": "Taxi", "balance": 1000 },
-  { "id": "e0000000-0000-4000-8000-000000000004", "accountNumber": "", "accountType": "CHECKING", "accountName": "Landlord", "balance": 1000 }
-]

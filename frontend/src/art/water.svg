@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 282 1440 178" preserveAspectRatio="none" stroke-linejoin="round" stroke-linecap="round">
+  <!-- Adapted from FinanceFlow guard-demo/src/harbor.svg -->
+<defs>    <linearGradient id="sea" x2="0" y2="1">
+      <stop stop-color="#7ad7ce"/><stop offset=".4" stop-color="#31b3b4"/><stop offset="1" stop-color="#087988"/>
+    </linearGradient>
+    <path id="ripples" fill="currentColor" d="M0 12l114-6 44 5 115-1-44 5-128 1 18 5H57l25-6zm201-10l76-2-13 4h-64zm-67 26l85-4 34 5z"/>
+</defs>  <path fill="url(#sea)" d="M0 282h1440v178H0z"/>
+  <path fill="#eaf4cf" d="M103 282h1045l-64 2-418 2-232-1-196 4z"/>
+  <!-- Reflected sky -->
+  <g class="glints" color="#a5f1dc">
+    <use href="#ripples" x="64" y="328"/>
+    <use href="#ripples" x="294" y="299"/>
+    <use href="#ripples" x="764" y="288"/>
+    <use href="#ripples" x="1094" y="351"/>
+    <use href="#ripples" x="289" y="393"/>
+    <use href="#ripples" x="682" y="421"/>
+  </g>
+  <g color="#106584" opacity=".76">
+    <use href="#ripples" transform="translate(-80 366) scale(1.7 1.3)"/>
+    <use href="#ripples" x="246" y="358"/>
+    <use href="#ripples" transform="translate(914 387) scale(1.6 1.5)"/>
+    <use href="#ripples" x="86" y="420"/>
+  </g>
+
+</svg>
