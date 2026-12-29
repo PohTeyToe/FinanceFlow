@@ -9,12 +9,11 @@ export function checkLocks(files) {
   const stop = what => { throw Error(what+' changed. Review the Locks model.') }
   const { code, settings, compose, schema } = files
   const odd = [...code, ...settings, { path:'docker-compose.yml', text:compose }, { path:'init-db.sql', text:schema }].filter(({ text }) =>
-    /isolation|serializable|repeatable.?read|(lock|deadlock|statement|transaction|idle_in_transaction_session)[._]timeout|QueryHint|NOWAIT|SKIP.?LOCKED|LOCK TABLE|@Retry|RetryTemplate|LockException|LockingFailure|ConcurrencyFailure|DataAccessException/i.test(uncomment(text)))
+    /isolation|serializable|repeatable.?read|(lock|deadlock|statement|transaction|idle_in_transaction_session|query|default|socket)[._-]?timeout|@Transactional\([^)]*timeout|QueryHint|NOWAIT|SKIP.?LOCKED|LOCK TABLE|@Retry|RetryTemplate|LockException|LockingFailure|ConcurrencyFailure|DataAccessException/i.test(uncomment(text)))
   if (odd.length) stop('How long a payment waits, or what happens then, in '+odd.map(file => file.path).join(', '))
   // A cancelled payment falls through to the last handler.
   const handler = uncomment(code.find(file => file.path.endsWith('/exception/GlobalExceptionHandler.java'))?.text ?? '').replace(/\s+/g, '')
-  if (!handler.includes('@ExceptionHandler(Exception.class)publicResponseEntity<Map<String,Object>>handleGenericException(Exceptionex){'
-      +'log.error("Unexpectederror:",ex);returnbuildErrorResponse(HttpStatus.INTERNAL_SERVER_ERROR,"Anunexpectederroroccurred");}')
+  if (!/@ExceptionHandler\(Exception\.class\)publicResponseEntity<Map<String,Object>>handleGenericException\(Exceptionex\)\{(log\.[^;]*;)*returnbuildErrorResponse\(HttpStatus\.INTERNAL_SERVER_ERROR,"[^"]*"\);\}/.test(handler)
       || /ExceptionHandler\((Runtime|Persistence|Hibernate|NestedRuntime|TransactionSystem|Transient)/.test(handler)) stop('The answer to a cancelled payment')
 }
 

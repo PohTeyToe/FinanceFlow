@@ -13,7 +13,7 @@
 .locks-board[inert] > *, .locks-orders[inert] { opacity:.55 }
 
 .locks-accounts, .locks-payments, .locks-moves { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px }
-.locks-accounts > div { display:grid; grid-template-columns:auto minmax(0,1fr); column-gap:16px; align-items:center; padding:14px 18px; border-radius:12px; background:#fffdf31c }
+.locks-accounts > div { display:grid; grid-template-columns:auto minmax(0,1fr); column-gap:16px; align-items:center; padding:14px 18px; border-radius:12px; background:#fffdf31c; min-height:calc(1.2*clamp(44px,4.4vw,68px) + 28px) }
 .locks-accounts svg { grid-row:1 / span 2; width:clamp(44px,4.4vw,68px); overflow:visible; fill:#8d8a7c }
 .locks-accounts .shackle { fill:none; stroke:#c9c5b5; stroke-width:6.5; transform-origin:30px 24px; transform:translateY(-6px) rotate(24deg); transition:transform .22s cubic-bezier(.3,1.7,.5,1) }
 .locks-accounts .hole { stroke:var(--ink); stroke-width:5; stroke-linecap:round }
@@ -37,6 +37,7 @@
 .locks-payments ol { list-style:none; margin:8px 0 0; padding:0 }
 .locks-payments li { display:grid; grid-template-columns:22px minmax(0,1fr) auto; align-items:center; gap:8px; min-height:38px; border-top:1px solid var(--faint); font-size:17px; font-weight:650; letter-spacing:-.035em; line-height:1.15 }
 .locks-payments li::before { content:''; width:20px; height:20px; border:2px solid #a3a197; border-radius:50%; display:grid; place-content:center; font-size:13px; font-weight:900; line-height:1; letter-spacing:0 }
+.locks-payments i { font-style:normal }
 .locks-payments [data-state=done]::before { content:'✓'; background:#96edb5; border-color:#156445; color:#0d5f42 }
 .locks-payments [data-state=waiting]::before { content:'…'; background:var(--sun); border-color:var(--ink) }
 .locks-payments [data-state=undone]::before { content:'✕'; border-color:#ad3617; color:#ad3617 }
@@ -48,7 +49,7 @@
 .locks-moves [data-move=s] { background:var(--sam) }
 .locks-moves button:hover:not([aria-disabled=true]) { filter:brightness(1.12) }
 .locks-moves [aria-disabled=true] { background:#fffdf31c; color:#d6d3c7; cursor:default }
-.locks-moves #locks-again { grid-column:1 / -1; background:var(--sheet) }
+.locks-moves :is(#locks-second,#locks-again) { grid-column:1 / -1; background:var(--sheet) }
 .locks-tape { display:flex; gap:5px; margin-top:12px }
 .locks-tape button { flex:0 1 84px; min-width:0; min-height:44px; border-radius:7px; font-size:15px; letter-spacing:-.03em; background:#fffdf31c; border-bottom:5px solid transparent }
 .locks-tape .j { border-color:var(--jo) }
@@ -57,7 +58,9 @@
 .locks-tape [aria-pressed=true] { background:var(--sheet); color:var(--ink) }
 
 #locks-stage .examples { grid-template-columns:repeat(3,minmax(0,1fr)) }
-#locks-tally { margin-top:18px; font-weight:750; font-size:17px; letter-spacing:-.035em }
+#locks-tally { gap:10px; font-weight:750; line-height:1.2 }
+.ways { padding-bottom:0 }
+.ways[open] { padding-bottom:14px }
 .locks-orders { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; margin-top:10px }
 .locks-orders button { display:flex; align-items:center; justify-content:center; gap:2px; min-height:44px; padding:0 6px; border:1.5px solid #b9b5a6; border-radius:7px }
 .locks-orders button:hover { background:#ffe695 }
@@ -87,10 +90,10 @@
   .locks-payments section { padding:10px 10px 6px }
   .locks-payments h2 { font-size:18px }
   .locks-moves button { font-size:17px }
-  .locks-accounts svg { width:32px }
   .locks-accounts p { display:block; font-size:15px; line-height:1.15 }
   .locks-accounts b { display:block; font-size:25px }
-  .locks-accounts svg { grid-row:1 }
+  .locks-accounts > div { min-height:0 }
+  .locks-accounts svg { grid-row:1; width:32px }
   .locks-accounts span { grid-column:1 / -1; margin-top:5px }
   .locks-tape button { font-size:13px }
 }
@@ -103,6 +106,7 @@
   .locks-accounts span { font-size:13px }
   .locks-sum { margin:5px 0 7px; font-size:14px }
   .locks-payments li { min-height:40px; font-size:14px; gap:6px; grid-template-columns:18px minmax(0,1fr) auto }
+  .locks-payments i { display:none }
   .locks-payments li::before { width:18px; height:18px; font-size:11px }
   .locks-moves { margin-top:8px }
   .locks-moves button { min-height:56px }

@@ -1,11 +1,14 @@
 import source from '../engine/target/source.json' with { type: 'json' }
 import { OPENING } from './tape.js'
+import { crossing } from './locks.js'
 
 // Locks for real: both transfers through Spring, each on a PostgreSQL connection of its own, one step at a time.
 export function locksJunit(runs, revision) {
   if (!/^[0-9a-f]{40}$/.test(revision)) throw Error('Missing source revision')
   const cases = runs.map(({ settings, moments, path }, i) => {
-    const steps = moments.slice(1).map(m => {
+    // Nobody can stop PostgreSQL at a deadlock, so the test goes on to the payment it cancels.
+    if (moments.at(-1).event === 'd') moments = crossing({ ...settings, tape:settings.tape+'b' }).moments
+    const steps = moments.slice(1).filter(m => m.event !== 'd').map(m => {
       const receipt = m.event === 'p' ? m[m.who].receiptBalance : null
       return `        step('${m.who}', '${m.event}', ${receipt}, new Bank(${m.saved.j}, ${m.saved.s}, "${m.holder.j ?? '-'}${m.holder.s ?? '-'}", `
         +`${m.j.read.j}, ${m.j.read.s}, ${m.s.read.j}, ${m.s.read.s}));`
@@ -34,6 +37,7 @@ import java.sql.SQLException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -121,7 +125,8 @@ class PressLocksPostgresTest extends PostgresIntegrationTest {
         }
 
         void gate() throws InterruptedException {
-            if (gates++ == 0) pid = ((Number) entityManager.createNativeQuery("SELECT pg_backend_pid()").getSingleResult()).intValue();
+            if (gates++ == 0) pid = ((Number) entityManager.createNativeQuery(
+                    "SELECT pg_backend_pid() FROM set_config('log_lock_waits', 'on', true)").getSingleResult()).intValue();
             else news.add(READY);
             assertThat(steps.tryAcquire(60, TimeUnit.SECONDS)).as("a next step or an end").isTrue();
             if (abandoned) throw new Abandoned();
@@ -181,7 +186,6 @@ class PressLocksPostgresTest extends PostgresIntegrationTest {
 
     private final ExecutorService threads = Executors.newCachedThreadPool();
     private Connection watcher;
-    private double timeout;
     private UUID joUser;
     private UUID samUser;
     private UUID jo;
@@ -196,7 +200,6 @@ class PressLocksPostgresTest extends PostgresIntegrationTest {
 
     private void open(char order, int joCents, int samCents) throws SQLException {
         watcher = DriverManager.getConnection(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
-        timeout = number("SELECT extract(epoch FROM current_setting('deadlock_timeout')::interval)");
         joUser = UUID.randomUUID();
         samUser = UUID.randomUUID();
         // The service locks the lower ID first. Jo has the lower one, as in the browser.
@@ -224,9 +227,9 @@ class PressLocksPostgresTest extends PostgresIntegrationTest {
         }
     }
 
-    /** Seconds this connection has been waiting for a lock. */
-    private double waited(int pid) throws SQLException {
-        return number("SELECT coalesce(max(extract(epoch FROM clock_timestamp() - waitstart)), -1) FROM pg_locks WHERE NOT granted AND pid = " + pid);
+    /** How often this connection looked for a deadlock and found none. PostgreSQL logs it after it looked. */
+    private static long looked(int pid) {
+        return POSTGRES.getLogs().lines().filter(line -> line.contains("process " + pid + " still waiting for ")).count();
     }
 
     private int balance(UUID id) throws SQLException {
@@ -254,30 +257,37 @@ class PressLocksPostgresTest extends PostgresIntegrationTest {
         var payment = who == 'j' ? joPays : samPays;
         var other = who == 'j' ? samPays : joPays;
         assertThat(payment.waiting || payment.done).as("has a step to take").isFalse();
-        payment.steps.release();
         if (payment.thread == null) payment.start();
+        for (int i = 0; payment.pid == 0; i++) {
+            assertThat(i).as("connects").isLessThan(1500);
+            Thread.sleep(20);
+        }
+        long before = event == 'w' ? looked(payment.pid) : 0;
+        payment.steps.release();
         switch (event) {
             case 'l' -> assertThat(payment.news()).isEqualTo(READY);
             case 'w' -> {
-                // Longer than PostgreSQL waits before it looks for a deadlock. This one found none.
-                for (int i = 0; payment.pid == 0 || waited(payment.pid) < timeout + .2; i++) {
+                // It looks for a deadlock once. Only when it has can the other payment be the one that finds it.
+                for (int i = 0; looked(payment.pid) == before; i++) {
                     assertThat(payment.news).as("still waiting").isEmpty();
-                    assertThat(i).as("waits in PostgreSQL").isLessThan(1500);
-                    Thread.sleep(20);
+                    assertThat(i).as("waits in PostgreSQL").isLessThan(600);
+                    Thread.sleep(50);
                 }
                 assertThat(number("SELECT count(*) FROM unnest(pg_blocking_pids(" + payment.pid + ")) AS pid WHERE pid <> " + other.pid)).isZero();
                 assertThat(number("SELECT cardinality(pg_blocking_pids(" + payment.pid + "))")).as("waits for the other payment").isPositive();
                 payment.waiting = true;
             }
             case 'c' -> {
-                var problem = (Throwable) payment.news();
-                var cause = problem;
+                Object end = payment.news();
+                assertThat(end).as("an error").isInstanceOf(Exception.class);
+                var problem = (Exception) end;
+                Throwable cause = problem;
                 while (cause.getCause() != null) cause = cause.getCause();
                 assertThat(cause).isInstanceOf(SQLException.class);
                 assertThat(((SQLException) cause).getSQLState()).as("deadlock_detected").isEqualTo("40P01");
                 assertThat(new ExceptionHandlerMethodResolver(GlobalExceptionHandler.class).resolveMethodByThrowable(problem).getName())
                         .as("the error the person gets").isEqualTo("handleGenericException");
-                assertThat(new GlobalExceptionHandler().handleGenericException((Exception) problem).getStatusCode().value()).isEqualTo(500);
+                assertThat(new GlobalExceptionHandler().handleGenericException(problem).getStatusCode().value()).isEqualTo(500);
                 // Paying again is a new request with the same key. Nothing of the first one is left, so it isn't a copy.
                 var again = new Payment(payment.order, payment.fromJo, cents(payment.request.getAmount()));
                 if (who == 'j') joPays = again;
@@ -303,11 +313,15 @@ class PressLocksPostgresTest extends PostgresIntegrationTest {
 
     @AfterEach
     void close() throws Exception {
-        for (var payment : List.of(joPays, samPays)) payment.abandoned = true;
-        for (var payment : List.of(joPays, samPays)) payment.steps.release(3);
-        for (var payment : List.of(joPays, samPays)) if (payment.thread != null) payment.thread.get(30, TimeUnit.SECONDS);
-        threads.shutdownNow();
-        watcher.close();
+        var started = Stream.of(joPays, samPays).filter(Objects::nonNull).toList();
+        try {
+            for (var payment : started) payment.abandoned = true;
+            for (var payment : started) payment.steps.release(3);
+            for (var payment : started) if (payment.thread != null) payment.thread.get(30, TimeUnit.SECONDS);
+        } finally {
+            threads.shutdownNow();
+            if (watcher != null) watcher.close();
+        }
     }
 
 ${cases.join('\n\n')}

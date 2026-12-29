@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises'
 const parts = page => ({
   title:page.locator('#locks-title'), reason:page.locator('#locks-reason'), said:page.locator('#locks-say'),
   balances:page.locator('.locks-accounts b'), locks:page.locator('.locks-accounts span'), sum:page.locator('.locks-sum b'),
-  jo:page.locator('[data-move=j]'), sam:page.locator('[data-move=s]'), tape:page.locator('.locks-tape button'),
+  jo:page.locator('[data-move=j]'), sam:page.locator('[data-move=s]'), second:page.getByRole('button', { name:'One second later' }), tape:page.locator('.locks-tape button'),
   orders:page.locator('.locks-orders button'), button:name => page.getByRole('button', { name, exact:true })
 })
 
@@ -18,11 +18,13 @@ test('get two payments stuck, see why today’s can’t, and take the run away',
   await page.getByRole('button', { name:'Yes', exact:true }).click()
   await expect(page).toHaveURL(/#locks\/t6000\.4000,jsjjss$/)
   await expect(page.locator('#thing')).toContainText('You said Yes')
-  const { title, reason, said, balances, locks, sum, jo, sam, tape, orders, button } = parts(page)
+  const { title, reason, said, balances, locks, sum, jo, sam, second, tape, orders, button } = parts(page)
   await expect(title).toHaveText('No. They take turns.')
   await expect(balances).toHaveText(['$480','$520'])
   await expect(page.locator('#locks-tally')).toHaveText('6 ways it can go. None get stuck.')
+  await page.locator('#locks-tally').click()
   await expect(orders).toHaveCount(6)
+  await expect(orders.first()).toBeVisible()
 
   // Today: Sam's payment stands in line for the same lock.
   await button('Start over').click()
@@ -51,11 +53,21 @@ test('get two payments stuck, see why today’s can’t, and take the run away',
   await expect(title).toHaveText('Who goes first?')
   for (const who of [jo, sam, jo, sam]) await who.click()
   await expect(title).toHaveText('They got stuck.')
-  await expect(reason).toContainText('cancelled Sam’s')
-  await expect(balances).toHaveText(['$500','$500'])
+  // Each has one lock and waits for the other one, until the bank steps in.
+  await expect(locks).toHaveText(['Jo has the lock, Sam waits','Sam has the lock, Jo waits'])
   await expect(button('Stuck')).toHaveAttribute('aria-pressed','true')
+  await expect(jo).toBeHidden()
+  await expect(second).toBeFocused()
+  await second.press('Enter')
+  await expect(title).toHaveText('Sam gets an error.')
+  await expect(sam).toBeFocused()
+  await expect(reason).toContainText('cancelled Sam’s')
+  await expect(locks).toHaveText(['Jo has the lock','Jo has the lock'])
+  await expect(balances).toHaveText(['$500','$500'])
   await expect(sam).toHaveText('Sam pays again')
   await jo.click()
+  await expect(sam).toHaveText('Sam pays again')
+  await expect(reason).toContainText('Sam still has to pay again')
   for (let i = 0; i < 3; i++) await sam.click()
   await expect(title).toHaveText('Both paid in the end.')
   await expect(button('Start over')).toBeFocused()
@@ -84,6 +96,14 @@ test('get two payments stuck, see why today’s can’t, and take the run away',
   await expect(title).toHaveText('Check the amount.')
   for (const id of ['share','locks-test']) await expect(page.locator('#'+id)).toBeDisabled()
   await expect(page.locator('.locks-board')).toHaveJSProperty('inert',true)
+  // Another way to lock brings back the last good amount.
+  await button('Its own first').click()
+  await expect(amount).toHaveValue('60')
+  await expect(page.locator('#locks-tally')).toHaveText('8 ways it can go. 4 get stuck.')
+  await expect(page.locator('#locks-test')).toBeDisabled()
+  await button('Nothing').click()
+  for (const who of [jo, sam, sam, sam, jo, jo]) await who.click()
+  await expect(title).toHaveText('$40 is missing.')
   await amount.fill('12.34')
   await expect(page).toHaveURL(/#locks\/n1234\.4000,jsssjj$/)
 
@@ -120,7 +140,9 @@ for (const width of [320, 360, 390, 768, 781, 900, 1001, 1181, 1440]) test('the 
   await page.emulateMedia({ reducedMotion:'reduce' })
   await page.goto('/#locks/t6000.4000,js')
   await page.setViewportSize({ width, height:844 })
-  for (const code of ['t6000.4000,jsjjss', 'o49999.12345,jsjssjss', 'o49999.12345,sjsjsjjj', 'n49999.12345,jssjsj', 'n49999.12345,sjssjj', 'n49999.12345,jjsjss']) {
+  await page.locator('#locks-tally').click()
+  const places = new Set()
+  for (const code of ['t6000.4000,jsjjss', 'o49999.12345,jsjsbsjss', 'o49999.12345,sjsjbsjjj', 'o6000.4000,jssjbjjjs', 'n49999.12345,jssjsj', 'n49999.12345,sjssjj', 'n49999.12345,jjsjss']) {
     await page.evaluate(hash => { location.hash = hash }, 'locks/'+code)
     await expect(page).toHaveURL(new RegExp(code.replace('.', '\\.')+'$'))
     // Read every step in one go. The page paints at once.
@@ -141,5 +163,8 @@ for (const width of [320, 360, 390, 768, 781, 900, 1001, 1181, 1440]) test('the 
     if (width === 390) expect(seen.places[0]).toBeLessThan(700)
     expect(seen.places, code+' at '+width).toHaveLength(1)
     expect(seen.over, code+' at '+width).toBeLessThanOrEqual(0)
+    places.add(seen.places[0])
   }
+  // Another example leaves them there too.
+  expect([...places], 'examples at '+width).toHaveLength(1)
 })

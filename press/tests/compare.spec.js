@@ -69,3 +69,13 @@ test('retry three operations, switch the key off and reproduce all three wallets
   await expect(page.locator('#retry-title')).toBeVisible()
   expect(errors).toEqual([])
 })
+
+test('from Cash, the way back lands on the thing that led there', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion:'reduce' })
+  await page.goto('/')
+  await page.locator('#edit-retry').press('Enter')
+  await page.getByRole('button', { name:'Just show me' }).press('Enter')
+  await page.locator('#retry-stage a[href="#compare"]').press('Enter')
+  await page.locator('#thing').press('Enter')
+  await expect(page.locator('#edit-retry')).toBeFocused()
+})

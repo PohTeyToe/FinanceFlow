@@ -403,7 +403,7 @@ function dress(view) {
 
 // Opening an experiment carries its thing from the shelf to its new place, and back again.
 const still = matchMedia('(prefers-reduced-motion: reduce)')
-let shown = '', left = { top:0 }, landing = ''
+let shown = '', left = { top:0 }, landing = '', opened = ''
 // Focus goes along to the new headline, once it's there. New Year's calendar loads a moment later.
 function land() {
   const heading = landing && $('#'+landing+'-stage h1')
@@ -418,6 +418,7 @@ function travel() {
   const place = view => $('#shelf [data-view="'+view+'"]')
   const opener = document.activeElement?.closest?.('#shelf a, #thing, .next-experiment')
   shown = to
+  if (place(to)) opened = to
   fromShelf = taken === location.hash
   taken = ''
   if (!home && !machineViews.includes(from)) left = { top:scrollY }
@@ -425,7 +426,8 @@ function travel() {
     route()
     if (home && machineViews.includes(from) && mode === 'machine') {
       scrollTo(0,left.top)
-      if (opener) place(from)?.focus({ preventScroll:true })
+      // Some experiments open from another one. Those go back to the last thing taken off the shelf.
+      if (opener) (place(from) ?? place(opened) ?? $('#shelf a')).focus({ preventScroll:true })
     } else if (opener && !home) {
       landing = to
       if (to !== 'month' || document.body.classList.contains('asking')) land()

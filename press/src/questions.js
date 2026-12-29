@@ -6,7 +6,7 @@ export const questions = {
   power:{ ask:'The power goes out. Did Jo pay?', set:'The bank had written down the whole payment. It hadn’t saved it yet.',
     answers:yesNo, right:'No', run:'tA6000,5',
     so:'No. Nothing was saved.', why:'The bank writes four lines and saves them all together. The power went first, so all four are gone.' },
-  locks:{ ask:'Jo pays Sam while Sam pays Jo. Do they get stuck?', set:'Each payment has to lock both accounts, one after the other. They start together.',
+  locks:{ ask:'Jo pays Sam while Sam pays Jo. Do they get stuck?', set:'Each payment locks both accounts, one after the other, so nothing else can change them. They start together.',
     answers:yesNo, right:'No', run:'t6000.4000,jsjjss',
     so:'No. They take turns.', why:'Both go for Jo’s account first. Whoever gets it also gets Sam’s, so the other one just waits.' },
   compare:{ ask:'Does any of these move money twice?', set:'Jo sends each of them two times, with the same retry key.',
