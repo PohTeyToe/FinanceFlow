@@ -164,8 +164,7 @@ test('a new first answer gets its own second try, and a bad amount stays as type
   // With a bad amount the reason it came back stays readable, and only the buttons wait.
   await first.getByLabel('Amount, line 1').fill('')
   await expect(page.getByText('Sent back. No receipt you looked up.')).toBeVisible()
-  await expect(page.getByRole('button', { name:'Say it again' })).toHaveCount(0)
-  expect(await page.locator('.fib-back').evaluate(e => e.inert)).toBe(false)
+  expect(await page.locator('.fib-back').evaluate(e => [e.inert, e.querySelector('div').inert])).toEqual([false, true])
   await first.getByLabel('Amount, line 1').fill('1000.5"')
   await first.getByRole('button', { name:'Add a line' }).click()
   await expect(first.getByLabel('Amount, line 1')).toHaveValue('1000.5"')
