@@ -6,13 +6,13 @@ export const shelf = {
   receipts: { id:'check-receipt', name:'Receipt', ask:'Can I spend the balance on it?', to:'receipts' },
   wallets:  { id:'two-wallets', name:'Wallets', ask:'Retry with two of them', to:'wallets' },
   gateway:  { id:'timed-out', name:'Timeout', ask:'Does “unavailable” mean I didn’t pay?', to:'gateway' },
-  confirm:  { id:'second-thoughts', name:'Offer', ask:'Can I take back a yes to the AI?', to:'confirm' },
+  fib:      { id:'the-fib', name:'Fib', ask:'Can the AI get a lie past the bank?', to:'fib' },
   session:  { id:'signed-out', name:'Login', ask:'Can a lost reply sign me out?', to:'session' },
   month:    { id:'month-end', name:'Midnight', ask:'Which month did I pay in?', to:'month' },
   spending: { id:'track-spending', name:'Shopping', ask:'What counts as spending?', to:'spending' },
   retry:    { id:'edit-retry', name:'Edit', ask:'Change one thing in a retry', to:'retry' }
 }
 // Reached from another experiment, so they have a picture but no place on the shelf.
-const elsewhere = { compare:'Cash', closed:'Closed account', pages:'Statement', cache:'Dashboard' }
+const elsewhere = { compare:'Cash', confirm:'Offer', closed:'Closed account', pages:'Statement', cache:'Dashboard' }
 export const nameOf = view => shelf[view]?.name ?? elsewhere[view]
 export const picture = view => `<img src="./things/${view}.webp" alt="" width="160" height="160" draggable="false">`

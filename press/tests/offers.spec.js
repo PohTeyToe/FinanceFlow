@@ -6,8 +6,7 @@ test('answer the assistant’s offers, lose the bank’s reply and replay a shar
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
   await page.emulateMedia({ reducedMotion:'reduce' })
-  await page.goto('/')
-  await page.getByRole('link', { name:/^Offer/ }).click()
+  await page.goto('/#confirm')
   await showRun(page)
   await expect(page).toHaveURL(/#confirm\/500,y1x,n1$/)
   const title = page.locator('#offers-title'), reason = page.locator('#offers-reason')

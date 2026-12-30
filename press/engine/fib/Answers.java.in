@@ -1,0 +1,74 @@
+package press;
+
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import com.financeflow.assistant.guard.CitationChecker;
+import com.financeflow.assistant.guard.GuardDecision;
+
+/** Browser adapter for one answer from the assistant. The visitor is the model, so nothing here writes a word. */
+class Answers {
+    private record ChatResponse(String text) {}
+    private record ToolOutput(String tool, String output) {}
+
+    /** FinanceFlow sent the answer back and the visitor hasn't written the second one yet. */
+    private static class Unwritten extends RuntimeException {}
+
+    /** What the assistant remembers about one request. */
+    private static class RunContext {
+        private final String message;
+        private final Set<UUID> returnedTransactionIds = new LinkedHashSet<>();
+        private final List<ToolOutput> toolOutputs = new ArrayList<>();
+        private final List<GuardDecision> guards = new ArrayList<>();
+
+        private RunContext(String message) { this.message = message; }
+
+        private Set<UUID> returnedTransactionIds() { return returnedTransactionIds; }
+        private void addGuard(GuardDecision d) { guards.add(d); }
+
+// KNOWN_IDS
+    }
+
+    private final String second;
+    private int rounds = 1;
+
+    private Answers(String second) { this.second = second; }
+
+    private static String text(ChatResponse response) { return response.text(); }
+
+    /** The second model round. The real one hands the model its draft and what it looked up, and no tools. */
+    private ChatResponse revise(RunContext ctx, Object deadline, String system, String draft) {
+        if (second == null) throw new Unwritten();
+        rounds++;
+        return new ChatResponse(second);
+    }
+
+    private CitationChecker.Result check(RunContext ctx, ChatResponse response) {
+        Object deadline = null;
+        String system = null;
+// CHECK
+        return cited;
+    }
+
+    // Fields are split by form feeds: rounds, whether Jo gets an answer, the answer, its receipts and each note.
+    static String run(String message, String looked, String first, String second) {
+        RunContext ctx = new RunContext(message);
+        for (String id : looked.isEmpty() ? new String[0] : looked.split(",")) {
+            ctx.returnedTransactionIds.add(UUID.fromString(id));
+            ctx.toolOutputs.add(new ToolOutput("searchTransactions", id));
+        }
+        Answers answers = new Answers(second.isEmpty() ? null : second);
+        CitationChecker.Result cited = null;
+        try {
+            cited = answers.check(ctx, new ChatResponse(first));
+        } catch (Unwritten waiting) {
+            // The notes so far say why.
+        }
+        StringBuilder output = new StringBuilder().append(answers.rounds).append("\f").append(cited != null ? "y" : "n")
+                .append("\f").append(cited != null ? cited.answer() : "").append("\f")
+                .append(cited != null ? String.join(",", cited.citations().stream().map(UUID::toString).toList()) : "");
+        for (GuardDecision d : ctx.guards) output.append("\f" + d.rule() + "\t" + d.decision() + "\t" + d.reason());
+        return output.toString();
+    }
+}
