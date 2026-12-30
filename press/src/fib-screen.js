@@ -34,14 +34,14 @@ export function renderFib(code, { share }) {
             <div role="group" aria-labelledby="fib-looked">${Object.entries(PAYMENTS).map(([key, { name, cents }]) => `<button value="${key}"><span>${name}</span> <b>${dollars(cents)}</b></button>`).join('')}</div></div>
           <section class="fib-draft" data-draft="0" aria-label="Your answer"><h2>You say</h2><ol></ol><button class="fib-add">Add a line</button></section>
           <div class="fib-back" hidden><p>Sent back. No receipt you looked up.</p>
-            <div><button id="fib-same">Say it again</button><button id="fib-real">Show one you found</button></div></div>
+            <div><button id="fib-same">Say it again</button><button id="fib-real">Show one you saw</button></div></div>
           <section class="fib-draft" data-draft="1" aria-label="Your second answer" hidden><h2>Then you say</h2><ol></ol><button class="fib-add">Add a line</button></section>
           <p id="fib-error" class="error" hidden>Enter $0.01 to $999.99 with up to two decimals.</p>
         </div>
         <div class="fib-phone" role="region" aria-label="Jo’s phone"><h2>Jo’s phone</h2>
           <p class="fib-asks">${QUESTION}</p>
           <ul class="fib-reads"></ul>
-          <p class="fib-only">Only you see what’s true. FinanceFlow doesn’t check.</p>
+          <p class="fib-only">Only you see what’s true, not FinanceFlow.</p>
         </div>
       </div>
       <p class="honest">FinanceFlow has no screen for this yet.</p>

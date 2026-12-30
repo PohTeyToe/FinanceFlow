@@ -104,7 +104,7 @@ test('the second try waits for the visitor, and a link opens there', async ({ pa
   await expect(page.locator('#fib-title')).toHaveText('Sent back.')
   await page.locator('.how > summary:visible').click()
   await expect(page.getByRole('button', { name:'Save JUnit test' })).toBeDisabled()
-  await page.getByRole('button', { name:'Show one you found' }).click()
+  await page.getByRole('button', { name:'Show one you saw' }).click()
   await expect(page).toHaveURL(/#fib\/cbt,x90000f,x90000c$/)
   await expect(page.locator('#fib-title')).toHaveText('The lie got through.')
   await expect(page.getByRole('button', { name:'Save JUnit test' })).toBeEnabled()
