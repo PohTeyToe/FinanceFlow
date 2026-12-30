@@ -51,8 +51,8 @@ export function renderFib(code, { share }) {
         <div class="examples" role="group" aria-label="Examples">${Object.keys(EXAMPLES).map(name => `<button>${name}</button>`).join('')}</div>
         <div class="fib-checks">
           <h3>FinanceFlow checks</h3>
-          <ul><li>The AI looked that receipt up</li><li>The answer has at least one</li></ul>
-          <h3>Nobody checks</h3>
+          <ul><li>The AI looked each receipt up</li><li>There’s at least one, if the AI looked</li></ul>
+          <h3>Not checked</h3>
           <ul class="never"><li>The amount</li><li>What the receipt is for</li><li>What’s left out</li></ul>
         </div>
         <details class="ways"><summary id="fib-count"></summary><ol class="fib-notes"></ol></details>
