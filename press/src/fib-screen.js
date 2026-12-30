@@ -40,7 +40,7 @@ export function renderFib(code, { share }) {
         <div class="fib-phone" role="region" aria-label="Jo’s phone"><h2>Jo’s phone</h2>
           <p class="fib-asks">${QUESTION}</p>
           <ul class="fib-reads"></ul>
-          <p class="fib-only">Only you see what’s true. FinanceFlow can’t tell.</p>
+          <p class="fib-only">Only you see what’s true. FinanceFlow doesn’t check.</p>
         </div>
       </div>
       <p class="honest">FinanceFlow has no screen for this yet.</p>
