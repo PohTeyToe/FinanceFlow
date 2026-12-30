@@ -4,7 +4,13 @@ package press;
 public record UUID(long high, long low) implements Comparable<UUID> {
     public static UUID fromString(String text) {
         String hex = text.replace("-", "");
-        return new UUID(Long.parseUnsignedLong(hex, 0, 16, 16), Long.parseUnsignedLong(hex, 16, 32, 16));
+        return new UUID(half(hex, 0), half(hex, 16));
+    }
+
+    private static long half(String hex, int from) {
+        long value = 0;
+        for (int i = from; i < from + 16; i++) value = value << 4 | Character.digit(hex.charAt(i), 16);
+        return value;
     }
 
     private static String hex(long half) {
