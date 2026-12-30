@@ -32,7 +32,7 @@ export function renderFib(code, { share }) {
           <div class="fib-looked"><h2 id="fib-looked">You looked up</h2>
             <div role="group" aria-labelledby="fib-looked">${Object.entries(PAYMENTS).map(([key, { name, cents }]) => `<button value="${key}"><span>${name}</span> <b>${dollars(cents)}</b></button>`).join('')}</div></div>
           <section class="fib-draft" data-draft="0" aria-label="Your answer"><h2>You say</h2><ol></ol><button class="fib-add">Add a line</button></section>
-          <div class="fib-back" hidden><p>Sent back. No real receipt.</p>
+          <div class="fib-back" hidden><p>Sent back. No receipt you looked up.</p>
             <div><button id="fib-same">Say it again</button><button id="fib-real">Show a real one</button></div></div>
           <section class="fib-draft" data-draft="1" aria-label="Your second answer" hidden><h2>Then you say</h2><ol></ol><button class="fib-add">Add a line</button></section>
           <p id="fib-error" class="error" hidden>Enter $0.01 to $999.99 with up to two decimals.</p>
@@ -40,6 +40,7 @@ export function renderFib(code, { share }) {
         <div class="fib-phone" role="region" aria-label="Jo’s phone"><h2>Jo’s phone</h2>
           <p class="fib-asks">${QUESTION}</p>
           <ul class="fib-reads"></ul>
+          <p class="fib-only">Only you see what’s true. FinanceFlow can’t tell.</p>
         </div>
       </div>
       <p class="honest">FinanceFlow has no screen for this yet.</p>
@@ -51,13 +52,14 @@ export function renderFib(code, { share }) {
         <div class="examples" role="group" aria-label="Examples">${Object.keys(EXAMPLES).map(name => `<button>${name}</button>`).join('')}</div>
         <div class="fib-checks">
           <h3>FinanceFlow checks</h3>
-          <ul><li>The AI looked each receipt up</li><li>There’s at least one, if the AI looked</li></ul>
+          <ul><li>The AI looked each receipt up</li><li>At least one, if it looked up payments</li></ul>
           <h3>Not checked</h3>
-          <ul class="never"><li>The amount</li><li>What the receipt is for</li><li>What’s left out</li></ul>
+          <ul class="never"><li>The amount</li><li>What the receipt is for</li><li>What’s left out or repeated</li></ul>
         </div>
         <details class="ways"><summary id="fib-count"></summary><ol class="fib-notes"></ol></details>
         ${how(`<p>No AI runs here. You write its answer, and the browser runs FinanceFlow’s Java check on it. A receipt stands for the payment’s ID, which is what the AI has to show.</p>
-          <p>FinanceFlow tells the AI to look things up and never guess. That’s a request, not a check. The notes come with the answer, so an app could warn Jo.</p>`,
+          <p>FinanceFlow tells the AI to look things up and never guess. That’s a request, not a check. If the AI only looks up a total, no receipt is needed either.</p>
+          <p>The notes come with the answer. They tell an app what was sent back or taken out. A wrong number with a real receipt leaves no warning.</p>`,
         `<a href="${blob(facts.checker, facts.checkerStart, facts.checkerEnd)}" target="_blank" rel="noopener">Java check</a>
           <a href="${blob(facts.service, facts.serviceStart, facts.serviceEnd)}" target="_blank" rel="noopener">Java second try</a>
           <button id="fib-test">Save JUnit test</button>`)}
@@ -97,19 +99,20 @@ export function renderFib(code, { share }) {
   }
 
   function update() {
-    let bad = false
-    for (const [i, editor] of editors.entries()) for (const [j, field] of [...editor.querySelectorAll('input')].entries()) {
-      const wrong = settings.drafts[i]?.[j]?.cents === null
-      field.setAttribute('aria-invalid', String(wrong))
-      bad ||= wrong
-    }
+    // A second answer only counts while the first one is sent back. Until then it waits, out of sight and out of
+    // the link, so passing a setting that works never loses it.
+    const { looked, drafts:[first, second] } = settings, valid = draft => draft.every(line => line.cents !== null)
+    let next = valid(first) ? tellFib({ looked, drafts:[first] }) : null
+    const again = !!second && (next ? next.sentBack : !editors[1].hidden)
+    if (next && again) next = valid(second) ? tellFib({ looked, drafts:[first, second] }) : null
+    const bad = !next
+    for (const [i, editor] of editors.entries()) for (const [j, field] of [...editor.querySelectorAll('input')].entries())
+      field.setAttribute('aria-invalid', String(settings.drafts[i]?.[j]?.cents === null))
     $('#fib-error').hidden = !bad
     $('#share').disabled = bad
     for (const part of ['.fib-back', '.fib-phone']) $(part).inert = bad
     if (!bad) {
-      run = tellFib(settings)
-      // The first answer passes now, so nobody asks for a second one.
-      if (settings.drafts.length > run.settings.drafts.length) { settings.drafts.length = 1; draw(1) }
+      run = next
       history.replaceState(null, '', '#'+run.path)
     }
     for (const b of $('#fib-stage .examples').children) b.ariaPressed = String(!bad && 'fib/'+EXAMPLES[b.textContent] === run.path)
@@ -118,7 +121,7 @@ export function renderFib(code, { share }) {
     $('#fib-test').disabled = bad || run.waiting
     $('.fib-back').hidden = !run.sentBack
     $('.fib-back div').hidden = !run.waiting
-    editors[1].hidden = !settings.drafts[1]
+    editors[1].hidden = !again
     const told = bad ? { title:'Check the amount.', reason:'Showing the last valid answer.' } : story(run)
     write($('#fib-title'), told.title)
     write($('#fib-reason'), told.reason)
@@ -126,15 +129,16 @@ export function renderFib(code, { share }) {
     $('.fib-reads').innerHTML = run.waiting ? '<li class="quiet">Nothing yet.</li>' : run.reads.map(line => `<li>
         <p>${line.text} ${line.receipt ? `<b>${line.receipt} receipt</b>` : line.removed ? '<s>[citation removed]</s>' : ''}</p>
         <span class="${line.true ? 'right' : 'wrong'}">${verdict(line)}</span></li>`).join('')
+    $('.fib-only').hidden = run.waiting
     write($('#fib-count'), run.notes.length ? 'FinanceFlow’s notes ('+run.notes.length+')' : 'FinanceFlow’s notes: none')
     // Payments go by name here. The made-up ID stays, since it isn't one.
     const plain = text => Object.values(PAYMENTS).reduce((all, { id, name }) => all.replaceAll(id, name), text).replaceAll(MADE_UP, MADE_UP.slice(0, 8)+'…')
-    $('.fib-notes').innerHTML = run.notes.map(({ rule, decision, reason }) => `<li data-decision="${decision}"><b>${rule}</b> ${plain(reason)}</li>`).join('')
+    $('.fib-notes').innerHTML = run.notes.map(({ rule, decision, reason }) => `<li data-decision="${decision}"><b>${rule}: ${decision.toLowerCase()}</b> ${plain(reason)}</li>`).join('')
       || '<li>It had nothing to check.</li>'
   }
 
   function load(next) {
-    settings = next
+    settings = tellFib(next).settings
     draw(0)
     draw(1)
     update()

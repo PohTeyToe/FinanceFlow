@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 const root = fileURLToPath(new URL('../../', import.meta.url))
 const assistant = 'backend/assistant-service/src/main/java/com/financeflow/assistant/'
 const paths = { service:'chat/AssistantService.java', context:'chat/RunContext.java', tools:'chat/AssistantTools.java',
-  recorder:'chat/RecordingToolCallback.java', controller:'chat/ChatController.java', checker:'guard/CitationChecker.java' }
+  recorder:'chat/RecordingToolCallback.java', controller:'chat/ChatController.java', trace:'trace/RunTrace.java', checker:'guard/CitationChecker.java' }
 
 export const answerFiles = () => Object.fromEntries(Object.entries(paths).map(([name, path]) =>
   [name, readFileSync(root+assistant+path, 'utf8').replaceAll('\r\n', '\n')]))
@@ -36,8 +36,11 @@ export function readAnswers(files) {
     'List<Map<String, Object>> rows = result.content().stream().map(this::row).toList();'], 'What a lookup returns')
   if (files.tools.split('ctx.transactionReturned(').length !== 2) throw changed('What a lookup returns')
   has(files.recorder, ['ctx.toolReturned(getToolDefinition().name(), result);'], 'What a lookup returns')
-  has(files.context, ['if (transactionId != null) { returnedTransactionIds.add(transactionId); }', 'toolOutputs.add(new ToolOutput(tool, output == null ? "" : output));'], 'What a request remembers')
-  has(files.controller, ['new ChatResponseBody(t.id(), t.backend(), t.model(), t.answer(), t.citations(),', '.map(s -> new GuardView(s.rule(), s.decision().name(), s.reason())).toList()'], 'The reply')
+  has(files.context, ['if (transactionId != null) { returnedTransactionIds.add(transactionId); }', 'toolOutputs.add(new ToolOutput(tool, output == null ? "" : output));',
+    'addStep(RunTrace.GuardStep.of(d));', 'return steps.stream().filter(Objects::nonNull).toList();'], 'What a request remembers')
+  has(files.controller, ['new ChatResponseBody(t.id(), t.backend(), t.model(), t.answer(), t.citations(),', 't.stepsOf(RunTrace.GuardStep.class).stream() .map(s -> new GuardView(s.rule(), s.decision().name(), s.reason())).toList(),',
+    'return ResponseEntity.ok(ChatResponseBody.from(assistant.chat(user, request.message(), request.title())));'], 'The reply')
+  has(files.trace, ['return new GuardStep(d.rule(), d.decision(), d.reason());', 'for (Step s : steps) { if (type.isInstance(s)) { out.add(type.cast(s)); } } return out;'], 'The reply')
   const known = slice(files.context, '    public synchronized Set<UUID> knownIds() {', '\n    }\n', 'What a request remembers').text.replace('synchronized ', '')
   const rule = slice(files.checker, '    public static Result check(', '\n    }\n', 'The receipt check')
   return {

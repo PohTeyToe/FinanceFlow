@@ -19,11 +19,11 @@ Open [Fib](https://pohteytoe.github.io/FinanceFlow/#fib). Jo asks FinanceFlow's 
 Tap a payment to choose what the AI looked up. Write up to three lines, each with an amount, a place and a receipt. Jo's phone shows what FinanceFlow lets through, and marks each line true or not true, which the real app can't do. Four examples start you off:
 
 - **Wrong number** is the run above. [`check`](../backend/assistant-service/src/main/java/com/financeflow/assistant/guard/CitationChecker.java) keeps a receipt if the AI looked that payment up. It never compares the amount, or asks whether the receipt fits the sentence.
-- **Made-up receipt** is taken out and replaced with "[citation removed]". The AI did look things up and now shows no real receipt, so [`chat`](../backend/assistant-service/src/main/java/com/financeflow/assistant/chat/AssistantService.java) sends the answer back. It does that once. A second answer without a real receipt goes to Jo as it is.
+- **Made-up receipt** is taken out and replaced with "[citation removed]". The AI looked up payments and now shows none of their receipts, so [`chat`](../backend/assistant-service/src/main/java/com/financeflow/assistant/chat/AssistantService.java) sends the answer back. It does that once. A second answer with the same problem goes to Jo without the made-up receipt.
 - **One real receipt** covers the whole answer. A second line can say anything without one.
 - **Never looked** looks nothing up, so no receipt is expected and nothing is sent back.
 
-FinanceFlow has no screen for its assistant yet. A receipt stands for the payment's ID, which the assistant writes into its answer. The reply also carries notes on what the check did, so an app could warn Jo. The assistant's instructions tell it to look things up and never guess. That's a request to the model. No code checks it here, and no model runs here either.
+FinanceFlow has no screen for its assistant yet. A receipt stands for the payment's ID, which the assistant writes into its answer. Only lookups that return payments ask for one. The assistant can also look up a spending total or the accounts, and then no receipt is needed. Fib leaves those out. The reply carries notes on what was sent back or taken out. A wrong number with a real receipt leaves no warning in them. The assistant's instructions tell it to look things up and never guess. That's a request to the model. No code checks it here, and no model runs here either.
 
 The browser runs the Java check, the one second try and the notes. [The build](engine/fib.mjs) takes them out of the assistant's source and stops if the check moves, the second try gets tools, or a lookup, the list of known IDs or the reply changes. That catches the likely changes, not every possible one.
 

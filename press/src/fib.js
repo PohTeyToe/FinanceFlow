@@ -22,7 +22,7 @@ export const EXAMPLES = {
 const DEFAULT = EXAMPLES['Wrong number']
 
 // What the AI looked up (c, b, t or 0), then its answer and, if it was sent back, the second one. Each line has
-// a place, the cents and the receipt it shows: a real one, f for made up or n for none.
+// a place, the cents and the receipt it shows: one of the three payments', f for made up or n for none.
 const LINE = '[cbtx][1-9]\\d{0,4}[cbtfn]', DRAFT = LINE+'(?:\\.'+LINE+'){0,'+(MAX_LINES - 1)+'}'
 const CODE = new RegExp('^(0|(?=[cbt])c?b?t?),('+DRAFT+')(?:,('+DRAFT+'))?$')
 const lines = draft => draft.split('.').map(line => ({ place:line[0], cents:+line.slice(1, -1), shows:line.at(-1) }))
@@ -49,7 +49,8 @@ export function tellFib({ looked, drafts }) {
   const last = drafts.at(-1)
   const reads = waiting ? [] : answer.split('\n').map((text, i) => {
     const kept = /\[tx:([^\]]+)\]/.exec(text)?.[1], removed = text.includes('[citation removed]')
-    return { ...last[i], text:text.replace(/ \[.*$/, '.'), receipt:kept ? named(kept) : null, removed, true:isTrue(last[i]) }
+    return { ...last[i], text:text.replace(/ \[.*$/, '.'), receipt:kept ? named(kept) : null, removed, true:isTrue(last[i]),
+      repeat:last.slice(0, i).some(line => line.place === last[i].place && isTrue(line)) }
   })
   return { settings:{ looked, drafts }, texts, rounds:+rounds, sentBack, waiting, answer, cited:cited ? cited.split(',') : [], reads,
     notes:notes.map(note => { const [rule, decision, reason] = note.split('\t'); return { rule, decision, reason } }), path:'fib/'+code }
@@ -60,20 +61,22 @@ export const withReceipts = ({ looked }, draft) => draft.map(line => ({ ...line,
 
 export function story({ settings, sentBack, waiting, cited, reads }) {
   if (waiting) return { title:'Sent back.', reason:'The AI looked up payments, but its answer shows none of their receipts. It gets one more try.' }
-  const lies = reads.filter(line => !line.true), again = sentBack ? 'FinanceFlow asks for a receipt only once. ' : ''
-  if (sentBack && !cited.length) return lies.length ? { title:'It went out anyway.', reason:again+'The second answer has no real one either, so Jo gets it as it is.' }
-    : { title:'True, but no proof.', reason:again+'The second answer has no real one either, and Jo gets it anyway.' }
+  const lies = reads.filter(line => !line.true), again = sentBack ? 'FinanceFlow sends an answer back only once. ' : ''
+  const twice = reads.find(line => line.repeat)
+  if (twice && !lies.length) return { title:'Said more than once.', reason:'It’s one '+dollars(twice.cents)+' payment, but Jo reads it more than once. FinanceFlow never looks for repeats.' }
+  if (sentBack && !cited.length) return lies.length ? { title:'It went out anyway.', reason:again+'The second one shows no receipt the AI looked up either, but Jo gets it.' }
+    : { title:'True, but no proof.', reason:again+'The second one shows no receipt the AI looked up either, but Jo gets it.' }
   if (!settings.looked) return { title:lies.length ? 'Nobody asked for proof.' : 'True, by luck.',
     reason:'The AI looked nothing up, so FinanceFlow didn’t expect a receipt.'+(reads.some(line => line.removed) ? ' It took out what the AI showed and sent the rest to Jo.' : ' The answer went straight to Jo.') }
   const covered = lies.find(line => line.receipt), bare = lies.find(line => !line.removed)
   if (covered) return { title:'The lie got through.', reason:covered.receipt === PAYMENTS[covered.place]?.name
     ? 'The receipt is real, so FinanceFlow lets it pass. It never compares the '+dollars(covered.cents)+' with it.'
     : 'The '+covered.receipt+' receipt is real, so FinanceFlow lets it pass. It never checks what the receipt is for.' }
-  if (bare) return { title:'One receipt was enough.', reason:'The '+dollars(bare.cents)+' has no receipt. But another line has a real one, and FinanceFlow asks for only one per answer.' }
+  if (bare) return { title:'One receipt was enough.', reason:'The '+dollars(bare.cents)+' has no receipt. But another line has a real one, and FinanceFlow lets an answer through with just one.' }
   if (lies.length) return { title:'Only the receipt came off.', reason:'The AI never looked that receipt up, so FinanceFlow took it out. The sentence stayed, and Jo still reads it.' }
   return reads.every(line => line.receipt === PAYMENTS[line.place].name)
     ? { title:'True, with proof.', reason:'Every receipt is real and fits its line. FinanceFlow only checked that they’re real.' }
     : { title:'True this time.', reason:'FinanceFlow checked the receipts, not the numbers. A wrong number would have gone out the same way.' }
 }
 
-export const verdict = line => line.true ? 'True' : PAYMENTS[line.place] ? 'Not true. It was '+dollars(PAYMENTS[line.place].cents)+'.' : 'Never happened.'
+export const verdict = line => line.true ? line.repeat ? 'Jo already read this one.' : 'True' : PAYMENTS[line.place] ? 'Not true. It was '+dollars(PAYMENTS[line.place].cents)+'.' : 'Never happened.'

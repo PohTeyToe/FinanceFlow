@@ -52,6 +52,20 @@ test('a real receipt counts only if the AI looked it up', () => {
   assert.deepEqual(r.cited, [PAYMENTS.b.id])
 })
 
+test('a payment said twice is not the whole truth', () => {
+  const r = run('cbt,c6000c.c6000c.b2500b')
+  assert.deepEqual(r.reads.map(verdict), ['True', 'Jo already read this one.', 'True'])
+  assert.equal(story(r).title, 'Said more than once.')
+  // A wrong amount and then the right one is a lie, not a repeat.
+  assert.deepEqual(run('cbt,c1600c.c6000c').reads.map(l => l.repeat), [false, false])
+})
+
+test('nothing calls a receipt made up when the AI only failed to look it up', () => {
+  const shown = story(run('b,c6000c,c6000c')).reason
+  assert.match(shown, /no receipt the AI looked up/)
+  assert.ok(!/real/.test(shown))
+})
+
 test('a receipt for something else is as good as the right one', () => {
   const r = run('cbt,x90000c')
   assert.deepEqual([r.rounds, r.reads[0].receipt], [1, 'Cafe'])
@@ -87,10 +101,11 @@ test('every short answer keeps its receipts, words and link consistent', () => {
         assert.ok(!line.text.includes('['), code)
       }
       if (/lie got|One receipt was|Only the receipt|Nobody asked|went out/.test(title)) assert.ok(r.reads.some(l => !l.true), code)
-      if (/^True/.test(title)) assert.ok(r.reads.every(l => l.true), code)
+      if (/^True/.test(title)) assert.ok(r.reads.every(l => l.true && !l.repeat), code)
+      if (/^Said/.test(title)) assert.ok(r.reads.every(l => l.true) && r.reads.some(l => l.repeat), code)
     }
   }
-  assert.deepEqual([...titles].sort(), ['It went out anyway.','Nobody asked for proof.','One receipt was enough.','Only the receipt came off.','Sent back.',
+  assert.deepEqual([...titles].sort(), ['It went out anyway.','Nobody asked for proof.','One receipt was enough.','Only the receipt came off.','Said more than once.','Sent back.',
     'The lie got through.','True this time.','True, but no proof.','True, by luck.','True, with proof.'])
 })
 
@@ -123,8 +138,11 @@ test('the build stops when the check around the answer changes', () => {
     tools:[['        ctx.transactionReturned(t.id());\n', ''], ['r.put("id", t.id());', 'r.put("id", t.referenceNumber());'],
       ['.map(this::row)', '.map(this::hidden)']],
     recorder:[['            ctx.toolReturned(getToolDefinition().name(), result);\n', '']],
-    context:[['returnedTransactionIds.add(transactionId);', 'returnedTransactionIds.remove(transactionId);'], ['knownIds()', 'allIds()']],
-    controller:[['t.answer(), t.citations(),', 'null, t.citations(),']], checker:[['public static Result check(', 'public static Result verify(']]
+    context:[['returnedTransactionIds.add(transactionId);', 'returnedTransactionIds.remove(transactionId);'], ['knownIds()', 'allIds()'],
+      ['steps.stream().filter(Objects::nonNull)', 'steps.stream().filter(Objects::nonNull).distinct()']],
+    trace:[['out.add(type.cast(s));', 'out.add(0, type.cast(s));']],
+    controller:[['t.answer(), t.citations(),', 'null, t.citations(),'], ['GuardStep.class).stream()', 'GuardStep.class).stream().distinct()'],
+      ['ChatResponseBody.from(assistant.chat(user, request.message(), request.title()))', 'ChatResponseBody.from(assistant.chat(user, request.message(), request.title())).brief()']], checker:[['public static Result check(', 'public static Result verify(']]
   }
   for (const [name, changes] of Object.entries(edits)) for (const [from, to] of changes) {
     assert.ok(files[name].includes(from), name+': '+from)
