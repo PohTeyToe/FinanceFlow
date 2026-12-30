@@ -1,4 +1,5 @@
 // Fib runs the assistant's receipt check in the browser, from the model's answer to what the customer gets.
+import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
@@ -36,16 +37,9 @@ export function readAnswers(files) {
     'List<Map<String, Object>> rows = result.content().stream().map(this::row).toList();'], 'What a lookup returns')
   if (files.tools.split('ctx.transactionReturned(').length !== 2) throw changed('What a lookup returns')
   has(files.recorder, ['ctx.toolReturned(getToolDefinition().name(), result);'], 'What a lookup returns')
-  // Every method a receipt or a note passes through on its way to the reply, whole.
-  for (const method of [
-    'private final List<RunTrace.Step> steps = new ArrayList<>(); private final Set<UUID> returnedTransactionIds = Collections.synchronizedSet(new LinkedHashSet<>()); private final List<ToolOutput> toolOutputs = new ArrayList<>();',
-    'public void transactionReturned(UUID transactionId) { if (transactionId != null) { returnedTransactionIds.add(transactionId); } }',
-    'public Set<UUID> returnedTransactionIds() { synchronized (returnedTransactionIds) { return Set.copyOf(returnedTransactionIds); } }',
-    'public synchronized void toolReturned(String tool, String output) { toolOutputs.add(new ToolOutput(tool, output == null ? "" : output)); }',
-    'public synchronized void addStep(RunTrace.Step step) { steps.add(step); }',
-    'public void addGuard(GuardDecision d) { addStep(RunTrace.GuardStep.of(d)); }',
-    'public synchronized List<RunTrace.Step> steps() { return steps.stream().filter(Objects::nonNull).toList(); }'
-  ]) has(files.context, [method], 'What a request remembers')
+  // Every receipt and note passes through this class, and any method in it could drop one. After reviewing a change, put the new hash here.
+  const remembers = createHash('sha256').update(squeeze(files.context.replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, ''))).digest('hex')
+  if (remembers !== 'adeef0099e234ec1f02c3ea620bdfd40f51db3e44ea32660c0be074b6f92db54') throw Error(changed('What a request remembers').message+' RunContext.java is now '+remembers+'.')
   has(files.controller, ['new ChatResponseBody(t.id(), t.backend(), t.model(), t.answer(), t.citations(),', 't.stepsOf(RunTrace.GuardStep.class).stream() .map(s -> new GuardView(s.rule(), s.decision().name(), s.reason())).toList(),',
     'return ResponseEntity.ok(ChatResponseBody.from(assistant.chat(user, request.message(), request.title())));'], 'The reply')
   has(files.trace, ['public static GuardStep of(GuardDecision d) { return new GuardStep(d.rule(), d.decision(), d.reason()); }',

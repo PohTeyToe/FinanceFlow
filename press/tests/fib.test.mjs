@@ -143,7 +143,9 @@ test('the build stops when the check around the answer changes', () => {
     context:[['returnedTransactionIds.add(transactionId);', 'returnedTransactionIds.remove(transactionId);'], ['knownIds()', 'allIds()'],
       ['steps.stream().filter(Objects::nonNull)', 'steps.stream().filter(Objects::nonNull).distinct()'],
       ['        steps.add(step);', '        if (!steps.contains(step)) steps.add(step);'], ['        addStep(RunTrace.GuardStep.of(d));', '        if (d.decision() == GuardDecision.Decision.BLOCKED) addStep(RunTrace.GuardStep.of(d));'],
-      ['return Set.copyOf(returnedTransactionIds);', 'return Set.of();']],
+      ['return Set.copyOf(returnedTransactionIds);', 'return Set.of();'],
+      ['        steps.add(null);', '        returnedTransactionIds.clear();\n        steps.add(null);'],
+      ['    public void addGuard(', '    public void addStep(RunTrace.GuardStep step) {\n    }\n\n    public void addGuard(']],
     trace:[['out.add(type.cast(s));', 'out.add(0, type.cast(s));']],
     controller:[['t.answer(), t.citations(),', 'null, t.citations(),'], ['GuardStep.class).stream()', 'GuardStep.class).stream().distinct()'],
       ['ChatResponseBody.from(assistant.chat(user, request.message(), request.title()))', 'ChatResponseBody.from(assistant.chat(user, request.message(), request.title())).brief()']], checker:[['public static Result check(', 'public static Result verify(']]

@@ -20,7 +20,7 @@ function download(run) {
 }
 
 export function renderFib(code, { share }) {
-  // `answered` is what the first answer claimed when the second one was last on screen.
+  // `answered` is what the first answer claimed when the second one was written.
   let settings = readFib(code), run, answered
   $('#fib-stage').innerHTML = `
     <section>
@@ -81,13 +81,13 @@ export function renderFib(code, { share }) {
       const amount = item.querySelector('input')
       // A bad amount stays as it was typed.
       amount.value = lines[i].typed ?? dollars(lines[i].cents).slice(1)
-      amount.oninput = () => { lines[i].cents = parseAmount(amount.value); lines[i].typed = lines[i].cents === null ? amount.value : undefined; update() }
-      for (const select of item.querySelectorAll('select')) select.onchange = () => { lines[i][select.dataset.set] = select.value; update() }
+      amount.oninput = () => { lines[i].cents = parseAmount(amount.value); lines[i].typed = lines[i].cents === null ? amount.value : undefined; update(draft) }
+      for (const select of item.querySelectorAll('select')) select.onchange = () => { lines[i][select.dataset.set] = select.value; update(draft) }
       const drop = item.querySelector('.fib-drop')
       if (drop) drop.onclick = () => {
         lines.splice(i, 1)
         draw(draft)
-        update()
+        update(draft)
         editor.querySelectorAll('input')[Math.min(i, lines.length - 1)].focus({ preventScroll:true })
       }
     }
@@ -96,27 +96,28 @@ export function renderFib(code, { share }) {
     add.onclick = () => {
       lines.push({ ...NEXT })
       draw(draft)
-      update()
+      update(draft)
       editor.querySelector('li:last-child input').focus({ preventScroll:true })
     }
   }
 
   const claims = () => settings.drafts[0].map(claim).join()
 
-  function update() {
+  function update(edited) {
     // A second answer only counts while the first one is sent back. Until then it waits, out of sight and out of
-    // the link, so passing a receipt that works never loses it. It goes once the first answer claims something else.
+    // the link, so passing a receipt that works never loses it. It goes if the first answer claims
+    // something else by then.
     const { looked, drafts } = settings, [first] = drafts, valid = draft => draft.every(line => line.cents !== null)
     const alone = valid(first) ? tellFib({ looked, drafts:[first] }) : null
+    if (alone && edited === 1) answered = claims()
     if (alone && drafts[1] && editors[1].hidden && claims() !== answered) { drafts.length = 1; draw(1) }
     // With a bad amount in the first answer nothing new is known, so what's on screen stays.
     if (alone) {
       $('.fib-back').hidden = !alone.sentBack
       $('.fib-back div').hidden = !!drafts[1]
       editors[1].hidden = !alone.sentBack || !drafts[1]
-      if (!editors[1].hidden) answered = claims()
     }
-    $('.fib-back').inert = !alone
+    $('.fib-back div').inert = !alone
     const next = !alone || editors[1].hidden ? alone : valid(drafts[1]) ? tellFib(settings) : null, bad = !next
     for (const [i, editor] of editors.entries()) for (const [j, field] of [...editor.querySelectorAll('input')].entries())
       field.setAttribute('aria-invalid', String(settings.drafts[i]?.[j]?.cents === null))
