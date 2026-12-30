@@ -49,7 +49,10 @@ export function readAnswers(files) {
 
 export function prepareAnswers(output) {
   const files = answerFiles(), { check, known, facts } = readAnswers(files)
-  writeFileSync(output+'CitationChecker.java', files.checker.replace('import java.util.UUID;', 'import press.UUID;'))
+  // TeaVM's Matcher only appends to a StringBuffer, which holds the same text.
+  const buffer = '        StringBuilder out = new StringBuilder();\n'
+  if (files.checker.split(buffer).length !== 2) throw Error('The receipt check changed. Review the Fib adapter.')
+  writeFileSync(output+'CitationChecker.java', files.checker.replace('import java.util.UUID;', 'import press.UUID;').replace(buffer, buffer.replaceAll('StringBuilder', 'StringBuffer')))
   writeFileSync(output+'Answers.java', readFileSync('fib/Answers.java.in', 'utf8').replace('// KNOWN_IDS', () => known).replace('// CHECK', () => check))
   writeFileSync('target/fib.json', JSON.stringify(facts))
 }
