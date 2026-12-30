@@ -23,7 +23,7 @@ export const questions = {
     so:'Yes, 2.5 seconds later.', why:'The payment was already waiting at the bank. Later the app asks what happened and gets the receipt.' },
   fib:{ ask:'The AI got a number wrong. Does the bank catch it?', set:'Jo paid the Cafe $60. The AI says $16, and shows the real receipt.',
     answers:yesNo, right:'No', run:'cbt,c1600c',
-    so:'No. It only checks the receipt.', why:'The receipt is real, so the answer goes out. FinanceFlow never compares the $16 with it.' },
+    so:'No. It only checks the receipt.', why:'The AI looked the receipt up, so the answer goes out. FinanceFlow never compares the $16 with it.' },
   confirm:{ ask:'Jo said yes, then no. Did it pay?', set:'An AI offered to pay the Cafe $60. Jo’s yes got no answer, so a minute later Jo said no.',
     answers:yesNo, right:'Yes', run:'500,y1x,n1',
     so:'Yes. The no came too late.', why:'The bank paid when Jo said yes. Only its answer got lost, so the app doesn’t know yet.' },

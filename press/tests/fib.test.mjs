@@ -61,15 +61,15 @@ test('a payment said twice is not the whole truth', () => {
 })
 
 test('nothing calls a receipt made up when the AI only failed to look it up', () => {
-  const shown = story(run('b,c6000c,c6000c')).reason
-  assert.match(shown, /no receipt the AI looked up/)
-  assert.ok(!/real/.test(shown))
+  assert.match(story(run('b,c6000c,c6000c')).reason, /no receipt the AI looked up/)
+  // Books is real too, and comes off here.
+  assert.match(story(run('c,c6000b.c1600c')).reason, /^The AI looked the receipt up/)
 })
 
 test('a receipt for something else is as good as the right one', () => {
   const r = run('cbt,x90000c')
   assert.deepEqual([r.rounds, r.reads[0].receipt], [1, 'Cafe'])
-  assert.match(story(r).reason, /^The Cafe receipt is real.*never checks what the receipt is for\.$/)
+  assert.match(story(r).reason, /^The AI looked the Cafe receipt up.*never checks what the receipt is for\.$/)
 })
 
 test('a second answer is only kept while the first one is sent back', () => {
@@ -90,6 +90,8 @@ test('every short answer keeps its receipts, words and link consistent', () => {
       assert.equal(r.rounds, r.settings.drafts.length)
       const { title, reason } = story(r)
       assert.ok(title.length <= 28 && !/undefined|null|NaN/.test(title+reason), code)
+      // Being real is never why a receipt passes.
+      assert.ok(!/\breal\b/.test(title+reason), code)
       titles.add(title)
       if (r.waiting) { assert.ok(r.sentBack && !r.reads.length); continue }
       assert.equal(r.reads.length, last.length)
@@ -139,7 +141,9 @@ test('the build stops when the check around the answer changes', () => {
       ['.map(this::row)', '.map(this::hidden)']],
     recorder:[['            ctx.toolReturned(getToolDefinition().name(), result);\n', '']],
     context:[['returnedTransactionIds.add(transactionId);', 'returnedTransactionIds.remove(transactionId);'], ['knownIds()', 'allIds()'],
-      ['steps.stream().filter(Objects::nonNull)', 'steps.stream().filter(Objects::nonNull).distinct()']],
+      ['steps.stream().filter(Objects::nonNull)', 'steps.stream().filter(Objects::nonNull).distinct()'],
+      ['        steps.add(step);', '        if (!steps.contains(step)) steps.add(step);'], ['        addStep(RunTrace.GuardStep.of(d));', '        if (d.decision() == GuardDecision.Decision.BLOCKED) addStep(RunTrace.GuardStep.of(d));'],
+      ['return Set.copyOf(returnedTransactionIds);', 'return Set.of();']],
     trace:[['out.add(type.cast(s));', 'out.add(0, type.cast(s));']],
     controller:[['t.answer(), t.citations(),', 'null, t.citations(),'], ['GuardStep.class).stream()', 'GuardStep.class).stream().distinct()'],
       ['ChatResponseBody.from(assistant.chat(user, request.message(), request.title()))', 'ChatResponseBody.from(assistant.chat(user, request.message(), request.title())).brief()']], checker:[['public static Result check(', 'public static Result verify(']]

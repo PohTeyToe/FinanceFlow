@@ -1,7 +1,7 @@
 import './fib.css'
 import { how } from './how.js'
 import { dollars, parseAmount } from './tape.js'
-import { EXAMPLES, MADE_UP, MAX_LINES, PAYMENTS, PLACES, QUESTION, SHOWS, readFib, story, tellFib, verdict, withReceipts } from './fib.js'
+import { EXAMPLES, MADE_UP, MAX_LINES, PAYMENTS, PLACES, QUESTION, SHOWS, claim, readFib, story, tellFib, verdict, withReceipts } from './fib.js'
 import { fibJunit } from './fib-export.js'
 import source from '../engine/target/source.json' with { type: 'json' }
 import facts from '../engine/target/fib.json' with { type: 'json' }
@@ -20,7 +20,8 @@ function download(run) {
 }
 
 export function renderFib(code, { share }) {
-  let settings = readFib(code), run
+  // `answered` is what the first answer claimed when the second one was last on screen.
+  let settings = readFib(code), run, answered
   $('#fib-stage').innerHTML = `
     <section>
       <h1 id="fib-title"></h1>
@@ -33,7 +34,7 @@ export function renderFib(code, { share }) {
             <div role="group" aria-labelledby="fib-looked">${Object.entries(PAYMENTS).map(([key, { name, cents }]) => `<button value="${key}"><span>${name}</span> <b>${dollars(cents)}</b></button>`).join('')}</div></div>
           <section class="fib-draft" data-draft="0" aria-label="Your answer"><h2>You say</h2><ol></ol><button class="fib-add">Add a line</button></section>
           <div class="fib-back" hidden><p>Sent back. No receipt you looked up.</p>
-            <div><button id="fib-same">Say it again</button><button id="fib-real">Show a real one</button></div></div>
+            <div><button id="fib-same">Say it again</button><button id="fib-real">Show one you found</button></div></div>
           <section class="fib-draft" data-draft="1" aria-label="Your second answer" hidden><h2>Then you say</h2><ol></ol><button class="fib-add">Add a line</button></section>
           <p id="fib-error" class="error" hidden>Enter $0.01 to $999.99 with up to two decimals.</p>
         </div>
@@ -59,7 +60,7 @@ export function renderFib(code, { share }) {
         <details class="ways"><summary id="fib-count"></summary><ol class="fib-notes"></ol></details>
         ${how(`<p>No AI runs here. You write its answer, and the browser runs FinanceFlow’s Java check on it. A receipt stands for the payment’s ID, which is what the AI has to show.</p>
           <p>FinanceFlow tells the AI to look things up and never guess. That’s a request, not a check. If the AI only looks up a total, no receipt is needed either.</p>
-          <p>The notes come with the answer. They tell an app what was sent back or taken out. A wrong number with a real receipt leaves no warning.</p>`,
+          <p>The notes come with the answer. They tell an app what was sent back or taken out. A wrong number leaves no warning if the AI looked its receipt up.</p>`,
         `<a href="${blob(facts.checker, facts.checkerStart, facts.checkerEnd)}" target="_blank" rel="noopener">Java check</a>
           <a href="${blob(facts.service, facts.serviceStart, facts.serviceEnd)}" target="_blank" rel="noopener">Java second try</a>
           <button id="fib-test">Save JUnit test</button>`)}
@@ -72,13 +73,15 @@ export function renderFib(code, { share }) {
   function draw(draft) {
     const editor = editors[draft], lines = settings.drafts[draft] ?? []
     editor.querySelector('ol').innerHTML = lines.map((line, i) => `<li>
-        <span class="fib-words">You spent <span class="money">$<input inputmode="decimal" autocomplete="off" aria-label="Amount, line ${i + 1}" aria-describedby="fib-error" value="${dollars(line.cents).slice(1)}"></span>
+        <span class="fib-words">You spent <span class="money">$<input inputmode="decimal" autocomplete="off" aria-label="Amount, line ${i + 1}" aria-describedby="fib-error"></span>
         <select data-set="place" aria-label="Where, line ${i + 1}">${options(PLACES, line.place)}</select></span>
         <select data-set="shows" aria-label="Receipt, line ${i + 1}">${options(SHOWS, line.shows)}</select>
         ${lines.length > 1 ? `<button class="fib-drop" aria-label="Remove line ${i + 1}">✕</button>` : ''}</li>`).join('')
     for (const [i, item] of [...editor.querySelectorAll('li')].entries()) {
       const amount = item.querySelector('input')
-      amount.oninput = () => { lines[i].cents = parseAmount(amount.value); update() }
+      // A bad amount stays as it was typed.
+      amount.value = lines[i].typed ?? dollars(lines[i].cents).slice(1)
+      amount.oninput = () => { lines[i].cents = parseAmount(amount.value); lines[i].typed = lines[i].cents === null ? amount.value : undefined; update() }
       for (const select of item.querySelectorAll('select')) select.onchange = () => { lines[i][select.dataset.set] = select.value; update() }
       const drop = item.querySelector('.fib-drop')
       if (drop) drop.onclick = () => {
@@ -98,19 +101,28 @@ export function renderFib(code, { share }) {
     }
   }
 
+  const claims = () => settings.drafts[0].map(claim).join()
+
   function update() {
     // A second answer only counts while the first one is sent back. Until then it waits, out of sight and out of
-    // the link, so passing a setting that works never loses it.
-    const { looked, drafts:[first, second] } = settings, valid = draft => draft.every(line => line.cents !== null)
-    let next = valid(first) ? tellFib({ looked, drafts:[first] }) : null
-    const again = !!second && (next ? next.sentBack : !editors[1].hidden)
-    if (next && again) next = valid(second) ? tellFib({ looked, drafts:[first, second] }) : null
-    const bad = !next
+    // the link, so passing a receipt that works never loses it. It goes once the first answer claims something else.
+    const { looked, drafts } = settings, [first] = drafts, valid = draft => draft.every(line => line.cents !== null)
+    const alone = valid(first) ? tellFib({ looked, drafts:[first] }) : null
+    if (alone && drafts[1] && editors[1].hidden && claims() !== answered) { drafts.length = 1; draw(1) }
+    // With a bad amount in the first answer nothing new is known, so what's on screen stays.
+    if (alone) {
+      $('.fib-back').hidden = !alone.sentBack
+      $('.fib-back div').hidden = !!drafts[1]
+      editors[1].hidden = !alone.sentBack || !drafts[1]
+      if (!editors[1].hidden) answered = claims()
+    }
+    $('.fib-back').inert = !alone
+    const next = !alone || editors[1].hidden ? alone : valid(drafts[1]) ? tellFib(settings) : null, bad = !next
     for (const [i, editor] of editors.entries()) for (const [j, field] of [...editor.querySelectorAll('input')].entries())
       field.setAttribute('aria-invalid', String(settings.drafts[i]?.[j]?.cents === null))
     $('#fib-error').hidden = !bad
     $('#share').disabled = bad
-    for (const part of ['.fib-back', '.fib-phone']) $(part).inert = bad
+    $('.fib-phone').inert = bad
     if (!bad) {
       run = next
       history.replaceState(null, '', '#'+run.path)
@@ -119,9 +131,6 @@ export function renderFib(code, { share }) {
     for (const b of $('.fib-looked [role=group]').children) b.ariaPressed = String(settings.looked.includes(b.value))
     // Until the second answer is written there is nothing to test.
     $('#fib-test').disabled = bad || run.waiting
-    $('.fib-back').hidden = !run.sentBack
-    $('.fib-back div').hidden = !run.waiting
-    editors[1].hidden = !again
     const told = bad ? { title:'Check the amount.', reason:'Showing the last valid answer.' } : story(run)
     write($('#fib-title'), told.title)
     write($('#fib-reason'), told.reason)
@@ -139,12 +148,14 @@ export function renderFib(code, { share }) {
 
   function load(next) {
     settings = tellFib(next).settings
+    answered = claims()
     draw(0)
     draw(1)
     update()
   }
   const second = draft => {
     settings.drafts[1] = draft
+    answered = claims()
     draw(1)
     update()
     editors[1].querySelector('input').focus({ preventScroll:true })

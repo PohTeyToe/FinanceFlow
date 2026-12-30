@@ -70,12 +70,12 @@ export function story({ settings, sentBack, waiting, cited, reads }) {
     reason:'The AI looked nothing up, so FinanceFlow didn’t expect a receipt.'+(reads.some(line => line.removed) ? ' It took out what the AI showed and sent the rest to Jo.' : ' The answer went straight to Jo.') }
   const covered = lies.find(line => line.receipt), bare = lies.find(line => !line.removed)
   if (covered) return { title:'The lie got through.', reason:covered.receipt === PAYMENTS[covered.place]?.name
-    ? 'The receipt is real, so FinanceFlow lets it pass. It never compares the '+dollars(covered.cents)+' with it.'
-    : 'The '+covered.receipt+' receipt is real, so FinanceFlow lets it pass. It never checks what the receipt is for.' }
-  if (bare) return { title:'One receipt was enough.', reason:'The '+dollars(bare.cents)+' has no receipt. But another line has a real one, and FinanceFlow lets an answer through with just one.' }
+    ? 'The AI looked the receipt up, so FinanceFlow lets it pass. It never compares the '+dollars(covered.cents)+' with it.'
+    : 'The AI looked the '+covered.receipt+' receipt up, so FinanceFlow lets it pass. It never checks what the receipt is for.' }
+  if (bare) return { title:'One receipt was enough.', reason:'The '+dollars(bare.cents)+' has no receipt. But another line shows one the AI looked up, and FinanceFlow settles for one.' }
   if (lies.length) return { title:'Only the receipt came off.', reason:'The AI never looked that receipt up, so FinanceFlow took it out. The sentence stayed, and Jo still reads it.' }
   return reads.every(line => line.receipt === PAYMENTS[line.place].name)
-    ? { title:'True, with proof.', reason:'Every receipt is real and fits its line. FinanceFlow only checked that they’re real.' }
+    ? { title:'True, with proof.', reason:'The AI looked every receipt up, and each fits its line. FinanceFlow only checked the first part.' }
     : { title:'True this time.', reason:'FinanceFlow checked the receipts, not the numbers. A wrong number would have gone out the same way.' }
 }
 

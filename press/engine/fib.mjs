@@ -36,11 +36,20 @@ export function readAnswers(files) {
     'List<Map<String, Object>> rows = result.content().stream().map(this::row).toList();'], 'What a lookup returns')
   if (files.tools.split('ctx.transactionReturned(').length !== 2) throw changed('What a lookup returns')
   has(files.recorder, ['ctx.toolReturned(getToolDefinition().name(), result);'], 'What a lookup returns')
-  has(files.context, ['if (transactionId != null) { returnedTransactionIds.add(transactionId); }', 'toolOutputs.add(new ToolOutput(tool, output == null ? "" : output));',
-    'addStep(RunTrace.GuardStep.of(d));', 'return steps.stream().filter(Objects::nonNull).toList();'], 'What a request remembers')
+  // Every method a receipt or a note passes through on its way to the reply, whole.
+  for (const method of [
+    'private final List<RunTrace.Step> steps = new ArrayList<>(); private final Set<UUID> returnedTransactionIds = Collections.synchronizedSet(new LinkedHashSet<>()); private final List<ToolOutput> toolOutputs = new ArrayList<>();',
+    'public void transactionReturned(UUID transactionId) { if (transactionId != null) { returnedTransactionIds.add(transactionId); } }',
+    'public Set<UUID> returnedTransactionIds() { synchronized (returnedTransactionIds) { return Set.copyOf(returnedTransactionIds); } }',
+    'public synchronized void toolReturned(String tool, String output) { toolOutputs.add(new ToolOutput(tool, output == null ? "" : output)); }',
+    'public synchronized void addStep(RunTrace.Step step) { steps.add(step); }',
+    'public void addGuard(GuardDecision d) { addStep(RunTrace.GuardStep.of(d)); }',
+    'public synchronized List<RunTrace.Step> steps() { return steps.stream().filter(Objects::nonNull).toList(); }'
+  ]) has(files.context, [method], 'What a request remembers')
   has(files.controller, ['new ChatResponseBody(t.id(), t.backend(), t.model(), t.answer(), t.citations(),', 't.stepsOf(RunTrace.GuardStep.class).stream() .map(s -> new GuardView(s.rule(), s.decision().name(), s.reason())).toList(),',
     'return ResponseEntity.ok(ChatResponseBody.from(assistant.chat(user, request.message(), request.title())));'], 'The reply')
-  has(files.trace, ['return new GuardStep(d.rule(), d.decision(), d.reason());', 'for (Step s : steps) { if (type.isInstance(s)) { out.add(type.cast(s)); } } return out;'], 'The reply')
+  has(files.trace, ['public static GuardStep of(GuardDecision d) { return new GuardStep(d.rule(), d.decision(), d.reason()); }',
+    'public <T extends Step> List<T> stepsOf(Class<T> type) { List<T> out = new ArrayList<>(); for (Step s : steps) { if (type.isInstance(s)) { out.add(type.cast(s)); } } return out; }'], 'The reply')
   const known = slice(files.context, '    public synchronized Set<UUID> knownIds() {', '\n    }\n', 'What a request remembers').text.replace('synchronized ', '')
   const rule = slice(files.checker, '    public static Result check(', '\n    }\n', 'The receipt check')
   return {
