@@ -85,7 +85,9 @@ assistant_suite() {
   mkdir "$service"
   cp -R ../backend/assistant-service/{pom.xml,src} "$service/"
   node tests/offers-postgres.mjs > "$service/src/test/java/com/financeflow/assistant/proposal/PressConfirmPostgresTest.java"
-  mvn -B -ntp -f "$service/pom.xml" -Dtest=PressConfirmPostgresTest "-Dpress.bank=$bank/target/transaction-service-1.0.0-SNAPSHOT.jar" \
+  # Fib: the same answers through the chat endpoint, with real payments to look up.
+  node tests/fib-postgres.mjs > "$service/src/test/java/com/financeflow/assistant/chat/PressFibPostgresTest.java"
+  mvn -B -ntp -f "$service/pom.xml" -Dtest=PressConfirmPostgresTest,PressFibPostgresTest "-Dpress.bank=$bank/target/transaction-service-1.0.0-SNAPSHOT.jar" \
     "-Dpress.schema=$(cd ../backend && pwd)/init-db.sql" test
 }
 assistant_suite > "$tmp/assistant.log" 2>&1 & assistant=$!

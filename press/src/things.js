@@ -105,6 +105,22 @@ export function buildThing(name, parent) {
       block(offer,mint,0,0,0,1.25,.78,.06,.02)
       print(offer,paper(320,200,ctx => text(ctx,'$60?',160,106,112,'#0b5b3d')),0,0,.035,1.25,.78)
     },
+    fib() {
+      // The same robot, caught lying.
+      const bot = group(root,-.62,0,-.1)
+      bot.rotation.y = .72
+      bot.scale.setScalar(.9)
+      block(bot,porcelain,0,.52,0,1.25,.95,.95,.22)
+      block(bot,porcelain,0,1.72,0,1.8,1.25,1.25,.34)
+      block(bot,ink,0,1.72,.6,1.4,.8,.12,.055)
+      for (const x of [-.38,.38]) part(bot,new T.SphereGeometry(.12,20,16),new T.MeshBasicMaterial({ color:0x86fab2 }),x,1.9,.66).scale.set(1,1.35,.4)
+      drum(bot,steel,0,2.48,0,.05,.4)
+      part(bot,new T.SphereGeometry(.15,24,16),orange,0,2.76,0)
+      for (const x of [-.94,.94]) drum(bot,orange,x,1.72,0,.24,.16,'x')
+      drum(bot,orange,0,1.62,1.75,.15,2.2,'z',.1)
+      part(bot,new T.SphereGeometry(.1,20,16),orange,0,1.62,2.85)
+      drum(bot,copper,0,1.62,.69,.21,.1,'z')
+    },
     session() {
       const g = group(root,0,0,0)
       g.rotation.y = -.35
@@ -189,4 +205,4 @@ export function buildThing(name, parent) {
   make[name]()
   return root
 }
-export const things = ['power','locks','compare','receipts','wallets','gateway','confirm','session','month','spending','retry','closed','pages','cache']
+export const things = ['power','locks','compare','receipts','wallets','gateway','fib','confirm','session','month','spending','retry','closed','pages','cache']

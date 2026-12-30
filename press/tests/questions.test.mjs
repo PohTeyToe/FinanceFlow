@@ -10,6 +10,7 @@ import { checkReceipt, readReceipts } from '../src/receipts.js'
 import { readWallets, twoWallets } from '../src/wallets.js'
 import { TIMEOUT, paid, readGateway, timedOut } from '../src/gateway.js'
 import { clock as offerClock, readOffers, trackOffers } from '../src/offers.js'
+import { PAYMENTS, readFib, tellFib } from '../src/fib.js'
 import { readSession, trackSession } from '../src/session.js'
 import { MONTHS, readMonths, time, trackMonths } from '../src/months.js'
 import { readSpending, trackSpending } from '../src/spending.js'
@@ -57,6 +58,12 @@ const settled = {
     assert.equal(first.settled - first.replied, 2.5)
     assert.ok(run.calls.some(call => call.asks && call.status === 'ok' && call.receipt.ref === first.receipt.ref))
     return { path:run.path, answer:yes(paid(first)) }
+  },
+  fib(code) {
+    const run = tellFib(readFib(code)), [line] = run.reads
+    assert.deepEqual([line.place, line.cents, line.receipt, PAYMENTS.c.cents], ['c', 1600, 'Cafe', 6000])
+    // Caught would mean sent back, taken out or marked as wrong.
+    return { path:run.path, answer:yes(run.sentBack || line.removed || run.notes.some(note => note.decision === 'BLOCKED')) }
   },
   confirm(code) {
     const run = trackOffers(readOffers(code)), [, said, no] = run.steps

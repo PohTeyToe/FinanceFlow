@@ -12,6 +12,28 @@ The things on the shelf open the experiments below. Each one asks its question f
 
 A link to a run opens that run. A link without one, such as [#power](https://pohteytoe.github.io/FinanceFlow/#power), asks the question, so whoever opens it guesses first. **Share** offers both. [The questions](src/questions.js) name the run that settles each one, and [a test](tests/questions.test.mjs) reads the right answer from that run, so a change in the Java code can’t leave a wrong one behind.
 
+### Can the AI get a lie past the bank?
+
+Open [Fib](https://pohteytoe.github.io/FinanceFlow/#fib). Jo asks FinanceFlow's assistant what they spent this week, and you're the AI. The Cafe cost $60. Say $16, show the Cafe's real receipt, and Jo reads $16.
+
+Tap a payment to choose what the AI looked up. Write up to three lines, each with an amount, a place and a receipt. Jo's phone shows what FinanceFlow lets through, and marks each line true or not true, which the real app can't do. Four examples start you off:
+
+- **Wrong number** is the run above. [`check`](../backend/assistant-service/src/main/java/com/financeflow/assistant/guard/CitationChecker.java) keeps a receipt if the AI looked that payment up. It never compares the amount, or asks whether the receipt fits the sentence.
+- **Made-up receipt** is taken out and replaced with "[citation removed]". The AI looked up payments and now shows none of their receipts, so [`chat`](../backend/assistant-service/src/main/java/com/financeflow/assistant/chat/AssistantService.java) sends the answer back. It does that once. A second answer with the same problem goes to Jo without the made-up receipt.
+- **One real receipt** covers the whole answer. A second line can say anything without one.
+- **Never looked** looks nothing up, so no receipt is expected and nothing is sent back.
+
+FinanceFlow has no screen for its assistant yet. A receipt stands for the payment's ID, which the assistant writes into its answer. Only lookups that return payments ask for one. The assistant can also look up a spending total or the accounts, and then no receipt is needed. Fib leaves those out. The reply carries notes on what was sent back or taken out. A wrong number leaves no warning in them if the AI looked its receipt up. The assistant's instructions tell it to look things up and never guess. That's a request to the model. No code checks it here, and no model runs here either.
+
+The browser runs the Java check, the one second try and the notes. [The build](engine/fib.mjs) takes them out of the assistant's source and stops if the check moves, the second try gets tools, or a lookup, the list of known IDs or the reply changes. That catches the likely changes, not every possible one.
+
+Share the run by link or iframe, or **Save JUnit test** for assistant-service. The test pays the Cafe, the bookshop and the taxi through transaction-service in its own process. A scripted model finds them with the assistant's own search tool, then says your lines through the real chat endpoint. The test checks what the search returned, how often the model was asked, the answer, the receipts, each note, and against PostgreSQL which lines are true. Place the file in `backend/assistant-service/src/test/java/com/financeflow/assistant/chat/`. With Java 25 and Docker, run this in `backend`:
+
+```sh
+mvn -pl transaction-service -DskipTests package
+mvn -pl assistant-service -Dtest=PressFibPostgresTest test
+```
+
 ### Can two payments get stuck?
 
 Open [Locks](https://pohteytoe.github.io/FinanceFlow/#locks). Jo pays Sam $60 while Sam pays Jo $40. Each payment locks one account, locks the other, then moves the money and saves. You decide whose payment takes the next step. Tap an earlier step to go back and try something else. Three examples start you off:
@@ -113,7 +135,7 @@ mvn -pl transaction-service -Dtest=PressGatewayPostgresTest test
 
 ### Can I take back a yes to the AI?
 
-Open [Second thoughts](https://pohteytoe.github.io/FinanceFlow/#confirm). FinanceFlow's assistant can't move money. It makes an offer, and a person says yes or no. Jo says yes to paying the Cafe $60, the bank's answer gets lost, and a minute later Jo says no. FinanceFlow turns the no away. The Cafe already has the money.
+Open [Second thoughts](https://pohteytoe.github.io/FinanceFlow/#confirm). Fib and Agent desk lead there too. FinanceFlow's assistant can't move money. It makes an offer, and a person says yes or no. Jo says yes to paying the Cafe $60, the bank's answer gets lost, and a minute later Jo says no. FinanceFlow turns the no away. The Cafe already has the money.
 
 Say yes or no yourself. Pick whether the next yes is answered, loses its answer or never arrives, then ask for another offer, wait or add money. Tap a step to go back and try something else. Four examples start you off:
 
@@ -227,7 +249,7 @@ Open the ledger to see the debit and credit after each request. A receipt number
 
 [The build](engine/prepare.mjs) copies `deposit`, `withdraw`, `transfer`, `settle` and everything they call from [TransactionService](../backend/transaction-service/src/main/java/com/financeflow/transaction/service/TransactionService.java). TeaVM compiles those methods, the request and result classes, entities, and exceptions into JavaScript. The Java link behind How it works opens the exact revision used for the build.
 
-[The adapter](engine/Machine.java.in) supplies USD accounts, in-memory repositories, saved refusals, comparable local IDs and sequential receipt numbers. Two wallets, Closed account and Locks have two callers. The other experiments have one. Statement pages orders Checking's rows newest first in JavaScript; [the build](engine/prepare.mjs) stops if the history query's order or paging changes. Cached total models the summary's Redis entry in JavaScript; [the build](engine/cache-guard.mjs) reads its lifetime from RedisConfig. Closed account also compiles `deactivateAccount` from AccountService. Timed out models the gateway's circuit breaker and time limit in JavaScript. Signed out compiles `login`, `refreshToken` and `logout` from AuthService with numbered tokens and [a clock the timeline sets](engine/auth/Instant.java). Power cut runs each transfer on a copy and [keeps only the writes that were saved](engine/Power.java). Locks [runs a transfer again from its start](engine/Crossing.java) for each step, with what it had already read, up to the next step. Second thoughts compiles the assistant's proposal methods and its policy with an in-memory store. Month end compiles analytics-service's monthly methods into [a file of its own](engine/months/Months.java.in). Like the repository, the adapter’s locked lookups skip a closed account. The adapter prefixes keys with a local caller ID. The PostgreSQL tests exercise the service’s actual SHA-256 key scoping. The machine, composer and statement accept 1 to 10 requests of $0.01 to $999.99. Each edit recomputes the sequence. Only Race replays previously timed transfers. Only Agent desk uses recorded model responses. Nothing connects to a bank.
+[The adapter](engine/Machine.java.in) supplies USD accounts, in-memory repositories, saved refusals, comparable local IDs and sequential receipt numbers. Two wallets, Closed account and Locks have two callers. The other experiments have one. Statement pages orders Checking's rows newest first in JavaScript; [the build](engine/prepare.mjs) stops if the history query's order or paging changes. Cached total models the summary's Redis entry in JavaScript; [the build](engine/cache-guard.mjs) reads its lifetime from RedisConfig. Closed account also compiles `deactivateAccount` from AccountService. Timed out models the gateway's circuit breaker and time limit in JavaScript. Signed out compiles `login`, `refreshToken` and `logout` from AuthService with numbered tokens and [a clock the timeline sets](engine/auth/Instant.java). Power cut runs each transfer on a copy and [keeps only the writes that were saved](engine/Power.java). Locks [runs a transfer again from its start](engine/Crossing.java) for each step, with what it had already read, up to the next step. Second thoughts compiles the assistant's proposal methods and its policy with an in-memory store. Fib compiles the assistant's receipt check with [IDs of its own](engine/UUID.java). Month end compiles analytics-service's monthly methods into [a file of its own](engine/months/Months.java.in). Like the repository, the adapter’s locked lookups skip a closed account. The adapter prefixes keys with a local caller ID. The PostgreSQL tests exercise the service’s actual SHA-256 key scoping. The machine, composer and statement accept 1 to 10 requests of $0.01 to $999.99. Each edit recomputes the sequence. Only Race replays previously timed transfers. Only Agent desk uses recorded model responses. Nothing connects to a bank.
 
 Local edits run one request at a time, except in Locks, where two payments take turns step by step. [The PostgreSQL tests](../backend/transaction-service/src/test/java/com/financeflow/transaction/service/TransferIdempotencyPostgresTest.java) cover concurrent retries and key isolation. This app's [comparison suite](tests/fixtures.mjs) exports observed runs from the browser engine and executes them with the original Spring service against PostgreSQL in a temporary copy.
 

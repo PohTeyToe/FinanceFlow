@@ -287,6 +287,12 @@ public class Machine {
         return Offers.run(m, amount, topUp, limit, ttlSeconds, tape);
     }
 
+    // Fib: the visitor writes the assistant's answer and FinanceFlow checks its receipts.
+    @JSExport
+    public static String receiptCheck(String message, String looked, String first, String second) {
+        return Answers.run(message, looked, first, second);
+    }
+
     // Month end has its own compiled file, so the page loads java.time only when it's needed.
     static Machine cafe(int openingCents) {
         Machine m = new Machine(openingCents, Layout.PAIR);
