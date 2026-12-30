@@ -70,7 +70,7 @@ test('every short answer keeps its receipts, words and link consistent', () => {
   const lines = ['c6000','c1600','x90000','b2500'].flatMap(claim => [...'cbfn'].map(shows => claim+shows)), titles = new Set()
   for (const looked of ['0','c','cbt']) for (const a of lines) for (const b of ['', ...lines]) {
     const draft = [a, b].filter(Boolean).join('.')
-    for (const code of [looked+','+draft, looked+','+draft+',x90000n', looked+','+draft+',c6000c']) {
+    for (const code of [looked+','+draft, looked+','+draft+',x90000n', looked+','+draft+',c6000c', looked+','+draft+',c6000n']) {
       const r = run(code), last = r.settings.drafts.at(-1)
       assert.equal(tellFib(readFib(r.path.slice(4))).path, r.path)
       assert.equal(r.rounds, r.settings.drafts.length)
