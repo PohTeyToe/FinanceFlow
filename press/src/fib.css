@@ -89,7 +89,7 @@
   .fib-ai { gap:12px }
   .fib-looked button { min-height:52px; padding:5px 10px; font-size:14px }
   .fib-looked b { font-size:20px }
-  .fib-draft li { padding:8px 9px }
+  .fib-draft li, .fib-draft li:has(.fib-drop) { padding:8px 9px }
   .fib-words { font-size:16px; gap:4px 5px }
   .fib-draft .money { padding:0 7px; font-size:17px }
   .fib-draft select { font-size:15px; padding:0 2px }
