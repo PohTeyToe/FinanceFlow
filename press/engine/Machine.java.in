@@ -29,6 +29,7 @@ public class Machine {
     private final Machine log = this;
     private Power power; // Power cut only: notes each write
     private Crossing crossing; // Locks only: stops a transfer before each step
+    private Taps taps; // Parts only: takes out what stops a double payment
 
     private enum Layout { PAIR, RETRY, SPENDING, CLOSING }
 
@@ -66,7 +67,7 @@ public class Machine {
     }
 
     private Optional<Transaction> findByIdempotencyKey(String key) {
-        return Optional.ofNullable(keys.get(key));
+        return taps != null && !taps.finds() ? Optional.empty() : Optional.ofNullable(keys.get(key));
     }
 
     private Optional<Account> findByIdAndUserIdWithLock(UUID id, UUID userId) {
@@ -92,7 +93,7 @@ public class Machine {
         }
     }
 
-    // Requests run one at a time here, so there is never anyone to wait for.
+    // Requests run one at a time here, so there is never anyone to wait for. Parts works out who would have.
     private void lockRequest(long key) {}
     private String generateReferenceNumber() { return Integer.toString(++references); }
     private void info(String message, Object... args) {}
@@ -103,6 +104,7 @@ public class Machine {
     }
 
     private Transaction save(Transaction tx) {
+        if (taps != null && tx.getIdempotencyKey() != null) taps.insert(keys.containsKey(tx.getIdempotencyKey()));
         tx.setId(new UUID(0, rows.size() + 1L));
         rows.add(tx);
         if (tx.getIdempotencyKey() != null) keys.put(tx.getIdempotencyKey(), tx);
@@ -334,6 +336,23 @@ public class Machine {
     @JSExport
     public static String cross(int openingCents, int joCents, int samCents, String order, String tape) {
         return Crossing.run(openingCents, joCents, samCents, order, tape);
+    }
+
+    // Parts: Jo pays the Cafe twice under one key, with some of the bank's parts missing.
+    static Machine tapped(Taps taps, int openingCents) {
+        Machine m = cafe(openingCents);
+        m.taps = taps;
+        return m;
+    }
+
+    @JSExport
+    public static String tapTwice(int openingCents, int amount, String out, boolean together) {
+        return Taps.run(openingCents, amount, out, together);
+    }
+
+    // What the app does after an error: ask what became of the payment. It can't move money.
+    String ask(int amount) {
+        return attempt(wallet, till, amount, "A", null, true);
     }
 
     String pay(String entry) {

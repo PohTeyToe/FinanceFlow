@@ -32,6 +32,24 @@ export function buildThing(name, parent) {
       padlock(orange,ink,-.62,.62,.15,.5,-.42)
       padlock(blue,ink,.72,.62,-.1,-.35,.42)
     },
+    parts() {
+      // A payment on a stack of three, with the middle one half out.
+      const stack = group(root,-.12,0,0)
+      stack.rotation.y = .5
+      block(stack,copper,0,.09,0,2.1,.18,1.5,.06)
+      block(stack,orange,0,.46,0,1.8,.56,1.2,.1)
+      const loose = group(stack,.72,1.04,.12)
+      loose.rotation.y = -.16
+      block(loose,blue,0,0,0,1.8,.56,1.2,.1)
+      drum(loose,steel,.98,0,0,.12,.2,'x')
+      const top = group(stack,-.04,1.62,0)
+      top.rotation.z = -.05
+      block(top,orange,0,0,0,1.8,.56,1.2,.1)
+      const note = group(top,-.1,.62,0)
+      note.rotation.set(-.12,.12,.05)
+      block(note,mint,0,0,0,1.25,.72,.08,.02)
+      print(note,paper(320,184,ctx => text(ctx,'$60',160,98,118,'#0b5b3d')),0,0,.045,1.25,.72)
+    },
     compare() {
       const pig = group(root,0,1.05,0)
       pig.rotation.y = .55
@@ -205,4 +223,4 @@ export function buildThing(name, parent) {
   make[name]()
   return root
 }
-export const things = ['power','locks','compare','receipts','wallets','gateway','fib','confirm','session','month','spending','retry','closed','pages','cache']
+export const things = ['power','locks','parts','compare','receipts','wallets','gateway','fib','confirm','session','month','spending','retry','closed','pages','cache']

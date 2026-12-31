@@ -158,6 +158,7 @@ test('a run FinanceFlow would never make says so with the settings closed', asyn
     ['power', 'After the save', 'No retry key', 'FinanceFlow’s app always sends a key.'],
     ['locks', 'Taking turns', 'Stuck', 'until December 14, 2026.'],
     ['locks', 'Taking turns', 'No locks', 'FinanceFlow never does this.'],
+    ['parts', 'All three', 'Two out', 'FinanceFlow has all three parts.'],
     ['gateway', 'Slow bank', 'Paid twice', 'had no retry key before December 25, 2026.'],
     ['session', 'Lost phone', 'Old app', 'FinanceFlow’s old app.']
   ]) {
@@ -165,7 +166,8 @@ test('a run FinanceFlow would never make says so with the settings closed', asyn
     await page.goto('/#'+view)
     await page.getByRole('button', { name:'Just show me' }).click()
     const shown = page.locator('#'+view+'-stage .not-today'), example = name => page.locator('#'+view+'-stage .examples').getByRole('button', { name, exact:true })
-    await expect(shown).toBeHidden()
+    // Parts opens on a bank with two parts out.
+    await expect(shown).toBeVisible({ visible:view === 'parts' })
     await example(odd).click()
     await expect(page.locator('#'+view+'-stage .more')).not.toHaveAttribute('open')
     await expect(shown).toBeVisible()

@@ -53,7 +53,10 @@ locks_suite() {
   cp -R ../backend/transaction-service/{pom.xml,src} "$service/"
   node tests/locks-postgres.mjs > "$service/src/test/java/com/financeflow/transaction/service/PressLocksPostgresTest.java"
   mvn -B -ntp -f "$service/pom.xml" -Dtest=PressLocksPostgresTest -Djunit.jupiter.execution.parallel.enabled=true \
-    -Djunit.jupiter.execution.parallel.config.strategy=fixed -Djunit.jupiter.execution.parallel.config.fixed.parallelism=6 test
+    -Djunit.jupiter.execution.parallel.config.strategy=fixed -Djunit.jupiter.execution.parallel.config.fixed.parallelism=6 test || return
+  # Parts: every way to take the bank apart. It waits for Locks, because one more suite at once would slow down the ones that run in real time.
+  node tests/parts-postgres.mjs > "$service/src/test/java/com/financeflow/transaction/service/PressPartsPostgresTest.java"
+  mvn -B -ntp -f "$service/pom.xml" -Dtest=PressPartsPostgresTest test
 }
 locks_suite > "$tmp/locks.log" 2>&1 & locks=$!
 # Signed out: the same sign-ins, refreshes and sign-outs against auth-service and PostgreSQL.

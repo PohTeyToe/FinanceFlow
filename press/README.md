@@ -48,6 +48,27 @@ The browser stops the Java transfer before each lock and before it moves the mon
 
 Share the run by link or iframe, or **Save JUnit test** for transaction-service. Each payment runs through the real service on its own thread and PostgreSQL connection and stops at the same steps. After each one the test checks both saved balances, which payment has each account locked, what each payment read and the ledger count. A waiting payment really waits in PostgreSQL, and the test goes on once PostgreSQL has logged that it looked for a deadlock and found none. So the payment that closes the circle is the one that finds it. The test can’t stop at the deadlock itself, only after PostgreSQL has ended it. The release suite replays every order. Place the file in [the transaction service test package](../backend/transaction-service/src/test/java/com/financeflow/transaction/service/) and run `mvn -Dtest=PressLocksPostgresTest test` in `backend/transaction-service` with Java 25 and Docker.
 
+### How many parts must break before I pay twice?
+
+Open [Parts](https://pohteytoe.github.io/FinanceFlow/#parts). Jo taps Pay twice with one retry key. Three things in transaction-service keep that from paying twice. Take any of them out and see where the second tap ends:
+
+- **Wait in line** is [`lockRequest`](../backend/transaction-service/src/main/java/com/financeflow/transaction/repository/TransactionRepository.java). Each request locks its key, so the second tap waits until the first one is saved.
+- **Look for a receipt** is `findByIdempotencyKey`. If the key has paid, the bank returns a copy.
+- **One payment per key** is the `UNIQUE` rule on `idempotency_key` in [the database](../backend/init-db.sql). PostgreSQL refuses a second row with the same key, and the whole payment is undone.
+
+No single missing part makes Jo pay twice. Four examples start you off:
+
+- **All three** is FinanceFlow. The second tap gets a copy.
+- **One out** takes away the line. Both taps can look before there's a receipt, and then the bank starts a second payment. The database refuses it and Jo gets an error.
+- **Two out** takes away the database's rule as well, and Jo pays twice.
+- **Told no** takes away the search and pays $300. The second tap finds only $200 left, so Jo hears there isn't enough money for a payment that went through.
+
+Tap the count to see all 16 ways: every mix of parts, with the taps at once and one after the other. At $60, Jo pays twice in 5 of them. Change the amount under **Change it yourself**.
+
+The browser runs the Java `transfer` for each tap. Without the line it skips the lock, and without the search nothing is found. It can't run two at the same time, so it works out what they would see at the worst moment: without the line, both have looked for a receipt before either is saved. A second tap that looks a moment later finds the receipt and gets a copy, even without the line. Either tap can win, and the page calls the winner the first tap. All three parts go by the retry key, so without one none of them does anything. After an error FinanceFlow's app asks the bank what happened, and that uses the same search. With the search in, it gets the receipt. Without it, the bank answers that the payment was cancelled, although Jo paid. [The build](engine/parts.mjs) stops if one of the three changes, if their order changes, or if FinanceFlow starts to handle a refused row. That catches the likely changes, not every possible one.
+
+Share the run by link or iframe, or **Save JUnit test** for transaction-service. It takes the same parts out of the real service: the lock is never requested, the search comes back empty, or the test drops the `UNIQUE` constraint from its own database and puts it back afterwards. Taps at once run on two threads. With the line, the test checks that the second one waits for the lock in PostgreSQL. Without it, it checks that both got past the search before either was saved. Then it compares both receipts field by field, the error PostgreSQL gave, what the bank says when the app asks about it, both balances and the ledger count. The release suite replays all 16 ways. Place the file in [the transaction service test package](../backend/transaction-service/src/test/java/com/financeflow/transaction/service/) and run `mvn -Dtest=PressPartsPostgresTest test` in `backend/transaction-service` with Java 25 and Docker.
+
 ### What does a retry key protect?
 
 Open [Compare retries](https://pohteytoe.github.io/FinanceFlow/#compare). Three separate wallets start at $500 each. Send the same $200 request twice. With key A each wallet moves once: the transfer and the withdrawal leave $300, and the deposit makes $700. The second answer is a copy of the first receipt. All three [endpoints](../backend/transaction-service/src/main/java/com/financeflow/transaction/controller/TransactionController.java) take a key, and [the app](../frontend/src/services/unansweredTransactions.ts) sends one with every payment.

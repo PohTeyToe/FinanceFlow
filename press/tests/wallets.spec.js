@@ -6,8 +6,8 @@ test('move the incoming payment, compare receipts and replay a shared run', asyn
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
   await page.emulateMedia({ reducedMotion:'reduce' })
-  await page.goto('/')
-  await page.getByRole('link',{ name:/^Wallets/ }).click()
+  await page.goto('/#parts/ra30000')
+  await page.getByRole('link',{ name:'Can a payment that got a no go through later?' }).click()
   await showRun(page)
   const heading = page.locator('#jo-paid')
   const receipt = page.locator('.wallet-board tbody td:first-of-type')

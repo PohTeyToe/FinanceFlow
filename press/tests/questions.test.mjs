@@ -5,6 +5,7 @@ import { shelf } from '../src/shelf.js'
 import { dollars } from '../src/tape.js'
 import { powerCuts, readPower } from '../src/power.js'
 import { crossing, everyOrder, readLocks, steps } from '../src/locks.js'
+import { everyBuild, readParts, tapPay } from '../src/parts.js'
 import { compareOperations, readComparison } from '../src/compare.js'
 import { checkReceipt, readReceipts } from '../src/receipts.js'
 import { readWallets, twoWallets } from '../src/wallets.js'
@@ -34,6 +35,15 @@ const settled = {
     assert.ok(run.finished && moments.some(m => m.event === 'w'))
     // Not just in this run. In no order do they get stuck.
     return { path:run.path, answer:yes(everyOrder(settings).some(other => other.stuck)) }
+  },
+  parts(code) {
+    const run = tapPay(readParts(code)), { out, together } = run.settings
+    // The line and the database's rule are the two that are out, and both taps come at once.
+    assert.deepEqual([out, together, run.payments], ['lk', true, 2])
+    // Not just in this run. No bank with one part out pays twice, and not every bank with two out does.
+    const twice = everyBuild(6000).filter(other => other.payments > 1).map(other => other.settings.out)
+    assert.ok(!twice.includes('lr') && everyBuild(6000).some(other => other.settings.out === 'lr'))
+    return { path:run.path, answer:[,'One','Two','Three'][Math.min(...twice.map(gone => gone.length))] }
   },
   compare(code) {
     const runs = compareOperations(readComparison(code)), names = { transfer:'Transfer', withdraw:'Withdrawal', deposit:'Deposit' }

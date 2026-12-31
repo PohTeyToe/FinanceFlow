@@ -9,6 +9,7 @@ import { prepareOffers } from './offers.mjs'
 import { prepareMonths } from './months.mjs'
 import { preparePower } from './power.mjs'
 import { prepareLocks } from './locks.mjs'
+import { prepareParts } from './parts.mjs'
 import { prepareAnswers } from './fib.mjs'
 import { gatewayLimits } from './gateway.mjs'
 import { gatewayFiles } from './gateway-files.mjs'
@@ -90,6 +91,7 @@ prepareOffers(output)
 prepareMonths(output)
 preparePower(output)
 prepareLocks(output)
+prepareParts(output)
 prepareAnswers(output)
 // Use analytics' actual native query on the paired rows created by the downloaded test.
 const repository = 'backend/analytics-service/src/main/java/com/financeflow/analytics/repository/TransactionRepository.java'
