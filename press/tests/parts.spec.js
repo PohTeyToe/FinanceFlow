@@ -20,7 +20,7 @@ test('take the bank apart until Jo pays twice, and take the run away', async ({ 
   await expect(page).toHaveURL(/#parts\/lkt6000$/)
   await expect(page.locator('#thing')).toContainText('You said One')
   const { title, reason, said, taps, sums, note, part, tiles, button } = look(page)
-  await expect(title).toHaveText('Two, if they’re the right two.')
+  await expect(title).toHaveText('Two, the right two.')
   await expect(taps).toHaveText(['Paid $60','Paid $60'])
   await expect(sums).toHaveText(['$380','$120'])
   await expect(note).toHaveText('FinanceFlow has all three parts.')
@@ -118,6 +118,37 @@ test('the taps fall when someone touches the bank, and never on their own', asyn
   const [first, second, rule] = await Promise.all([taps.first(), taps.last(), part(/One payment per key/)].map(e => e.boundingBox()))
   expect(second.y + second.height).toBeLessThanOrEqual(rule.y)
   expect(first.y).toBeGreaterThanOrEqual(rule.y + rule.height)
+})
+
+// Someone who comes from the question sees the warning at once, and the part stays under the finger.
+for (const [width, height] of [[1440, 900], [1366, 768], [390, 844], [360, 844]]) test('the answer fits at '+width+' by '+height+' and holds still', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion:'reduce' })
+  await page.setViewportSize({ width, height })
+  await page.goto('/#parts')
+  await showMe(page)
+  const { note, part, sums } = look(page), rule = part(/One payment per key/)
+  await expect(note).toBeInViewport({ ratio:1 })
+  await expect(sums.last()).toBeInViewport({ ratio:1 })
+  await page.waitForTimeout(600)
+  const { x, y, width:w, height:h } = await rule.boundingBox(), spot = [x + w - 40, y + h / 2]
+  await page.mouse.click(...spot)
+  await expect(page).toHaveURL(/#parts\/lt6000$/)
+  expect((await rule.boundingBox()).y).toBeCloseTo(y, 0)
+  await page.mouse.click(...spot)
+  await expect(page).toHaveURL(/#parts\/lkt6000$/)
+  expect((await rule.boundingBox()).y).toBeCloseTo(y, 0)
+})
+
+test('the board keeps up when the browser refuses a new link', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion:'reduce' })
+  await page.goto('/#parts/0t6000')
+  const { title, part } = look(page)
+  await page.evaluate(() => { history.replaceState = () => { throw new DOMException('Too many', 'SecurityError') } })
+  await part(/Wait in line/).click()
+  await part(/One payment per key/).click()
+  await expect(title).toHaveText('Jo paid twice.')
+  await page.locator('#share').click()
+  await expect(page.locator('#url')).toHaveValue(/#parts\/lkt6000$/)
 })
 
 test('a payment that got a no leads on to Wallets', async ({ page }) => {

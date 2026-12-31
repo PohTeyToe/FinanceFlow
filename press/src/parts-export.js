@@ -4,11 +4,12 @@ import { OPENING } from './tape.js'
 // Parts for real: two taps through Spring on PostgreSQL, with the same parts missing.
 export function partsJunit(runs, revision) {
   if (!/^[0-9a-f]{40}$/.test(revision)) throw Error('Missing source revision')
-  const cases = runs.map(({ settings:{ out, together, amount }, taps:[first, second], wallet, till, path }, i) => `    // ${path}
+  const cases = runs.map(({ settings:{ out, together, amount }, taps:[first, second], asked, wallet, till, path }, i) => `    // ${path}
     @Test
     void run${i + 1}() throws Exception {
         open("${out}", ${amount});
-        ${together ? 'atOnce' : 'inTurn'}("${second.status}", ${first.receiptBalance}, ${second.receiptBalance}, new Bank(${wallet}, ${till}, ${second.rows}));
+        ${together ? 'atOnce' : 'inTurn'}("${second.status}", ${first.receiptBalance}, ${second.receiptBalance}, new Bank(${wallet}, ${till}, ${second.rows}));${asked ? `
+        ask(${asked === 'repeat'});` : ''}
     }`)
   return `package com.financeflow.transaction.service;
 
@@ -46,6 +47,7 @@ import com.financeflow.transaction.exception.GlobalExceptionHandler;
 import com.financeflow.transaction.exception.MoneyRefusedException;
 import com.financeflow.transaction.model.Account;
 import com.financeflow.transaction.model.AccountType;
+import com.financeflow.transaction.model.MoneyMove;
 import com.financeflow.transaction.model.TransactionStatus;
 import com.financeflow.transaction.model.TransactionType;
 import com.financeflow.transaction.repository.AccountRepository;
@@ -194,6 +196,20 @@ class PressPartsPostgresTest extends PostgresIntegrationTest {
         boolean swapped = out.contains("l") && (!(taps[0].reply instanceof TransactionDto receipt)
                 || taps[1].reply instanceof TransactionDto other && other.getBalanceAfter().compareTo(receipt.getBalanceAfter()) > 0);
         check(taps[swapped ? 1 : 0].reply, taps[swapped ? 0 : 1].reply, status, firstBalance, secondBalance, expected);
+    }
+
+    /** After an error the app asks what became of the payment. That needs the search too, and never moves money. */
+    private void ask(boolean found) throws SQLException {
+        var before = bank();
+        Object answer;
+        try {
+            answer = service.settle(new MoneyMove(TransactionType.TRANSFER_OUT, jo, cafe, request.getAmount(), null, null), owner, "A");
+        } catch (Exception problem) {
+            answer = problem;
+        }
+        if (found) receipt(answer, before.jo());
+        else assertThat((Throwable) answer).isInstanceOf(MoneyRefusedException.class).hasMessageContaining("Cancelled before it was made");
+        assertThat(bank()).isEqualTo(before);
     }
 
     private void tap(Tap tap) {

@@ -350,6 +350,11 @@ public class Machine {
         return Taps.run(openingCents, amount, out, together);
     }
 
+    // What the app does after an error: ask what became of the payment. It can't move money.
+    String ask(int amount) {
+        return attempt(wallet, till, amount, "A", null, true);
+    }
+
     String pay(String entry) {
         return attempt(wallet, till, Integer.parseInt(entry.substring(1)), entry.startsWith("_") ? null : entry.substring(0, 1), null);
     }

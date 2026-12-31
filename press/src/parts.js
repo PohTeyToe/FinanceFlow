@@ -20,10 +20,12 @@ export function readParts(code = '') {
 const ends = { repeat:'r', error:'k', short:'money', paid:'paid' }
 export function tapPay({ out, together, amount }) {
   if (!/^l?r?k?$/.test(out) || !Number.isInteger(amount) || amount < 1 || amount > OPENING) throw RangeError('Invalid run')
-  const taps = readEvents(tapTwice(OPENING, amount, out, together), [{ amount, key:'A' }, { amount, key:'A' }])
-    .map(tap => ({ ...tap, end:ends[tap.status] }))
+  const lines = tapTwice(OPENING, amount, out, together).split(';'), pay = { amount, key:'A' }
+  const taps = readEvents(lines.slice(0, 2).join(';'), [pay, pay]).map(tap => ({ ...tap, end:ends[tap.status] }))
+  // After an error the app asks what became of the payment. The bank answers with the parts it has left.
+  const asked = lines[2] ? readEvents(lines[2], [pay])[0].status : null
   const { wallet, till } = taps[1]
-  return { settings:{ out, together, amount }, taps, wallet, till, payments:taps.filter(tap => tap.status === 'paid').length,
+  return { settings:{ out, together, amount }, taps, asked, wallet, till, payments:taps.filter(tap => tap.status === 'paid').length,
     path:'parts/'+(out || '0')+(together ? 't' : 'a')+amount }
 }
 

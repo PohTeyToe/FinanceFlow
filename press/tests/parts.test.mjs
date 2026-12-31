@@ -55,6 +55,12 @@ test('every run adds up, opens from its link and says only what happened', () =>
   }
 })
 
+test('after an error, asking only finds the payment while the search is in', () => {
+  for (const amount of [1, 6000, 25000]) for (const { settings:{ out }, taps:[, tap], asked, path } of everyBuild(amount))
+    assert.equal(asked, tap.status !== 'error' ? null : out.includes('r') ? 'cancelled' : 'repeat', path)
+  assert.deepEqual(everyBuild(6000).filter(run => run.asked === 'cancelled').map(run => run.path.slice(6)), ['rt6000', 'lrt6000', 'ra6000', 'lra6000'])
+})
+
 test('invalid links fall back to the first example', () => {
   for (const code of ['', 't6000', '0x6000', 'klt6000', 'llt6000', '0lt6000', 'lt0', 'lt50001', 'lt060', 'lt6000,1'])
     assert.equal(play(code).path, 'parts/'+EXAMPLES['All three'], code)

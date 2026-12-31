@@ -53,7 +53,7 @@ export function renderParts(code, { share, java }) {
         ${how(`<p>Jo starts at ${dollars(OPENING)}. Both taps carry the same retry key. Without a key none of the three parts does anything.</p>
           <p>The browser runs the Java transfer for each tap. Taking out the line skips its lock on the key, and taking out the search makes it come back empty. The last part is a <a href="${file('init-db.sql')}" target="_blank" rel="noopener">UNIQUE rule</a> on the key in PostgreSQL. When it refuses a row, the whole payment is undone.</p>
           <p>At once is the worst timing: without the line, both taps have looked for a receipt before either is saved. If the second one looks a moment later, it finds the receipt and gets a copy. Either tap can win. Here it’s the first.</p>
-          <p>After an error, FinanceFlow’s app asks the bank what happened and doesn’t send the payment again.</p>`, `<a href="${java}" target="_blank" rel="noopener">Java transfer</a>
+          <p>After an error, FinanceFlow’s app asks the bank what happened, and that uses the same search. With the search in, it gets the receipt. Without it, the bank says the payment was cancelled, although Jo paid.</p>`, `<a href="${java}" target="_blank" rel="noopener">Java transfer</a>
           <button id="parts-test">Save JUnit test</button>`)}
       </section>
     </div>`
@@ -89,10 +89,7 @@ export function renderParts(code, { share, java }) {
     // With a bad amount the board shows the last valid run and takes no taps.
     $('#share').disabled = $('#parts-test').disabled = $('.parts-board').inert = invalid
     for (const group of document.querySelectorAll('.parts-ways')) group.inert = invalid
-    if (!invalid) {
-      run = tapPay(settings)
-      history.replaceState(null, '', '#'+run.path)
-    }
+    if (!invalid) run = tapPay(settings)
     const { out, together } = run.settings, told = invalid ? { title:'Check the amount.', reason:'Showing the last valid run.' } : story(run)
     write($('#parts-title'), told.title)
     write($('#parts-reason'), told.reason)
@@ -117,6 +114,8 @@ export function renderParts(code, { share, java }) {
     notToday('parts', out && 'FinanceFlow has all three parts.')
     ways()
     if (moves && !invalid) fall()
+    // Safari refuses more than 100 of these in 10 seconds. By now the board shows the run, and Share has its link.
+    if (!invalid) try { history.replaceState(null, '', '#'+run.path) } catch {}
   }
 
   // Every bank there is. One tap opens it.

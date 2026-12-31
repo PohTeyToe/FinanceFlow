@@ -75,6 +75,17 @@
 #parts-stage .buttons a { font-size:14px; font-weight:700; padding:8px 0 }
 #parts-stage .buttons button { min-height:44px }
 
+/* A small laptop still shows the whole board. */
+@media (min-width:781px) and (max-height:830px) {
+  #parts-stage { padding-top:14px }
+  #parts-title { margin-top:0; font-size:clamp(36px,4.4vw,64px) }
+  .parts-board { margin-top:8px; padding:12px 20px }
+  .parts-drop { margin-top:6px; grid-template-rows:26px auto 42px auto 42px auto 42px; background-position-y:28px }
+  .parts-drop [data-part] { min-height:54px; padding-block:4px }
+  .tap { height:34px }
+  .parts-sum { margin-top:4px; padding-top:4px }
+  .parts-board .not-today { margin-top:4px }
+}
 @media (max-width:1180px) { #parts-reason { min-height:4.02em } }
 @media (max-width:1000px) {
   #parts-title { font-size:4.6vw }

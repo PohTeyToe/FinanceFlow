@@ -13,6 +13,7 @@ class Taps {
 
     private final String out;
     private final boolean together;
+    private boolean asking;
 
     private Taps(String out, boolean together) {
         this.out = out;
@@ -21,10 +22,10 @@ class Taps {
 
     /**
      * Whether the search can find a saved receipt. Without the lock, two taps at once have both searched
-     * before either of them has saved.
+     * before either of them has saved. The app only asks afterwards.
      */
     boolean finds() {
-        return !out.contains("r") && !(together && out.contains("l"));
+        return !out.contains("r") && (asking || !(together && out.contains("l")));
     }
 
     void insert(boolean keyTaken) {
@@ -32,7 +33,8 @@ class Taps {
     }
 
     static String run(int openingCents, int amount, String out, boolean together) {
-        Machine bank = Machine.tapped(new Taps(out, together), openingCents);
+        Taps taps = new Taps(out, together);
+        Machine bank = Machine.tapped(taps, openingCents);
         StringBuilder output = new StringBuilder();
         for (int i = 0; i < 2; i++) {
             if (i > 0) output.append(";");
@@ -46,6 +48,8 @@ class Taps {
                 bank.till.setBalance(till);
                 output.append("error,0,").append(Machine.cents(wallet)).append(",").append(Machine.cents(till))
                         .append(",").append(bank.rows.size()).append(",");
+                taps.asking = true;
+                output.append(";").append(bank.ask(amount));
             }
         }
         return output.toString();
