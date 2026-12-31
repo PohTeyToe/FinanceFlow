@@ -41,19 +41,19 @@
 .parts-drop .gone :is(b,span) { justify-self:start; padding-right:8px; background:var(--ink) }
 .parts-drop .gone i { background:var(--sun); color:var(--ink) }
 .parts-drop .gone:hover i { background:#ffe695 }
-.tap {
+.parts-tap {
   position:relative; z-index:1; grid-column:1; grid-row:7; align-self:center; justify-self:center; height:38px; padding:0 16px; border-radius:7px; white-space:nowrap;
   display:grid; place-content:center; background:#8de3ab; color:#0b3b28; font-size:18px; font-weight:850; letter-spacing:-.045em
 }
-.tap + .tap { grid-column:2 }
-.tap[data-end=r] { grid-row:3 }
-.tap[data-end=money] { grid-row:5 }
-.tap[data-end=k] { grid-row:5 }
-.tap[data-kind=repeat] { background:var(--sheet); color:var(--ink) }
-.tap:is([data-kind=error],[data-kind=short]) { background:#ffc9b8; color:#7c1f08 }
-.tap[data-kind=again] { background:var(--sun); color:var(--ink) }
-.tap.falling { background:var(--sheet); color:transparent }
-.tap.falling::after { content:'Pay'; position:absolute; inset:0; display:grid; place-content:center; color:var(--ink) }
+.parts-tap + .parts-tap { grid-column:2 }
+.parts-tap[data-end=r] { grid-row:3 }
+.parts-tap[data-end=money] { grid-row:5 }
+.parts-tap[data-end=k] { grid-row:5 }
+.parts-tap[data-kind=repeat] { background:var(--sheet); color:var(--ink) }
+.parts-tap:is([data-kind=error],[data-kind=short]) { background:#ffc9b8; color:#7c1f08 }
+.parts-tap[data-kind=again] { background:var(--sun); color:var(--ink) }
+.parts-tap.falling { background:var(--sheet); color:transparent }
+.parts-tap.falling::after { content:'Pay'; position:absolute; inset:0; display:grid; place-content:center; color:var(--ink) }
 .parts-sum { display:flex; justify-content:center; gap:clamp(20px,4vw,64px); margin-top:10px; padding-top:10px; border-top:2px solid #fffdf338; font-size:20px; font-weight:750; letter-spacing:-.04em }
 .parts-sum b { margin-left:5px; padding:0 8px 2px; border-radius:8px; font-size:clamp(28px,2.6vw,40px); line-height:1.15; font-weight:850; letter-spacing:-.065em }
 .parts-sum.is-off span + span b { background:var(--sun); color:var(--ink) }
@@ -82,7 +82,7 @@
   .parts-board { margin-top:8px; padding:12px 20px }
   .parts-drop { margin-top:6px; grid-template-rows:26px auto 42px auto 42px auto 42px; background-position-y:28px }
   .parts-drop [data-part] { min-height:54px; padding-block:4px }
-  .tap { height:34px }
+  .parts-tap { height:34px }
   .parts-sum { margin-top:4px; padding-top:4px }
   .parts-board .not-today { margin-top:4px }
 }
@@ -90,7 +90,7 @@
 @media (max-width:1000px) {
   #parts-title { font-size:4.6vw }
   #parts-stage { grid-template-columns:minmax(0,1fr) 320px; gap:2.4vw }
-  .tap { padding:0 11px; font-size:16px }
+  .parts-tap { padding:0 11px; font-size:16px }
   .parts-taps { flex-wrap:wrap; gap:6px }
   .parts-taps div { flex:1 }
   .parts-taps button { flex:1; padding:0 8px; white-space:nowrap }
@@ -109,7 +109,7 @@
   .parts-drop b { font-size:18px }
   .parts-drop span { font-size:14px }
   .parts-drop i { min-width:78px; padding:8px; font-size:14px }
-  .tap { height:34px; padding:0 10px; font-size:15px }
+  .parts-tap { height:34px; padding:0 10px; font-size:15px }
   .parts-sum { font-size:15px; margin-top:4px; padding-top:6px }
   .parts-sum b { font-size:25px }
   .parts-board .not-today { margin-top:6px; font-size:14px; line-height:1.2 }
@@ -118,5 +118,5 @@
   .parts-taps p { max-width:5.2em }
   .parts-drop b { font-size:16px }
   .parts-drop span { font-size:12.5px }
-  .tap { font-size:13.5px; padding:0 7px }
+  .parts-tap { font-size:13.5px; padding:0 7px }
 }

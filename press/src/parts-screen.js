@@ -33,7 +33,7 @@ export function renderParts(code, { share, java }) {
         <div class="parts-drop">
           <p>First tap</p><p>Second tap</p>
           ${Object.entries(PARTS).map(([part, { name, does }]) => `<button data-part="${part}"><b>${name}</b><span>${does}</span><i></i></button>`).join('')}
-          <div class="tap"></div><div class="tap"></div>
+          <div class="parts-tap"></div><div class="parts-tap"></div>
         </div>
         <p class="parts-sum"><span>Jo has <b></b></span><span>Cafe has <b></b></span></p>
         <p class="not-today" hidden></p>
@@ -57,7 +57,7 @@ export function renderParts(code, { share, java }) {
           <button id="parts-test">Save JUnit test</button>`)}
       </section>
     </div>`
-  const amount = $('#parts-amount'), drop = $('.parts-drop'), gates = [...drop.querySelectorAll('[data-part]')], taps = [...drop.querySelectorAll('.tap')]
+  const amount = $('#parts-amount'), drop = $('.parts-drop'), gates = [...drop.querySelectorAll('[data-part]')], taps = [...drop.querySelectorAll('.parts-tap')]
   const times = [...document.querySelectorAll('.parts-taps button')]
   const write = (element, text) => { if (element.textContent !== text) element.textContent = text }
   const fill = () => { amount.value = dollars(settings.amount).slice(1) }

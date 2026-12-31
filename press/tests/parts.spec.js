@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises'
 
 const look = page => ({
   title:page.locator('#parts-title'), reason:page.locator('#parts-reason'), said:page.locator('#parts-say'),
-  taps:page.locator('.tap'), sums:page.locator('.parts-sum b'), note:page.locator('#parts-stage .not-today'),
+  taps:page.locator('.parts-tap'), sums:page.locator('.parts-sum b'), note:page.locator('#parts-stage .not-today'),
   part:name => page.locator('.parts-drop').getByRole('button', { name }), tiles:page.locator('.parts-ways button'),
   button:name => page.getByRole('button', { name, exact:true })
 })
@@ -102,7 +102,7 @@ test('take the bank apart until Jo pays twice, and take the run away', async ({ 
 
 test('the taps fall when someone touches the bank, and never on their own', async ({ page }) => {
   await page.goto('/#parts/lkt6000')
-  const { taps, button, part, title } = look(page), moving = () => page.evaluate(() => document.querySelectorAll('.tap.falling').length)
+  const { taps, button, part, title } = look(page), moving = () => page.evaluate(() => document.querySelectorAll('.parts-tap.falling').length)
   await expect(title).toHaveText('Jo paid twice.')
   expect(await moving()).toBe(0)
   await button('At once').click()
@@ -112,7 +112,7 @@ test('the taps fall when someone touches the bank, and never on their own', asyn
   await part(/One payment per key/).click()
   expect(await moving()).toBe(2)
   await expect.poll(moving, { timeout:5000 }).toBe(0)
-  expect(await page.evaluate(() => document.querySelectorAll('.tap')[1].getAnimations().length)).toBe(0)
+  expect(await page.evaluate(() => document.querySelectorAll('.parts-tap')[1].getAnimations().length)).toBe(0)
   await expect(taps).toHaveText(['Paid $60','Error'])
   // The part that stopped the second tap is right under it. The first one is past all three.
   const [first, second, rule] = await Promise.all([taps.first(), taps.last(), part(/One payment per key/)].map(e => e.boundingBox()))
@@ -173,12 +173,12 @@ for (const width of [320, 360, 375, 390, 768, 781, 900, 1001, 1181, 1440]) test(
       for (let i = 0; i < tiles; i++) {
         document.querySelectorAll('.parts-ways button')[i].click()
         places.add(Math.round(document.querySelector('.parts-drop').getBoundingClientRect().top + scrollY))
-        for (const e of document.querySelectorAll('.parts-taps, .parts-taps button, .parts-drop, .parts-drop [data-part], .parts-drop i, .tap, .parts-sum, .parts-ways button')) {
+        for (const e of document.querySelectorAll('.parts-taps, .parts-taps button, .parts-drop, .parts-drop [data-part], .parts-drop i, .parts-tap, .parts-sum, .parts-ways button')) {
           const box = e.getBoundingClientRect()
           if (box.width && (e.scrollWidth > e.clientWidth + 1 || [...e.children].some(part => part.getBoundingClientRect().right > box.right + 1))) clipped.push(e.textContent.trim())
         }
         // Two taps next to each other never touch, and a tap never covers a part.
-        const [a, b] = [...document.querySelectorAll('.tap')].map(tap => tap.getBoundingClientRect())
+        const [a, b] = [...document.querySelectorAll('.parts-tap')].map(tap => tap.getBoundingClientRect())
         if (a.right > b.left) clipped.push('taps touch')
         for (const gate of document.querySelectorAll('.parts-drop [data-part]')) for (const tap of [a, b]) {
           const box = gate.getBoundingClientRect()

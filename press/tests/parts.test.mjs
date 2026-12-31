@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { EXAMPLES, PARTS, builds, everyBuild, readParts, story, tally, tapPay } from '../src/parts.js'
 import { checkParts } from '../engine/parts.mjs'
 import { powerFiles } from '../engine/power.mjs'
@@ -88,4 +89,12 @@ test('the build stops when one of the three parts changes', () => {
     { ...files, schema:files.schema+'\nALTER TABLE transactions DROP CONSTRAINT transactions_idempotency_key_key;' }
   ].entries()) assert.throws(() => checkParts(changed), /Review the Parts model/, 'change '+i)
   checkParts({ ...files, schema:files.schema+'\n-- ALTER TABLE transactions comes later' })
+})
+
+// Every stylesheet loads at once, so a bare class here would restyle another experiment that uses the same name.
+test('the Parts styles touch nothing but Parts', () => {
+  const css = readFileSync(new URL('../src/parts.css', import.meta.url), 'utf8').replace(/\/\*[^]*?\*\//g, '')
+  const selectors = [...css.matchAll(/([^{}]+)\{/g)].map(found => found[1].trim()).filter(selector => !selector.startsWith('@'))
+  assert.ok(selectors.length > 50)
+  for (const selector of selectors.flatMap(list => list.split(/,(?![^(]*\))/))) assert.match(selector, /^\s*[#.]parts-/)
 })
