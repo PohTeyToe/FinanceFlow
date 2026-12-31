@@ -52,7 +52,7 @@ export function renderParts(code, { share, java }) {
         <p id="parts-error" class="error" hidden>Enter $0.01 to ${dollars(OPENING)} with up to two decimals.</p>`)}
         ${how(`<p>Jo starts at ${dollars(OPENING)}. Both taps carry the same retry key. Without a key none of the three parts does anything.</p>
           <p>The browser runs the Java transfer for each tap. Taking out the line skips its lock on the key, and taking out the search makes it come back empty. The last part is a <a href="${file('init-db.sql')}" target="_blank" rel="noopener">UNIQUE rule</a> on the key in PostgreSQL. When it refuses a row, the whole payment is undone.</p>
-          <p>At once means both taps are at the bank before either is saved. Without the line, either one can win. Here it’s the first.</p>
+          <p>At once is the worst timing: without the line, both taps have looked for a receipt before either is saved. If the second one looks a moment later, it finds the receipt and gets a copy. Either tap can win. Here it’s the first.</p>
           <p>After an error, FinanceFlow’s app asks the bank what happened and doesn’t send the payment again.</p>`, `<a href="${java}" target="_blank" rel="noopener">Java transfer</a>
           <button id="parts-test">Save JUnit test</button>`)}
       </section>

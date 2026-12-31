@@ -11,7 +11,7 @@ export const questions = {
     so:'No. They take turns.', why:'Both go for Jo’s account first. Whoever gets it also gets Sam’s, so the other one just waits.' },
   parts:{ ask:'How many parts must break before Jo pays twice?', set:'Jo taps Pay two times with one retry key. The bank has three parts that stop a double payment.',
     answers:['One', 'Two', 'Three'], right:'Two', run:'lkt6000',
-    so:'Two, if they’re the right two.', why:'With no line, both taps look before there’s a receipt. The database was the last part that could say no, and it’s out too.' },
+    so:'Two, if they’re the right two.', why:'With no line, both taps can look before there’s a receipt. The database was the last part that could say no, and it’s out too.' },
   compare:{ ask:'Does any of these move money twice?', set:'Jo sends each of them two times, with the same retry key.',
     answers:['Transfer', 'Withdrawal', 'Deposit', 'None'], right:'None', run:'A20000,2',
     so:'None of them.', why:'The key tells the bank it’s the same request. The second time, Jo just gets the first receipt again.' },

@@ -46,6 +46,8 @@ import com.financeflow.transaction.exception.GlobalExceptionHandler;
 import com.financeflow.transaction.exception.MoneyRefusedException;
 import com.financeflow.transaction.model.Account;
 import com.financeflow.transaction.model.AccountType;
+import com.financeflow.transaction.model.TransactionStatus;
+import com.financeflow.transaction.model.TransactionType;
 import com.financeflow.transaction.repository.AccountRepository;
 import com.financeflow.transaction.repository.TransactionRepository;
 import com.financeflow.transaction.support.PostgresIntegrationTest;
@@ -204,15 +206,16 @@ class PressPartsPostgresTest extends PostgresIntegrationTest {
     }
 
     private void check(Object first, Object second, String status, int firstBalance, Integer secondBalance, Bank expected) throws SQLException {
-        assertThat(first).isInstanceOf(TransactionDto.class);
-        var receipt = (TransactionDto) first;
-        assertThat(receipt.getBalanceAfter()).isEqualByComparingTo(BigDecimal.valueOf(firstBalance, 2));
+        var receipt = receipt(first, firstBalance);
         switch (status) {
             case "repeat", "paid" -> {
-                assertThat(second).isInstanceOf(TransactionDto.class);
-                var other = (TransactionDto) second;
-                assertThat(other.getId().equals(receipt.getId())).as("a copy of the first receipt").isEqualTo(status.equals("repeat"));
-                assertThat(other.getBalanceAfter()).isEqualByComparingTo(BigDecimal.valueOf(secondBalance, 2));
+                var other = receipt(second, secondBalance);
+                if (status.equals("repeat")) {
+                    assertThat(other).as("a copy of the first receipt").usingRecursiveComparison().isEqualTo(receipt);
+                } else {
+                    assertThat(other.getId()).isNotEqualTo(receipt.getId());
+                    assertThat(other.getReferenceNumber()).isNotEqualTo(receipt.getReferenceNumber());
+                }
             }
             case "error" -> {
                 Throwable cause = (Exception) second;
@@ -229,6 +232,19 @@ class PressPartsPostgresTest extends PostgresIntegrationTest {
             default -> throw new IllegalArgumentException(status);
         }
         assertThat(bank()).isEqualTo(expected);
+    }
+
+    /** Everything on a receipt that the page shows or relies on. */
+    private TransactionDto receipt(Object reply, int balance) {
+        assertThat(reply).isInstanceOf(TransactionDto.class);
+        var receipt = (TransactionDto) reply;
+        assertThat(receipt.getAmount()).isEqualByComparingTo(request.getAmount());
+        assertThat(receipt.getBalanceAfter()).isEqualByComparingTo(BigDecimal.valueOf(balance, 2));
+        assertThat(receipt.getTransactionType()).isEqualTo(TransactionType.TRANSFER_OUT);
+        assertThat(receipt.getStatus()).isEqualTo(TransactionStatus.COMPLETED);
+        assertThat(receipt.getAccountId()).isEqualTo(jo);
+        assertThat(receipt.getRecipientAccountId()).isEqualTo(cafe);
+        return receipt;
     }
 
     private static String handler(Object problem) {
