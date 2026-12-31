@@ -79,6 +79,7 @@
 @media (max-width:1000px) {
   #parts-title { font-size:4.6vw }
   #parts-stage { grid-template-columns:minmax(0,1fr) 320px; gap:2.4vw }
+  .tap { padding:0 11px; font-size:16px }
   .parts-taps { flex-wrap:wrap; gap:6px }
   .parts-taps div { flex:1 }
   .parts-taps button { flex:1; padding:0 8px; white-space:nowrap }
