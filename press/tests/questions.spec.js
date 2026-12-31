@@ -158,6 +158,7 @@ test('a run FinanceFlow would never make says so with the settings closed', asyn
     ['power', 'After the save', 'No retry key', 'FinanceFlow’s app always sends a key.'],
     ['locks', 'Taking turns', 'Stuck', 'until December 14, 2026.'],
     ['locks', 'Taking turns', 'No locks', 'FinanceFlow never does this.'],
+    ['parts', 'All three', 'Two out', 'FinanceFlow has all three parts.'],
     ['gateway', 'Slow bank', 'Paid twice', 'had no retry key before December 25, 2026.'],
     ['session', 'Lost phone', 'Old app', 'FinanceFlow’s old app.']
   ]) {

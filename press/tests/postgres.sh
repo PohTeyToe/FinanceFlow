@@ -56,6 +56,16 @@ locks_suite() {
     -Djunit.jupiter.execution.parallel.config.strategy=fixed -Djunit.jupiter.execution.parallel.config.fixed.parallelism=6 test
 }
 locks_suite > "$tmp/locks.log" 2>&1 & locks=$!
+# Parts: every way to take the bank apart. It changes the table's rules, so it has a database of its own.
+parts_suite() {
+  local service="$tmp/parts/transaction-service"
+  mkdir -p "$service"
+  cp ../backend/pom.xml "$tmp/parts/"
+  cp -R ../backend/transaction-service/{pom.xml,src} "$service/"
+  node tests/parts-postgres.mjs > "$service/src/test/java/com/financeflow/transaction/service/PressPartsPostgresTest.java"
+  mvn -B -ntp -f "$service/pom.xml" -Dtest=PressPartsPostgresTest test
+}
+parts_suite > "$tmp/parts.log" 2>&1 & parts=$!
 # Signed out: the same sign-ins, refreshes and sign-outs against auth-service and PostgreSQL.
 suite auth-service tests/session-postgres.mjs PressSessionPostgresTest -Djunit.jupiter.execution.parallel.enabled=true & auth=$!
 # Timed out: compare the breaker model with the gateway's Resilience4j and package the gateway,
@@ -97,7 +107,8 @@ wait "$months" || failed=1
 wait "$auth" || failed=1
 wait "$power" || failed=1
 wait "$locks" || failed=1
+wait "$parts" || failed=1
 wait "$gateway" || failed=1
 wait "$assistant" || failed=1
-cat "$tmp/analytics-service.log" "$tmp/months.log" "$tmp/auth-service.log" "$tmp/power.log" "$tmp/locks.log" "$tmp/gateway.log" "$tmp/assistant.log"
+cat "$tmp/analytics-service.log" "$tmp/months.log" "$tmp/auth-service.log" "$tmp/power.log" "$tmp/locks.log" "$tmp/parts.log" "$tmp/gateway.log" "$tmp/assistant.log"
 exit "$failed"
