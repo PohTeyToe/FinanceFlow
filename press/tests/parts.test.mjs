@@ -47,7 +47,7 @@ test('every run adds up, opens from its link and says only what happened', () =>
     assert.doesNotMatch(text, /undefined|null|NaN/, code)
     for (const [claim, holds] of [
       [/paid twice|nothing in the database stopped/, payments === 2 && out.includes('k')], [/paid once|got a copy/, tap.status === 'repeat'],
-      [/one error|The database refused/, tap.status === 'error' && !out.includes('k')], [/told no/, tap.status === 'short'],
+      [/an error|The database refused/, tap.status === 'error' && !out.includes('k')], [/told no/, tap.status === 'short'],
       [/Nobody looked/, !looked], [/Both taps looked/, looked && together && out.includes('l')],
       [/waited in line/, together && !out.includes('l')], [/It came later/, !together && out === 'l'],
       [/never reached/, out === 'k' && tap.end === 'r'], [/never needed the two/, out.length === 2 && tap.end === 'r']

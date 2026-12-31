@@ -35,7 +35,7 @@ export function renderParts(code, { share, java }) {
           ${Object.entries(PARTS).map(([part, { name, does }]) => `<button data-part="${part}"><b>${name}</b><span>${does}</span><i></i></button>`).join('')}
           <div class="tap"></div><div class="tap"></div>
         </div>
-        <p class="parts-sum"><span>Jo <b></b></span><span>Cafe <b></b></span></p>
+        <p class="parts-sum"><span>Jo has <b></b></span><span>Cafe has <b></b></span></p>
         <p class="not-today" hidden></p>
       </div>
       <a class="next-experiment" href="#wallets">Can a payment that got a no go through later?</a>
@@ -102,6 +102,7 @@ export function renderParts(code, { share, java }) {
     for (const gate of gates) {
       const gone = out.includes(gate.dataset.part)
       gate.classList.toggle('gone', gone)
+      write(gate.querySelector('span'), gone ? 'Taken out.' : PARTS[gate.dataset.part].does)
       write(gate.lastElementChild, gone ? 'Put back' : 'Take out')
     }
     for (const [i, tap] of run.taps.entries()) {

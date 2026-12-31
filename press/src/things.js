@@ -33,7 +33,7 @@ export function buildThing(name, parent) {
       padlock(blue,ink,.72,.62,-.1,-.35,.42)
     },
     parts() {
-      // A coin on a stack of three, with the middle one half out.
+      // A payment on a stack of three, with the middle one half out.
       const stack = group(root,-.12,0,0)
       stack.rotation.y = .5
       block(stack,copper,0,.09,0,2.1,.18,1.5,.06)
@@ -45,8 +45,10 @@ export function buildThing(name, parent) {
       const top = group(stack,-.04,1.62,0)
       top.rotation.z = -.05
       block(top,orange,0,0,0,1.8,.56,1.2,.1)
-      drum(top,0xffc21a,-.1,.74,0,.46,.12,'z')
-      drum(top,0xffdb5c,-.1,.74,0,.35,.14,'z')
+      const note = group(top,-.1,.62,0)
+      note.rotation.set(-.12,.12,.05)
+      block(note,mint,0,0,0,1.25,.72,.08,.02)
+      print(note,paper(320,184,ctx => text(ctx,'$60',160,98,118,'#0b5b3d')),0,0,.045,1.25,.72)
     },
     compare() {
       const pig = group(root,0,1.05,0)

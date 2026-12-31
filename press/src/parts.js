@@ -39,7 +39,7 @@ export function story({ settings:{ out, together, amount }, taps:[, second], wal
   // Without the line, two taps at once have both looked before either is saved.
   const missed = out.includes('r') ? 'Nobody looked for the first receipt' : 'Both taps looked before there was a receipt'
   if (second.status === 'paid') return { title:'Jo paid twice.', reason:missed+', and nothing in the database stopped the second payment.' }
-  if (second.status === 'error') return { title:'One payment, one error.', reason:missed+', so the bank started a second payment. The database refused it, and none of it was saved.' }
+  if (second.status === 'error') return { title:'Paid, then an error.', reason:missed+', so the bank started a second payment. The database refused it, and none of it was saved.' }
   if (second.status === 'short') return { title:'Paid, then told no.', reason:missed+', so the bank tried to take another '+dollars(amount)+'. Jo only had '+dollars(wallet)+' left.' }
   return { title:'Jo paid once.', reason:'The second tap '+(together ? 'waited in line. Then it found the first receipt and got a copy.' : 'found the first receipt and got a copy.')
     +(!out ? '' : out === 'k' ? ' It never reached the missing part.' : out === 'l' ? ' It came later, so nobody had to wait in line.' : ' It never needed the two missing parts.') }
