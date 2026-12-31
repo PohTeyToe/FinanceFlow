@@ -223,7 +223,7 @@ class PressPartsPostgresTest extends PostgresIntegrationTest {
                 assertThat(new GlobalExceptionHandler().handleGenericException((Exception) second).getStatusCode().value()).isEqualTo(500);
             }
             case "short" -> {
-                assertThat(second).isInstanceOf(MoneyRefusedException.class).hasMessageContaining("Insufficient funds");
+                assertThat((Throwable) second).isInstanceOf(MoneyRefusedException.class).hasMessageContaining("Insufficient funds");
                 assertThat(handler(second)).isEqualTo("handleRefusal");
             }
             default -> throw new IllegalArgumentException(status);
