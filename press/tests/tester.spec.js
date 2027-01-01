@@ -81,7 +81,7 @@ test('fill in your own API and take the checker along', async ({ page }) => {
   await download.saveAs(test.info().outputPath('retry-check.mjs'))
   const run = spawnSync(process.execPath, [test.info().outputPath('retry-check.mjs'), settings], { encoding:'utf8', env:{ ...process.env, TOKEN:'made-up' }, timeout:20000 })
   expect(run.status).toBe(2)
-  expect(run.stderr).toContain('A plain payment didn’t go through.')
+  expect(run.stderr).toContain('A plain payment got no receipt.')
   // It's still there after closing, and the page never asked that address anything.
   await page.getByRole('button', { name:'Close' }).click()
   await page.getByRole('button', { name:'Test your own API' }).click()
