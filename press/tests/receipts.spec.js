@@ -6,8 +6,8 @@ test('spend a copied balance, recover and share the exact four requests', async 
   const errors = []
   page.on('pageerror',error => errors.push(error.message))
   await page.emulateMedia({reducedMotion:'reduce'})
-  await page.goto('/')
-  await page.getByRole('link',{name:/^Receipt/}).click()
+  await page.goto('/#compare/A20000,2')
+  await page.getByRole('link',{name:'Can Jo spend the balance on an old receipt?'}).click()
   await showRun(page)
   const controls = page.locator('#receipts-stage :is(input,button,a)')
   const heights = await controls.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().height))

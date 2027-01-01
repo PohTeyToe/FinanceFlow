@@ -6,6 +6,7 @@ import { dollars } from '../src/tape.js'
 import { powerCuts, readPower } from '../src/power.js'
 import { crossing, everyOrder, readLocks, steps } from '../src/locks.js'
 import { everyBuild, readParts, tapPay } from '../src/parts.js'
+import { readTester, testBank } from '../src/tester.js'
 import { compareOperations, readComparison } from '../src/compare.js'
 import { checkReceipt, readReceipts } from '../src/receipts.js'
 import { readWallets, twoWallets } from '../src/wallets.js'
@@ -44,6 +45,13 @@ const settled = {
     const twice = everyBuild(6000).filter(other => other.payments > 1).map(other => other.settings.out)
     assert.ok(!twice.includes('lr') && everyBuild(6000).some(other => other.settings.out === 'lr'))
     return { path:run.path, answer:[,'One','Two','Three'][Math.min(...twice.map(gone => gone.length))] }
+  },
+  tester(code) {
+    const run = testBank(readTester(code).out), [again, race] = run.checks
+    assert.deepEqual([again.letter, again.moved], ['k', 1])
+    // All five at once, and not the later try.
+    assert.deepEqual(race.events.map(e => e.status), ['paid','paid','paid','paid','paid','repeat'])
+    return { path:run.path, answer:yes(race.moved > 1) }
   },
   compare(code) {
     const runs = compareOperations(readComparison(code)), names = { transfer:'Transfer', withdraw:'Withdrawal', deposit:'Deposit' }
