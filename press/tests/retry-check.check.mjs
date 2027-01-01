@@ -9,22 +9,23 @@ import { join } from 'node:path'
 
 const wait = ms => new Promise(done => setTimeout(done, ms))
 // Nothing here comes from FinanceFlow. Each fault is written out, the way somebody might really build it.
+// `take(amount, late)` moves money, now or later. `before` can answer instead, and gets how many payments came so far.
 async function api(fault = {}) {
   const keys = new Map(), busy = new Set(), seen = []
-  let money = 1000, shown = 1000, ids = 0
+  let cents = (fault.opening ?? 1000) * 100, ids = 0, looks = 0
+  const start = cents
+  const take = (amount, late = typeof fault.lag === 'function' ? fault.lag(seen.length) : fault.lag) => late ? setTimeout(() => { cents -= Math.round(amount * 100) }, late) : (cents -= Math.round(amount * 100))
   const server = createServer(async (req, res) => {
-    const answer = (status, body, headers) => { res.writeHead(status, { 'Content-Type':'application/json', ...headers }); res.end(typeof body === 'string' ? body : JSON.stringify(body)) }
-    if (req.method === 'GET') return answer(200, { data:[{ money:fault.stuck ? 1000 : shown.toFixed(2) }] })
+    const answer = (status, body = '', headers) => { res.writeHead(status, { 'Content-Type':'application/json', ...headers }); res.end(typeof body === 'string' ? body : JSON.stringify(body)); return true }
+    if (req.method === 'GET') return ++looks > fault.signOut ? answer(401) : answer(200, `{"data":[{"money":${fault.stuck ? start / 100 : (cents / 100).toFixed(2)}}]}`)
     let text = ''
     for await (const chunk of req) text += chunk
     const body = JSON.parse(text), key = fault.inBody ? body.meta.key : req.headers['idempotency-key'], amount = Number(body.amount)
     seen.push({ key, body, headers:req.headers, url:req.url })
-    const number = seen.length
-    if (fault.before?.(number, answer, res)) return
+    const number = seen.length, before = fault.before?.({ number, key, amount, answer, res, take, keys })
+    if (before) return
     const pay = () => {
-      money -= amount
-      const now = money
-      setTimeout(() => { shown = now }, fault.lag ?? 0)
+      take(amount + (fault.fee?.(number) ?? 0))
       return { data:{ id:fault.sameId ? 'pay' : ++ids }, amount }
     }
     if (fault.noKeys) return answer(201, pay())
@@ -36,15 +37,13 @@ async function api(fault = {}) {
       return answer(200, fault.freshId ? { data:{ id:++ids } } : found)
     }
     if (fault.slow) await wait(60)
-    if (!fault.slow || fault.conflict || !keys.has(key) || fault.race) {
-      const receipt = pay()
-      keys.set(key, receipt)
-      answer(201, receipt)
-    } else answer(200, keys.get(key))
+    const receipt = pay()
+    keys.set(key, receipt)
+    answer(201, receipt)
     busy.delete(key)
   })
   await new Promise(done => server.listen(0, '127.0.0.1', done))
-  return { url:'http://127.0.0.1:'+server.address().port, seen, spent:() => 1000 - money, close:() => { server.closeAllConnections(); server.close() } }
+  return { url:'http://127.0.0.1:'+server.address().port, seen, spent:() => Math.round(start - cents) / 100, close:() => { server.closeAllConnections(); server.close() } }
 }
 
 const dir = mkdtempSync(join(tmpdir(), 'retry-check-'))
@@ -53,7 +52,7 @@ test.after(() => rmSync(dir, { recursive:true, force:true }))
 let files = 0
 async function check(url, { settings = {}, args = [], env = {}, raw } = {}) {
   const name = 'settings-'+(++files)+'.json'
-  writeFileSync(join(dir, name), raw ?? JSON.stringify({ url:url+'/pay', receipt:'data.id', body:{ to:'cafe', amount:2 }, ...settings }))
+  writeFileSync(join(dir, name), raw ?? JSON.stringify({ url:url+'/pay', receipt:'data.id', body:{ to:'cafe', amount:1 }, ...settings }))
   const child = spawn(process.execPath, ['retry-check.mjs', name, ...args], { cwd:dir, env:{ ...process.env, ...env } })
   let out = '', err = ''
   child.stdout.on('data', chunk => { out += chunk })
@@ -65,75 +64,93 @@ async function against(fault, options, look) {
   const bank = await api(fault)
   try { await look(await check(bank.url, (typeof options === 'function' ? options(bank) : options) ?? {}), bank) } finally { bank.close() }
 }
-const all = { concurrency:6 }
-const balance = bank => ({ settings:{ balance:{ url:bank.url+'/money', at:'data.0.money' } } })
+const balance = (bank, settle = 0.4) => ({ settings:{ settle, balance:{ url:bank.url+'/money', at:'data.0.money' } } })
+const slower = bank => balance(bank, 1.2)
+const quiet = ({ code, out, err }) => `${code} ${out} ${err}`
 
-test('the downloaded checker', all, async t => {
+test('the downloaded checker', { concurrency:8 }, async t => {
   const faults = {
-    'a sound API':[{}, 'kkk'], 'one that says still working':[{ slow:true, conflict:true }, 'kkk'],
-    'one that never looks':[{ noKeys:true }, 'ttt'], 'one that looks, then pays':[{ slow:true, race:true }, 'ktk'],
-    'one that goes by the key alone':[{ keyAlone:true }, 'kkm']
+    'a sound API':[{}, 'kkk', 'kkk'], 'one that says still working':[{ slow:true, conflict:true }, 'kkk', 'kkk'],
+    'one that never looks':[{ noKeys:true }, 'ttt', 'ddd'], 'one that looks, then pays':[{ slow:true }, 'ktk', 'kdk'],
+    'one that goes by the key alone':[{ keyAlone:true }, 'kkm', 'kkm'],
+    // Without the balance, a new number looks just like a second payment, and it says that nobody saw the money.
+    'one with a new number on every answer':[{ freshId:true }, 'nnk', 'ddk']
   }
-  await Promise.all(Object.entries(faults).flatMap(([name, [fault, result]]) => [null, balance].map(money => t.test(name+(money ? ', with its balance' : ''), () => against(fault, money, ({ code, out }, bank) => {
-    assert.equal(code, result === 'kkk' ? 0 : 1, out)
-    assert.ok(out.includes('#tester/api.'+result), out)
+  const jobs = Object.entries(faults).flatMap(([name, [fault, paid, seen]]) => [null, balance].map(money => t.test(name+(money ? ', with its balance' : ''), () => against(fault, money, (run, bank) => {
+    const result = money ? paid : seen
+    assert.equal(run.code, result === 'kkk' ? 0 : 1, quiet(run))
+    assert.ok(run.out.includes('#tester/'+(money ? 'money.' : 'receipts.')+result), quiet(run))
     assert.ok(bank.seen.length === 36 && new Set(bank.seen.map(r => r.key)).size === 9)
-    if (result === 'kkk') assert.equal(bank.spent(), 2 * 9)
+    if (!/[td]/.test(paid)) assert.equal(bank.spent(), 9)
     // The shared link says nothing about where it ran.
-    assert.ok(!out.match(/https:\S+/)[0].includes('127.0.0.1'))
-  })))))
-  await Promise.all([
-    t.test('a new number for the same payment only shows up with a balance', async () => {
-      await against({ freshId:true }, balance, ({ out }) => assert.ok(out.includes('#tester/api.nn'), out))
-      await against({ freshId:true }, {}, ({ out }) => assert.ok(out.includes('#tester/api.tt'), out))
-    }),
-    t.test('a balance that lags still counts', () => against({ noKeys:true, lag:700 }, balance, ({ code, out }) => { assert.equal(code, 1); assert.ok(out.includes('api.ttt'), out) })),
-    t.test('a balance that never moves, a wrong place or the same number twice stops it after two payments', async () => {
-      await against({ stuck:true }, balance, ({ code, err }, bank) => { assert.equal(code, 2); assert.match(err, /didn’t change/); assert.equal(bank.seen.length, 2) })
-      await against({}, bank => ({ settings:{ balance:{ url:bank.url, at:'total' } } }), ({ code, err }, bank) => { assert.equal(code, 2); assert.match(err, /no number at total/); assert.equal(bank.seen.length, 0) })
-      await against({}, { settings:{ receipt:'nope' } }, ({ code, err }, bank) => { assert.equal(code, 2); assert.match(err, /no receipt number at nope/); assert.equal(bank.seen.length, 2) })
-      await against({ sameId:true, noKeys:true }, {}, ({ code, err }, bank) => { assert.equal(code, 2); assert.match(err, /same receipt number/); assert.equal(bank.seen.length, 2) })
-    }),
-    t.test('keys go in the body, amounts keep their form and the sign-in comes from the environment', () => against({ inBody:true },
-      { settings:{ key:'body.meta.key', body:{ amount:'2.50' }, headers:{ Authorization:'Bearer ${PRESS_TOKEN}' } }, env:{ PRESS_TOKEN:'made-up\n' }, args:['--json'] }, ({ code, out, json }, bank) => {
-        assert.equal(code, 0, out)
-        assert.equal(json().result, 'kkk')
-        assert.ok(!out.includes('made-up') && bank.seen.every(r => r.headers.authorization === 'Bearer made-up' && !r.headers['idempotency-key']))
-        assert.deepEqual([...new Set(bank.seen.map(r => r.body.amount))], ['2.50', '3.50'])
-      })),
-    t.test('a secret that can’t be a header isn’t repeated', () => against({}, { settings:{ headers:{ A:'${PRESS_TOKEN}' } }, env:{ PRESS_TOKEN:'hid\nden' } }, ({ code, out, err }) => {
-      assert.equal(code, 2); assert.match(err, /PRESS_TOKEN/); assert.ok(!(out+err).includes('hid'))
-    })),
-    t.test('a sign-in that runs out is not a pass', () => against({ before:(n, answer) => n === 36 && !answer(401, { error:'\u001b[31mExpired' }) }, {}, ({ code, out }) => {
-      assert.equal(code, 2); assert.match(out, /Can’t tell. HTTP 401/); assert.ok(!out.includes('\u001b') && !out.includes('#tester'), out)
-    })),
-    t.test('trouble after a double payment doesn’t hide it', () => against({ noKeys:true, before:(n, answer) => n > 4 && !answer(429, {}) }, {}, ({ code, out }) => { assert.equal(code, 1); assert.match(out, /Paid twice/) })),
-    t.test('silence, a cut line and an endless answer all end', async () => {
-      const limits = { settings:{ timeout:1 } }
-      await against({ before:() => true }, limits, ({ code, err }, bank) => { assert.equal(code, 2); assert.match(err, /No answer in 1 seconds/); assert.equal(bank.seen.length, 2) })
-      await against({ before:(n, answer, res) => { res.destroy(); return true } }, limits, ({ code }) => assert.equal(code, 2))
-      await against({ before:(n, answer) => { answer(201, '{"data":{"id":"'+'x'.repeat(2e6)+'"}}'); return true } }, limits, ({ code, err }) => { assert.equal(code, 2); assert.match(err, /over 1 MB/); assert.ok(err.length < 500) })
-      await against({ before:(n, answer) => n === 4 }, limits, ({ code, out }) => { assert.equal(code, 1); assert.match(out, /second try got an error/) })
-    }),
-    t.test('it never follows a redirect', () => against({ before:(n, answer) => { answer(307, {}, { Location:'/elsewhere' }); return true } }, {}, ({ code, err }, bank) => {
-      assert.equal(code, 2); assert.match(err, /HTTP 307/); assert.ok(bank.seen.every(r => r.url === '/pay'))
-    })),
-    t.test('another computer has to be a test system, the balance’s too', async () => {
-      for (const settings of [{ url:'https://bank.example.com/pay' }, { balance:{ url:'http://10.1.2.3/', at:'x' } }]) await against({}, { settings }, ({ code, err }, bank) => {
-        assert.equal(code, 2); assert.match(err, /--test-server/); assert.equal(bank.seen.length, 0)
-      })
-    }),
-    t.test('wrong files and words get a plain answer', async () => {
-      for (const [raw, reason] of [['{', /isn’t valid JSON/], ['[]', /one JSON object/], ['{"url":"http://localhost:1","body":{}}', /above 0/]]) {
-        const { code, err } = await check('', { raw })
-        assert.equal(code, 2); assert.match(err, reason)
-      }
-      const { code, err } = await check('http://127.0.0.1:1', { args:['--tset-server'] })
-      assert.equal(code, 2); assert.match(err, /--tset-server/)
-      assert.equal((await check('http://127.0.0.1:1')).code, 2)
-      assert.equal((await check('', { args:['--sample'] })).json().key, 'Idempotency-Key')
-      const help = await check('', { args:['--help'] })
-      assert.ok(help.code === 0 && help.out.includes('${TOKEN}'))
+    assert.ok(!run.out.match(/https:\S+/)[0].includes('127.0.0.1'))
+  }))))
+  const it = (name, fault, options, look) => jobs.push(t.test(name, () => against(fault, options, look)))
+  const ends = (code, pattern, sent) => (run, bank) => {
+    assert.equal(run.code, code, quiet(run))
+    assert.match(run.out+run.err, pattern)
+    if (sent !== undefined) assert.equal(bank.seen.length, sent)
+  }
+
+  // Money that comes late, costs more or doesn't come.
+  it('a second payment that leaves late still counts', { before:({ number, key, answer, take, keys }) => { if (number > 4 && number < 35 && keys.has(key) && !keys.get(key).late) { keys.get(key).late = true; take(1, 600) } } }, slower, ends(1, /money\.ktk/, 36))
+  it('a balance that lags behind sound payments is fine', { lag:500 }, slower, ends(0, /money\.kkk/))
+  it('a balance that lags too long can’t tell', { lag:900 }, balance, ends(2, /didn’t change in 0.4 seconds/, 1))
+  it('a second payment that leaves after its check was over shows in the next one', { before:({ number, take }) => { if (number === 4) take(1, 700) } }, balance, ends(1, /Paid more than once/))
+  it('sound payments that turn slow are not taken for double ones', { lag:number => number > 2 ? 650 : 0 }, balance, run => { ends(2, /An earlier check didn’t add up/)(run); assert.ok(!run.out.includes('#tester/')) })
+  it('a fee that comes and goes can’t tell', { fee:number => number > 2 ? 0.01 : 0 }, balance, ends(2, /moved by 1.01, and that isn’t a whole number/))
+  it('a steady fee is fine', { fee:() => 0.3 }, balance, ends(0, /moved by 1.3 each time/))
+  it('cents count on a balance of a billion', { opening:1000000000.02 }, bank => ({ settings:{ ...balance(bank).settings, body:{ amount:'0.01' } } }), (run, bank) => { ends(0, /money\.kkk/)(run); assert.equal(bank.spent(), 0.09); assert.equal(bank.seen.at(-1).body.amount, '0.02') })
+  it('a balance that never moves stops it after one payment', { stuck:true }, balance, ends(2, /didn’t change/, 1))
+  it('no balance at that place stops it before it pays', {}, bank => ({ settings:{ balance:{ url:bank.url, at:'total' } } }), ends(2, /no amount at total/, 0))
+
+  // Answers that prove nothing.
+  const second = (number, answer) => ({ before:args => args.number === number && answer(args) })
+  it('a yes without a receipt isn’t a no', second(36, ({ answer, amount, take }) => { take(amount, 50); return answer(202) }), {}, ends(2, /Can’t tell. HTTP 202/))
+  it('and its money still counts', second(36, ({ answer, amount, take }) => { take(amount, 50); return answer(202) }), balance, ends(1, /Paid both amounts/))
+  for (const status of [302, 409, 425, 429]) it('five times '+status+' and a later receipt is no race', { before:({ number, answer }) => number > 4 && number < 35 && (number - 4) % 6 && answer(status) }, {}, ends(2, /Five at once\n  Can’t tell/))
+  it('long receipt numbers don’t round to the same one', { before:({ number, answer }) => answer(201, '{"data":{"id":900719925474099'+(2000 + number)+'}}') }, {}, ends(1, /receipts\.ddd/))
+  it('a receipt in the wrong place stops it', {}, { settings:{ receipt:'nope' } }, ends(2, /no receipt number at nope/, 1))
+  it('so does the same number twice', { sameId:true, noKeys:true }, {}, ends(2, /same receipt number/, 2))
+  it('a sign-in that runs out is not a pass', second(36, ({ answer }) => answer(401, '\u001b[31mExpired')), {}, run => { ends(2, /Can’t tell. HTTP 401/)(run); assert.ok(!run.out.includes('Expired') && !run.out.includes('#tester/')) })
+
+  // A double payment that showed stays, whatever happens next.
+  it('a rate limit doesn’t hide a double payment', { noKeys:true, before:({ number, answer }) => number > 4 && answer(429) }, {}, ends(1, /receipt of its own/))
+  it('nor does losing the balance', { slow:true, signOut:12, before:({ number, answer }) => number > 10 && answer(401) }, balance, ends(1, /More than one receipt for one key/))
+
+  it('keys go in the body, amounts keep their form and the sign-in stays private', { inBody:true, before:({ number, answer, res }) => number === 36 && answer(401, { you:'sent made-up-token' }) },
+    { settings:{ key:'body.meta.key', body:{ amount:'2.50' }, headers:{ Authorization:'Bearer ${PRESS_TOKEN}' } }, env:{ PRESS_TOKEN:'made-up-token\n' }, args:['--json'] }, (run, bank) => {
+      assert.equal(run.code, 2, quiet(run))
+      const report = run.json()
+      assert.equal(report.result, 'kkb')
+      // Every answer is in there.
+      assert.equal(report.control.length + report.checks.flatMap(check => check.rounds.flat()).length, 36)
+      assert.ok(!run.out.includes('made-up') && bank.seen.every(r => r.headers.authorization === 'Bearer made-up-token' && !r.headers['idempotency-key']))
+      assert.deepEqual([...new Set(bank.seen.map(r => r.body.amount))], ['2.50', '5.00'])
     })
-  ])
+  it('it shows what the API said only when asked', { before:({ answer }) => answer(400, { error:'No such\naccount' }) }, { args:['--show-answers'] }, ends(2, /HTTP 400. It said: {"error":"No such\\naccount"}/, 1))
+  it('a secret that can’t be a header isn’t repeated', {}, { settings:{ headers:{ A:'${PRESS_TOKEN}' } }, env:{ PRESS_TOKEN:'hid\nden' } }, run => { ends(2, /PRESS_TOKEN/)(run); assert.ok(!quiet(run).includes('hid')) })
+
+  const limits = { settings:{ timeout:1 } }
+  it('silence ends', { before:() => true }, limits, ends(2, /No answer in 1 seconds/, 1))
+  it('so does an answer that stops halfway', { before:({ res }) => { res.writeHead(201); res.write('{'); return true } }, limits, ends(2, /No answer in 1 seconds/, 1))
+  it('and a cut line', { before:({ res }) => { res.destroy(); return true } }, limits, ends(2, /No answer \(/, 1))
+  it('and one that’s too long', { before:({ answer }) => answer(201, '{"data":{"id":"'+'x'.repeat(2e6)+'"}}') }, limits, run => { ends(2, /over 1 MB/)(run); assert.ok(run.err.length < 500) })
+  it('silence on the second try is not a pass', second(4, () => true), limits, ends(1, /second try got an error/))
+  it('it never follows a redirect', { before:({ answer }) => answer(307, '', { Location:'/elsewhere' }) }, {}, (run, bank) => { ends(2, /HTTP 307/, 1)(run, bank); assert.equal(bank.seen[0].url, '/pay') })
+  it('another computer has to be a test system', {}, { settings:{ url:'https://bank.example.com/pay' } }, ends(2, /--test-server/, 0))
+  it('the balance’s too', {}, { settings:{ balance:{ url:'http://10.1.2.3/', at:'x' } } }, ends(2, /--test-server/, 0))
+  jobs.push(t.test('wrong files and words get a plain answer', async () => {
+    for (const [raw, reason] of [['{', /isn’t valid JSON/], ['[]', /one JSON object/], ['{"url":"http://localhost:1","body":{}}', /above 0/]]) {
+      const { code, err } = await check('', { raw })
+      assert.equal(code, 2); assert.match(err, reason)
+    }
+    const { code, err } = await check('http://127.0.0.1:1', { args:['--tset-server'] })
+    assert.equal(code, 2); assert.match(err, /--tset-server/)
+    assert.equal((await check('http://127.0.0.1:1')).code, 2)
+    assert.equal((await check('', { args:['--sample'] })).json().key, 'Idempotency-Key')
+    const help = await check('', { args:['--help'] })
+    assert.ok(help.code === 0 && help.out.includes('${TOKEN}'))
+  }))
+  await Promise.all(jobs)
 })

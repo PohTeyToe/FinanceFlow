@@ -42,8 +42,8 @@ function own(show) {
     <pre class="command">TOKEN=… node retry-check.mjs retry-check.json</pre>
     <details><summary>Sign-in, balance and CI</summary>
       <p>The settings send <code>Authorization: Bearer \${TOKEN}</code> and the checker takes TOKEN from your environment, so the file holds no secret. Change or remove it under <code>headers</code>. In PowerShell, set it first with <code>$env:TOKEN = "…"</code>.</p>
-      <p>Without a balance it counts receipt numbers. To count the money too, add <code>"balance": {"url": "…", "at": "balance"}</code>. A dot goes one level in, such as <code>data.0.balance</code>.</p>
-      <p>It sends up to 36 payments of that amount, and stops early if the first two don’t work. For a test system on another computer, add <code>--test-server</code>. It exits 0 if all three checks are fine, 1 if one isn’t and 2 if it can’t tell. <code>--json</code> prints the details.</p>
+      <p>Without a balance it only compares receipt numbers. To count the money, add <code>"balance": {"url": "…", "at": "balance"}</code>. A dot goes one level in, such as <code>data.0.balance</code>. It waits until the balance has been still for 3 seconds. If yours is slower, add <code>"settle": 10</code>.</p>
+      <p>It sends up to 36 payments of that amount, the last one of twice that, and stops early if the first two don’t work. For a test system on another computer, add <code>--test-server</code>. It exits 0 if all three checks are fine, 1 if one isn’t and 2 if it can’t tell. <code>--json</code> prints the details.</p>
       <p><a href="${file}" target="_blank" rel="noopener">Checker source</a> · <a href="./retry-check.sha256" download>SHA-256</a></p></details>`)
   const fields = [...document.querySelectorAll('.own-api [name]')]
   function read() {
@@ -93,7 +93,7 @@ export function renderTester(code, { show, share }) {
         ${how(`<p>Each check starts a new bank with ${dollars(50000)} and pays ${dollars(6000)}. The last one asks for ${dollars(6100)}. The browser runs the Java transfer for every tap and leaves out the parts you switch off. Without the comparison, the bank goes by the key alone and answers as if the first request had come again.</p>
           <p>${TAPS} at once is the worst timing: without a line, they have all looked for a receipt before one is saved. Then one more try comes later.</p>
           <p>The checks see what a customer sees. They can’t see a spare part that’s missing, as long as the others do its job.</p>
-          <p>Your own API gets the same checks over HTTP from your computer. There, five at once is a real race, so the checker runs it five times. This page never contacts your API. The checker reads receipt numbers, and your balance if you tell it where to look.</p>`, `<a href="${file}" target="_blank" rel="noopener">Checker source</a>
+          <p>Your own API gets the same checks over HTTP from your computer. There, five at once is a real race, so the checker runs it five times. This page never contacts your API. It compares receipt numbers, and counts the money if you tell it where your balance is. When the answers don’t prove anything, it says it can’t tell.</p>`, `<a href="${file}" target="_blank" rel="noopener">Checker source</a>
           <a href="./retry-check.mjs" download>Save checker</a>`)}
       </section>
     </div>`
@@ -101,16 +101,16 @@ export function renderTester(code, { show, share }) {
   const switches = [...document.querySelectorAll('.tester-pieces button')]
 
   function update(moves = true) {
-    const run = bank.result ? someones(bank.result) : testBank(bank.out)
-    const told = story(run.result, bank.out)
+    const run = bank.result ? someones(bank) : testBank(bank.out)
+    const told = story(run, bank.out), says = SAYS[run.counted]
     write($('#tester-title'), told.title)
     write($('#tester-reason'), told.reason)
-    write($('#tester-say'), told.title+' '+run.checks.map(({ check, letter }) => CHECKS[check].name+': '+SAYS[check][letter]).join(' '))
+    write($('#tester-say'), told.title+' '+run.checks.map(({ check, letter }) => CHECKS[check].name+': '+says[check][letter]).join(' '))
     for (const { check, letter, events } of run.checks) {
       const row = $('[data-check='+check+']')
-      row.dataset.kind = letter === 'k' ? 'ok' : letter === 't' ? 'bad' : 'odd'
-      write(row.querySelector('i'), letter === 'k' ? '✓' : letter === 't' ? '✕' : '!')
-      write(row.querySelector('.tester-says'), SAYS[check][letter])
+      row.dataset.kind = letter === 'k' ? 'ok' : 'td'.includes(letter) ? 'bad' : 'odd'
+      write(row.querySelector('i'), letter === 'k' ? '✓' : 'td'.includes(letter) ? '✕' : '!')
+      write(row.querySelector('.tester-says'), says[check][letter])
       write(row.querySelector('.tester-fix'), FIXES[check][letter] ?? '')
       const taps = row.querySelector('.tester-taps')
       taps.hidden = !events

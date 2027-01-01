@@ -1,8 +1,13 @@
 // Writes the PostgreSQL test for the checker people download. Every bank the page can build runs for real, over
 // HTTP, and the checker has to find in each one what the page says it finds.
 import { everyBank } from './tester-fixtures.mjs'
+import { judge } from '../src/tester-rules.js'
 
-const cases = everyBank.map(({ out, result }) => `    @Test void bank${out || 'Whole'}() throws Exception { check("${out}", "${result}"); }`)
+const cases = everyBank.map(({ out, result, checks }) => {
+  // Without the balance, the same answers only show receipts.
+  const seen = checks.map(({ check, replies }) => judge(check, [replies])).join('')
+  return `    @Test void bank${out || 'Whole'}() throws Exception { check("${out}", "${result}", "${seen}"); }`
+})
 process.stdout.write(`package com.financeflow.transaction.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -126,14 +131,14 @@ class PressTesterPostgresTest extends PostgresIntegrationTest {
         }
     }
 
-    private void check(String missing, String expected) throws Exception {
+    private void check(String missing, String expected, String seen) throws Exception {
         out = missing;
         if (out.contains("k")) watcher.createStatement().execute("ALTER TABLE transactions DROP CONSTRAINT \\"" + rule + "\\"");
         // One checker counts receipts and the other reads the balance too. They share the bank, not the accounts.
         var counting = new Checker(false);
         var reading = new Checker(true);
-        counting.found(expected);
-        reading.found(expected);
+        counting.found("receipts", seen);
+        reading.found("money", expected);
     }
 
     private class Checker {
@@ -153,26 +158,26 @@ class PressTesterPostgresTest extends PostgresIntegrationTest {
             Path settings = folder.resolve(jo + ".json");
             Files.writeString(settings, "{\\"url\\": \\"" + bank + "/transfer\\", \\"headers\\": {\\"Authorization\\": \\"Bearer \${TOKEN}\\"}, \\"body\\": {\\"fromAccountId\\": \\""
                     + jo + "\\", \\"toAccountId\\": \\"" + cafe + "\\", \\"amount\\": 1}" + (reads ? ", \\"balance\\": {\\"url\\": \\"" + bank + "?size=1&accountId=" + jo
-                    + "\\", \\"at\\": \\"content.0.balanceAfter\\"}" : "") + "}");
+                    + "\\", \\"at\\": \\"content.0.balanceAfter\\"}, \\"settle\\": 0.3" : "") + "}");
             var builder = new ProcessBuilder("node", System.getProperty("press.checker"), settings.toString(), "--json")
                     .redirectErrorStream(true).redirectOutput(printed);
             builder.environment().put("TOKEN", token);
             process = builder.start();
         }
 
-        void found(String expected) throws Exception {
+        void found(String counted, String expected) throws Exception {
             try {
                 assertThat(process.waitFor(120, TimeUnit.SECONDS)).as("ends").isTrue();
             } finally {
                 process.destroyForcibly();
             }
             String report = Files.readString(printed.toPath());
-            assertThat(report).contains("\\"result\\": \\"" + expected + "\\"").contains("#tester/api." + expected + "\\"").doesNotContain(token);
+            assertThat(report).contains("\\"result\\": \\"" + expected + "\\"").contains("#tester/" + counted + "." + expected + "\\"").doesNotContain(token);
             assertThat(process.exitValue()).isEqualTo(expected.equals("kkk") ? 0 : 1);
-            // Whatever it said, this is the money: the one before, 2 with keys of their own and 1 for each of the 7 keys it tried again.
+            // Whatever it said, this is the money: the one before, 2 with keys of their own and 1 for each of the 7 keys it used again.
             int spent = 1000 - new BigDecimal(text("SELECT balance FROM accounts WHERE id = '" + jo + "'")).intValueExact();
             assertThat(text("SELECT balance::int FROM accounts WHERE id = '" + cafe + "'")).isEqualTo("" + spent);
-            if (expected.contains("t")) assertThat(spent).isGreaterThan(10);
+            if (expected.contains("t") || expected.contains("d")) assertThat(spent).isGreaterThan(10);
             else assertThat(spent).isEqualTo(10);
         }
     }
