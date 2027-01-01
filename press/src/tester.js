@@ -28,7 +28,7 @@ export function testBank(out) {
   const checks = Object.entries(tapes).map(([check, events]) => {
     const replies = events.map(event => ({ status:status[event.status], receipt:event.ref || null }))
     const moved = events.filter(event => event.status === 'paid').length
-    return { check, events, replies, moved, letter:judge(check, [replies], moved) }
+    return { check, events, replies, moved, letter:judge(check, replies, moved) }
   })
   return { out, checks, counted:'money', result:checks.map(check => check.letter).join(''), path:'tester/'+(out || '0') }
 }
@@ -38,6 +38,7 @@ export function story({ counted, result }, out) {
   const [again, race, edit] = result
   if (again === 't') return { title:'It pays twice.', reason:'The same key pays again, even one at a time.' }
   if (race === 't') return { title:'It pays twice.', reason:again === 'k' ? 'One at a time it looks fine. Five at once get past it.' : 'Five at once get past it.' }
+  if (again === 'n' || race === 'n') return { title:'The receipts don’t add up.', reason:'The balance moved once, but one key got more than one receipt.' }
   if (again === 'd' || race === 'd') return { title:'Two receipts for one key.', reason:'That’s two payments, unless it puts a new number on every answer. Nobody counted the money.' }
   if (edit === 't') return { title:'One key, two payments.', reason:'Change the amount and a used key pays again.' }
   if (edit === 'd') return { title:'One key, two receipts.', reason:'Change the amount and a used key gets another receipt. Nobody counted the money.' }

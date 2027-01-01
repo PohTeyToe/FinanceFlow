@@ -55,6 +55,10 @@ export function readSettings(raw) {
   const url = address(raw.url, 'The payment')
   if (!['POST','PUT','PATCH'].includes(method)) throw Error('The method is POST, PUT or PATCH.')
   if (!plain(headers) || Object.entries(headers).some(([name, value]) => !isName(name) || typeof value !== 'string')) throw Error('Each header needs a name and a text.')
+  for (const [name, value] of Object.entries(headers)) {
+    if (/^(accept-encoding|connection|content-length|expect|keep-alive|te|trailer|transfer-encoding|upgrade)$/i.test(name)) throw Error('Leave out the header '+name+'. The checker needs to set that one itself.')
+    if (/[^\x20-\x7e]/.test(value)) throw Error('The header '+name+' has a character that can’t go in a header, maybe a curly quote.')
+  }
   if (!plain(body)) throw Error('The body is the JSON object your API expects.')
   for (const [name, path] of Object.entries({ amount, receipt })) if (typeof path !== 'string' || !path) throw Error('Say where the '+name+' is, such as '+SAMPLE[name]+'.')
   const value = pick(body, amount)

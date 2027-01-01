@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { everyBank, outs } from './tester-fixtures.mjs'
 import { EXAMPLES, readTester, story, testBank } from '../src/tester.js'
-import { CHECKS, FIXES, SAYS, isResult, judge } from '../src/tester-rules.js'
+import { CHECKS, FIXES, SAYS, isResult, judge, worst } from '../src/tester-rules.js'
 import { readJson, SAMPLE, another, isHere, pick, place, readSettings } from '../src/tester-settings.js'
 
 // Worked out by hand from what each part does, not from the code.
@@ -60,19 +60,18 @@ test('every result there is has words for it, and receipts alone never say what 
 test('the rules say fine only when the answers show it', () => {
   const reply = (status, receipt = null) => ({ status, receipt }), ok = id => reply(201, id), busy = reply(409)
   const cases = [
-    ['again', [[ok(1), ok(1)]], null, 'k'], ['again', [[ok(1), ok(2)]], null, 'd'], ['again', [[ok(1), ok(2)]], 2, 't'], ['again', [[ok(1), ok(2)]], 1, 'n'],
-    ['again', [[ok(1), ok(1)]], 2, 't'], ['again', [[ok(1), ok(1)]], 0, 'b'], ['again', [[ok(1), busy]], null, 'e'], ['again', [[ok(1), reply(0)]], 1, 'e'],
-    ['again', [[reply(500), ok(1)]], null, 'b'], ['again', [[ok(1), reply(401)]], null, 'b'], ['again', [[ok(1), reply(202)]], 1, 'b'], ['again', [[reply(500), reply(500)]], 2, 't'],
-    ['race', [[ok(1), busy, busy, ok(1)]], null, 'k'], ['race', [[reply(425), ok(1), ok(1)]], 1, 'k'], ['race', [[busy, busy, ok(1)]], 1, 'b'], ['race', [[reply(302), reply(302), ok(1)]], 1, 'b'],
-    ['race', [[ok(1), reply(429), ok(1)]], null, 'b'], ['race', [[ok(1), reply(429), ok(2)]], null, 'd'], ['race', [[ok(1), reply(500), ok(1)]], null, 'e'], ['race', [[ok(1), reply(400), ok(1)]], null, 'e'],
-    ['race', [[ok(1), busy, busy]], null, 'e'], ['race', [[ok(1), ok(2), ok(1)]], 1, 'n'],
-    // One bad round is enough, and trouble in another one doesn't hide it.
-    ['race', [[ok(1), ok(1), ok(1)], [ok(2), ok(3), ok(2)], [reply(401), reply(401), reply(401)]], null, 'd'], ['race', [[ok(1), ok(1), ok(1)], [ok(2), ok(2), ok(2)]], 3, 't'],
-    ['edit', [[ok(1), reply(422)]], null, 'k'], ['edit', [[ok(1), busy]], 1, 'k'], ['edit', [[ok(1), reply(422)]], 2, 't'], ['edit', [[ok(1), ok(1)]], null, 'm'], ['edit', [[ok(1), ok(2)]], null, 'd'],
-    ['edit', [[ok(1), ok(2)]], 1, 'm'], ['edit', [[ok(1), reply(503)]], 1, 'e'], ['edit', [[ok(1), reply(403)]], 1, 'b'], ['edit', [[ok(1), reply(202)]], null, 'b'], ['edit', [[ok(1), reply(204)]], 1, 'b'], ['edit', [[ok(1), reply(425)]], 1, 'b'],
-    ['race', [], null, 'b']
+    ['again', [ok(1), ok(1)], null, 'k'], ['again', [ok(1), ok(2)], null, 'd'], ['again', [ok(1), ok(2)], 2, 't'], ['again', [ok(1), ok(2)], 1, 'n'],
+    ['again', [ok(1), ok(1)], 2, 't'], ['again', [ok(1), ok(1)], 0, 'b'], ['again', [ok(1), busy, busy], null, 'e'], ['again', [ok(1), busy, ok(1)], null, 'k'], ['again', [ok(1), reply(0)], 1, 'e'],
+    ['again', [reply(500), ok(1)], null, 'b'], ['again', [ok(1), reply(401)], null, 'b'], ['again', [ok(1), reply(202)], 1, 'b'], ['again', [reply(500), reply(500)], 2, 't'],
+    ['race', [ok(1), busy, busy, ok(1)], null, 'k'], ['race', [reply(425), ok(1), ok(1)], 1, 'k'], ['race', [busy, busy, ok(1)], 1, 'b'], ['race', [reply(302), reply(302), ok(1)], 1, 'b'],
+    ['race', [ok(1), reply(429), ok(1)], null, 'b'], ['race', [ok(1), reply(503), ok(1)], null, 'b'], ['race', [ok(1), reply(429), ok(2)], null, 'd'], ['race', [ok(1), reply(500), ok(1)], null, 'e'],
+    ['race', [ok(1), reply(400), ok(1)], null, 'e'], ['race', [ok(1), busy, busy], null, 'e'], ['race', [ok(1), ok(2), ok(1)], 1, 'n'], ['race', [ok(1), reply(101), ok(1)], null, 'b'],
+    ['edit', [ok(1), reply(422)], null, 'k'], ['edit', [ok(1), busy, busy], 1, 'k'], ['edit', [ok(1), busy, ok(1)], 1, 'm'], ['edit', [ok(1), reply(422)], 2, 't'], ['edit', [ok(1), ok(1)], null, 'm'], ['edit', [ok(1), ok(2)], null, 'd'],
+    ['edit', [ok(1), ok(2)], 1, 'm'], ['edit', [ok(1), reply(500)], 1, 'e'], ['edit', [ok(1), reply(403)], 1, 'b'], ['edit', [ok(1), reply(202)], null, 'b'], ['edit', [ok(1), reply(204)], 1, 'b'], ['edit', [ok(1), reply(425)], 1, 'b']
   ]
-  for (const [check, rounds, moved, letter] of cases) assert.equal(judge(check, rounds, moved), letter, JSON.stringify([check, rounds, moved]))
+  for (const [check, replies, moved, letter] of cases) assert.equal(judge(check, replies, moved), letter, JSON.stringify([check, replies, moved]))
+  // No round hides another.
+  for (const [letters, letter] of [['kkkkk','k'], ['kbkdk','d'], ['bdt','t'], ['kebk','b'], ['ke','e'], ['','b']]) assert.equal(worst([...letters]), letter)
 })
 
 test('settings are read strictly, with a reason for each no', () => {
@@ -83,7 +82,7 @@ test('settings are read strictly, with a reason for each no', () => {
     [{ url:'localhost:8080' }, /http/], [{ url:'nope' }, /full address/], [{ url:'http://me:pw@localhost/' }, /password/], [{ method:'GET' }, /POST/],
     [{ headers:{ 'a b':'x' } }, /header/], [{ headers:{ a:1 } }, /header/], [{ body:[] }, /JSON object/], [{ body:{ amount:0 } }, /above 0/],
     [{ body:{ amount:'1e3' } }, /above 0/], [{ amount:'total' }, /at total/], [{ amount:'' }, /amount is/], [{ key:'two words' }, /key goes/], [{ key:'body.' }, /key goes/],
-    [{ key:'body.from.id' }, /room/], [{ balance:{} }, /balance/], [{ balance:{ url:'ftp://x', at:'b' } }, /http/], [{ timeout:0 }, /120/], [{ settle:0 }, /60/], [{ rounds:1 }, /rounds/]
+    [{ key:'body.from.id' }, /room/], [{ balance:{} }, /balance/], [{ balance:{ url:'ftp://x', at:'b' } }, /http/], [{ timeout:0 }, /120/], [{ settle:0 }, /60/], [{ headers:{ 'accept-encoding':'gzip' } }, /Leave out/], [{ headers:{ A:'“x”' } }, /curly/], [{ rounds:1 }, /rounds/]
   ]) assert.throws(() => readSettings({ ...good, ...change }), reason, JSON.stringify(change))
   for (const raw of [null, [], 'x', 1]) assert.throws(() => readSettings(raw), /one JSON object/)
   assert.equal(pick(body, 'meta.list.0.id'), 7)

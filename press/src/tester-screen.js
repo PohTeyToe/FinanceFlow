@@ -43,7 +43,7 @@ function own(show) {
     <details><summary>Sign-in, balance and CI</summary>
       <p>The settings send <code>Authorization: Bearer \${TOKEN}</code> and the checker takes TOKEN from your environment, so the file holds no secret. Change or remove it under <code>headers</code>. In PowerShell, set it first with <code>$env:TOKEN = "…"</code>.</p>
       <p>Without a balance it only compares receipt numbers. To count the money, add <code>"balance": {"url": "…", "at": "balance"}</code>. A dot goes one level in, such as <code>data.0.balance</code>. It waits until the balance has been still for 3 seconds. If yours is slower, add <code>"settle": 10</code>.</p>
-      <p>It sends up to 37 payments of that amount, the last two of twice that, and stops early if the first two don’t work. For a test system on another computer, add <code>--test-server</code>. It exits 0 if all three checks are fine, 1 if one isn’t and 2 if it can’t tell. <code>--json</code> prints the details.</p>
+      <p>It sends up to 44 requests to pay that amount or twice that, and stops early if the first two don’t work. For a test system on another computer, add <code>--test-server</code>. It exits 0 if all three checks are fine, 1 if one isn’t and 2 if it can’t tell. <code>--json</code> prints the details.</p>
       <p><a href="${file}" target="_blank" rel="noopener">Checker source</a> · <a href="./retry-check.sha256" download>SHA-256</a></p></details>`)
   const fields = [...document.querySelectorAll('.own-api [name]')]
   function read() {

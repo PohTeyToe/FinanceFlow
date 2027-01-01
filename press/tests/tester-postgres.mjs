@@ -5,7 +5,7 @@ import { judge } from '../src/tester-rules.js'
 
 const cases = everyBank.map(({ out, result, checks }) => {
   // Without the balance, the same answers only show receipts.
-  const seen = checks.map(({ check, replies }) => judge(check, [replies])).join('')
+  const seen = checks.map(({ check, replies }) => judge(check, replies)).join('')
   return `    @Test void bank${out || 'Whole'}() throws Exception { check("${out}", "${result}", "${seen}"); }`
 })
 process.stdout.write(`package com.financeflow.transaction.service;
