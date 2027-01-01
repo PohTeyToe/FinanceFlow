@@ -38,9 +38,9 @@ export function story({ counted, result }, out) {
   const [again, race, edit] = result
   if (again === 't') return { title:'It pays twice.', reason:'The same key pays again, even one at a time.' }
   if (race === 't') return { title:'It pays twice.', reason:again === 'k' ? 'One at a time it looks fine. Five at once get past it.' : 'Five at once get past it.' }
-  if (again === 'n' || race === 'n') return { title:'The receipts don’t add up.', reason:'The balance moved once, but one key got more than one receipt.' }
   if (again === 'd' || race === 'd') return { title:'Two receipts for one key.', reason:'That’s two payments, unless it puts a new number on every answer. Nobody counted the money.' }
   if (edit === 't') return { title:'One key, two payments.', reason:'Change the amount and a used key pays again.' }
+  if (again === 'n' || race === 'n') return { title:'The receipts don’t add up.', reason:'The balance moved once, but one key got more than one receipt.' }
   if (edit === 'd') return { title:'One key, two receipts.', reason:'Change the amount and a used key gets another receipt. Nobody counted the money.' }
   if (counted === 'receipts' && /[^k]/.test(result)) return { title:'A confusing answer.', reason:'Whoever tries again can’t tell what was paid. Nobody counted the money.' }
   if (again !== 'k' || race !== 'k') return { title:'Right money, wrong answer.', reason:'It pays once. But whoever tries again can’t tell that it did.' }
