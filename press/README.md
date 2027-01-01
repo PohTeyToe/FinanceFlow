@@ -1,6 +1,6 @@
 # The Retry Machine
 
-[Run the press](https://pohteytoe.github.io/FinanceFlow/) · [Solve today's puzzle](https://pohteytoe.github.io/FinanceFlow/#daily) · [Write your own requests](https://pohteytoe.github.io/FinanceFlow/#compose)
+[Run the press](https://pohteytoe.github.io/FinanceFlow/) · [Solve today's puzzle](https://pohteytoe.github.io/FinanceFlow/#daily) · [Write your own requests](https://pohteytoe.github.io/FinanceFlow/#compose) · [Test your own API](https://pohteytoe.github.io/FinanceFlow/#tester)
 
 A payment succeeds and the reply gets lost. What should the app do next?
 
@@ -48,6 +48,51 @@ The browser stops the Java transfer before each lock and before it moves the mon
 
 Share the run by link or iframe, or **Save JUnit test** for transaction-service. Each payment runs through the real service on its own thread and PostgreSQL connection and stops at the same steps. After each one the test checks both saved balances, which payment has each account locked, what each payment read and the ledger count. A waiting payment really waits in PostgreSQL, and the test goes on once PostgreSQL has logged that it looked for a deadlock and found none. So the payment that closes the circle is the one that finds it. The test can’t stop at the deadlock itself, only after PostgreSQL has ended it. The release suite replays every order. Place the file in [the transaction service test package](../backend/transaction-service/src/test/java/com/financeflow/transaction/service/) and run `mvn -Dtest=PressLocksPostgresTest test` in `backend/transaction-service` with Java 25 and Docker.
 
+### Does my own payment API pay twice?
+
+Open [Tester](https://pohteytoe.github.io/FinanceFlow/#tester). The usual retry test sends a payment, waits for the receipt and sends it again with the same key. A bank can pass that and still pay twice. Three checks look closer:
+
+- **The same key again** is the usual test.
+- **Five at once** sends one key five times together, then once more.
+- **A used key, another amount** asks for $61 with a key that paid $60. On your API it asks for twice the amount, then asks for the same with a new key. If that doesn't work either, the key wasn't the reason for the no.
+
+Each check says what happened and what would fix it. Four banks start you off. **FinanceFlow** passes all three. **Looks first** searches for the key and then pays, so five at once all pay. **Trusts the key** never compares the request, so it says yes to $61 and doesn't pay it. **Never looks** pays every time. Build other banks from four parts under **Change it yourself**. A missing spare part doesn't show. With only the database's rule gone, a bank still passes, because the checks see what a customer sees.
+
+The browser runs the Java `transfer` for each tap and leaves out the same parts as [Parts](#how-many-parts-must-break-before-i-pay-twice), at the same worst timing. Without the comparison, the bank answers as if the first request had come again.
+
+**Test your own API** writes the settings and gives you [the checker](https://pohteytoe.github.io/FinanceFlow/retry-check.mjs), one file for Node 22 without packages. This page never contacts your API. Use a test account with enough money that nobody else is using.
+
+```sh
+TOKEN=… node retry-check.mjs retry-check.json
+```
+
+```json
+{
+  "url": "http://localhost:8080/api/transactions/transfer",
+  "headers": { "Authorization": "Bearer ${TOKEN}" },
+  "key": "Idempotency-Key",
+  "body": { "fromAccountId": "yours", "toAccountId": "another", "amount": 1 },
+  "amount": "amount",
+  "receipt": "id",
+  "balance": { "url": "http://localhost:8080/api/accounts/yours", "at": "balance" }
+}
+```
+
+- `amount` and `receipt` say where the amount is in the body and where the receipt number is in the answer. A dot goes one level in, such as `data.0.id`. A key that belongs in the body is `body.requestId`.
+- `${TOKEN}` comes from your environment, so the file holds no secret. `method` is POST unless you say PUT or PATCH. `timeout` is 30 seconds.
+- It says an API is fine only when the answers show it. A yes without a receipt, a redirect, a rate limit or a sign-in that ran out means it can't tell. Two receipts for one key count, whatever goes wrong after that.
+- `balance` is optional. Without it the checker only compares receipt numbers and says that nobody counted the money. An API that puts a new number on every answer then looks as if it paid twice.
+- With a balance it counts the money of each key before it uses the next. It waits until nothing has moved for `settle` seconds, 3 unless you change it, so a full run takes at least half a minute. A payment that leaves later than that doesn't show, or shows in the next check. The first two payments have to cost the same, fees included. If a key moves twice that or more, it paid again. Anything else that isn't one payment, such as a new fee, means it can't tell.
+- It first sends two payments with two keys. If it can't tell those apart, it stops there. If two keys ever get the same receipt number, no receipt counts.
+- In all it sends up to 44 requests to pay: 37, and one more for each key that gets "still working on it" (409) after the others are done.
+- It refuses an address on another computer until you add `--test-server`, and never follows a redirect. Every request ends after the timeout.
+- It exits 0 if all three checks are fine, 1 if one isn't and 2 if it can't tell. `--json` prints every answer's status and which receipts were the same. What your API wrote stays hidden, because it might repeat your sign-in. `--show-answers` shows it.
+- On your API, five at once is a real race. It runs five rounds and one double payment is enough to fail. Passing makes a double payment unlikely, not impossible.
+
+The result comes with a link that only says how each check went and whether the money was counted. Whoever opens it sees that it came from someone else and wasn't checked.
+
+[The checker's rules](src/tester-rules.js) are the ones the page uses. [The release suite](tests/tester-postgres.mjs) runs the checker as its own process against the real controller, sign-in and PostgreSQL, with every mix of the four parts missing. It has to find what the page says, and the balances have to agree. [More tests](tests/retry-check.check.mjs) run the built file against small APIs with other faults, such as a second payment that leaves late, a fee that comes and goes or an answer that never ends.
+
 ### How many parts must break before I pay twice?
 
 Open [Parts](https://pohteytoe.github.io/FinanceFlow/#parts). Jo taps Pay twice with one retry key. Three things in transaction-service keep that from paying twice. Take any of them out and see where the second tap ends:
@@ -77,7 +122,7 @@ Choose **Retry all three**. Nothing changes. Then switch the key off. Every try 
 
 ### Can I spend the balance on a receipt?
 
-Open [Balance check](https://pohteytoe.github.io/FinanceFlow/#receipts). Start with $500, pay $60 and then $400. Retry the first payment. Its receipt still says $440, but the wallet has $40. **Try receipt balance** attempts a new purchase for $440. **Try wallet balance** spends the $40 instead. Switch to **Retry B** to copy the more recent receipt.
+Open [Balance check](https://pohteytoe.github.io/FinanceFlow/#receipts). Compare retries leads there too. Start with $500, pay $60 and then $400. Retry the first payment. Its receipt still says $440, but the wallet has $40. **Try receipt balance** attempts a new purchase for $440. **Try wallet balance** spends the $40 instead. Switch to **Retry B** to copy the more recent receipt.
 
 Each edit replays all four calls from scratch. Change either payment or the purchase, share the run by link or iframe, or **Save JUnit test** for Spring and PostgreSQL. The test checks the returned `balanceAfter` separately from the account balance after each successful call, including copies. See the [test instructions below](#inspect-a-recorded-proposal).
 

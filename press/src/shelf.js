@@ -3,7 +3,7 @@
 export const shelf = {
   power:    { id:'power-cut', name:'Power', ask:'What if it goes out halfway?', to:'power' },
   locks:    { id:'crossed-locks', name:'Locks', ask:'Can two payments get stuck?', to:'locks' },
-  receipts: { id:'check-receipt', name:'Receipt', ask:'Can I spend the balance on it?', to:'receipts' },
+  tester:   { id:'the-tester', name:'Tester', ask:'Does my own payment API pay twice?', to:'tester' },
   parts:    { id:'loose-parts', name:'Parts', ask:'How many must break before I pay twice?', to:'parts' },
   gateway:  { id:'timed-out', name:'Timeout', ask:'Does “unavailable” mean I didn’t pay?', to:'gateway' },
   fib:      { id:'the-fib', name:'Fib', ask:'Can the AI get a lie past the bank?', to:'fib' },
@@ -13,6 +13,6 @@ export const shelf = {
   retry:    { id:'edit-retry', name:'Edit', ask:'Change one thing in a retry', to:'retry' }
 }
 // Reached from another experiment, so they have a picture but no place on the shelf.
-const elsewhere = { compare:'Cash', wallets:'Wallets', confirm:'Offer', closed:'Closed account', pages:'Statement', cache:'Dashboard' }
+const elsewhere = { compare:'Cash', receipts:'Receipt', wallets:'Wallets', confirm:'Offer', closed:'Closed account', pages:'Statement', cache:'Dashboard' }
 export const nameOf = view => shelf[view]?.name ?? elsewhere[view]
 export const picture = view => `<img src="./things/${view}.webp" alt="" width="160" height="160" draggable="false">`

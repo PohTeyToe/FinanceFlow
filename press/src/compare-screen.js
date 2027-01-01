@@ -40,6 +40,7 @@ export function renderComparison(code, { share, saveTest, java }) {
         <div class="counter-head"><span id="compare-count"></span><span>Balance</span></div>
         <div id="operations"></div>
       </div>
+      <a class="next-experiment" href="#receipts">Can Jo spend the balance on an old receipt?</a>
     </section>
     <div class="paper-shadow">
       <section class="paper" aria-label="Compare settings">

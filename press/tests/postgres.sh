@@ -56,7 +56,10 @@ locks_suite() {
     -Djunit.jupiter.execution.parallel.config.strategy=fixed -Djunit.jupiter.execution.parallel.config.fixed.parallelism=6 test || return
   # Parts: every way to take the bank apart. It waits for Locks, because one more suite at once would slow down the ones that run in real time.
   node tests/parts-postgres.mjs > "$service/src/test/java/com/financeflow/transaction/service/PressPartsPostgresTest.java"
-  mvn -B -ntp -f "$service/pom.xml" -Dtest=PressPartsPostgresTest test
+  mvn -B -ntp -f "$service/pom.xml" -Dtest=PressPartsPostgresTest test || return
+  # Tester: the checker people download, over HTTP, against the same bank whole and with parts missing.
+  node tests/tester-postgres.mjs > "$service/src/test/java/com/financeflow/transaction/service/PressTesterPostgresTest.java"
+  mvn -B -ntp -f "$service/pom.xml" -Dtest=PressTesterPostgresTest "-Dpress.checker=$PWD/engine/retry-check.mjs" test
 }
 locks_suite > "$tmp/locks.log" 2>&1 & locks=$!
 # Signed out: the same sign-ins, refreshes and sign-outs against auth-service and PostgreSQL.

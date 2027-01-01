@@ -50,6 +50,30 @@ export function buildThing(name, parent) {
       block(note,mint,0,0,0,1.25,.72,.08,.02)
       print(note,paper(320,184,ctx => text(ctx,'$60',160,98,118,'#0b5b3d')),0,0,.045,1.25,.72)
     },
+    tester() {
+      const g = group(root,-.1,.06,0)
+      g.rotation.set(-.12,.34,0)
+      block(g,navy,0,1.12,0,1.75,2.24,.62,.16)
+      block(g,blue,0,1.12,.04,1.6,2.08,.6,.13)
+      block(g,porcelain,0,1.6,.33,1.36,.86,.06,.05)
+      print(g,paper(408,258,ctx => {
+        ctx.lineWidth = 30; ctx.lineCap = 'butt'
+        for (const [from, to, color] of [[1.16,1.5,'#118057'],[1.52,1.72,'#ffc21a'],[1.74,1.86,'#ff5021']]) {
+          ctx.strokeStyle = color; ctx.beginPath(); ctx.arc(204,262,186,from*pi,to*pi); ctx.stroke()
+        }
+        ctx.strokeStyle = '#1c1b16'; ctx.lineWidth = 11; ctx.lineCap = 'round'
+        ctx.beginPath(); ctx.moveTo(204,250); ctx.lineTo(204+176*Math.cos(1.8*pi),250+176*Math.sin(1.8*pi)); ctx.stroke()
+        ctx.fillStyle = '#1c1b16'; ctx.beginPath(); ctx.arc(204,250,22,0,2*pi); ctx.fill()
+      }),0,1.6,.365,1.36,.86)
+      drum(g,ink,0,.74,.38,.3,.16,'z')
+      box(g,porcelain,.09,.83,.47,.06,.24,.03,.01)
+      for (const [x, color, end] of [[-.5,ink,-1.5],[.5,orange,1.45]]) {
+        drum(g,color,x,.3,.37,.12,.14,'z')
+        cable(g,[[x,.3,.44],[x*1.1,.12,.95],[end*.85,.1,1.1],[end,.5,.72],[end,1.0,.5]],.055,color)
+        drum(g,color,end,1.26,.5,.11,.62)
+        drum(g,steel,end,1.72,.5,.035,.34)
+      }
+    },
     compare() {
       const pig = group(root,0,1.05,0)
       pig.rotation.y = .55
@@ -223,4 +247,4 @@ export function buildThing(name, parent) {
   make[name]()
   return root
 }
-export const things = ['power','locks','parts','compare','receipts','wallets','gateway','fib','confirm','session','month','spending','retry','closed','pages','cache']
+export const things = ['power','locks','tester','parts','compare','receipts','wallets','gateway','fib','confirm','session','month','spending','retry','closed','pages','cache']

@@ -29,7 +29,7 @@ public class Machine {
     private final Machine log = this;
     private Power power; // Power cut only: notes each write
     private Crossing crossing; // Locks only: stops a transfer before each step
-    private Taps taps; // Parts only: takes out what stops a double payment
+    private Taps taps; // Parts and Tester only: takes out what stops a double payment
 
     private enum Layout { PAIR, RETRY, SPENDING, CLOSING }
 
@@ -348,6 +348,17 @@ public class Machine {
     @JSExport
     public static String tapTwice(int openingCents, int amount, String out, boolean together) {
         return Taps.run(openingCents, amount, out, together);
+    }
+
+    @JSExport
+    public static String probe(int openingCents, String tape, String out, int atOnce) {
+        return Taps.send(openingCents, tape, out, atOnce);
+    }
+
+    // A bank that goes by the key alone never sees that the amount changed.
+    String sameAsFirst(String entry) {
+        return findByIdempotencyKey(scopeIdempotencyKey(OWNER, entry.substring(0, 1)))
+                .map(first -> entry.substring(0, 1) + cents(first.getAmount())).orElse(entry);
     }
 
     // What the app does after an error: ask what became of the payment. It can't move money.
