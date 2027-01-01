@@ -11,10 +11,19 @@ const FIELDS = ['url','method','headers','key','body','amount','receipt','balanc
 const plain = value => value !== null && typeof value === 'object' && !Array.isArray(value)
 const isName = value => typeof value === 'string' && /^[\w!#$%&'*+.^`|~-]{1,100}$/.test(value)
 
+// A long account number has to arrive digit by digit, and a plain number keeps only about 15.
+export const readJson = text => JSON.parse(text, (_, value, context) => {
+  if (typeof value !== 'number' || (context?.source ?? String(value)).replace(/\D/g, '').length <= 15) return value
+  if (!context?.source || !JSON.rawJSON) throw Error('This browser would round the long number in there. Use a newer one.')
+  return JSON.rawJSON(context.source)
+})
+const copyOf = value => value === null || typeof value !== 'object' || JSON.isRawJSON?.(value) ? value
+  : Array.isArray(value) ? value.map(copyOf) : Object.fromEntries(Object.entries(value).map(([name, part]) => [name, copyOf(part)]))
+
 // "data.0.id" finds the id of the first item in data.
 export const pick = (value, path) => path.split('.').reduce((at, name) => at !== null && typeof at === 'object' && Object.hasOwn(at, name) ? at[name] : undefined, value)
 export function place(value, path, to) {
-  const copy = structuredClone(value), names = path.split('.'), last = names.pop()
+  const copy = copyOf(value), names = path.split('.'), last = names.pop()
   let at = copy
   for (const name of names) {
     if (!Object.hasOwn(at, name)) at[name] = {}

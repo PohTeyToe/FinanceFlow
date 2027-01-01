@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { everyBank, outs } from './tester-fixtures.mjs'
 import { EXAMPLES, readTester, story, testBank } from '../src/tester.js'
 import { CHECKS, FIXES, SAYS, isResult, judge } from '../src/tester-rules.js'
-import { SAMPLE, another, isHere, pick, place, readSettings } from '../src/tester-settings.js'
+import { readJson, SAMPLE, another, isHere, pick, place, readSettings } from '../src/tester-settings.js'
 
 // Worked out by hand from what each part does, not from the code.
 const expected = {
@@ -93,4 +93,10 @@ test('settings are read strictly, with a reason for each no', () => {
   assert.deepEqual([1, 0.1, '1.00', '0.01', '5'].map(another), [2, 0.2, '2.00', '0.02', '10'])
   assert.deepEqual(['http://localhost:1/', 'http://127.0.0.1/', 'http://[::1]/', 'https://bank.localhost/', 'http://127.0.0.1.example.com/', 'https://localhost.example.com/', 'http://10.0.0.1/', 'http://0.0.0.0/'].map(isHere),
     [true, true, true, true, false, false, false, false])
+})
+
+test('long numbers keep every digit', () => {
+  const text = '{"to":1234567890123456789,"rate":0.1234567890123456789,"amount":1.50,"list":[{"a":null}]}'
+  assert.equal(JSON.stringify(place(readJson(text), 'list.0.key', 'x')), text.replace('1.50', '1.5').replace('null}', 'null,"key":"x"}'))
+  assert.throws(() => readJson('{'), SyntaxError)
 })

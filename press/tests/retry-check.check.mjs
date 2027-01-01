@@ -21,7 +21,7 @@ async function api(fault = {}) {
     let text = ''
     for await (const chunk of req) text += chunk
     const body = JSON.parse(text), key = fault.inBody ? body.meta.key : req.headers['idempotency-key'], amount = Number(body.amount)
-    seen.push({ key, body, headers:req.headers, url:req.url })
+    seen.push({ key, body, text, headers:req.headers, url:req.url })
     const number = seen.length, before = fault.before?.({ number, key, amount, answer, res, take, keys })
     if (before) return
     const pay = () => {
@@ -80,8 +80,8 @@ test('the downloaded checker', { concurrency:8 }, async t => {
     const result = money ? paid : seen
     assert.equal(run.code, result === 'kkk' ? 0 : 1, quiet(run))
     assert.ok(run.out.includes('#tester/'+(money ? 'money.' : 'receipts.')+result), quiet(run))
-    assert.ok(bank.seen.length === 36 && new Set(bank.seen.map(r => r.key)).size === 9)
-    if (!/[td]/.test(paid)) assert.equal(bank.spent(), 9)
+    assert.ok(bank.seen.length === 37 && new Set(bank.seen.map(r => r.key)).size === 10)
+    if (!/[td]/.test(paid)) assert.equal(bank.spent(), 11)
     // The shared link says nothing about where it ran.
     assert.ok(!run.out.match(/https:\S+/)[0].includes('127.0.0.1'))
   }))))
@@ -93,14 +93,14 @@ test('the downloaded checker', { concurrency:8 }, async t => {
   }
 
   // Money that comes late, costs more or doesn't come.
-  it('a second payment that leaves late still counts', { before:({ number, key, answer, take, keys }) => { if (number > 4 && number < 35 && keys.has(key) && !keys.get(key).late) { keys.get(key).late = true; take(1, 600) } } }, slower, ends(1, /money\.ktk/, 36))
+  it('a second payment that leaves late still counts', { before:({ number, key, answer, take, keys }) => { if (number > 4 && number < 35 && keys.has(key) && !keys.get(key).late) { keys.get(key).late = true; take(1, 600) } } }, slower, ends(1, /money\.ktk/, 37))
   it('a balance that lags behind sound payments is fine', { lag:500 }, slower, ends(0, /money\.kkk/))
   it('a balance that lags too long can’t tell', { lag:900 }, balance, ends(2, /didn’t change in 0.4 seconds/, 1))
   it('a second payment that leaves after its check was over shows in the next one', { before:({ number, take }) => { if (number === 4) take(1, 700) } }, balance, ends(1, /Paid more than once/))
   it('sound payments that turn slow are not taken for double ones', { lag:number => number > 2 ? 650 : 0 }, balance, run => { ends(2, /An earlier check didn’t add up/)(run); assert.ok(!run.out.includes('#tester/')) })
   it('a fee that comes and goes can’t tell', { fee:number => number > 2 ? 0.01 : 0 }, balance, ends(2, /moved by 1.01, and that isn’t a whole number/))
   it('a steady fee is fine', { fee:() => 0.3 }, balance, ends(0, /moved by 1.3 each time/))
-  it('cents count on a balance of a billion', { opening:1000000000.02 }, bank => ({ settings:{ ...balance(bank).settings, body:{ amount:'0.01' } } }), (run, bank) => { ends(0, /money\.kkk/)(run); assert.equal(bank.spent(), 0.09); assert.equal(bank.seen.at(-1).body.amount, '0.02') })
+  it('cents count on a balance of a billion', { opening:1000000000.02 }, bank => ({ settings:{ ...balance(bank).settings, body:{ amount:'0.01' } } }), (run, bank) => { ends(0, /money\.kkk/)(run); assert.equal(bank.spent(), 0.11); assert.equal(bank.seen.at(-1).body.amount, '0.02') })
   it('a balance that never moves stops it after one payment', { stuck:true }, balance, ends(2, /didn’t change/, 1))
   it('no balance at that place stops it before it pays', {}, bank => ({ settings:{ balance:{ url:bank.url, at:'total' } } }), ends(2, /no amount at total/, 0))
 
@@ -110,6 +110,20 @@ test('the downloaded checker', { concurrency:8 }, async t => {
   it('and its money still counts', second(36, ({ answer, amount, take }) => { take(amount, 50); return answer(202) }), balance, ends(1, /Paid both amounts/))
   for (const status of [302, 409, 425, 429]) it('five times '+status+' and a later receipt is no race', { before:({ number, answer }) => number > 4 && number < 35 && (number - 4) % 6 && answer(status) }, {}, ends(2, /Five at once\n  Can’t tell/))
   it('long receipt numbers don’t round to the same one', { before:({ number, answer }) => answer(201, '{"data":{"id":900719925474099'+(2000 + number)+'}}') }, {}, ends(1, /receipts\.ddd/))
+  // A no is only about the key if a new key gets a yes.
+  for (const [name, status] of [['too little money', 422], ['a payment limit', 400], ['a page that moved', 404], ['a sign-in page', 302], ['a crash', 500]]) {
+    it(name+' is not the key being turned away', { before:({ amount, answer }) => amount > 1 && answer(status) }, {}, ends(2, /(With a new key, 2 didn’t work either|Can’t tell). HTTP /, 37))
+  }
+  it('a used key that pays and then says no is caught, also late', second(36, ({ answer, amount, take }) => { take(amount, 300); return answer(409) }), balance, ends(1, /money\.kkt/, 37))
+  it('also when a new key gets nothing afterwards', { before:({ number, answer, amount, take }) => number > 35 && (number === 36 && take(amount), answer(409)) }, balance, ends(1, /Paid both amounts/, 37))
+  it('someone who waits and hears no was told wrong', { before:({ number, answer }) => number > 5 && number < 9 && answer(402) }, {}, ends(1, /receipts\.kek/))
+  it('a payment is never sent again after a 421', { before:({ answer }) => answer(421) }, {}, ends(2, /HTTP 421/, 1))
+  it('the key itself is no receipt number', { before:({ key, answer }) => answer(201, { data:{ id:'req-'+key } }) }, {}, ends(2, /is the key it was sent/, 1))
+  it('a long account number arrives as it was written', {}, bank => ({ raw:`{"url":"${bank.url}/pay","receipt":"data.id","headers":{"content-type":"application/json"},"body":{"to":1234567890123456789,"amount":1}}` }), (run, bank) => {
+    ends(0, /receipts\.kkk/)(run)
+    assert.ok(bank.seen.every(r => r.text.includes('"to":1234567890123456789,') && r.headers['content-type'] === 'application/json'))
+  })
+  for (const encoding of ['utf-16le', 'utf-8']) it('a file from Windows works, '+encoding, {}, bank => ({ raw:Buffer.from('\ufeff'+JSON.stringify({ url:bank.url+'/pay', receipt:'data.id', body:{ amount:1 } }), encoding) }), ends(0, /kkk/))
   it('a receipt in the wrong place stops it', {}, { settings:{ receipt:'nope' } }, ends(2, /no receipt number at nope/, 1))
   it('so does the same number twice', { sameId:true, noKeys:true }, {}, ends(2, /same receipt number/, 2))
   it('a sign-in that runs out is not a pass', second(36, ({ answer }) => answer(401, '\u001b[31mExpired')), {}, run => { ends(2, /Can’t tell. HTTP 401/)(run); assert.ok(!run.out.includes('Expired') && !run.out.includes('#tester/')) })
@@ -124,7 +138,7 @@ test('the downloaded checker', { concurrency:8 }, async t => {
       const report = run.json()
       assert.equal(report.result, 'kkb')
       // Every answer is in there.
-      assert.equal(report.control.length + report.checks.flatMap(check => check.rounds.flat()).length, 36)
+      assert.equal(report.control.length + report.checks.flatMap(check => [...check.rounds.flat(), ...(check.newKey ? [check.newKey] : [])]).length, 37)
       assert.ok(!run.out.includes('made-up') && bank.seen.every(r => r.headers.authorization === 'Bearer made-up-token' && !r.headers['idempotency-key']))
       assert.deepEqual([...new Set(bank.seen.map(r => r.body.amount))], ['2.50', '5.00'])
     })
@@ -135,7 +149,7 @@ test('the downloaded checker', { concurrency:8 }, async t => {
   it('silence ends', { before:() => true }, limits, ends(2, /No answer in 1 seconds/, 1))
   it('so does an answer that stops halfway', { before:({ res }) => { res.writeHead(201); res.write('{'); return true } }, limits, ends(2, /No answer in 1 seconds/, 1))
   it('and a cut line', { before:({ res }) => { res.destroy(); return true } }, limits, ends(2, /No answer \(/, 1))
-  it('and one that’s too long', { before:({ answer }) => answer(201, '{"data":{"id":"'+'x'.repeat(2e6)+'"}}') }, limits, run => { ends(2, /over 1 MB/)(run); assert.ok(run.err.length < 500) })
+  it('and one that’s too long', { before:({ answer }) => answer(201, '{"data":{"id":"'+'x'.repeat(2e6)+'"}}') }, limits, run => { ends(2, /over 256 KB/)(run); assert.ok(run.err.length < 500) })
   it('silence on the second try is not a pass', second(4, () => true), limits, ends(1, /second try got an error/))
   it('it never follows a redirect', { before:({ answer }) => answer(307, '', { Location:'/elsewhere' }) }, {}, (run, bank) => { ends(2, /HTTP 307/, 1)(run, bank); assert.equal(bank.seen[0].url, '/pay') })
   it('another computer has to be a test system', {}, { settings:{ url:'https://bank.example.com/pay' } }, ends(2, /--test-server/, 0))

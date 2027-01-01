@@ -54,7 +54,7 @@ Open [Tester](https://pohteytoe.github.io/FinanceFlow/#tester). The usual retry 
 
 - **The same key again** is the usual test.
 - **Five at once** sends one key five times together, then once more.
-- **A used key, another amount** asks for $61 with a key that paid $60. On your API it asks for twice the amount.
+- **A used key, another amount** asks for $61 with a key that paid $60. On your API it asks for twice the amount, then asks for the same with a new key. If that doesn't work either, the key wasn't the reason for the no.
 
 Each check says what happened and what would fix it. Four banks start you off. **FinanceFlow** passes all three. **Looks first** searches for the key and then pays, so five at once all pay. **Trusts the key** never compares the request, so it says yes to $61 and doesn't pay it. **Never looks** pays every time. Build other banks from four parts under **Change it yourself**. A missing spare part doesn't show. With only the database's rule gone, a bank still passes, because the checks see what a customer sees.
 
@@ -83,7 +83,7 @@ TOKEN=… node retry-check.mjs retry-check.json
 - It says an API is fine only when the answers show it. A yes without a receipt, a redirect, a rate limit or a sign-in that ran out means it can't tell. Two receipts for one key count, whatever goes wrong after that.
 - `balance` is optional. Without it the checker only compares receipt numbers and says that nobody counted the money. An API that puts a new number on every answer then looks as if it paid twice.
 - With a balance it waits until nothing has moved for `settle` seconds, 3 unless you change it. A payment that leaves later than that doesn't show, or shows in the next check. The first two payments have to cost the same, fees included, and every later change has to be a whole number of them. Otherwise it can't tell.
-- It first sends two payments with two keys. If it can't tell those apart, it stops there. In all it sends up to 36 payments, the last one of twice the amount.
+- It first sends two payments with two keys. If it can't tell those apart, it stops there. In all it sends up to 37 payments, the last two of twice the amount.
 - It refuses an address on another computer until you add `--test-server`, and never follows a redirect. Every request ends after the timeout.
 - It exits 0 if all three checks are fine, 1 if one isn't and 2 if it can't tell. `--json` prints every answer's status and which receipts were the same. What your API wrote stays hidden, because it might repeat your sign-in. `--show-answers` shows it.
 - On your API, five at once is a real race. It runs five rounds and one double payment is enough to fail. Passing makes a double payment unlikely, not impossible.

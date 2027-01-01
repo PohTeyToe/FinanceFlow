@@ -174,11 +174,11 @@ class PressTesterPostgresTest extends PostgresIntegrationTest {
             String report = Files.readString(printed.toPath());
             assertThat(report).contains("\\"result\\": \\"" + expected + "\\"").contains("#tester/" + counted + "." + expected + "\\"").doesNotContain(token);
             assertThat(process.exitValue()).isEqualTo(expected.equals("kkk") ? 0 : 1);
-            // Whatever it said, this is the money: the one before, 2 with keys of their own and 1 for each of the 7 keys it used again.
+            // Whatever it said, this is the money: the one before, 2 with keys of their own, 1 for each of the 7 keys it used again and 2 for the new amount with a new key.
             int spent = 1000 - new BigDecimal(text("SELECT balance FROM accounts WHERE id = '" + jo + "'")).intValueExact();
             assertThat(text("SELECT balance::int FROM accounts WHERE id = '" + cafe + "'")).isEqualTo("" + spent);
-            if (expected.contains("t") || expected.contains("d")) assertThat(spent).isGreaterThan(10);
-            else assertThat(spent).isEqualTo(10);
+            if (expected.contains("t") || expected.contains("d")) assertThat(spent).isGreaterThan(12);
+            else assertThat(spent).isEqualTo(12);
         }
     }
 
