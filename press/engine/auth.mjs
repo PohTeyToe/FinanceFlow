@@ -1,4 +1,4 @@
-// Signed out runs auth-service's sign-in, refresh and sign-out bodies in the browser.
+// Signed out runs auth-service's sign-in, refresh and sign-out bodies in the browser. Again runs its sign-up.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 
@@ -21,13 +21,13 @@ export function prepareAuth(output) {
     if (start < 0 || end < 0) throw Error('AuthService changed shape. Review the session adapter.')
     return { start, end, text:source.slice(start, end) }
   }
-  const login = slice('@Transactional\n    public AuthResponse login(', '    public UserDto getCurrentUser(')
+  const entrance = slice('@Transactional\n    public AuthResponse register(', '    public UserDto getCurrentUser(')
   const respond = slice('private AuthResponse generateAuthResponse(', '\n}\n')
   const refreshAt = source.indexOf('    public AuthResponse refreshToken(')
   const refreshEnd = source.indexOf('\n    }\n', refreshAt)
   // Each method is one transaction, so a refresh can't hand out a token without dropping the old one.
-  for (const name of ['login', 'refreshToken', 'logout']) {
-    if (!new RegExp('@Transactional\\n    public \\w+ '+name+'\\(').test(login.text)) throw Error(name+' is no longer one transaction. Review the session adapter.')
+  for (const name of ['register', 'login', 'refreshToken', 'logout']) {
+    if (!new RegExp('@Transactional\\n    public \\w+ '+name+'\\(').test(entrance.text)) throw Error(name+' is no longer one transaction. Review the session adapter.')
   }
   // The adapter writes these queries by hand, so they have to say what it does.
   const queries = read('backend/auth-service/src/main/java/com/financeflow/auth/repository/RefreshTokenRepository.java')
@@ -50,11 +50,13 @@ export function prepareAuth(output) {
     .replace('import java.time.Instant;', 'import press.Instant;')
     .replace('import org.springframework.http.HttpStatus;', 'import press.HttpStatus;')
     .replace('import org.hibernate.annotations.CreationTimestamp;\n', '').replace('    @CreationTimestamp\n', '')
-  for (const path of ['model/RefreshToken', 'dto/AuthResponse', 'dto/UserDto', 'dto/LoginRequest', 'dto/RefreshTokenRequest', 'exception/AuthException']) {
+    // The web layer checks a form before the service sees it, and the page always sends the same good one.
+    .replace(/^import (?:jakarta\.validation|com\.fasterxml|java\.nio).*\n/gm, '').replace(/^    @(?:NotBlank|Email|Size|Pattern)\b.*\n/gm, '').replace(/\n    @JsonIgnore\n[\s\S]*?\n    }\n/, '')
+  for (const path of ['model/RefreshToken', 'dto/AuthResponse', 'dto/UserDto', 'dto/LoginRequest', 'dto/RegisterRequest', 'dto/RefreshTokenRequest', 'exception/AuthException', 'exception/UserAlreadyExistsException']) {
     writeFileSync(output+path.split('/')[1]+'.java', stub(read('backend/auth-service/src/main/java/com/financeflow/auth/'+path+'.java')))
   }
   for (const name of ['User', 'Instant', 'HttpStatus']) writeFileSync(output+name+'.java', readFileSync('auth/'+name+'.java', 'utf8'))
-  const methods = (login.text+respond.text).replaceAll('    @Transactional\n', '')
+  const methods = (entrance.text+respond.text).replaceAll('    @Transactional\n', '')
   writeFileSync(output+'Sessions.java', readFileSync('auth/Sessions.java.in', 'utf8').replace('// AUTH_METHODS', () => methods))
 
   const yml = read('backend/auth-service/src/main/resources/application.yml')

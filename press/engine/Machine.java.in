@@ -281,6 +281,17 @@ public class Machine {
         return Sessions.run(tape, accessMinutes, refreshMinutes);
     }
 
+    // Again: Jo opens, renames or closes an account, or signs up, more than once.
+    @JSExport
+    public static String desk(String tape, boolean hasOne) {
+        return Desk.run(tape, hasOne);
+    }
+
+    @JSExport
+    public static String signUps(String tape) {
+        return Sessions.signUps(tape);
+    }
+
     // Second thoughts: the assistant offers to pay the Cafe and Jo answers.
     @JSExport
     public static String decide(int openingCents, int amount, int topUp, String limit, int ttlSeconds, String tape) {

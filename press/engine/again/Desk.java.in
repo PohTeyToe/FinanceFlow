@@ -1,0 +1,103 @@
+package press;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.stream.Collectors;
+import com.financeflow.account.dto.*;
+import com.financeflow.account.exception.AccountNotFoundException;
+import com.financeflow.account.model.*;
+
+/** Again: account-service's own methods on rows in memory. One person and one request at a time. */
+class Desk {
+    private static final UUID JO = new UUID(0, 1);
+
+    /** The service only needs a number nobody has yet. */
+    private static class Dice {
+        private int next;
+        int nextInt(int bound) { return ++next % bound; }
+    }
+
+    private final List<Account> rows = new ArrayList<>();
+    private final Dice random = new Dice();
+    private final Desk accountRepository = this;
+    private final Desk log = this;
+
+    private void debug(String message, Object... args) {}
+    private void info(String message, Object... args) {}
+    private void error(String message, Object... args) {}
+
+    // Accounts are held by reference. A new one gets its id and time here, as it would from the database.
+    private Account save(Account account) {
+        if (account.getId() == null) {
+            if (existsByAccountNumber(account.getAccountNumber())) throw new IllegalStateException("Account number taken");
+            account.setId(new UUID(0, rows.size() + 1L));
+            account.setCreatedAt(new Instant(rows.size()));
+            rows.add(account);
+        }
+        return account;
+    }
+
+    private Optional<Account> findByIdAndUserId(UUID id, UUID userId) {
+        return rows.stream().filter(row -> row.getId().equals(id) && row.getUserId().equals(userId)).findFirst();
+    }
+
+    private Optional<Account> findByIdAndUserIdForUpdate(UUID id, UUID userId) {
+        return findByIdAndUserId(id, userId);
+    }
+
+    // Rows are kept oldest first.
+    private List<Account> findByUserIdAndIsActiveTrueOrderByCreatedAtAscIdAsc(UUID userId) {
+        return rows.stream().filter(row -> row.getUserId().equals(userId) && row.getIsActive()).collect(Collectors.toList());
+    }
+
+    private long countByUserIdAndAccountType(UUID userId, AccountType type) {
+        return rows.stream().filter(row -> row.getUserId().equals(userId) && row.getAccountType() == type).count();
+    }
+
+    private boolean existsByAccountNumber(String number) {
+        return rows.stream().anyMatch(row -> row.getAccountNumber().equals(number));
+    }
+
+// ACCOUNT_SERVICE
+
+    // Open an account with this many cents (O10000), rename the first one (NRent) or close it (X). Each reply
+    // comes with the accounts Jo would see on the list after it.
+    static String run(String tape, boolean hasOne) {
+        Desk desk = new Desk();
+        if (hasOne) desk.open(0);
+        StringBuilder output = new StringBuilder();
+        for (String entry : tape.split(",")) {
+            if (output.length() > 0) output.append(";");
+            String reply;
+            try {
+                switch (entry.charAt(0)) {
+                    case 'O' -> {
+                        desk.open(Integer.parseInt(entry.substring(1)));
+                        reply = "opened";
+                    }
+                    case 'N' -> {
+                        desk.updateAccount(new UUID(0, 1), UpdateAccountRequest.builder().accountName(entry.substring(1)).build(), JO);
+                        reply = "renamed";
+                    }
+                    default -> {
+                        desk.deactivateAccount(new UUID(0, 1), JO);
+                        reply = "closed";
+                    }
+                }
+            } catch (AccountNotFoundException e) {
+                reply = "missing";
+            }
+            output.append(reply).append(",").append(desk.listAccounts(JO).stream()
+                    .map(row -> row.getAccountName() + ":" + Machine.cents(row.getBalance()))
+                    .collect(Collectors.joining("+")));
+        }
+        return output.toString();
+    }
+
+    private void open(int cents) {
+        createAccount(CreateAccountRequest.builder().accountType(AccountType.SAVINGS).accountName("Savings")
+                .initialDeposit(BigDecimal.valueOf(cents, 2)).build(), JO);
+    }
+}

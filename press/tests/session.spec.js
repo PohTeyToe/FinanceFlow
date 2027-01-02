@@ -6,8 +6,8 @@ test('write session steps, lose a refresh reply and replay a shared run', async 
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
   await page.emulateMedia({ reducedMotion:'reduce' })
-  await page.goto('/')
-  await page.getByRole('link', { name:/^Login/ }).click()
+  await page.goto('/#again/o10000,2')
+  await page.getByRole('link', { name:'Can a lost reply sign me out?' }).click()
   await showRun(page)
   await expect(page).toHaveURL(/#session\/L5px,L6c,L7i,L8p,1$/)
   const title = page.locator('#session-title'), reason = page.locator('#session-reason')

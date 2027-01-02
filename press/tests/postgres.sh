@@ -63,7 +63,22 @@ locks_suite() {
 }
 locks_suite > "$tmp/locks.log" 2>&1 & locks=$!
 # Signed out: the same sign-ins, refreshes and sign-outs against auth-service and PostgreSQL.
-suite auth-service tests/session-postgres.mjs PressSessionPostgresTest -Djunit.jupiter.execution.parallel.enabled=true & auth=$!
+# Again: the same buttons through account-service and auth-service, with the production schema. It waits for
+# Signed out, because one more suite at once would slow down the ones that run in real time.
+again_suite() {
+  local name service
+  mkdir "$tmp/again"
+  cp ../backend/pom.xml "$tmp/again/"
+  for name in account auth; do
+    service="$tmp/again/$name-service"
+    mkdir "$service"
+    cp -R "../backend/$name-service/"{pom.xml,src} "$service/"
+    node tests/again-postgres.mjs "$name" > "$service/src/test/java/com/financeflow/$name/service/PressAgainPostgresTest.java"
+    mvn -B -ntp -f "$service/pom.xml" -Dtest=PressAgainPostgresTest "-Dpress.schema=$(cd ../backend && pwd)/init-db.sql" test || return
+  done
+}
+{ suite auth-service tests/session-postgres.mjs PressSessionPostgresTest -Djunit.jupiter.execution.parallel.enabled=true \
+  && again_suite > "$tmp/again.log" 2>&1; } & auth=$!
 # Timed out: compare the breaker model with the gateway's Resilience4j and package the gateway,
 # then replay the examples in real time through it, transaction-service and PostgreSQL.
 gateway_suite() {
@@ -97,6 +112,7 @@ assistant_suite() {
     "-Dpress.schema=$(cd ../backend && pwd)/init-db.sql" test
 }
 assistant_suite > "$tmp/assistant.log" 2>&1 & assistant=$!
+touch "$tmp/again.log"
 failed=0
 wait "$analytics" || failed=1
 wait "$months" || failed=1
@@ -105,5 +121,5 @@ wait "$power" || failed=1
 wait "$locks" || failed=1
 wait "$gateway" || failed=1
 wait "$assistant" || failed=1
-cat "$tmp/analytics-service.log" "$tmp/months.log" "$tmp/auth-service.log" "$tmp/power.log" "$tmp/locks.log" "$tmp/gateway.log" "$tmp/assistant.log"
+cat "$tmp/analytics-service.log" "$tmp/months.log" "$tmp/auth-service.log" "$tmp/again.log" "$tmp/power.log" "$tmp/locks.log" "$tmp/gateway.log" "$tmp/assistant.log"
 exit "$failed"
