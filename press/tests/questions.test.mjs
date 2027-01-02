@@ -7,6 +7,7 @@ import { powerCuts, readPower } from '../src/power.js'
 import { crossing, everyOrder, readLocks, steps } from '../src/locks.js'
 import { everyBuild, readParts, tapPay } from '../src/parts.js'
 import { readTester, testBank } from '../src/tester.js'
+import { pressAgain, readAgain } from '../src/again.js'
 import { compareOperations, readComparison } from '../src/compare.js'
 import { checkReceipt, readReceipts } from '../src/receipts.js'
 import { readWallets, twoWallets } from '../src/wallets.js'
@@ -52,6 +53,13 @@ const settled = {
     // All five at once, and not the later try.
     assert.deepEqual(race.events.map(e => e.status), ['paid','paid','paid','paid','paid','repeat'])
     return { path:run.path, answer:yes(race.moved > 1) }
+  },
+  again(code) {
+    const run = pressAgain(readAgain(code)), lost = run.lanes.find(lane => lane.world === 'lost')
+    // The bank did the first one and Jo only heard about the second.
+    assert.deepEqual(lost.steps.map(step => [step.status, step.heard]), [['opened', false], ['opened', true]])
+    assert.ok(lost.end.accounts.every(account => account.cents === 10000))
+    return { path:run.path, answer:[,'One','Two'][lost.end.accounts.length] }
   },
   compare(code) {
     const runs = compareOperations(readComparison(code)), names = { transfer:'Transfer', withdraw:'Withdrawal', deposit:'Deposit' }

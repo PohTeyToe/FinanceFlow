@@ -50,6 +50,19 @@ export function buildThing(name, parent) {
       block(note,mint,0,0,0,1.25,.72,.08,.02)
       print(note,paper(320,184,ctx => text(ctx,'$60',160,98,118,'#0b5b3d')),0,0,.045,1.25,.72)
     },
+    again() {
+      // One big button, tapped twice.
+      const g = group(root,0,.02,-.1)
+      g.rotation.set(0,.38,0)
+      block(g,navy,0,.42,0,2.5,.84,2.3,.18)
+      block(g,blue,0,.52,0,2.38,.84,2.18,.16)
+      drum(g,porcelain,0,.98,0,1.0,.18)
+      drum(g,ink,0,1.08,0,.9,.1)
+      drum(g,copper,0,1.22,0,.8,.36)
+      part(g,new T.SphereGeometry(.8,48,24,0,2*pi,0,pi/2),orange,0,1.39,0).scale.y = .55
+      block(g,porcelain,0,.46,1.15,1.3,.6,.1,.05)
+      print(g,paper(416,192,ctx => text(ctx,'2×',208,102,176,'#1c1b16')),0,.46,1.205,1.3,.6)
+    },
     tester() {
       const g = group(root,-.1,.06,0)
       g.rotation.set(-.12,.34,0)
@@ -247,4 +260,4 @@ export function buildThing(name, parent) {
   make[name]()
   return root
 }
-export const things = ['power','locks','tester','parts','compare','receipts','wallets','gateway','fib','confirm','session','month','spending','retry','closed','pages','cache']
+export const things = ['power','again','locks','tester','parts','compare','receipts','wallets','gateway','fib','confirm','session','month','spending','retry','closed','pages','cache']

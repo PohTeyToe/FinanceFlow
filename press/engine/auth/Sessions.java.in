@@ -4,14 +4,14 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import com.financeflow.auth.dto.*;
-import com.financeflow.auth.exception.AuthException;
+import com.financeflow.auth.exception.*;
 import com.financeflow.auth.model.*;
 
-/** Browser adapter for auth-service. One person, the right password and strictly serial requests. */
+/** Browser adapter for auth-service. One person, the right password and strictly serial requests. Only Again signs Jo up. */
 class Sessions {
     private record UsernamePasswordAuthenticationToken(String email, String password) {}
 
-    private final User jo = new User(new UUID(0, 1), "jo@example.test");
+    private final List<User> users = new ArrayList<>();
     private final List<RefreshToken> rows = new ArrayList<>();
     private final int accessMinutes;
     private final int refreshMinutes;
@@ -20,16 +20,39 @@ class Sessions {
     private final Sessions refreshTokenRepository = this;
     private final Sessions jwtService = this;
     private final Sessions authenticationManager = this;
+    private final Sessions passwordEncoder = this;
 
     private Sessions(int accessMinutes, int refreshMinutes) {
         this.accessMinutes = accessMinutes;
         this.refreshMinutes = refreshMinutes;
     }
 
-    private void authenticate(UsernamePasswordAuthenticationToken credentials) {}
+    private void authenticate(UsernamePasswordAuthenticationToken credentials) {
+        findByEmail(credentials.email()).orElseThrow(() -> new AuthException("Invalid email or password"));
+    }
 
     private Optional<User> findByEmail(String email) {
-        return Optional.of(jo).filter(user -> user.getEmail().equals(email));
+        return users.stream().filter(user -> user.getEmail().equals(email)).findFirst();
+    }
+
+    private boolean existsByEmail(String email) {
+        return findByEmail(email).isPresent();
+    }
+
+    // PostgreSQL's own rule on emails, and the two exceptions that carry its name.
+    private static final String UNIQUE_EMAIL = "users_email_key";
+    private static class ConstraintViolationException extends RuntimeException {
+        String getConstraintName() { return UNIQUE_EMAIL; }
+    }
+    private static class DataIntegrityViolationException extends RuntimeException {
+        DataIntegrityViolationException() { super(new ConstraintViolationException()); }
+    }
+
+    private User saveAndFlush(User user) {
+        if (existsByEmail(user.getEmail())) throw new DataIntegrityViolationException();
+        user.setId(new UUID(0, users.size() + 1L));
+        users.add(user);
+        return user;
     }
 
     private Optional<RefreshToken> findByToken(String token) {
@@ -51,7 +74,8 @@ class Sessions {
     // Numbered instead of signed. The PostgreSQL test uses the service's real JWTs.
     private String generateAccessToken(User user) { return "access"; }
     private String generateRefreshToken(User user) { return Integer.toString(++issued); }
-    private String extractEmail(String token) { return jo.getEmail(); }
+    private String extractEmail(String token) { return users.get(0).getEmail(); }
+    private String encode(String password) { return password; }
     private long getAccessTokenExpiration() { return accessMinutes * 60000L; }
     private long getRefreshTokenExpiration() { return refreshMinutes * 60000L; }
 
@@ -61,6 +85,10 @@ class Sessions {
     // Each reply gives the new token, the lifetime of its access token and the one valid row.
     static String run(String tape, int accessMinutes, int refreshMinutes) {
         Sessions sessions = new Sessions(accessMinutes, refreshMinutes);
+        // Jo already has a login. The timeline starts without a token.
+        sessions.join();
+        sessions.rows.clear();
+        sessions.issued = 0;
         StringBuilder output = new StringBuilder();
         for (String entry : tape.split(",")) {
             int at = 0;
@@ -74,7 +102,7 @@ class Sessions {
                     case 'R' -> sessions.refreshToken(RefreshTokenRequest.builder().refreshToken(entry.substring(at + 1)).build());
                     default -> null;
                 };
-                if (response == null) sessions.logout(sessions.jo);
+                if (response == null) sessions.logout(sessions.users.get(0));
                 reply = response == null ? "ok,0,0" : "ok," + response.getRefreshToken() + "," + response.getExpiresIn() / 60;
             } catch (AuthException e) {
                 reply = "refused,0,0";
@@ -82,6 +110,35 @@ class Sessions {
             List<String> valid = sessions.rows.stream().filter(RefreshToken::isValid).map(RefreshToken::getToken).toList();
             if (valid.size() > 1) throw new IllegalStateException("More than one valid refresh token");
             output.append(reply + "," + (valid.isEmpty() ? "0" : valid.get(0)));
+        }
+        return output.toString();
+    }
+
+    private void join() {
+        register(RegisterRequest.builder().email("jo@example.test").password("made-up").firstName("Jo").lastName("Example").build());
+    }
+
+    // Again: Jo signs up (U) or tries to sign in (I). Each reply comes with the number of people the bank knows.
+    static String signUps(String tape) {
+        Sessions sessions = new Sessions(60, 600);
+        StringBuilder output = new StringBuilder();
+        for (String entry : tape.split(",")) {
+            if (output.length() > 0) output.append(";");
+            String reply;
+            try {
+                if (entry.equals("U")) {
+                    sessions.join();
+                    reply = "joined";
+                } else {
+                    sessions.login(LoginRequest.builder().email("jo@example.test").password("made-up").build());
+                    reply = "in";
+                }
+            } catch (UserAlreadyExistsException e) {
+                reply = "taken";
+            } catch (AuthException e) {
+                reply = "refused";
+            }
+            output.append(reply + "," + sessions.users.size());
         }
         return output.toString();
     }

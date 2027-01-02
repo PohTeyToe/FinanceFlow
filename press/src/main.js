@@ -26,6 +26,7 @@ import { renderLocks } from './locks-screen.js'
 import { renderFib } from './fib-screen.js'
 import { renderParts } from './parts-screen.js'
 import { renderTester } from './tester-screen.js'
+import { renderAgain } from './again-screen.js'
 import { original, retryPath } from './retry.js'
 import { shelf, nameOf, picture } from './shelf.js'
 import { questions } from './questions.js'
@@ -217,7 +218,7 @@ async function openMonths(code, tools) {
   }
 }
 
-const experiments = { spending:(code, tools) => { const [tape, recipients] = code.split('/'); renderSpending(tape,recipients,tools) }, compare:renderComparison, receipts:renderReceipts, wallets:renderWallets, retry:renderRetry, closed:renderClosed, pages:renderPages, cache:renderCache, session:renderSession, gateway:renderGateway, confirm:renderOffers, month:openMonths, power:renderPower, locks:renderLocks, fib:renderFib, parts:renderParts, tester:renderTester }
+const experiments = { spending:(code, tools) => { const [tape, recipients] = code.split('/'); renderSpending(tape,recipients,tools) }, compare:renderComparison, receipts:renderReceipts, wallets:renderWallets, retry:renderRetry, closed:renderClosed, pages:renderPages, cache:renderCache, session:renderSession, gateway:renderGateway, confirm:renderOffers, month:openMonths, power:renderPower, locks:renderLocks, fib:renderFib, parts:renderParts, tester:renderTester, again:renderAgain }
 const machineViews = Object.keys(experiments)
 let leaveView
 function route() {
@@ -533,6 +534,7 @@ function showShare(solution = false, custom = '') {
   if (mode === 'locks') $('#detail-body .description').textContent = 'Replay both amounts, how the bank locks and whose payment took each step.'
   if (mode === 'parts') $('#detail-body .description').textContent = 'Replay the amount, the timing and which of the bank’s parts are out.'
   if (mode === 'tester') $('#detail-body .description').textContent = 'Replay the three checks on the same bank. A result from someone’s own API shows only how each check went.'
+  if (mode === 'again') $('#detail-body .description').textContent = 'Replay the button, how often Jo taps it and whether Jo looks first.'
   if (mode === 'fib') $('#detail-body .description').textContent = 'Replay what the AI looked up, what it said and which receipts it showed.'
   if (mode === 'spending') $('#detail-body .description').textContent = 'The link includes every amount, retry key and recipient. Anyone can replay the statement.'
   if (mode === 'retry') $('#detail-body .description').textContent = 'This link repeats both requests with the same fictional accounts, amounts, keys and notes.'

@@ -11,11 +11,13 @@ on:
       - 'frontend/src/context/AuthContext.tsx'
       - 'frontend/src/pages/Transfer.tsx'
       - 'frontend/src/pages/Dashboard.tsx'
+      - 'frontend/src/pages/Accounts.tsx'
       - 'frontend/src/App.tsx'
       - 'frontend/src/components/TransactionList/**'
       - 'frontend/src/components/Layout/**'
       - 'frontend/src/components/common/ProtectedRoute.tsx'
       - 'frontend/src/hooks/useTransactions.ts'
+      - 'frontend/src/hooks/useAccounts.ts'
       - 'docker-compose.yml'
       - 'backend/*/src/main/java/**'
       - 'evals/cases-v1.json'
@@ -38,11 +40,13 @@ on:
       - 'frontend/src/context/AuthContext.tsx'
       - 'frontend/src/pages/Transfer.tsx'
       - 'frontend/src/pages/Dashboard.tsx'
+      - 'frontend/src/pages/Accounts.tsx'
       - 'frontend/src/App.tsx'
       - 'frontend/src/components/TransactionList/**'
       - 'frontend/src/components/Layout/**'
       - 'frontend/src/components/common/ProtectedRoute.tsx'
       - 'frontend/src/hooks/useTransactions.ts'
+      - 'frontend/src/hooks/useAccounts.ts'
       - 'docker-compose.yml'
       - 'backend/*/src/main/java/**'
       - 'evals/cases-v1.json'
@@ -75,6 +79,7 @@ jobs:
           cache: maven
           cache-dependency-path: |
             backend/pom.xml
+            backend/account-service/pom.xml
             backend/analytics-service/pom.xml
             backend/api-gateway/pom.xml
             backend/assistant-service/pom.xml
